@@ -6,7 +6,7 @@ import { searchPage, stopPage } from "../src/web/arret.js";
 import { Cache, type Cached, MemoryStore } from "../src/cache.js";
 import { type ActualitesAnswer, type AgendaAnswer, buildSecheresse, type ElectriciteAnswer } from "../src/web/data.js";
 import { agendaPage } from "../src/web/agenda.js";
-import { actualitesPage, bornesPage, busPage, coupuresPage, courantItem, eauPage, electriciteCommune, electricitePage, noticeCard, secheressePage, velosPage } from "../src/web/domains.js";
+import { actualitesPage, bornesPage, busPage, coupuresPage, courantItem, eauPage, electriciteCommune, electricitePage, noticeCard, randonneesPage, secheressePage, tracePage, velosPage } from "../src/web/domains.js";
 import { concertsPage, weekendPage } from "../src/web/evenements.js";
 import { pointsSvg } from "../src/web/evenements-carte.js";
 import { type Fiche, fichePage, fichePassee } from "../src/web/fiche-evenement.js";
@@ -469,6 +469,49 @@ describe("on the island's networks' pages, a text read elsewhere, trapped, never
   it("on /eau: the beaches, their results and classification, the tap water's networks and the notices not to drink", () => sansInjection(eauPage(O, d.eau, now)));
 });
 
+/** The hikers' pages (/randonnees, a trail's, a hike's) with every text read elsewhere set to `t`, their links to `lien`. */
+function randoPieges(t: string, lien: string, now: Date) {
+  const c = <T>(value: T) => ({ value, fetchedAt: now, stale: false }) as never;
+  const ferme = { sentier: t, slug: "sentier-a", cause: t, precision: t };
+  const randonnees = c({
+    randonnees: [
+      { k: "r1", nom: t, slug: "rando-a", km: 8.5, dplus: 600, dmoins: 600, alt_max: 2000, boucle: true, secteur: t, fermes: [ferme, { sentier: t, cause: t }], inconnus: [], avis: [t], onf: 2 },
+      { k: "r2", nom: t, slug: "rando-b", km: 4, dplus: 100, dmoins: 900, boucle: false, secteur: t, fermes: [], inconnus: [t], onf: 2 },
+    ],
+    secteurs: [{ secteur: t, communes: [t, t], sentiers: [
+      { k: "s1", nom: t, slug: "sentier-a", commune: t, communes: [t], km: 3, dplus: 200, dmoins: 50, etat: "fermé", partiel: true, cause: t, precision: t, boucle: false, randonnees: [{ nom: t, slug: "rando-a" }, { nom: t, slug: "rando-b" }] },
+      { k: "s2", nom: t, commune: t, communes: [t], km: 2, etat: "ouvert", boucle: true, randonnees: [] },
+    ] }],
+    lignes: [], fermes: 1, suivis: 2, carte_mise_a_jour: "27/11/2026 (ONF)", carte_lue: "2026-11-28T04:00:00Z", sources: [],
+    hauts: [{ titre: `Mer de nuages ${t}`, ligne: t, resume: `${t}${t}`, fenetres: [], prevision: t, mise_en_garde: t, nom: t, slug: "maido", enclos: true }],
+  });
+  const troncons = [{ sentier: t, etat: "fermé", cause: t, precision: t, page: lien }, { sentier: t, etat: t, cause: t, page: lien }, { sentier: t, etat: "fermé", cause: t }, { etat: "ouvert" }];
+  const base = { nom: t, km: 6, dplus: 400, dmoins: 380, alt_min: 1200, alt_max: 1600, boucle: false, lignes: [], profil: [], sources: [], carte_mise_a_jour: "27/11/2026 (ONF)", carte_lue: "2026-11-28T04:00:00Z" };
+  const sentier = c({
+    ...base, slug: "sentier-a", genre: "sentier", etat: t, ferme: true, troncons, randonnees: [{ nom: t, slug: "rando-a" }], fermes: [], inconnus: [],
+    hors_carte: { texte: `${t} déviation du ${t}, voir la carte officielle de l'ONF.`, carte_officielle: lien, principal: { sentier: t, etat: "ouvert", page: lien } },
+  });
+  const rando = c({
+    ...base, slug: "rando-a", genre: "randonnee", etat: t, ferme: false, troncons, randonnees: [{ nom: t, slug: "rando-b" }],
+    fermes: [{ sentier: t, cause: t, precision: t, page: lien }], inconnus: [{ sentier: t, page: lien }, { sentier: t }],
+    routes_fermees: { routes: [{ route: t, cause: t }, { route: t }], lu: t },
+  });
+  return { randonnees, sentier, rando };
+}
+
+describe("on the hikers' pages, a text read elsewhere, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-11-28T05:00:00Z");
+  const d = randoPieges(PIEGE, "https://exemple.re/a", now);
+  it("on /randonnees: the hikes, their closed trails and notices, the sectors' trails and the cloud sea of the Hauts", () => sansInjection(randonneesPage(O, d.randonnees, now)));
+  it("on a trail's page: its state, its sections, the hikes it is part of and the map it is no longer on", () => sansInjection(tracePage(O, "sentier", "sentier-a", PIEGE, d.sentier, now)));
+  it("on the page of a trail in a sector: the sentence that names the hikes it is on", () => {
+    const page = tracePage(O, "sentier", "aurere-ilet-a-malheur", PIEGE, d.sentier, now);
+    expect(page).toContain("Sentier de l'ONF ");
+    sansInjection(page);
+  });
+  it("on a hike's page: its closed trails, those of unknown state and the forest roads closed by its start", () => sansInjection(tracePage(O, "randonnee", "rando-a", PIEGE, d.rando, now)));
+});
+
 describe("a link read elsewhere never runs a script", () => {
   // Escaped, « javascript:… » would still run on a tap: a link of another site goes through href() (web/html.ts), which
   // writes « # » for a scheme that is not the web's, a mail or a phone. Elsewhere (a filter's key in data-k) the link
@@ -484,6 +527,13 @@ describe("a link read elsewhere never runs a script", () => {
     const d = reseauxPieges("x", J, now);
     sansScript(electricitePage(O, d.electricite, now));
     sansScript(eauPage(O, d.eau, now));
+  });
+
+  it("on the hikers' pages: a trail's section, the trail of a deviation, the ONF's official map", () => {
+    const now = new Date("2026-11-28T05:00:00Z");
+    const d = randoPieges("x", J, now);
+    sansScript(tracePage(O, "sentier", "sentier-a", "x", d.sentier, now));
+    sansScript(tracePage(O, "randonnee", "rando-a", "x", d.rando, now));
   });
 
   it("in the headlines, the live pages and the prefecture's releases (/actualites)", () => {

@@ -1068,7 +1068,7 @@ export const onfPill = (miseAJour: string | undefined) => (onfDay(miseAJour) ? `
  * it was read, then OpenStreetMap when the map draws its hikes.
  */
 export function traceSource(miseAJour: string | undefined, osm: boolean, lue?: string): string {
-  return `<span class="mls">${onfRead(miseAJour, lue)}${osm ? "\u00a0; itinéraires d'OpenStreetMap" : ""}.</span>`;
+  return html`<span class="mls">${brut(onfRead(miseAJour, lue))}${osm ? html`\u00a0; itinéraires d'OpenStreetMap` : ""}.</span>`.texte;
 }
 
 /**
@@ -1093,10 +1093,10 @@ function hikeCrumbs(origin: string, name: string, path: string) {
   };
 }
 const hikeCrumbBar = (label: string) =>
-  `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li><a href="/randonnees">Randonnée</a></li><li aria-current="page">${esc(label)}</li></ol></nav></div>`;
+  html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li><a href="/randonnees">Randonnée</a></li><li aria-current="page">${label}</li></ol></nav></div>`.texte;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
-const why_ = (x: { cause?: string; precision?: string }, now: Date) => onf.motifs(x, now).map(esc).join(" · ");
+const why_ = (x: { cause?: string; precision?: string }, now: Date) => onf.motifs(x, now).join(" · ");
 
 /**
  * A trail's name that leads to two pages in the same body: the hike's (/randonnees/<x>: map, profile, GPX) keeps the
@@ -1110,41 +1110,41 @@ export function etatOnf(body: string): string {
 /** A closed ONF trail, linked to its page, with why and until when. */
 const closedLi = (x: { sentier: string; slug?: string; page?: string; cause?: string; precision?: string }, now: Date) => {
   const href = x.page ?? (x.slug ? `/sentiers/${x.slug}` : undefined);
-  return `<li>${href ? `<a href="${esc(href)}">${esc(x.sentier)}</a>` : esc(x.sentier)}${why_(x, now) ? ` : ${why_(x, now)}` : ""}</li>`;
+  return html`<li>${href ? html`<a href="${lienSur(href)}">${x.sentier}</a>` : x.sentier}${why_(x, now) ? html` : ${why_(x, now)}` : ""}</li>`.texte;
 };
 
 /** What the filter reads on a hike or a trail. */
 // The filter's dénivelé is the bigger of the two (climb): a trail drawn downhill is not a flat one. `data-b` only on a
 // loop: on the few hundred lines of /randonnees, a « 0 » on each would weigh more than its map's zoom.
 const dataOf = (x: { k: string; km: number; dplus?: number; dmoins?: number; boucle: boolean }, etat: "o" | "f" | "i") =>
-  `data-k="${x.k}" data-km="${x.km}" data-dp="${climb(x) ?? ""}" data-e="${etat}"${x.boucle ? ' data-b="1"' : ""}`;
+  html`data-k="${x.k}" data-km="${x.km}" data-dp="${climb(x) ?? ""}" data-e="${etat}"${x.boucle ? html` data-b="1"` : ""}`;
 /** « +412 m », and the descent beside it when the trace goes down more than it climbs: « +0 m · −1 131 m ». */
 const upDown = (x: { dplus: number; dmoins?: number }) => `+${meters(x.dplus)}${(x.dmoins ?? 0) > x.dplus ? ` · −${meters(x.dmoins!)}` : ""}`;
 
 function hikeCard(h: HikeCard, now: Date): string {
   const etat = h.fermes.length ? "f" : h.onf > h.inconnus.length ? "o" : "i";
   const state = h.fermes.length
-    ? `<div class="shut"><p><b>${icon("alert")}${plural(h.fermes.length, "tronçon fermé", "tronçons fermés")}</b></p><ul>${h.fermes.map((f) => closedLi(f, now)).join("")}</ul></div>`
+    ? html`<div class="shut"><p><b>${brut(icon("alert"))}${plural(h.fermes.length, "tronçon fermé", "tronçons fermés")}</b></p><ul>${h.fermes.map((f) => brut(closedLi(f, now)))}</ul></div>`
     : etat === "o"
-      ? `<p class="okay">Tronçons suivis par l'ONF ouverts</p>`
-      : `<p class="note">État non suivi par l'ONF : se renseigner avant de partir.</p>`;
+      ? html`<p class="okay">Tronçons suivis par l'ONF ouverts</p>`
+      : html`<p class="note">État non suivi par l'ONF : se renseigner avant de partir.</p>`;
   // Never counted as open: said apart.
-  const unknown = etat !== "i" && h.inconnus.length ? `<p class="note">${plural(h.inconnus.length, "tronçon hors gestion ONF", "tronçons hors gestion ONF")} : état non connu.</p>` : "";
+  const unknown = etat !== "i" && h.inconnus.length ? html`<p class="note">${plural(h.inconnus.length, "tronçon hors gestion ONF", "tronçons hors gestion ONF")} : état non connu.</p>` : "";
   // A notice on one of them (« Fermé le 02/06/26 »): said, whatever the rest.
-  const noted = h.avis?.length ? `<p class="note"><b>${h.avis.map((x) => esc(x)).join("\u00a0; ")}.</b></p>` : "";
+  const noted = h.avis?.length ? html`<p class="note"><b>${h.avis.join("\u00a0; ")}.</b></p>` : "";
   const facts = [`${kmFr(h.km)} km`, upDown(h), h.alt_max != null ? `jusqu'à ${meters(h.alt_max)}` : "", h.boucle ? "boucle" : "", h.secteur].filter(Boolean).join(" · ");
-  return `<li class="card hike${h.fermes.length ? " closed" : ""}" ${dataOf(h, etat)}>
-<h3><a href="/randonnees/${esc(h.slug)}">${esc(h.nom)}</a></h3><p class="note">${esc(facts)}</p>${state}${unknown}${noted}
-<p class="links"><a href="/randonnees/${esc(h.slug)}">Carte et profil<span class="sr"> : ${esc(h.nom)}</span></a><a href="/randonnees/${esc(h.slug)}.gpx" download>GPX<span class="sr"> de ${esc(h.nom)}</span></a></p></li>`;
+  return html`<li class="card hike${h.fermes.length ? " closed" : ""}" ${dataOf(h, etat)}>
+<h3><a href="/randonnees/${h.slug}">${h.nom}</a></h3><p class="note">${facts}</p>${state}${unknown}${noted}
+<p class="links"><a href="/randonnees/${h.slug}">Carte et profil<span class="sr"> : ${h.nom}</span></a><a href="/randonnees/${h.slug}.gpx" download>GPX<span class="sr"> de ${h.nom}</span></a></p></li>`.texte;
 }
 
 function trailLi(t: TrailItem, now: Date): string {
   const e = t.etat === "fermé" ? "f" : t.etat === "ouvert" ? "o" : "i";
   const cls = e === "f" ? "q-mauvaise" : e === "o" ? "q-bonne" : "q-none";
   const label = e === "f" ? (t.partiel ? "fermé en partie" : "fermé") : e === "o" ? "ouvert" : "état inconnu";
-  const small = [`${t.commune ? `${esc(t.commune)} · ` : ""}${kmFr(t.km)} km${t.dplus != null ? ` · ${upDown({ dplus: t.dplus, dmoins: t.dmoins })}` : ""}${t.boucle ? " · boucle" : ""}`, why_(t, now)].filter(Boolean).join(" · ");
-  const on = t.randonnees.length ? `<small>Sur : ${t.randonnees.map((r) => `<a href="/randonnees/${esc(r.slug)}">${esc(r.nom)}</a>`).join(", ")}</small>` : "";
-  return `<li ${dataOf(t, e)}><span>${t.slug ? `<a href="/sentiers/${esc(t.slug)}">${esc(t.nom)}</a>` : esc(t.nom)} <small>${small}</small>${on}</span> <span class="${cls}">${label}</span></li>`;
+  const small = [`${t.commune ? `${t.commune} · ` : ""}${kmFr(t.km)} km${t.dplus != null ? ` · ${upDown({ dplus: t.dplus, dmoins: t.dmoins })}` : ""}${t.boucle ? " · boucle" : ""}`, why_(t, now)].filter(Boolean).join(" · ");
+  const on = t.randonnees.length ? html`<small>Sur : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : "";
+  return html`<li ${dataOf(t, e)}><span>${t.slug ? html`<a href="/sentiers/${t.slug}">${t.nom}</a>` : t.nom} <small>${small}</small>${on}</span> <span class="${cls}">${label}</span></li>`.texte;
 }
 
 // The filter: shown once the script runs; without it, everything is listed.
@@ -1179,61 +1179,60 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
   const cut = d?.randonnees.filter((h) => h.fermes.length) ?? [];
 
   const status = !d
-    ? loading("La carte des randonnées")
-    : `<div class="now"><span class="big">${nRoutes}</span><p>itinéraires et <b>${d.suivis}</b> sentiers de l'ONF avec leur trace GPS, leur distance et leur dénivelé. ` +
-      `D'après ${onfCarte(d.carte_mise_a_jour)}, <b>${plural(d.fermes, "sentier fermé", "sentiers fermés")}</b>${cut.length ? `, sur ${plural(cut.length, "itinéraire")}` : ""}.</p></div>`;
+    ? brut(loading("La carte des randonnées"))
+    : html`<div class="now"><span class="big">${nRoutes}</span><p>itinéraires et <b>${d.suivis}</b> sentiers de l'ONF avec leur trace GPS, leur distance et leur dénivelé. D'après ${brut(onfCarte(d.carte_mise_a_jour))}, <b>${plural(d.fermes, "sentier fermé", "sentiers fermés")}</b>${cut.length ? `, sur ${plural(cut.length, "itinéraire")}` : ""}.</p></div>`;
 
   const map = d
-    ? `<figure class="card mapcard">${hikesMap(d.lignes, "Carte de La Réunion (974) : les itinéraires de randonnée et les sentiers de l'ONF, ouverts ou fermés")}
-  <figcaption class="note legend"><span><i class="sw rte"></i>itinéraire avec trace</span> <span><i class="sw ouvert"></i>sentier ouvert</span> <span><i class="sw ferme"></i>fermé</span> <span><i class="sw inconnu"></i>hors gestion ONF</span>${traceSource(d.carte_mise_a_jour, true, d.carte_lue)}</figcaption></figure>`
+    ? html`<figure class="card mapcard">${brut(hikesMap(d.lignes, "Carte de La Réunion (974) : les itinéraires de randonnée et les sentiers de l'ONF, ouverts ou fermés"))}
+  <figcaption class="note legend"><span><i class="sw rte"></i>itinéraire avec trace</span> <span><i class="sw ouvert"></i>sentier ouvert</span> <span><i class="sw ferme"></i>fermé</span> <span><i class="sw inconnu"></i>hors gestion ONF</span>${brut(traceSource(d.carte_mise_a_jour, true, d.carte_lue))}</figcaption></figure>`
     : "";
 
-  const band = `${crumbBar("Randonnée")}
+  const band = html`${brut(crumbBar("Randonnée"))}
 <div class="wrap intro">
   <div class="pitch">
-    <p class="pill">${onfDot(d?.carte_mise_a_jour, now)}${esc(onfPill(d?.carte_mise_a_jour))}</p>
+    <p class="pill">${brut(onfDot(d?.carte_mise_a_jour, now))}${onfPill(d?.carte_mise_a_jour)}</p>
     <h1>Randonnée à La Réunion <span class="n974">974</span></h1>
     ${status}
-    <p class="hero-cta"><a class="btn sun" href="#itineraires">${icon("mountain")}Choisir une rando</a><a class="btn glass" href="/sentiers">${icon("alert")}Sentiers fermés${d ? ` (${d.fermes})` : ""}</a></p>
-    ${ask(`Mi rod inn rando 10 km dan Silaos, lé ouvèr ? Gèt si ${url} é di amwin.`,
-      `Je cherche une randonnée d'environ 10 km à Cilaos, ouverte en ce moment : lis ${url} et propose-m'en une avec sa trace GPS.`)}
+    <p class="hero-cta"><a class="btn sun" href="#itineraires">${brut(icon("mountain"))}Choisir une rando</a><a class="btn glass" href="/sentiers">${brut(icon("alert"))}Sentiers fermés${d ? ` (${d.fermes})` : ""}</a></p>
+    ${brut(ask(`Mi rod inn rando 10 km dan Silaos, lé ouvèr ? Gèt si ${url} é di amwin.`,
+      `Je cherche une randonnée d'environ 10 km à Cilaos, ouverte en ce moment : lis ${url} et propose-m'en une avec sa trace GPS.`))}
   </div>
   ${map}
 </div>`;
 
   const closures = cut.length
-    ? `<div class="card warn alarm">${icon("alert")}<h3>${plural(cut.length, "itinéraire coupé", "itinéraires coupés")} par une fermeture</h3>
-  <ul class="plain">${cut.map((h) => `<li><a href="/randonnees/${esc(h.slug)}">${esc(h.nom)}</a> : ${h.fermes.map((f) => (f.slug ? `<a href="/sentiers/${esc(f.slug)}">${esc(f.sentier)}</a>` : esc(f.sentier)) + (onf.raison(f, now) ? ` (${esc(onf.raison(f, now)!)})` : "")).join(", ")}</li>`).join("")}</ul>
+    ? html`<div class="card warn alarm">${brut(icon("alert"))}<h3>${plural(cut.length, "itinéraire coupé", "itinéraires coupés")} par une fermeture</h3>
+  <ul class="plain">${cut.map((h) => html`<li><a href="/randonnees/${h.slug}">${h.nom}</a> : ${h.fermes.map((f, i) => html`${i ? ", " : ""}${f.slug ? html`<a href="/sentiers/${f.slug}">${f.sentier}</a>` : f.sentier}${onf.raison(f, now) ? ` (${onf.raison(f, now)!})` : ""}`)}</li>`)}</ul>
   <p class="note">Un sentier fermé est interdit, même avec la trace : prendre une variante ouverte ou choisir une autre randonnée. <a href="/sentiers">Tous les sentiers fermés</a>.</p></div>`
     : "";
 
   const routes = d
-    ? `<section aria-labelledby="h-itineraires" id="itineraires">
+    ? html`<section aria-labelledby="h-itineraires" id="itineraires">
   <div class="sec-h"><p class="eyebrow">GPX à télécharger</p><h2 id="h-itineraires">Les itinéraires avec trace GPS</h2>
   <p>Les randonnées complètes relevées par les contributeurs d'OpenStreetMap : GR R1, R2, R3, sommets, boucles. Distance et dénivelé d'après les altitudes de l'IGN ; l'état vient de la carte de l'ONF, sentier par sentier.</p></div>
   <p class="note">Par secteur :</p>
-  ${sectorLinks()}
-  ${FILTER}
+  ${brut(sectorLinks())}
+  ${brut(FILTER)}
   ${closures}
-  <ul class="zones hikes">${d.randonnees.map((h) => hikeCard(h, now)).join("")}</ul>
+  <ul class="zones hikes">${d.randonnees.map((h) => brut(hikeCard(h, now)))}</ul>
 </section>`
-    : `<p class="card">Les randonnées se chargent : rechargez la page dans quelques secondes.</p>`;
+    : html`<p class="card">Les randonnées se chargent : rechargez la page dans quelques secondes.</p>`;
 
   const trails = d
-    ? `<section aria-labelledby="h-secteurs">
+    ? html`<section aria-labelledby="h-secteurs">
   <div class="sec-h"><p class="eyebrow">Secteur par secteur</p><h2 id="h-secteurs">Les ${d.suivis} sentiers de l'ONF</h2>
   <p>Chaque sentier a sa page avec sa carte, son profil et sa trace GPS. Un sentier est rangé dans le secteur où passe la plus grande partie de son tracé.</p></div>
-  ${d.secteurs.map((z) => {
+  ${d.secteurs.map((z, i) => {
     const shut = z.sentiers.filter((t) => t.etat === "fermé").length;
-    return `<details class="card sect"><summary><h3>${esc(z.secteur)}</h3><span class="note"><span class="cnt">${z.sentiers.length}</span> sentiers${shut ? ` · <b class="q-mauvaise">${shut} fermé${shut > 1 ? "s" : ""}</b>` : ""} · ${esc(z.communes.join(", "))}</span></summary>
-  <ul class="rows eau">${z.sentiers.map((t) => trailLi(t, now)).join("")}</ul>${secteurNamed(z.secteur) ? `<p class="note"><a href="/randonnees/${secteurNamed(z.secteur)!.slug}">Randonnée ${esc(secteurNamed(z.secteur)!.dans)} : itinéraires, accès et météo →</a></p>` : ""}</details>`;
-  }).join("\n  ")}
+    return html`${i ? "\n  " : ""}<details class="card sect"><summary><h3>${z.secteur}</h3><span class="note"><span class="cnt">${z.sentiers.length}</span> sentiers${shut ? html` · <b class="q-mauvaise">${shut} fermé${shut > 1 ? "s" : ""}</b>` : ""} · ${z.communes.join(", ")}</span></summary>
+  <ul class="rows eau">${z.sentiers.map((t) => brut(trailLi(t, now)))}</ul>${secteurNamed(z.secteur) ? html`<p class="note"><a href="/randonnees/${secteurNamed(z.secteur)!.slug}">Randonnée ${secteurNamed(z.secteur)!.dans} : itinéraires, accès et météo →</a></p>` : ""}</details>`;
+  })}
 </section>`
     : "";
 
-  const safety = `<section aria-labelledby="h-partir">
+  const safety = html`<section aria-labelledby="h-partir">
   <div class="sec-h"><h2 id="h-partir">Avant de partir</h2></div>
-  <div class="card warn">${icon("alert")}<ul class="plain">
+  <div class="card warn">${brut(icon("alert"))}<ul class="plain">
     <li><b>Un sentier fermé est interdit.</b> Il l'est par arrêté préfectoral ou par l'ONF (éboulement, passage effondré, travaux) : s'y engager est dangereux et verbalisable, même avec une trace GPS. <a href="/sentiers">La liste du jour</a>.</li>
     <li><b>La météo d'abord.</b> Regarder la <a href="/vigilance">vigilance de Météo-France</a> et la <a href="/meteo">prévision</a> la veille et le matin. Par fortes pluies ou orages, ne pas partir : les ravines montent en quelques minutes et la préfecture ferme d'autres sentiers.</li>
     <li><b>Partir tôt.</b> Les nuages montent dans les Hauts en fin de matinée et il pleut souvent l'après-midi ; la nuit tombe entre 17:45 et 19:00 selon la saison (<a href="/calendrier">lever et coucher du soleil</a>).</li>
@@ -1241,7 +1240,7 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
     <li><b>Hors gestion ONF</b> veut dire état non connu, pas ouvert : se renseigner auprès de la commune ou du Parc national.</li>
     <li>Dire à quelqu'un où l'on va et quand on rentre : le téléphone ne passe pas partout dans les cirques. Au volcan, voir aussi <a href="/volcan">l'état du Piton de la Fournaise</a>. Urgence : 112.</li>
   </ul></div>
-  ${d && data ? sourcesNote(d.sources, data) : ""}
+  ${d && data ? brut(sourcesNote(d.sources, data)) : ""}
 </section>`;
 
   const title = "Randonnée : traces GPS, sentiers ouverts · La Réunion (974)";
@@ -1258,28 +1257,28 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
       }]
     : [];
 
-  const body = `${hautsBlock(d?.hauts)}${routes}
+  const body = html`${hautsBlock(d?.hauts)}${routes}
 ${trails}
 ${safety}
-${connectorCta("sentiers_randonnee", "la randonnée")}
-${script(FILTER_SCRIPT)}`;
-  return layout(origin, { title, description, path: "/randonnees", hook: randoHook(d?.carte_mise_a_jour), jsonld: [crumbs(origin, "Randonnée", "/randonnees"), webPage(origin, "/randonnees", title, description, data), ...list], alerte }, band, etatOnf(body));
+${brut(connectorCta("sentiers_randonnee", "la randonnée"))}
+${brut(script(FILTER_SCRIPT))}`;
+  return layout(origin, { title, description, path: "/randonnees", hook: randoHook(d?.carte_mise_a_jour), jsonld: [crumbs(origin, "Randonnée", "/randonnees"), webPage(origin, "/randonnees", title, description, data), ...list], alerte }, band.texte, etatOnf(body.texte));
 }
 
 /** Where the cloud sea will be in the coming morning, for each summit and village of the Hauts (tools/nuages.ts). */
-function hautsBlock(hauts: RandonneesAnswer["hauts"]): string {
+function hautsBlock(hauts: RandonneesAnswer["hauts"]): Html | string {
   if (!hauts?.length) return "";
   const when = hauts[0].titre.replace(/^Mer de nuages /, "");
   const line = (h: NonNullable<RandonneesAnswer["hauts"]>[number]) => {
-    const name = h.slug ? `<a href="/meteo/${h.slug}#mer-de-nuages">${esc(h.nom)}</a>` : esc(h.nom);
+    const name = h.slug ? html`<a href="/meteo/${h.slug}#mer-de-nuages">${h.nom}</a>` : h.nom;
     // During a volcano alert, the viewpoint over the Enclos says it is forbidden: « dégagé » must not call anyone down.
     // And always where the texts say what is open there: /volcan#monter.
-    const enclos = h.enclos ? `${volcanBanner() ? ` ${esc(ENCLOS)}` : ""} <a href="/volcan#monter">${esc(TITRE)} →</a>` : "";
-    return `<li>${name}${esc(h.resume.slice(h.nom.length))}${enclos}</li>`;
+    const enclos = h.enclos ? html`${volcanBanner() ? ` ${ENCLOS}` : ""} <a href="/volcan#monter">${TITRE} →</a>` : "";
+    return html`<li>${name}${h.resume.slice(h.nom.length)}${enclos}</li>`;
   };
-  return `<section id="mer-de-nuages" aria-labelledby="h-hauts"><div class="sec-h"><h2 id="h-hauts">Les Hauts ${esc(when)} : au-dessus ou dans les nuages ?</h2>
+  return html`<section id="mer-de-nuages" aria-labelledby="h-hauts"><div class="sec-h"><h2 id="h-hauts">Les Hauts ${when} : au-dessus ou dans les nuages ?</h2>
   <p>Où sera la mer de nuages entre 6\u00a0h et midi, pour chaque sommet et village des Hauts. Prévision du modèle AROME de Météo-France, pas une mesure : regardez aussi le ciel et la station la plus proche avant de partir.</p></div>
-  <div class="card"><ul class="plain">${hauts.map(line).join("")}</ul><p class="note">${esc(cap(hauts[0].prevision))}. ${esc(hauts[0].mise_en_garde)}</p></div></section>
+  <div class="card"><ul class="plain">${hauts.map(line)}</ul><p class="note">${cap(hauts[0].prevision)}. ${hauts[0].mise_en_garde}</p></div></section>
 `;
 }
 
@@ -1311,15 +1310,15 @@ export function randonneesLive(data: Cached<SentiersAnswer> | null): Live | unde
  * « Randonnée au Volcan » to screen readers, its name inside: told from « Volcan » (/volcan) or « Cilaos » (its weather).
  */
 export function sectorLinks(current?: string): string {
-  return `<nav class="parts" aria-label="Randonnée par secteur">${SECTEURS_RANDO.map((s) =>
-    `<a href="/randonnees/${s.slug}"${s.slug === current ? ` aria-current="page"` : ""} aria-label="${esc(`Randonnée ${s.dans}`)}">${esc(s.nom)}</a>`).join("")}</nav>`;
+  return html`<nav class="parts" aria-label="Randonnée par secteur">${SECTEURS_RANDO.map((s) =>
+    html`<a href="/randonnees/${s.slug}"${s.slug === current ? html` aria-current="page"` : ""} aria-label="${`Randonnée ${s.dans}`}">${s.nom}</a>`)}</nav>`.texte;
 }
 
 /** The trail of a page under a sector: rundata.re › Randonnée › Sector (› name), as links and for search engines. */
 export function sectorTrail(origin: string, s: Secteur, leaf?: { name: string; path: string }) {
   const items: [string, string][] = [[SITE, "/"], ["Randonnée", "/randonnees"], [s.nom, `/randonnees/${s.slug}`], ...(leaf ? [[leaf.name, leaf.path] as [string, string]] : [])];
-  const bar = `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol>${items.map(([n, p], i) =>
-    i < items.length - 1 ? `<li><a href="${p}">${esc(n)}</a></li>` : `<li aria-current="page">${esc(n)}</li>`).join("")}</ol></nav></div>`;
+  const bar = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol>${items.map(([n, p], i) =>
+    i < items.length - 1 ? html`<li><a href="${p}">${n}</a></li>` : html`<li aria-current="page">${n}</li>`)}</ol></nav></div>`.texte;
   const jsonld = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -1341,7 +1340,7 @@ function traceLegend(kind: "sentier" | "randonnee", etats: string[]): string {
   const marks: [string, string][] = kind === "sentier"
     ? ([["ouvert", "sentier ouvert"], ["ferme", "fermé"], ["inconnu", "hors gestion ONF"]] as [string, string][]).filter(([e]) => etats.includes(e))
     : [["rte", "itinéraire avec trace"], ...(etats.includes("ferme") ? [["ferme", "fermé"] as [string, string]] : [])];
-  return [...marks, ["st", "départ"]].map(([c, t]) => `<span><i class="sw ${c}"></i>${t}</span>`).join(" ");
+  return html`${[...marks, ["st", "départ"]].map(([c, t], i) => html`${i ? " " : ""}<span><i class="sw ${c}"></i>${t}</span>`)}`.texte;
 }
 
 /**
@@ -1422,68 +1421,65 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
   const what = kind === "sentier" ? "sentier de l'ONF" : "itinéraire OpenStreetMap";
 
   const facts = d
-    ? `<dl class="facts"><div><dt>${d.boucle ? "En boucle" : "Longueur"}</dt><dd>${kmFr(d.km)} km</dd></div>` +
-      (d.dplus != null ? `<div><dt>Dénivelé positif</dt><dd>${meters(d.dplus)}</dd></div><div><dt>Dénivelé négatif</dt><dd>${meters(d.dmoins ?? 0)}</dd></div>` : "") +
-      (d.alt_max != null ? `<div><dt>Altitudes</dt><dd>${nombre(d.alt_min ?? 0)} – ${meters(d.alt_max)}</dd></div>` : "") + `</dl>`
-    : loading("La trace");
+    ? html`<dl class="facts"><div><dt>${d.boucle ? "En boucle" : "Longueur"}</dt><dd>${kmFr(d.km)} km</dd></div>${d.dplus != null ? html`<div><dt>Dénivelé positif</dt><dd>${meters(d.dplus)}</dd></div><div><dt>Dénivelé négatif</dt><dd>${meters(d.dmoins ?? 0)}</dd></div>` : ""}${d.alt_max != null ? html`<div><dt>Altitudes</dt><dd>${nombre(d.alt_min ?? 0)} – ${meters(d.alt_max)}</dd></div>` : ""}</dl>`
+    : brut(loading("La trace"));
 
   const etat = d?.etat === OUVERT_ONF ? `Ouvert d'après ${onfCarte(d.carte_mise_a_jour)}` : d?.etat;
   // Off the ONF's map of the day: its sentence, the main trail of a deviation and the official map linked.
   const hc = d?.hors_carte;
   const horsCarte = hc
-    ? `<p>${esc(hc.texte)
-      .replace(hc.principal ? `déviation du ${esc(hc.principal.sentier)}` : "\u0000", hc.principal ? `déviation du <a href="${esc(hc.principal.page.replace(/^https:\/\/rundata\.re/, ""))}">${esc(hc.principal.sentier)}</a>` : "")
-      .replace(`carte officielle de l${esc("'")}ONF`, `<a href="${esc(hc.carte_officielle)}" rel="noopener">carte officielle de l${esc("'")}ONF</a>`)}</p>`
+    ? html`<p>${brut(echappe(hc.texte)
+      .replace(hc.principal ? `déviation du ${echappe(hc.principal.sentier)}` : "\u0000", hc.principal ? html`déviation du <a href="${lienSur(hc.principal.page.replace(/^https:\/\/rundata\.re/, ""))}">${hc.principal.sentier}</a>`.texte : "")
+      .replace(`carte officielle de l${echappe("'")}ONF`, html`<a href="${lienSur(hc.carte_officielle)}" rel="noopener">carte officielle de l${"'"}ONF</a>`.texte))}</p>`
     : "";
-  const state = d ? `<p class="lead">${d.ferme || hc ? "<b>" : ""}${esc(etat!)}${d.ferme || hc ? "</b>" : ""}</p>${horsCarte}` : "";
+  const state = d ? html`<p class="lead">${d.ferme || hc ? brut("<b>") : ""}${etat!}${d.ferme || hc ? brut("</b>") : ""}</p>${horsCarte}` : "";
   // A hike crossing a closed trail says so before anything else: above the map and the download.
   const alarm = d?.fermes.length
-    ? `<div class="alarm-band" role="alert">${icon("alert")}<div><p><b>Attention : ${plural(d.fermes.length, "tronçon fermé", "tronçons fermés")} sur cet itinéraire.</b> S'y engager est interdit, même avec la trace : prendre une variante ouverte ou renoncer.</p>
-  <ul>${d.fermes.map((f) => closedLi(f, now)).join("")}</ul></div></div>`
+    ? html`<div class="alarm-band" role="alert">${brut(icon("alert"))}<div><p><b>Attention : ${plural(d.fermes.length, "tronçon fermé", "tronçons fermés")} sur cet itinéraire.</b> S'y engager est interdit, même avec la trace : prendre une variante ouverte ou renoncer.</p>
+  <ul>${d.fermes.map((f) => brut(closedLi(f, now)))}</ul></div></div>`
     : "";
   const unknown = d?.inconnus.length
-    ? `<p class="note soft">${plural(d.inconnus.length, "tronçon", "tronçons")} hors gestion ONF, état non connu (ni ouvert ni fermé ici) : ${d.inconnus.map((x) => (x.page ? `<a href="${esc(x.page)}">${esc(x.sentier)}</a>` : esc(x.sentier))).join(", ")}. Se renseigner auprès de la commune ou du Parc national.</p>`
+    ? html`<p class="note soft">${plural(d.inconnus.length, "tronçon", "tronçons")} hors gestion ONF, état non connu (ni ouvert ni fermé ici) : ${d.inconnus.map((x, i) => html`${i ? ", " : ""}${x.page ? html`<a href="${lienSur(x.page)}">${x.sentier}</a>` : x.sentier}`)}. Se renseigner auprès de la commune ou du Parc national.</p>`
     : "";
   const partOf = d?.randonnees.length
-    ? `<p class="part-of">Fait partie de : ${d.randonnees.map((r) => `<a href="/randonnees/${esc(r.slug)}">${esc(r.nom)}</a>`).join(", ")}</p>`
+    ? html`<p class="part-of">Fait partie de : ${d.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</p>`
     : "";
   // « Y aller » to a hike's start, beside the download, only when its copy kept the start (data.ts buildRoute). A forest
   // road closed by the start is said as the ONF's fact, dated, in grey: the trail itself is not closed (the validated words).
   // A cyclone alert that closes the trails (aller.ts permis) says so in the button's place, before the road.
   const alerted = kind === "randonnee" && !permis(alerte, "randonnee");
   const go = d?.depart && !alerted ? aller({ nom: `départ du ${nom}`, lat: d.depart.lat, lon: d.depart.lon }) : "";
-  const download = `<p class="hero-cta"><a class="btn sun" href="${esc(gpx)}" download>${icon("pin")}Télécharger le GPX</a>${go}</p>`;
+  const download = html`<p class="hero-cta"><a class="btn sun" href="${gpx}" download>${brut(icon("pin"))}Télécharger le GPX</a>${brut(go)}</p>`;
   const shut = d?.routes_fermees;
   const road = shut
-    ? `<p class="note">${shut.routes.length > 1 ? "Routes forestières interdites" : "Route forestière interdite"} à la circulation à ${ROAD_NEAR_M}\u00a0m ou moins du départ\u00a0: ` +
-      `${shut.routes.map((x) => esc(x.route) + (x.cause ? ` (${esc(x.cause)})` : "")).join("\u00a0; ")}, selon l'ONF, lu le ${esc(shut.lu)}.</p>`
+    ? html`<p class="note">${shut.routes.length > 1 ? "Routes forestières interdites" : "Route forestière interdite"} à la circulation à ${ROAD_NEAR_M}\u00a0m ou moins du départ\u00a0: ${shut.routes.map((x) => x.route + (x.cause ? ` (${x.cause})` : "")).join("\u00a0; ")}, selon l'ONF, lu le ${shut.lu}.</p>`
     : "";
 
   const map = d?.lignes.length
-    ? `<figure class="card mapcard">${traceMap({ lines: d.lignes, label: `Carte : la trace de ${nom}` })}
-  <figcaption class="note legend" style="color:var(--on-night-muted)">${traceLegend(kind, d.lignes.map((l) => l.etat))}${traceSource(d.carte_mise_a_jour, kind === "randonnee", d.carte_lue)}</figcaption></figure>`
+    ? html`<figure class="card mapcard">${brut(traceMap({ lines: d.lignes, label: `Carte : la trace de ${nom}` }))}
+  <figcaption class="note legend" style="color:var(--on-night-muted)">${brut(traceLegend(kind, d.lignes.map((l) => l.etat)))}${brut(traceSource(d.carte_mise_a_jour, kind === "randonnee", d.carte_lue))}</figcaption></figure>`
     : "";
 
   const profileBlock = d?.profil.length
-    ? `<section aria-labelledby="h-profil"><div class="sec-h"><p class="eyebrow">Altitudes IGN</p><h2 id="h-profil">Profil</h2></div>
-  <figure class="card">${profile(d.profil, `Profil en altitude de ${nom}`)}</figure></section>`
+    ? html`<section aria-labelledby="h-profil"><div class="sec-h"><p class="eyebrow">Altitudes IGN</p><h2 id="h-profil">Profil</h2></div>
+  <figure class="card">${brut(profile(d.profil, `Profil en altitude de ${nom}`))}</figure></section>`
     : "";
 
   const rows = d?.troncons.length
-    ? `<ul class="rows eau">${d.troncons.map((t) => {
+    ? html`<ul class="rows eau">${d.troncons.map((t) => {
         const cls = t.etat === "fermé" ? "q-mauvaise" : t.etat === "ouvert" ? "q-bonne" : "q-none";
-        const name = t.sentier ? (t.page ? `<a href="${esc(t.page)}">${esc(t.sentier)}</a>` : esc(t.sentier)) : esc(nom);
-        return `<li><span>${name} <small>${(t.etat === "fermé" ? onf.motifs(t, now) : [t.cause, t.precision].filter((x): x is string => !!x)).map(esc).join(" · ")}</small></span> <span class="${cls}">${esc(t.etat)}</span></li>`;
-      }).join("")}</ul>`
+        const name = t.sentier ? (t.page ? html`<a href="${lienSur(t.page)}">${t.sentier}</a>` : t.sentier) : nom;
+        return html`<li><span>${name} <small>${(t.etat === "fermé" ? onf.motifs(t, now) : [t.cause, t.precision].filter((x): x is string => !!x)).join(" · ")}</small></span> <span class="${cls}">${t.etat}</span></li>`;
+      })}</ul>`
     : "";
   const stateBlock = rows
-    ? `<section aria-labelledby="h-etat"><div class="sec-h"><p class="eyebrow">Carte de l'ONF</p><h2 id="h-etat">${kind === "sentier" ? "État du sentier" : "Les sentiers de l'ONF sur le parcours"}</h2>
-  <p>${kind === "sentier" ? "L'état publié par l'ONF, tronçon par tronçon." : "Les sentiers gérés par l'ONF que suit cet itinéraire, avec leur état du moment : un tronçon fermé l'est par arrêté préfectoral ou décision de l'ONF."}</p></div>
+    ? html`<section aria-labelledby="h-etat"><div class="sec-h"><p class="eyebrow">Carte de l'ONF</p><h2 id="h-etat">${kind === "sentier" ? "État du sentier" : html`Les sentiers de l'ONF sur le parcours`}</h2>
+  <p>${kind === "sentier" ? html`L'état publié par l'ONF, tronçon par tronçon.` : html`Les sentiers gérés par l'ONF que suit cet itinéraire, avec leur état du moment : un tronçon fermé l'est par arrêté préfectoral ou décision de l'ONF.`}</p></div>
   <div class="card">${rows}</div></section>`
     : "";
 
   const others = d?.randonnees.length
-    ? `<p class="note">${d.ferme ? "Ce sentier fermé coupe" : "Ce sentier fait partie de"} : ${d.randonnees.map((r) => `<a href="/randonnees/${esc(r.slug)}">${esc(r.nom)}</a>`).join(", ")}.</p>`
+    ? html`<p class="note">${d.ferme ? "Ce sentier fermé coupe" : "Ce sentier fait partie de"} : ${d.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}.</p>`
     : "";
 
   // The sector the most of it lies in (computed with the traces); a route across several names them.
@@ -1507,50 +1503,50 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
   const jsonld = [trail.jsonld, webPage(origin, path, title, description, data)];
 
   // Where it is, in one sentence: « Sentier de l'ONF à Mafate, sur le GR R2 et le GR R3. », the routes linked.
-  const on = (d?.randonnees ?? []).map((r) => `${/^[GP]R\b/.test(r.nom) ? "le " : ""}<a href="/randonnees/${esc(r.slug)}">${esc(r.nom)}</a>`);
+  const on = (d?.randonnees ?? []).map((r) => html`${/^[GP]R\b/.test(r.nom) ? "le " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`.texte);
   const crossed = (route?.secteurs ?? []).map((n) => secteurNamed(n)).filter((x): x is NonNullable<typeof x> => !!x);
   const lead = kind === "sentier"
-    ? sector ? `Sentier de l'ONF ${esc(sector.dans)}${on.length ? `, sur ${on.length > 1 ? `${on.slice(0, -1).join(", ")} et ${on.at(-1)}` : on[0]}` : ""}.` : ""
-    : sector ? `Itinéraire de randonnée ${esc(sector.dans)}.` : crossed.length > 1 ? `Itinéraire de randonnée qui passe ${crossed.slice(0, -1).map((x) => esc(x.dans)).join(", ")} et ${esc(crossed.at(-1)!.dans)}.` : "";
-  const leadHtml = lead ? `<p class="lead part-of">${lead}${sector ? ` <a href="/randonnees/${sector.slug}">Randonnée ${esc(sector.dans)} →</a>` : ""}</p>` : "";
+    ? sector ? html`Sentier de l'ONF ${sector.dans}${on.length ? brut(`, sur ${on.length > 1 ? `${on.slice(0, -1).join(", ")} et ${on.at(-1)}` : on[0]}`) : ""}.` : ""
+    : sector ? html`Itinéraire de randonnée ${sector.dans}.` : crossed.length > 1 ? html`Itinéraire de randonnée qui passe ${crossed.slice(0, -1).map((x) => x.dans).join(", ")} et ${crossed.at(-1)!.dans}.` : "";
+  const leadHtml = lead ? html`<p class="lead part-of">${lead}${sector ? html` <a href="/randonnees/${sector.slug}">Randonnée ${sector.dans} →</a>` : ""}</p>` : "";
   // A trail of the volcano: what the official texts say of going up, place by place (/volcan).
-  const monter = sector?.slug === "volcan" ? `<p class="note"><a href="/volcan#monter">Puis-je monter au volcan ? Ce que disent les textes officiels, lieu par lieu →</a></p>` : "";
+  const monter = sector?.slug === "volcan" ? html`<p class="note"><a href="/volcan#monter">Puis-je monter au volcan ? Ce que disent les textes officiels, lieu par lieu →</a></p>` : "";
 
-  const band = `${trail.bar}
+  const band = html`${brut(trail.bar)}
 <div class="wrap intro">
   <div class="pitch">
-    <p class="pill"><span class="dot"></span>Trace GPS · ${esc(what)}</p>
-    <h1>${esc(nom)}</h1>
+    <p class="pill"><span class="dot"></span>Trace GPS · ${what}</p>
+    <h1>${nom}</h1>
     ${leadHtml}${monter}
     ${alarm || state}
     ${kind === "sentier" && sector ? "" : partOf}
     ${facts}
-    ${download}${alerted ? retire(alerte) : ""}${road}
+    ${download}${alerted ? brut(retire(alerte)) : ""}${road}
     ${unknown}
   </div>
   ${map}
 </div>`;
 
-  const body = `${profileBlock}
+  const body = html`${profileBlock}
 ${stateBlock}
 <section aria-labelledby="h-savoir">
   <div class="sec-h"><h2 id="h-savoir">Avant de partir</h2>
-  <p>La trace GPX s'ouvre dans les applications de randonnée et les montres GPS. ${kind === "sentier" ? "C'est le sentier tel que l'ONF le trace sur sa carte, à pleine résolution." : "C'est l'itinéraire complet tel que les contributeurs d'OpenStreetMap l'ont relevé ; il peut emprunter des sentiers fermés : voir leur état ci-dessus."} Altitudes, dénivelés et profil : modèle de terrain de l'IGN (RGE ALTI).</p>
+  <p>La trace GPX s'ouvre dans les applications de randonnée et les montres GPS. ${kind === "sentier" ? html`C'est le sentier tel que l'ONF le trace sur sa carte, à pleine résolution.` : html`C'est l'itinéraire complet tel que les contributeurs d'OpenStreetMap l'ont relevé ; il peut emprunter des sentiers fermés : voir leur état ci-dessus.`} Altitudes, dénivelés et profil : modèle de terrain de l'IGN (RGE ALTI).</p>
   ${others}
-  ${weatherForTrace((d?.lignes ?? []).flatMap((l) => l.points))}
-  ${cloudSeaLink(summit)}</div>
-  ${warnings([
+  ${brut(weatherForTrace((d?.lignes ?? []).flatMap((l) => l.points)))}
+  ${brut(cloudSeaLink(summit))}</div>
+  ${brut(warnings([
     "Un sentier fermé l'est par arrêté préfectoral ou décision de l'ONF : s'y engager est interdit et dangereux, même avec une trace.",
     "Vérifier la vigilance météo avant de partir : par fortes pluies, les ravines montent vite et la préfecture ferme d'autres sentiers.",
     "Une trace ne remplace ni le balisage ni une carte. Urgence en montagne : 112.",
-  ])}
-  ${d && data ? sourcesNote(d.sources, data) : ""}
+  ]))}
+  ${d && data ? brut(sourcesNote(d.sources, data)) : ""}
 </section>
-${connectorCta("sentiers_randonnee", "les sentiers de randonnée")}`;
+${brut(connectorCta("sentiers_randonnee", "les sentiers de randonnée"))}`;
 
   // A hike that follows no trail of the ONF has no state here: its hook says so, instead of « l'état du sentier ».
   const hook = !d ? undefined : kind === "randonnee" && !d.troncons.length ? NOT_ON_ONF : `La trace à télécharger et l'état du sentier d'après ${onfCarte(d.carte_mise_a_jour)}, avant de partir.`;
-  return layout(origin, { title, description, path, hook, jsonld, alerte }, band, go ? etatOnf(body) + ALLER : etatOnf(body));
+  return layout(origin, { title, description, path, hook, jsonld, alerte }, band.texte, go ? etatOnf(body.texte) + ALLER : etatOnf(body.texte));
 }
 
 // ---------------------------------------------------------------- sécheresse

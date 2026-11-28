@@ -6,7 +6,7 @@
 import type { Alerte } from "./data.js";
 import { lineHtml, PDF, q, type Line } from "./alerte-cyclone.js";
 import { crumbBar, crumbs, webPage } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html } from "./html.js";
 import { layout } from "./pages.js";
 import { ORSEC } from "../tools/ecoles.js";
 
@@ -64,19 +64,20 @@ export const SECTIONS: { id: string; titre: string; devise?: string; lignes: Lin
 
 export function kitPage(origin: string, alerte?: Alerte): string {
   const path = "/kit-cyclone";
-  const band = `${crumbBar("Kit cyclone")}
+  // crumbBar(), lineHtml(): HTML the site writes itself.
+  const band = html`${brut(crumbBar("Kit cyclone"))}
 <div class="wrap intro"><div class="pitch">
   <p class="pill">Plan ORSEC Cyclones</p>
-  <h1>${esc(H1)}</h1>
-  <p class="lead">${esc(LEAD)}</p>
+  <h1>${H1}</h1>
+  <p class="lead">${LEAD}</p>
 </div></div>`;
-  const sections = SECTIONS.map((s) => `<section id="${s.id}" aria-labelledby="h-${s.id}">
-  <div class="sec-h"><h2 id="h-${s.id}">${esc(s.titre)}</h2>${s.devise ? `<p>« ${esc(s.devise)} »</p>` : ""}</div>
-  <div class="card"><ul class="plain">${s.lignes.map(lineHtml).join("")}</ul></div>
-</section>`).join("\n");
-  const vital = `<section aria-labelledby="h-vital"><div class="card"><h2 id="h-vital">Personnes à haut risque vital</h2>
-  <p>${esc(VITAL)} <a href="${PDF}#page=24" rel="noopener">→ PDF</a></p></div></section>`;
-  const foot = `<section><p class="note">Extraits du <a href="${ORSEC.lien}" rel="noopener">dispositif ORSEC Cyclones</a> (arrêté préfectoral 2026-182, document mis à jour le ${esc(ORSEC.mis_a_jour)}). Le plan ne donne pas de liste plus complète du kit : rundata.re n'ajoute rien.</p>
+  const sections = SECTIONS.map((s, i) => html`${i ? "\n" : ""}<section id="${s.id}" aria-labelledby="h-${s.id}">
+  <div class="sec-h"><h2 id="h-${s.id}">${s.titre}</h2>${s.devise ? html`<p>« ${s.devise} »</p>` : ""}</div>
+  <div class="card"><ul class="plain">${s.lignes.map((l) => brut(lineHtml(l)))}</ul></div>
+</section>`);
+  const vital = html`<section aria-labelledby="h-vital"><div class="card"><h2 id="h-vital">Personnes à haut risque vital</h2>
+  <p>${VITAL} <a href="${lienSur(PDF)}#page=24" rel="noopener">→ PDF</a></p></div></section>`;
+  const foot = html`<section><p class="note">Extraits du <a href="${lienSur(ORSEC.lien)}" rel="noopener">dispositif ORSEC Cyclones</a> (arrêté préfectoral 2026-182, document mis à jour le ${ORSEC.mis_a_jour}). Le plan ne donne pas de liste plus complète du kit : rundata.re n'ajoute rien.</p>
 <p><a href="/alerte-cyclone">Alerte cyclonique : ce qui ferme, ce qui continue →</a> · <a href="/ecoles-cyclone">Cyclone : les écoles sont-elles fermées ? →</a> · <a href="/vigilance">La vigilance zone par zone →</a> · <a href="/crues">Les rivières, station par station →</a></p></section>`;
-  return layout(origin, { title: TITLE, description: META, path, jsonld: [crumbs(origin, "Kit cyclone", path), webPage(origin, path, TITLE, META, null)], alerte }, band, `${sections}\n${vital}\n${foot}`);
+  return layout(origin, { title: TITLE, description: META, path, jsonld: [crumbs(origin, "Kit cyclone", path), webPage(origin, path, TITLE, META, null)], alerte }, band.texte, html`${sections}\n${vital}\n${foot}`.texte);
 }

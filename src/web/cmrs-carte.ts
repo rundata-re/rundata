@@ -8,7 +8,7 @@
 import * as cmrs from "../providers/cmrs-carte.js";
 import * as mf from "../providers/vigilance.js";
 import { localTime } from "../geo.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html } from "./html.js";
 import { officielHtml } from "./pages.js";
 
 /** « le 26/10 à 22:10 », with its day even today. */
@@ -36,9 +36,10 @@ export function carteHtml(c: cmrs.Carte | undefined, now: Date): string {
   const i = c.image;
   const lue = aOuLe(i.lue, now);
   const alt = `Carte de prévision de trajectoire publiée par le CMRS de La Réunion (Météo-France), lue sur son site ${lue} (heure de La Réunion). Son heure d'émission est écrite sur l'image et n'est pas reprise ici. Le nom des systèmes suivis et l'heure du dernier avis sont écrits en texte sur cette page.`;
-  const muet = c.sans_reponse ? `<p class="note">Météo-France n'a pas répondu depuis ${heure(i.lue, now)} : c'est la dernière carte lue par rundata.re.</p>` : "";
-  return `<figure class="card mf-carte" id="carte-cmrs"><a href="${mf.OFFICIEL_CYCLONE}" rel="noopener"><img src="${cmrs.imagePath(i.empreinte)}" width="${i.largeur}" height="${i.hauteur}" loading="lazy" decoding="async" alt="${esc(alt)}"></a>
-<figcaption>Source : Météo-France. Carte de prévision de trajectoire du CMRS de La Réunion ; son heure d'émission est écrite sur la carte. Lue sur le site de Météo-France ${lue} (heure de La Réunion). ${officiel()}</figcaption>${muet}</figure>`;
+  const muet = c.sans_reponse ? html`<p class="note">Météo-France n'a pas répondu depuis ${heure(i.lue, now)} : c'est la dernière carte lue par rundata.re.</p>` : "";
+  // officiel(): the official site's link, HTML the site writes itself.
+  return html`<figure class="card mf-carte" id="carte-cmrs"><a href="${lienSur(mf.OFFICIEL_CYCLONE)}" rel="noopener"><img src="${cmrs.imagePath(i.empreinte)}" width="${i.largeur}" height="${i.hauteur}" loading="lazy" decoding="async" alt="${alt}"></a>
+<figcaption>Source : Météo-France. Carte de prévision de trajectoire du CMRS de La Réunion ; son heure d'émission est écrite sur la carte. Lue sur le site de Météo-France ${lue} (heure de La Réunion). ${brut(officiel())}</figcaption>${muet}</figure>`.texte;
 }
 
 /** A kept image, by its fingerprint (kept a year by browsers: it never changes). Null for any other address. */

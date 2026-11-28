@@ -101,13 +101,13 @@ function webPage(origin: string, path: string, title: string, description: strin
 }
 
 const crumbBar = (label: string, parent?: { name: string; path: string }) =>
-  `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li>${parent ? `<li><a href="${esc(parent.path)}">${esc(parent.name)}</a></li>` : ""}<li aria-current="page">${esc(label)}</li></ol></nav></div>`;
+  html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li>${parent ? html`<li><a href="${parent.path}">${parent.name}</a></li>` : ""}<li aria-current="page">${label}</li></ol></nav></div>`.texte;
 
 /** What to say while the data of a page is not there yet. */
-const loading = (what: string) => `<p class="lead">${esc(what)} se charge : rechargez la page dans quelques secondes.</p>`;
+const loading = (what: string) => html`<p class="lead">${what} se charge : rechargez la page dans quelques secondes.</p>`.texte;
 
 const sourcesNote = (list: { source: string; licence: string; attribution: string }[], data: Cached<unknown>) =>
-  `<p class="note">Mis à jour ${leAt(data.fetchedAt)}.</p><p class="sources">Sources : ${credits(list)}.</p>`;
+  html`<p class="note">Mis à jour ${leAt(data.fetchedAt)}.</p><p class="sources">Sources : ${brut(credits(list))}.</p>`.texte;
 
 /**
  * The agendas of the scheduled event not read lately (tools/agenda.ts, `non_lus`: « Ville de Saint-Leu : dernière
@@ -126,7 +126,7 @@ export const agendaNotes = (data: Cached<AgendaAnswer> | null | undefined, now: 
 ];
 
 const warnings = (list: string[]) =>
-  list.length ? `<div class="card warn">${icon("alert")}<h3>À savoir</h3><ul class="plain">${list.map((w) => `<li>${adresseTexte(w)}</li>`).join("")}</ul></div>` : "";
+  list.length ? html`<div class="card warn">${brut(icon("alert"))}<h3>À savoir</h3><ul class="plain">${list.map((w) => html`<li>${brut(adresseTexte(w))}</li>`)}</ul></div>`.texte : "";
 
 /**
  * The notices of cuts the scheduled event has not read again for a while (tools/copie-ancienne.ts), said before the
@@ -134,7 +134,7 @@ const warnings = (list: string[]) =>
  * sentence (« enligne », style.ts), not alone on a line above it as over a title.
  */
 export const copieBandeau = (texte: string | undefined, voir = "") =>
-  texte ? `<div class="card warn enligne">${icon("alert")}<p>${esc(texte)}${voir ? ` ${voir}` : ""}</p></div>` : "";
+  texte ? html`<div class="card warn enligne">${brut(icon("alert"))}<p>${texte}${voir ? html` ${brut(voir)}` : ""}</p></div>`.texte : "";
 
 /**
  * A tool's name or a layer's code, escaped, that may be cut after each « . » and « _ » on a narrow screen
@@ -144,7 +144,7 @@ export const copieBandeau = (texte: string | undefined, voir = "") =>
  * each <wbr> (« data. gouv. fr »). A declaration, not a const: pages.ts and home.ts call it while the modules load.
  */
 export function coupable(s: string): string {
-  return soulignesCoupables(esc(s)).replaceAll(".", ".<wbr>");
+  return soulignesCoupables(echappe(s)).replaceAll(".", ".<wbr>");
 }
 
 /**
@@ -189,14 +189,14 @@ export function soulignesCoupables(html: string): string {
  */
 export function lienNom(href: string, text: string, attrs = ""): string {
   const coupe = soulignesCoupables(nomsCoupables(adresseCoupable(text)));
-  return `<a href="${lienSur(href)}"${attrs}${coupe === esc(text) ? "" : ` aria-label="${esc(text)}"`}>${coupe}</a>`;
+  return html`<a href="${lienSur(href)}"${brut(attrs)}${coupe === echappe(text) ? "" : html` aria-label="${text}"`}>${brut(coupe)}</a>`.texte;
 }
 
 /** The connector, at the end of every domain page, the tool's name coupable(). */
-const connectorCta = (tool: string, what: string) => `<section aria-labelledby="h-ia">
-  <div class="card cta"><h2 id="h-ia">Votre IA, branchée sur ${esc(what)}</h2>
-  <p>Avec le connecteur, votre assistant lit lui-même ces données (outil <code>${coupable(tool)}</code>), et toutes les autres de l'île : sorties, randos, météo, routes, volcan, air, électricité, bus, services publics, terrain. Gratuit, sans compte. <a href="/mcp#h-brancher">Comment le brancher</a>.</p></div>
-</section>`;
+const connectorCta = (tool: string, what: string) => html`<section aria-labelledby="h-ia">
+  <div class="card cta"><h2 id="h-ia">Votre IA, branchée sur ${what}</h2>
+  <p>Avec le connecteur, votre assistant lit lui-même ces données (outil <code>${brut(coupable(tool))}</code>), et toutes les autres de l'île : sorties, randos, météo, routes, volcan, air, électricité, bus, services publics, terrain. Gratuit, sans compte. <a href="/mcp#h-brancher">Comment le brancher</a>.</p></div>
+</section>`.texte;
 
 /**
  * The note under the water notices (/coupures-eau, /coupures-eau/x): the tool's, with a link to /eau in place of the
@@ -226,29 +226,29 @@ const COUPURES_FAQ: Faq[] = [
 export function couvertureCourte(couverture: string): string {
   const read = lues();
   const list = enumeration(read);
-  if (!couverture.includes(list)) return esc(couverture);
+  if (!couverture.includes(list)) return echappe(couverture);
   const [before, after] = couverture.split(list);
-  return `${esc(before)}<a href="#communes-lues">${read.length} communes</a>${esc(after)}`;
+  return html`${before}<a href="#communes-lues">${read.length} communes</a>${after}`.texte;
 }
 
 /** The ARS's advice after a cut, in full: on /coupures-eau always (the target of afterCutShort's link), on a commune's page
  * while a notice is in progress there. */
-export const afterCutNote = `<p class="note" id="ars-coupure">${esc(AFTER_CUT)} Source\u00a0: <a href="${esc(ARS_COUPURE)}" rel="noopener">le dépliant «\u00a0Coupure d'eau\u00a0» de l'ARS La Réunion</a>. La conformité de l'eau du robinet, d'après les analyses de l'ARS : voir <a href="/eau">la qualité de l'eau</a>.</p>`;
+export const afterCutNote = html`<p class="note" id="ars-coupure">${AFTER_CUT} Source\u00a0: <a href="${ARS_COUPURE}" rel="noopener">le dépliant «\u00a0Coupure d'eau\u00a0» de l'ARS La Réunion</a>. La conformité de l'eau du robinet, d'après les analyses de l'ARS : voir <a href="/eau">la qualité de l'eau</a>.</p>`.texte;
 
 /**
  * A commune's page with no notice in progress: the ARS's advice in one sentence, and the full advice and the cyclone
  * one (ORSEC) on the island's page. Worded for the site (20/11): 24 pages carried the same 183 words.
  */
-export const afterCutShort = `<p class="note">Après une coupure, l'eau qui revient au robinet peut être impropre à la consommation pendant plusieurs heures, d'après l'ARS La Réunion\u00a0: ne la buvez pas et ne cuisinez pas avec. Quand un avis dit de ne pas boire l'eau, suivez ses consignes. <a href="/coupures-eau#ars-coupure">Les consignes de l'ARS, et celles d'après un cyclone →</a></p>`;
+export const afterCutShort = html`<p class="note">Après une coupure, l'eau qui revient au robinet peut être impropre à la consommation pendant plusieurs heures, d'après l'ARS La Réunion\u00a0: ne la buvez pas et ne cuisinez pas avec. Quand un avis dit de ne pas boire l'eau, suivez ses consignes. <a href="/coupures-eau#ars-coupure">Les consignes de l'ARS, et celles d'après un cyclone →</a></p>`.texte;
 
 /**
  * The connector on the water's pages (/coupures-eau, /coupures-eau/x, /eau): a question to ask, without the tool's name
  * (wording validated on 06/11/2026).
  */
-export const connectorAsk = (what: string, commune: string) => `<section aria-labelledby="h-ia">
-  <div class="card cta"><h2 id="h-ia">Votre IA, branchée sur ${esc(what)}</h2>
-  <p>Demandez aussi à votre IA, avec le <a href="/mcp">connecteur rundata.re</a>\u00a0: «\u00a0L'eau du robinet est-elle bonne ${esc(a(commune))}\u00a0?\u00a0»</p></div>
-</section>`;
+export const connectorAsk = (what: string, commune: string) => html`<section aria-labelledby="h-ia">
+  <div class="card cta"><h2 id="h-ia">Votre IA, branchée sur ${what}</h2>
+  <p>Demandez aussi à votre IA, avec le <a href="/mcp">connecteur rundata.re</a>\u00a0: «\u00a0L'eau du robinet est-elle bonne ${a(commune)}\u00a0?\u00a0»</p></div>
+</section>`.texte;
 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Indian/Reunion" });
 
@@ -276,7 +276,7 @@ const MAP_NAME = new Map(island.paths.map((p: { nom: string }) => [normalize(p.n
 // ---------------------------------------------------------------- électricité
 
 /** A site that did not answer (tools/injoignable.ts), « son site » linked to it. */
-export const silentText = (s: { texte: string; site: string }) => echappe(s.texte).replace(/voir son site\.$/, html`voir <a href="${s.site}" rel="noopener">son site</a>.`.texte);
+export const silentText = (s: { texte: string; site: string }) => echappe(s.texte).replace(/voir son site\.$/, html`voir <a href="${lienSur(s.site)}" rel="noopener">son site</a>.`.texte);
 export const silentItem = (s: { texte: string; site: string }) => html`<li><span class="note">${brut(silentText(s))}</span></li>`.texte;
 
 /**
@@ -318,40 +318,36 @@ export function electricitePage(origin: string, data: Cached<ElectriciteAnswer> 
   const mesure = p?.heure_mesure.replace(" heure de La Réunion", "");
   const age = p ? ageMinutes(new Date(data!.fetchedAt.getTime() - p.age_min * 60_000), now) : 0;
   const stale = !!p && age > PERIMEE_MIN;
-  const perimee = stale ? `<p class="note">${esc(perimeeTexte(mesure!, age))}</p>` : "";
+  const perimee = stale ? html`<p class="note">${perimeeTexte(mesure!, age)}</p>` : "";
   // Its time with its day, never « en ce moment »: a copy kept by a search engine said it beside yesterday's value
   // (05/11/2026).
   const status = !d
-    ? loading("La production d'électricité")
+    ? brut(loading("La production d'électricité"))
     : p
-      ? `${perimee}<div class="now"><span class="big">${fr(Math.round(p.renouvelable_pct))} %</span><p>de l'électricité de l'île venait de sources <b>renouvelables</b> ${esc(leJour(mesure!))}, sur <b>${esc(fr(Math.round(p.total_mw)))} MW</b> produits.</p></div>` +
-        (m?.maintenant ? `<p class="lead">Signal d'EDF pour ${esc(signalHeure(m.maintenant.de))} : <b>${esc(signalDit(m.maintenant.signal))}</b>${m.mis_a_jour ? ` (annoncé par EDF le ${esc(m.mis_a_jour.replace(" ", " à "))})` : ""}.</p>` : "")
-      : `<p class="lead">${esc(d.resume)}</p>`;
+      ? html`${perimee}<div class="now"><span class="big">${fr(Math.round(p.renouvelable_pct))} %</span><p>de l'électricité de l'île venait de sources <b>renouvelables</b> ${leJour(mesure!)}, sur <b>${fr(Math.round(p.total_mw))} MW</b> produits.</p></div>${m?.maintenant ? html`<p class="lead">Signal d'EDF pour ${signalHeure(m.maintenant.de)} : <b>${signalDit(m.maintenant.signal)}</b>${m.mis_a_jour ? html` (annoncé par EDF le ${m.mis_a_jour.replace(" ", " à ")})` : ""}.</p>` : ""}`
+      : html`<p class="lead">${d.resume}</p>`;
 
   const bars = p
-    ? `<ul class="bars">${p.parts.map((x) => `<li><span>${esc(FILIERES_DITES[x.filiere] ?? x.filiere)}</span> <b>${esc(fr(x.part_pct))} %</b><i class="${x.renouvelable ? "ren" : ""}" style="width:${Math.max(1, x.part_pct)}%"></i></li>`).join("")}</ul>` +
-      `<p class="note">En vert, les filières renouvelables. ${esc(p.statut[0].toUpperCase() + p.statut.slice(1))}.</p>`
+    ? html`<ul class="bars">${p.parts.map((x) => html`<li><span>${FILIERES_DITES[x.filiere] ?? x.filiere}</span> <b>${fr(x.part_pct)} %</b><i class="${x.renouvelable ? "ren" : ""}" style="width:${Math.max(1, x.part_pct)}%"></i></li>`)}</ul><p class="note">En vert, les filières renouvelables. ${p.statut[0].toUpperCase() + p.statut.slice(1)}.</p>`
     : "";
 
   const tension = m
-    ? `<div class="card">${icon("bolt")}<h3>Quand éviter les gros usages</h3>` +
-      (m.periodes_de_tension.length
-        ? `<ul class="plain">${m.periodes_de_tension.map((t) => `<li><b>${esc(t.quand)}</b> : ${esc(t.signal)}${t.recharge_conseillee_pct != null ? ` (recharge d'un véhicule à ${t.recharge_conseillee_pct} %)` : ""}</li>`).join("")}</ul>`
-        : `<p>Pas de période de tension prévue${m.jusqu_au ? ` d'ici le ${esc(m.jusqu_au)}` : ""}.</p>`) +
-      `<p class="note">${esc(m.explication)}</p></div>`
+    ? html`<div class="card">${brut(icon("bolt"))}<h3>Quand éviter les gros usages</h3>${m.periodes_de_tension.length
+        ? html`<ul class="plain">${m.periodes_de_tension.map((t) => html`<li><b>${t.quand}</b> : ${t.signal}${t.recharge_conseillee_pct != null ? html` (recharge d'un véhicule à ${t.recharge_conseillee_pct} %)` : ""}</li>`)}</ul>`
+        : html`<p>Pas de période de tension prévue${m.jusqu_au ? html` d'ici le ${m.jusqu_au}` : ""}.</p>`}<p class="note">${m.explication}</p></div>`
     : "";
 
   // The cuts the mairies relay, in the validated words (tools/courant.ts); never « pas de coupure ».
   const c = d?.coupures_annoncees;
   const cuts = c
-    ? `<section id="coupures" aria-labelledby="h-coupures">
+    ? html`<section id="coupures" aria-labelledby="h-coupures">
   <div class="sec-h"><h2 id="h-coupures">Coupures d'électricité annoncées par les mairies</h2>
-  ${c.a_savoir ? `<p>${esc(c.a_savoir).replace(esc(TRAVAUX_EDF), `<a href="${TRAVAUX_EDF}" style="overflow-wrap:anywhere">${esc(TRAVAUX_EDF)}</a>`)}</p>` : ""}${c.depannage ? `<p><b>${esc(c.depannage)}</b></p>` : ""}</div>
-  ${c.lu_le ? copieBandeau(copieAncienne("courant", new Date(c.lu_le), now, "page"), esc(VOIR_COURANT)) : ""}
-  ${(c.injoignable ?? []).map((s) => `<p class="note">${silentText(s)}</p>`).join("")}
+  ${c.a_savoir ? html`<p>${brut(echappe(c.a_savoir).replace(echappe(TRAVAUX_EDF), html`<a href="${TRAVAUX_EDF}" style="overflow-wrap:anywhere">${TRAVAUX_EDF}</a>`.texte))}</p>` : ""}${c.depannage ? html`<p><b>${c.depannage}</b></p>` : ""}</div>
+  ${c.lu_le ? brut(copieBandeau(copieAncienne("courant", new Date(c.lu_le), now, "page"), echappe(VOIR_COURANT))) : ""}
+  ${(c.injoignable ?? []).map((s) => html`<p class="note">${brut(silentText(s))}</p>`)}
   ${c.avis?.length
-    ? `<div class="card"><ul class="plain">${c.avis.map(courantItem).join("")}</ul></div>`
-    : c.injoignable?.length ? "" : `<p class="card">${esc(c.indisponible ?? "Aucun avis relayé par les mairies suivies.")}</p>`}
+    ? html`<div class="card"><ul class="plain">${c.avis.map((x) => brut(courantItem(x)))}</ul></div>`
+    : c.injoignable?.length ? "" : html`<p class="card">${c.indisponible ?? "Aucun avis relayé par les mairies suivies."}</p>`}
 </section>`
     : "";
 
@@ -361,43 +357,43 @@ export function electricitePage(origin: string, data: Cached<ElectriciteAnswer> 
         `Électricité à La Réunion (974) : ${fr(Math.round(p.renouvelable_pct))} % renouvelable en ce moment. Filière par filière, et les heures où le réseau est chargé.`)
     : "Électricité à La Réunion (974) en direct : d'où vient le courant, la part renouvelable et les heures où le réseau est chargé.";
 
-  const band = `${crumbBar("Électricité")}
+  const band = html`${brut(crumbBar("Électricité"))}
 <div class="wrap intro">
   <div class="pitch">
-    ${stale ? `<p class="pill">Dernière mesure lue chez EDF</p>` : `<p class="pill"><span class="dot"></span>Production en direct</p>`}
+    ${stale ? html`<p class="pill">Dernière mesure lue chez EDF</p>` : html`<p class="pill"><span class="dot"></span>Production en direct</p>`}
     <h1>Électricité <span class="n974">974</span></h1>
     ${status}
-    ${ask(`Kouran la koupé dann mon kartié ? Gèt si ${url} é di amwin, é d'ousa i sort lo kouran astèr.`,
-      `D'où vient l'électricité de La Réunion en ce moment ? Lis ${url} et dis-moi la part renouvelable.`)}
+    ${brut(ask(`Kouran la koupé dann mon kartié ? Gèt si ${url} é di amwin, é d'ousa i sort lo kouran astèr.`,
+      `D'où vient l'électricité de La Réunion en ce moment ? Lis ${url} et dis-moi la part renouvelable.`))}
   </div>
-  ${p ? `<figure class="card mapcard"><h2 style="color:var(--on-night)">Filière par filière</h2>${bars}</figure>` : ""}
+  ${p ? html`<figure class="card mapcard"><h2 style="color:var(--on-night)">Filière par filière</h2>${bars}</figure>` : ""}
 </div>`;
 
   // The 24 hours (the page's copy, journee) and the map of the power installed (electricite-carte.ts), its replay on them.
   const journee = d?.journee
-    ? `<section aria-labelledby="h-journee">
+    ? html`<section aria-labelledby="h-journee">
   <div class="sec-h"><p class="eyebrow">La journée</p><h2 id="h-journee">La production des dernières 24\u00a0h</h2></div>
-  ${productionChart(d.journee)}
+  ${brut(productionChart(d.journee))}
 </section>`
     : "";
-  const centrales = `<section aria-labelledby="h-centrales">
+  const centrales = html`<section aria-labelledby="h-centrales">
   <div class="sec-h"><p class="eyebrow">Les centrales</p><h2 id="h-centrales">Ce qui peut produire, commune par commune</h2></div>
-  <figure class="card mapcard ipc"><div class="ipm">${laterMap(installationsMap())}</div><figcaption class="note">${d?.journee ? installationsReplay(d.journee) : ""}${installationsLegend()}${folded(true, `<h3>Le détail par commune</h3>`, installationsList())}</figcaption></figure>
+  <figure class="card mapcard ipc"><div class="ipm">${brut(laterMap(installationsMap()))}</div><figcaption class="note">${d?.journee ? brut(installationsReplay(d.journee)) : ""}${brut(installationsLegend())}${brut(folded(true, "<h3>Le détail par commune</h3>", installationsList()))}</figcaption></figure>
 </section>`;
 
-  const body = `${journee}
+  const body = html`${journee}
 ${centrales}
-${filieresSection(d?.journee)}
-${d?.journee ? anneeSection() : ""}
+${brut(filieresSection(d?.journee))}
+${d?.journee ? brut(anneeSection()) : ""}
 <section aria-labelledby="h-reseau">
   <div class="sec-h"><p class="eyebrow">Le réseau</p><h2 id="h-reseau">Une île qui produit toute son électricité</h2>
   <p>La Réunion n'est reliée à aucun autre réseau : chaque kilowatt consommé est produit sur l'île, au moment même. Le soir, quand tout le monde rentre, le réseau est le plus chargé.</p></div>
-  ${d ? `<div class="two">${tension}${warnings(d.avertissements)}</div>${data ? sourcesNote(d.sources, data) : ""}` : `<p class="card">Les données d'EDF se chargent : rechargez la page dans quelques secondes.</p>`}
+  ${d ? html`<div class="two">${tension}${brut(warnings(d.avertissements))}</div>${data ? brut(sourcesNote(d.sources, data)) : ""}` : html`<p class="card">Les données d'EDF se chargent : rechargez la page dans quelques secondes.</p>`}
 </section>
 ${cuts}
-${connectorCta("electricite", "l'électricité de l'île")}`;
+${brut(connectorCta("electricite", "l'électricité de l'île"))}`;
 
-  return layout(origin, { title, description, path: "/electricite", jsonld: [crumbs(origin, "Électricité", "/electricite"), webPage(origin, "/electricite", title, description, data)], alerte }, band, body);
+  return layout(origin, { title, description, path: "/electricite", jsonld: [crumbs(origin, "Électricité", "/electricite"), webPage(origin, "/electricite", title, description, data)], alerte }, band.texte, body.texte);
 }
 
 export function electriciteLive(data: Cached<ElectriciteAnswer> | null, now = new Date()): Live | undefined {
@@ -409,7 +405,7 @@ export function electriciteLive(data: Cached<ElectriciteAnswer> | null, now = ne
   const jeu = data!.value.meteo_electricite?.mis_a_jour;
   return {
     valeur: `${fr(Math.round(p.renouvelable_pct))}\u202f% renouvelable`,
-    detail: `${esc(fr(Math.round(p.total_mw)))} MW produits ${esc(leJour(p.heure_mesure))}${signal ? ` · signal EDF ${esc(signal.toLowerCase())}${jeu ? ` (annoncé le ${esc(jeu.replace(" ", " à "))})` : ""}` : ""}`,
+    detail: html`${fr(Math.round(p.total_mw))} MW produits ${leJour(p.heure_mesure)}${signal ? html` · signal EDF ${signal.toLowerCase()}${jeu ? html` (annoncé le ${jeu.replace(" ", " à ")})` : ""}` : ""}`.texte,
     // Never cut before the date EDF's terms ask for (three lines at 390 px are not enough for it).
     ...(signal && jeu && { entier: true }),
   };
@@ -507,10 +503,10 @@ export const busOutran = (g: Pick<GareNow, "complet_min">, ageMs: number) => g.c
 
 /** What the real-time feed says of a departure, HTML: « +5 min », « à l'heure », « 1 min d'avance », « ne passe pas à cet arrêt ». */
 export function liveText(x: Row): string {
-  if (x.temps_reel) return ` <b class="rt">${esc(x.temps_reel)}</b>`;
+  if (x.temps_reel) return html` <b class="rt">${x.temps_reel}</b>`.texte;
   if (x.retard_min === undefined) return "";
   const m = x.retard_min;
-  return ` <b class="rt" title="Heure annoncée en direct par le réseau">${m === 0 ? "à l'heure" : m > 0 ? `+${fr(m)} min` : `${fr(-m)} min d'avance`}</b>`;
+  return html` <b class="rt" title="Heure annoncée en direct par le réseau">${m === 0 ? "à l'heure" : m > 0 ? `+${fr(m)} min` : `${fr(-m)} min d'avance`}</b>`.texte;
 }
 
 /**
@@ -521,20 +517,20 @@ export function liveText(x: Row): string {
  * A line's name as a screen reader says it: a line of one letter (« T ») is read « T majuscule » on its own, so it is
  * said « ligne T »; « E2 » or « 32 » read as they are.
  */
-export const ligneDite = (ligne: string) => (/^\p{L}$/u.test(ligne) ? `<span class="sr">ligne\u00a0</span>${esc(ligne)}` : esc(ligne));
+export const ligneDite = (ligne: string) => (/^\p{L}$/u.test(ligne) ? html`<span class="sr">ligne\u00a0</span>${ligne}`.texte : echappe(ligne));
 
 export const departureLi = (x: Row, wait: string, heure?: string) =>
-  `<li><b>${ligneDite(x.ligne)}</b> <span>${x.trajet ? `<a href="${esc(x.trajet)}">vers ${esc(casse(x.direction))}${heure && /^\d\d:\d\d$/.test(heure) ? `<span class="sr">, départ à ${heure}</span>` : ""}</a>` : `vers ${esc(casse(x.direction))}`} <span class="note">(${esc(x.reseau)})</span></span> <span class="note">${esc(wait)}${liveText(x)}</span></li>`;
+  html`<li><b>${brut(ligneDite(x.ligne))}</b> <span>${x.trajet ? html`<a href="${x.trajet}">vers ${casse(x.direction)}${heure && /^\d\d:\d\d$/.test(heure) ? html`<span class="sr">, départ à ${heure}</span>` : ""}</a>` : html`vers ${casse(x.direction)}`} <span class="note">(${x.reseau})</span></span> <span class="note">${wait}${brut(liveText(x))}</span></li>`.texte;
 
 export const STOP_PATH = "/bus/arret";
 
 /** The search for a stop (/bus/arret?q=): a form, which needs no script. */
 export const stopSearch = (q = "") =>
-  `<form class="card filter" role="search" action="${STOP_PATH}" method="get"><label class="q">Arrêt de bus <input name="q" type="search" placeholder="Mairie, Le Tampon" autocomplete="off" required value="${esc(q)}"></label><button class="btn sun" type="submit">Chercher</button></form>`;
+  html`<form class="card filter" role="search" action="${STOP_PATH}" method="get"><label class="q">Arrêt de bus <input name="q" type="search" placeholder="Mairie, Le Tampon" autocomplete="off" required value="${q}"></label><button class="btn sun" type="submit">Chercher</button></form>`.texte;
 
 /** The traffic alerts of the networks with a real-time feed. */
 export const alertList = (list: { reseau: string; lignes?: string[]; titre: string; detail?: string }[]) =>
-  `<ul class="plain">${list.map((a) => `<li><b>${esc(a.reseau)}${a.lignes ? `, ligne ${esc(a.lignes.join(", "))}` : ""}</b> : ${esc(a.titre)}${a.detail && a.detail !== a.titre ? `<p class="note">${esc(a.detail)}</p>` : ""}</li>`).join("")}</ul>`;
+  html`<ul class="plain">${list.map((a) => html`<li><b>${a.reseau}${a.lignes ? html`, ligne ${a.lignes.join(", ")}` : ""}</b> : ${a.titre}${a.detail && a.detail !== a.titre ? html`<p class="note">${a.detail}</p>` : ""}</li>`)}</ul>`.texte;
 
 export const HORAIRES_CHARGENT = "Les horaires se chargent\u00a0: rechargez la page dans quelques secondes.";
 /**
@@ -556,22 +552,21 @@ export const HORAIRES_EN_ATTENTE = enAttente(HORAIRES_CHARGENT);
 // The station of Saint-Pierre in the example: Car Jaune and Alternéo at « Gare de Saint-Pierre », CarSud at « Gare
 // Routière de St Pierre », in the networks' GTFS (test/texte-stable.test.ts checks it).
 const busLire = (reseaux?: number, lignes?: number) =>
-  (reseaux && lignes ? `<p>La page réunit ${reseaux} réseaux de bus et le téléphérique Papang, soit ${fr(lignes)} lignes. ` : "<p>") +
-  `Elle part toujours d'un lieu : une gare routière, un arrêt ou un trajet. Pour chaque départ, elle donne la ligne, la direction, le réseau et l'heure.</p>
+  html`${reseaux && lignes ? html`<p>La page réunit ${reseaux} réseaux de bus et le téléphérique Papang, soit ${fr(lignes)} lignes. ` : brut("<p>")}Elle part toujours d'un lieu : une gare routière, un arrêt ou un trajet. Pour chaque départ, elle donne la ligne, la direction, le réseau et l'heure.</p>
 <ul class="plain"><li>Quand le réseau publie ses retards en direct, l'heure en tient compte : rundata.re les relit chaque minute.</li>
 <li>Sinon, c'est l'horaire théorique publié par le réseau, sans les retards ni les déviations.</li>
 <li>L'info trafic (arrêts non desservis, déviations, travaux) est reprise telle que les réseaux la publient.</li></ul>
 <p><b>Qui dessert quoi :</b></p>
 <ul class="plain"><li>Le Car Jaune, réseau de la Région, relie les communes entre elles, tout autour de l'île.</li>
 <li>Les autres réseaux circulent dans les communes de leur intercommunalité.</li></ul>
-<p><b>Ce que la page réunit et qu'aucun réseau ne montre seul :</b> les départs de tous les réseaux dans une même gare. À la gare de Saint-Pierre, par exemple, on voit ensemble le Car Jaune, Alternéo et CarSud. On peut aussi préparer un trajet qui passe d'un réseau à l'autre. Chaque réseau, lui, n'affiche que ses propres lignes.</p>`;
+<p><b>Ce que la page réunit et qu'aucun réseau ne montre seul :</b> les départs de tous les réseaux dans une même gare. À la gare de Saint-Pierre, par exemple, on voit ensemble le Car Jaune, Alternéo et CarSud. On peut aussi préparer un trajet qui passe d'un réseau à l'autre. Chaque réseau, lui, n'affiche que ses propres lignes.</p>`.texte;
 
 /** /bus's questions, the boat to Mauritius as the page has said it since 24/10 (tools/ferries.ts). */
 const busFaq = (): Faq[] => [
   { q: "Les heures affichées tiennent-elles compte des retards ?", a: "Oui, quand le réseau publie ses retards en direct. Sinon, l'heure affichée est l'horaire théorique du réseau : un bus peut passer plus tôt ou plus tard." },
   { q: "Quel bus prendre pour aller d'une commune à une autre ?", a: "Entre deux communes éloignées, c'est en général le Car Jaune. Dans votre commune, c'est le réseau de votre intercommunalité. Le formulaire « Préparer un trajet » cherche dans tous les réseaux à la fois." },
   { q: "Comment trouver mon arrêt ?", a: "Tapez son nom dans la recherche d'arrêt. Chaque arrêt a sa page, avec les lignes qui y passent et les prochains départs." },
-  { q: FERRY.h3, a: esc(FERRY.page), note: esc(FERRY.verifie), id: "h-bateau" },
+  { q: FERRY.h3, a: echappe(FERRY.page), note: echappe(FERRY.verifie), id: "h-bateau" },
 ];
 
 /**
@@ -580,14 +575,13 @@ const busFaq = (): Faq[] => [
  */
 export function linesList(): string {
   const all = [...linePages().values()];
-  return `<section aria-labelledby="h-lignes"><div class="sec-h"><h2 id="h-lignes">Les lignes</h2>
+  return html`<section aria-labelledby="h-lignes"><div class="sec-h"><h2 id="h-lignes">Les lignes</h2>
   <p>Les arrêts de chaque ligne dans l'ordre, dans chaque sens, et ses départs du jour.</p></div>
   ${LINE_NETWORKS.map((net) => {
     const mine = all.filter((p) => p.reseau === net);
-    return `<details class="card lignes"><summary><h3>${esc(transit.NETWORKS[net]?.nom ?? net)}</h3> <span class="note">${mine.length} lignes</span></summary>` +
-      `<ul class="rows cols lieux">${mine.map((p) => `<li><a href="${LINE_PATH}/${esc(p.slug)}">Ligne ${esc(p.ligne)}</a>${p.nom ? `<small>${esc(p.nom)}</small>` : ""}</li>`).join("")}</ul></details>`;
-  }).join("")}
-</section>`;
+    return html`<details class="card lignes"><summary><h3>${transit.NETWORKS[net]?.nom ?? net}</h3> <span class="note">${mine.length} lignes</span></summary><ul class="rows cols lieux">${mine.map((p) => html`<li><a href="${LINE_PATH}/${p.slug}">Ligne ${p.ligne}</a>${p.nom ? html`<small>${p.nom}</small>` : ""}</li>`)}</ul></details>`;
+  })}
+</section>`.texte;
 }
 
 export function busPage(origin: string, data: Cached<BusData> | null, now = new Date(), alerte?: Alerte): string {
@@ -599,62 +593,57 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
   const bus = d?.reseaux.filter((r) => !cable(r.nom)).length ?? 0;
 
   const status = !d
-    ? `<p class="lead">${HORAIRES_CHARGENT}</p>`
-    : `<div class="now"><span class="big">${bus}</span><p>réseaux de bus et le téléphérique de Saint-Denis : <b>${esc(fr(lines))} lignes</b>, de Car Jaune qui fait le tour de l'île aux bus de chaque commune.</p></div>`;
+    ? html`<p class="lead">${HORAIRES_CHARGENT}</p>`
+    : html`<div class="now"><span class="big">${bus}</span><p>réseaux de bus et le téléphérique de Saint-Denis : <b>${fr(lines)} lignes</b>, de Car Jaune qui fait le tour de l'île aux bus de chaque commune.</p></div>`;
 
   const networks = d
-    ? `<ul class="plain">${d.reseaux.map((r) => `<li><b>${esc(r.nom)}</b> : ${esc(fr(r.lignes))} ligne${r.lignes > 1 ? "s" : ""} <span class="note">· ${esc(r.exploitant)}</span></li>`).join("")}</ul>`
+    ? html`<ul class="plain">${d.reseaux.map((r) => html`<li><b>${r.nom}</b> : ${fr(r.lignes)} ligne${r.lignes > 1 ? "s" : ""} <span class="note">· ${r.exploitant}</span></li>`)}</ul>`
     : "";
 
   const gares = d?.gares.length
-    ? `<ul class="zones">${d.gares.map((g) => {
+    ? html`<ul class="zones">${d.gares.map((g) => {
         const left = stillToCome(g.departs, data!.fetchedAt, now);
-        return `<li class="card"><h3>Gare ${esc(de(g.commune))}</h3>` +
-        `<p class="note">${g.arrets.map((a) => `${esc(a.reseau)} : ${a.page ? `<a href="${STOP_PATH}/${esc(a.page)}">${esc(a.nom)}</a>` : esc(a.nom)}`).join(" · ")}</p>` +
-        (left.length
-          ? `<ul class="rows departs">${left.map(({ x, min, heure }) => departureLi(x, waitText(min, listClock(heure)), listClock(heure))).join("")}</ul>`
+        return html`<li class="card"><h3>Gare ${de(g.commune)}</h3><p class="note">${g.arrets.map((a, i) => html`${i ? " · " : ""}${a.reseau} : ${a.page ? html`<a href="${STOP_PATH}/${a.page}">${a.nom}</a>` : a.nom}`)}</p>${left.length
+          ? html`<ul class="rows departs">${left.map(({ x, min, heure }) => brut(departureLi(x, waitText(min, listClock(heure)), listClock(heure))))}</ul>`
           : busOutran(g, now.getTime() - data!.fetchedAt.getTime())
-            ? `<p>${HORAIRES_EN_ATTENTE}</p>`
-            : `<p>Pas de départ prévu dans les prochaines heures.</p>`) +
-        `</li>`;
-      }).join("")}</ul>` +
-      `<p class="note">${d!.temps_reel?.length ? `${esc(d!.temps_reel.map((t) => t.reseau).join(", "))} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${esc(leJour(d!.temps_reel[0].heure))}). ` : ""}` +
-      `Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${leAt(data!.fetchedAt)}.</p>`
-    : `<p class="card">Les prochains départs à n'importe quel arrêt de l'île sont donnés par le connecteur : demandez à votre assistant « le prochain bus à la gare de Saint-Pierre ? ».</p>`;
+            ? html`<p>${brut(HORAIRES_EN_ATTENTE)}</p>`
+            : html`<p>Pas de départ prévu dans les prochaines heures.</p>`}</li>`;
+      })}</ul><p class="note">${d!.temps_reel?.length ? html`${d!.temps_reel.map((t) => t.reseau).join(", ")} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${leJour(d!.temps_reel[0].heure)}). ` : ""}Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${leAt(data!.fetchedAt)}.</p>`
+    : html`<p class="card">Les prochains départs à n'importe quel arrêt de l'île sont donnés par le connecteur : demandez à votre assistant « le prochain bus à la gare de Saint-Pierre ? ».</p>`;
 
   const title = "Horaires bus, prochains départs en gare · La Réunion (974)";
   const description = "Bus à La Réunion (974) : prochains départs dans les gares routières, d'après les horaires de Car Jaune, Citalis, Kar'Ouest, Alternéo, CarSud et Estival.";
 
-  const band = `${crumbBar("Bus")}
+  const band = html`${brut(crumbBar("Bus"))}
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Horaires du jour</p>
     <h1>Bus et cars <span class="n974">974</span></h1>
     ${status}
-    ${stopSearch()}
-    ${arretsAutour()}
-    ${ask(`Kansa i pas lo prochin bis la gar Sin-Pyèr ? Gèt si ${url} é di amwin.`,
-      `Quand passe le prochain bus à la gare routière de Saint-Pierre ? Lis ${url} et dis-le-moi.`)}
+    ${brut(stopSearch())}
+    ${brut(arretsAutour())}
+    ${brut(ask(`Kansa i pas lo prochin bis la gar Sin-Pyèr ? Gèt si ${url} é di amwin.`,
+      `Quand passe le prochain bus à la gare routière de Saint-Pierre ? Lis ${url} et dis-le-moi.`))}
   </div>
-  ${d ? `<figure class="card mapcard"><h2 style="color:var(--on-night)">Les réseaux</h2>${networks}</figure>` : ""}
+  ${d ? html`<figure class="card mapcard"><h2 style="color:var(--on-night)">Les réseaux</h2>${networks}</figure>` : ""}
 </div>`;
 
-  const body = `<section aria-labelledby="h-trajet"><div class="sec-h"><h2 id="h-trajet">Préparer un trajet</h2>
+  const body = html`<section aria-labelledby="h-trajet"><div class="sec-h"><h2 id="h-trajet">Préparer un trajet</h2>
   <p>D'un arrêt, d'une commune ou d'un lieu à un autre, tous réseaux confondus, d'après les horaires prévus.</p></div>
-  ${journeyForm({}, nowAsked(now).jour)}</section>
+  ${brut(journeyForm({}, nowAsked(now).jour))}</section>
 <section aria-labelledby="h-gares">
   <div class="sec-h"><p class="eyebrow">En ce moment</p><h2 id="h-gares">Prochains départs dans les gares routières</h2>
   <p>Toutes les lignes qui partent de chaque gare, tous réseaux confondus, au plus trois départs par ligne et par direction.</p></div>
   ${gares}
-  ${d ? `<p class="sources">Sources : ${credits(d.sources)}.</p>` : ""}
-  ${lienJeux()}
+  ${d ? html`<p class="sources">Sources : ${brut(credits(d.sources))}.</p>` : ""}
+  ${brut(lienJeux())}
 </section>
-${d?.alertes?.length ? `<section aria-labelledby="h-trafic"><h2 id="h-trafic">Info trafic</h2><div class="card">${alertList(d.alertes)}<p class="note">Publié par les réseaux dans leur flux en direct, repris tel quel.</p></div></section>` : ""}
-${linesList()}
-${texteStable(busLire(d ? bus : undefined, d ? lines : undefined), busFaq())}
-${connectorCta("transports", "les bus de l'île")}`;
+${d?.alertes?.length ? html`<section aria-labelledby="h-trafic"><h2 id="h-trafic">Info trafic</h2><div class="card">${brut(alertList(d.alertes))}<p class="note">Publié par les réseaux dans leur flux en direct, repris tel quel.</p></div></section>` : ""}
+${brut(linesList())}
+${brut(texteStable(busLire(d ? bus : undefined, d ? lines : undefined), busFaq()))}
+${brut(connectorCta("transports", "les bus de l'île"))}`;
 
-  return layout(origin, { title, description, path: "/bus", jsonld: [crumbs(origin, "Bus", "/bus"), webPage(origin, "/bus", title, description, data), faqPage(busFaq())], alerte, iaAside: true }, band, body);
+  return layout(origin, { title, description, path: "/bus", jsonld: [crumbs(origin, "Bus", "/bus"), webPage(origin, "/bus", title, description, data), faqPage(busFaq())], alerte, iaAside: true }, band.texte, body.texte);
 }
 
 export function busLive(data: Cached<BusData> | null, now = new Date()): Live | undefined {
@@ -668,8 +657,8 @@ export function busLive(data: Cached<BusData> | null, now = new Date()): Live | 
   const { x, heure } = stillToCome(g.departs, data!.fetchedAt, now)[0];
   return {
     // A time rather than « dans 3 min »: the page may be a few minutes old.
-    valeur: esc(heure),
-    detail: `prochain départ de la gare ${esc(de(g.commune))} : ligne ${esc(x.ligne)} vers ${esc(casse(x.direction))} (${esc(x.reseau)})`,
+    valeur: echappe(heure),
+    detail: html`prochain départ de la gare ${de(g.commune)} : ligne ${x.ligne} vers ${casse(x.direction)} (${x.reseau})`.texte,
   };
 }
 
@@ -677,17 +666,17 @@ export function busLive(data: Cached<BusData> | null, now = new Date()): Live | 
 
 /** « 4 vélos · 6 places », « fermée ». */
 export function bikeStock(s: VeloStation): string {
-  if (s.etat === "fermée" || s.etat === "location impossible en ce moment") return esc(s.etat);
-  const parts = [`<b>${s.velos_electriques}</b>\u00a0vélo${s.velos_electriques > 1 ? "s" : ""}`];
-  if (s.trottinettes) parts.push(`<b>${s.trottinettes}</b>\u00a0trottinette${s.trottinettes > 1 ? "s" : ""}`);
-  if (s.places_libres != null && !s.etat) parts.push(`${s.places_libres}\u00a0place${s.places_libres > 1 ? "s" : ""}`);
-  return parts.join(" · ");
+  if (s.etat === "fermée" || s.etat === "location impossible en ce moment") return echappe(s.etat);
+  const parts = [html`<b>${s.velos_electriques}</b>\u00a0vélo${s.velos_electriques > 1 ? "s" : ""}`];
+  if (s.trottinettes) parts.push(html`<b>${s.trottinettes}</b>\u00a0trottinette${s.trottinettes > 1 ? "s" : ""}`);
+  if (s.places_libres != null && !s.etat) parts.push(html`${s.places_libres}\u00a0place${s.places_libres > 1 ? "s" : ""}`);
+  return html`${parts.map((p, i) => html`${i ? " · " : ""}${p}`)}`.texte;
 }
 
 /** A station, and « Y aller » below its name when its copy kept its position (no address: the sheet copies the coordinates). */
 export const bikeRow = (s: VeloStation, g: Porte = porte()) => {
   const go = g.aller({ nom: s.nom, lat: s.lat ?? NaN, lon: s.lon ?? NaN });
-  return `<li><span>${esc(s.nom)}${go ? `<span class="ya">${go}</span>` : ""}</span> <span>${bikeStock(s)}</span></li>`;
+  return html`<li><span>${s.nom}${go ? html`<span class="ya">${brut(go)}</span>` : ""}</span> <span>${brut(bikeStock(s))}</span></li>`.texte;
 };
 
 export function velosPage(origin: string, data: Cached<VelosAnswer> | null, now = new Date(), alerte?: Alerte): string {
@@ -697,8 +686,8 @@ export function velosPage(origin: string, data: Cached<VelosAnswer> | null, now 
   const total = d?.communes?.reduce((n, c) => n + c.velos_disponibles, 0) ?? 0;
 
   const status = !d
-    ? loading("L'état des stations")
-    : `<div class="now"><span class="big">${total}</span><p>vélo${total > 1 ? "s" : ""} à assistance électrique disponible${total > 1 ? "s" : ""} ${esc(leAt(data!.fetchedAt))} dans les <b>${d.stations.length}\u00a0stations</b> Altervélo de ${esc(BIKE_COMMUNES.join(", ").replace(/, ([^,]+)$/, " et $1"))}.</p></div>`;
+    ? brut(loading("L'état des stations"))
+    : html`<div class="now"><span class="big">${total}</span><p>vélo${total > 1 ? "s" : ""} à assistance électrique disponible${total > 1 ? "s" : ""} ${leAt(data!.fetchedAt)} dans les <b>${d.stations.length}\u00a0stations</b> Altervélo de ${BIKE_COMMUNES.join(", ").replace(/, ([^,]+)$/, " et $1")}.</p></div>`;
 
   // The communes served in a yellow that stands out from the others' land in both themes (--zone-on: the highlight's
   // brown, in the dark theme, hardly did, the validated review).
@@ -720,14 +709,12 @@ export function velosPage(origin: string, data: Cached<VelosAnswer> | null, now 
       name: `${c.commune} : ${said}`, round: true, color: n ? ROND.vert : ROND.gris, quiet: true, place: c.commune, say: said, href: `#${anchorId("c", c.commune)}` }];
   });
   const byCommune = d
-    ? `<ul class="zones">${BIKE_COMMUNES.map((c) => {
+    ? html`<ul class="zones">${BIKE_COMMUNES.map((c) => {
         const mine = d.stations.filter((s) => s.commune === c).sort((a, b) => b.velos_electriques + (b.trottinettes ?? 0) - (a.velos_electriques + (a.trottinettes ?? 0)) || a.nom.localeCompare(b.nom, "fr"));
         const n = d.communes?.find((x) => x.commune === c)?.velos_disponibles ?? 0;
-        return `<li class="card tgt" id="${anchorId("c", c)}"><h3>${esc(c)} <span class="note">${n}\u00a0vélo${n > 1 ? "s" : ""}, ${mine.length}\u00a0station${mine.length > 1 ? "s" : ""}</span></h3>` +
-          `<ul class="rows bikes">${mine.map((s) => bikeRow(s, g)).join("")}</ul></li>`;
-      }).join("")}</ul>` +
-      `<p class="note">${esc(d.donnees)}</p>`
-    : `<p class="card">L'état des stations se charge : rechargez la page dans quelques secondes.</p>`;
+        return html`<li class="card tgt" id="${anchorId("c", c)}"><h3>${c} <span class="note">${n}\u00a0vélo${n > 1 ? "s" : ""}, ${mine.length}\u00a0station${mine.length > 1 ? "s" : ""}</span></h3><ul class="rows bikes">${mine.map((s) => brut(bikeRow(s, g)))}</ul></li>`;
+      })}</ul><p class="note">${d.donnees}</p>`
+    : html`<p class="card">L'état des stations se charge : rechargez la page dans quelques secondes.</p>`;
 
   const title = "Vélos Altervélo libres en direct · La Réunion (974)";
   const description = d
@@ -735,36 +722,36 @@ export function velosPage(origin: string, data: Cached<VelosAnswer> | null, now 
         "Vélos électriques Altervélo en libre-service (974) : vélos et places libres de chaque station, en direct.")
     : "Vélos électriques Altervélo en libre-service (974) : vélos et places libres de chaque station, en direct.";
 
-  const band = `${crumbBar("Vélos")}
+  const band = html`${brut(crumbBar("Vélos"))}
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>En direct</p>
     <h1>Vélos en libre-service <span class="n974">974</span></h1>
     ${status}
-    ${ask(`Néna in vélo Altervélo i rès dan la stasion IUT ? Gèt si ${url} é di amwin.`,
-      `Reste-t-il des vélos Altervélo à la station IUT de Saint-Pierre ? Lis ${url} et dis-le-moi.`)}
+    ${brut(ask(`Néna in vélo Altervélo i rès dan la stasion IUT ? Gèt si ${url} é di amwin.`,
+      `Reste-t-il des vélos Altervélo à la station IUT de Saint-Pierre ? Lis ${url} et dis-le-moi.`))}
   </div>
-  <figure class="card mapcard">${islandMap({ fills, links, markers, apart: true, listed: true, label: "Carte de La Réunion (974) : les communes où circulent les vélos Altervélo, et leurs vélos disponibles" })}
-  <figcaption class="note" style="color:var(--on-night-muted)">${legende([
+  <figure class="card mapcard">${brut(islandMap({ fills, links, markers, apart: true, listed: true, label: "Carte de La Réunion (974) : les communes où circulent les vélos Altervélo, et leurs vélos disponibles" }))}
+  <figcaption class="note" style="color:var(--on-night-muted)">${brut(legende([
     { forme: "aplat", couleur: "var(--zone-on)", dit: "commune desservie par Altervélo" },
     ...(markers.length ? [
       { forme: "rond" as const, couleur: ROND.vert, texte: "3", dit: "vélos disponibles dans la commune" },
       { forme: "rond" as const, couleur: ROND.gris, texte: "0", dit: "aucun vélo disponible" },
     ] : []),
   ],
-    d && data ? esc(`Vélos disponibles d'après les stations, relevé ${readAt(data.fetchedAt, now).de}.`) : undefined)}</figcaption></figure>
+    d && data ? echappe(`Vélos disponibles d'après les stations, relevé ${readAt(data.fetchedAt, now).de}.`) : undefined))}</figcaption></figure>
 </div>`;
 
-  const body = `<section aria-labelledby="h-stations">
+  const body = html`<section aria-labelledby="h-stations">
   <div class="sec-h"><p class="eyebrow">Station par station</p><h2 id="h-stations">Vélos et places libres</h2>
-  <p>${d ? adressesCoupables(d.service, true) : "Altervélo : vélos à assistance électrique en libre-service de la CIVIS."}</p></div>
+  <p>${d ? brut(adressesCoupables(d.service, true)) : "Altervélo : vélos à assistance électrique en libre-service de la CIVIS."}</p></div>
   ${byCommune}
-  ${d && data ? sourcesNote(d.sources, data) : ""}
-  ${lienJeux()}
+  ${d && data ? brut(sourcesNote(d.sources, data)) : ""}
+  ${brut(lienJeux())}
 </section>
-${connectorCta("velos_libre_service", "les vélos du Sud")}${d ? g.feuille : ""}`;
+${brut(connectorCta("velos_libre_service", "les vélos du Sud"))}${d ? brut(g.feuille) : ""}`;
 
-  return layout(origin, { title, description, path: "/velos", jsonld: [crumbs(origin, "Vélos", "/velos"), webPage(origin, "/velos", title, description, data)], alerte }, band, g.ligne + body);
+  return layout(origin, { title, description, path: "/velos", jsonld: [crumbs(origin, "Vélos", "/velos"), webPage(origin, "/velos", title, description, data)], alerte }, band.texte, g.ligne + body.texte);
 }
 
 export function velosLive(data: Cached<VelosAnswer> | null, now = new Date()): Live | undefined {
@@ -775,7 +762,7 @@ export function velosLive(data: Cached<VelosAnswer> | null, now = new Date()): L
   const best = [...d.stations].sort((a, b) => b.velos_electriques - a.velos_electriques)[0];
   return {
     valeur: `${total} vélo${total > 1 ? "s" : ""}`,
-    detail: `disponibles dans ${d.stations.length} stations Altervélo${best?.velos_electriques ? `, dont ${best.velos_electriques} ${esc(a(best.nom))} (${esc(best.commune)})` : ""}`,
+    detail: html`disponibles dans ${d.stations.length} stations Altervélo${best?.velos_electriques ? html`, dont ${best.velos_electriques} ${a(best.nom)} (${best.commune})` : ""}`.texte,
   };
 }
 
@@ -784,10 +771,8 @@ export function velosLive(data: Cached<VelosAnswer> | null, now = new Date()): L
 /** A station in a list: where it is, its power and plugs, « Y aller », how many points are free. */
 /** `ancre`: the row of its commune's list, the one /carte's bubble leads to (`s-<id>`); not the fast stations' list, which repeats it. */
 export function borneRow(s: BorneStation, g: Porte = porte(), ancre = false): string {
-  const free = s.libres ? `<b>${s.libres}</b> libre${s.libres > 1 ? "s" : ""} sur ${s.total}` : `aucun libre sur ${s.total}`;
-  return `<li${ancre && s.id ? ` id="s-${esc(s.id)}" class="tgt"` : ""}><span>${esc(s.station)} <small>${fr(s.puissance_max_kw)} kW · ${esc(s.prises.join(", "))}${s.horaires && s.horaires !== "24 h/24, 7 j/7" ? ` · ${esc(s.horaires)}` : ""}</small>` +
-    `${g.aller({ nom: s.station, lat: s.lat, lon: s.lon, adresse: s.adresse })}</span>` +
-    ` <span class="${s.libres ? "free" : "busy"}">${free}</span></li>`;
+  const free = s.libres ? html`<b>${s.libres}</b> libre${s.libres > 1 ? "s" : ""} sur ${s.total}` : html`aucun libre sur ${s.total}`;
+  return html`<li${ancre && s.id ? html` id="s-${s.id}" class="tgt"` : ""}><span>${s.station} <small>${fr(s.puissance_max_kw)} kW · ${s.prises.join(", ")}${s.horaires && s.horaires !== "24 h/24, 7 j/7" ? html` · ${s.horaires}` : ""}</small>${brut(g.aller({ nom: s.station, lat: s.lat, lon: s.lon, adresse: s.adresse }))}</span> <span class="${s.libres ? "free" : "busy"}">${free}</span></li>`.texte;
 }
 
 export function bornesPage(origin: string, data: Cached<BornesAnswer> | null, now = new Date(), alerte?: Alerte): string {
@@ -803,8 +788,8 @@ export function bornesPage(origin: string, data: Cached<BornesAnswer> | null, no
   const etat = d?.etat_jusqu_a;
   const quand = etat ? `d'après l'état des opérateurs ${duAt(etat)}` : data ? `lu ${leAt(data.fetchedAt)}` : "";
   const status = !d
-    ? loading("L'état des bornes")
-    : `<div class="now"><span class="big">${libres}</span><p>point${libres > 1 ? "s" : ""} de charge libre${libres > 1 ? "s" : ""} ${esc(quand)}, sur <b>${total}</b> dans les ${d.stations.length} stations publiques de l'île.</p></div>`;
+    ? brut(loading("L'état des bornes"))
+    : html`<div class="now"><span class="big">${libres}</span><p>point${libres > 1 ? "s" : ""} de charge libre${libres > 1 ? "s" : ""} ${quand}, sur <b>${total}</b> dans les ${d.stations.length} stations publiques de l'île.</p></div>`;
 
   // One marker per commune, where its stations are: how many points are free there.
   const markers = (d?.communes ?? []).map((c) => {
@@ -819,15 +804,14 @@ export function bornesPage(origin: string, data: Cached<BornesAnswer> | null, no
   const fast = d ? d.stations.filter((s) => s.puissance_max_kw >= FAST_KW).sort((a, b) => b.libres - a.libres || b.puissance_max_kw - a.puissance_max_kw) : [];
   const foldBornes = !!d && d.stations.length > FOLD_ROWS && d.communes.length > 1;
   const byCommune = d
-    ? `<ul class="zones">${d.communes.map((c) => {
+    ? html`<ul class="zones">${d.communes.map((c) => {
         const mine = d.stations.filter((s) => s.commune === c.commune).sort((a, b) => b.libres - a.libres || b.puissance_max_kw - a.puissance_max_kw);
         const free = mine.reduce((n, s) => n + s.libres, 0);
-        return `<li class="card tgt" id="${anchorId("c", c.commune)}">${folded(foldBornes,
-          `<h3>${esc(c.commune)}${foldBornes ? "\u00a0" : " "}<span class="note">${foldBornes ? "· " : ""}${free}\u00a0libre${free > 1 ? "s" : ""} sur\u00a0${c.points}, ${c.stations}\u00a0station${c.stations > 1 ? "s" : ""}</span></h3>`,
-          `<ul class="rows bornes">${mine.map((s) => borneRow(s, g, true)).join("")}</ul>`)}</li>`;
-      }).join("")}</ul>` +
-      `<p class="note">${esc(d.donnees)}${d.avertissement ? ` ${esc(d.avertissement)}` : ""}</p>`
-    : `<p class="card">L'état des bornes se charge : rechargez la page dans quelques secondes.</p>`;
+        return html`<li class="card tgt" id="${anchorId("c", c.commune)}">${brut(folded(foldBornes,
+          html`<h3>${c.commune}${foldBornes ? "\u00a0" : " "}<span class="note">${foldBornes ? "· " : ""}${free}\u00a0libre${free > 1 ? "s" : ""} sur\u00a0${c.points}, ${c.stations}\u00a0station${c.stations > 1 ? "s" : ""}</span></h3>`.texte,
+          html`<ul class="rows bornes">${mine.map((s) => brut(borneRow(s, g, true)))}</ul>`.texte))}</li>`;
+      })}</ul><p class="note">${d.donnees}${d.avertissement ? html` ${d.avertissement}` : ""}</p>`
+    : html`<p class="card">L'état des bornes se charge : rechargez la page dans quelques secondes.</p>`;
 
   const title = "Bornes de recharge libres en direct · La Réunion (974)";
   const short = "Bornes de recharge pour voiture électrique à La Réunion (974) : points libres, occupés ou hors service, en direct, station par station.";
@@ -835,41 +819,41 @@ export function bornesPage(origin: string, data: Cached<BornesAnswer> | null, no
     ? describe(bornesDescription(etat ? `état ${duAt(etat)}` : leAt(data!.fetchedAt), libres, total), short)
     : short;
 
-  const band = `${crumbBar("Bornes de recharge")}
+  const band = html`${brut(crumbBar("Bornes de recharge"))}
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>En direct</p>
     <h1>Bornes de recharge à La Réunion <span class="n974">974</span></h1>
     ${status}
-    ${ask(`Ousa mi pé roshar mon loto élèktrik vitman koté Sin-Pyèr ? Gèt si ${url} é di amwin.`,
-      `Où recharger rapidement ma voiture électrique à Saint-Pierre ? Lis ${url} et dis-le-moi.`)}
+    ${brut(ask(`Ousa mi pé roshar mon loto élèktrik vitman koté Sin-Pyèr ? Gèt si ${url} é di amwin.`,
+      `Où recharger rapidement ma voiture électrique à Saint-Pierre ? Lis ${url} et dis-le-moi.`))}
   </div>
-  <figure class="card mapcard">${islandMap({ markers, apart: true, listed: true, label: "Carte de La Réunion (974) : les points de charge libres, commune par commune" })}
-  <figcaption class="note" style="color:var(--on-night-muted)">${legende([
+  <figure class="card mapcard">${brut(islandMap({ markers, apart: true, listed: true, label: "Carte de La Réunion (974) : les points de charge libres, commune par commune" }))}
+  <figcaption class="note" style="color:var(--on-night-muted)">${brut(legende([
     { forme: "rond", couleur: ROND.vert, texte: "3", dit: "points de charge libres dans la commune" },
     { forme: "rond", couleur: ROND.gris, texte: "0", dit: "aucun libre" },
-  ], data ? adressesCoupables(`D'après les opérateurs de recharge (transport.data.gouv.fr)${d?.etat_jusqu_a ? `, état jusqu'${leAt(new Date(d.etat_jusqu_a)).replace(/^le /, "au ")}` : ""}, lu ${leAt(data.fetchedAt)}.`, true) : undefined)}</figcaption></figure>
+  ], data ? adressesCoupables(`D'après les opérateurs de recharge (transport.data.gouv.fr)${d?.etat_jusqu_a ? `, état jusqu'${leAt(new Date(d.etat_jusqu_a)).replace(/^le /, "au ")}` : ""}, lu ${leAt(data.fetchedAt)}.`, true) : undefined))}</figcaption></figure>
 </div>`;
 
   // An outside resource, not a source of this page (tools/bornes.ts).
-  const voirAussi = `<p class="card note">On aime\u00a0: <a href="${esc(RECHARGEPEI.lien)}" rel="noopener">RechargePei</a>, une appli utile pour trouver une borne de recharge à La Réunion.</p>`;
+  const voirAussi = html`<p class="card note">On aime\u00a0: <a href="${RECHARGEPEI.lien}" rel="noopener">RechargePei</a>, une appli utile pour trouver une borne de recharge à La Réunion.</p>`;
 
-  const body = `${voirAussi}
+  const body = html`${voirAussi}
 <section aria-labelledby="h-rapide">
   <div class="sec-h"><p class="eyebrow">${fr(FAST_KW)} kW et plus</p><h2 id="h-rapide">Recharge rapide</h2>
   <p>Les stations où l'on recharge en une demi-heure à une heure, avec une prise Combo CCS ou CHAdeMO.</p></div>
-  ${d ? `<div class="card"><ul class="rows bornes">${fast.map((s) => borneRow({ ...s, station: `${s.station}${s.station.endsWith(s.commune) ? "" : ` (${s.commune})`}` }, g)).join("")}</ul></div>` : ""}
+  ${d ? html`<div class="card"><ul class="rows bornes">${fast.map((s) => brut(borneRow({ ...s, station: `${s.station}${s.station.endsWith(s.commune) ? "" : ` (${s.commune})`}` }, g)))}</ul></div>` : ""}
 </section>
 <section aria-labelledby="h-stations">
   <div class="sec-h"><p class="eyebrow">Station par station</p><h2 id="h-stations">Commune par commune</h2>
-  <p>${d ? esc(d.recharge) : "Les bornes publiques de l'île et l'état de chacun de leurs points."}</p></div>
+  <p>${d ? d.recharge : html`Les bornes publiques de l'île et l'état de chacun de leurs points.`}</p></div>
   ${byCommune}
-  ${d && data ? sourcesNote(d.sources, data) : ""}
-  ${lienJeux()}
+  ${d && data ? brut(sourcesNote(d.sources, data)) : ""}
+  ${brut(lienJeux())}
 </section>
-${connectorCta("bornes_recharge", "les bornes de recharge")}${d ? g.feuille : ""}`;
+${brut(connectorCta("bornes_recharge", "les bornes de recharge"))}${d ? brut(g.feuille) : ""}`;
 
-  return layout(origin, { title, description, path: "/bornes", jsonld: [crumbs(origin, "Bornes de recharge", "/bornes"), webPage(origin, "/bornes", title, description, data)], alerte }, band, g.ligne + body);
+  return layout(origin, { title, description, path: "/bornes", jsonld: [crumbs(origin, "Bornes de recharge", "/bornes"), webPage(origin, "/bornes", title, description, data)], alerte }, band.texte, g.ligne + body.texte);
 }
 
 export function bornesLive(data: Cached<BornesAnswer> | null, now = new Date()): Live | undefined {
@@ -896,11 +880,10 @@ function siteLine(s: EauAnswer["baignades"][number], g: Porte): string {
   const q = s.qualite_dernier_prelevement;
   // The ARS's classification, as qualite_eau gives it (« Excellent (saison 2026) »); none for a site not classified.
   const classe = s.classement ? /^(.+) \(saison (\d{4})\)$/.exec(s.classement) : null;
-  return `<li class="tgt" id="${anchorId("b", s.site)}"><span>${esc(s.site)} <small>dernier prélèvement le ${esc(s.dernier_prelevement)}` +
-    (last ? ` · ${esc(last.enterocoques_100ml)} entérocoques et ${esc(last.e_coli_100ml)} E. coli pour 100 mL` : "") +
-    (s.mauvais_sur_12_mois ? ` · ${s.mauvais_sur_12_mois} mauvais résultat${s.mauvais_sur_12_mois > 1 ? "s" : ""} sur 12 mois` : "") +
-    (classe ? ` · classée ${esc(classe[1])} par l'ARS (saison ${classe[2]})` : "") + `</small>${g.aller({ nom: s.site, lat: s.lat, lon: s.lon }, "baignade")}</span>` +
-    ` <span class="q-${q ?? "none"}">${q ? esc(q) : "pas de résultat"}</span></li>`;
+  return html`<li class="tgt" id="${anchorId("b", s.site)}"><span>${s.site} <small>dernier prélèvement le ${s.dernier_prelevement}${
+    last ? html` · ${last.enterocoques_100ml} entérocoques et ${last.e_coli_100ml} E. coli pour 100 mL` : ""}${
+    s.mauvais_sur_12_mois ? ` · ${s.mauvais_sur_12_mois} mauvais résultat${s.mauvais_sur_12_mois > 1 ? "s" : ""} sur 12 mois` : ""}${
+    classe ? html` · classée ${classe[1]} par l'ARS (saison ${classe[2]})` : ""}</small>${brut(g.aller({ nom: s.site, lat: s.lat, lon: s.lon }, "baignade"))}</span> <span class="q-${q ?? "none"}">${q ? q : "pas de résultat"}</span></li>`.texte;
 }
 
 /**
@@ -912,15 +895,13 @@ function dryLine(dry: { dit: string; lien?: string }, commune: string): string {
 }
 
 function tapCard(c: EauAnswer["communes"][number], dry?: { dit: string; lien?: string }): string {
-  const head = `<h3>${esc(c.commune)} <span class="note">${c.reseaux} réseau${c.reseaux > 1 ? "x" : ""}, ${c.analyses_6_mois} analyse${c.analyses_6_mois > 1 ? "s" : ""} en 6 mois</span></h3>` +
-    (dry ? dryLine(dry, c.commune) : "");
+  const head = html`<h3>${c.commune} <span class="note">${c.reseaux} réseau${c.reseaux > 1 ? "x" : ""}, ${c.analyses_6_mois} analyse${c.analyses_6_mois > 1 ? "s" : ""} en 6 mois</span></h3>${dry ? brut(dryLine(dry, c.commune)) : ""}`;
   const warn = dry ? " warn" : "";
   if (!c.a_surveiller.length) {
-    return `<li class="card${warn}">${head}<p>${c.analyses_6_mois ? "Toutes les analyses conformes" : "Pas d'analyse publiée"}${c.derniere_analyse ? ` (dernière le ${esc(dayFr(c.derniere_analyse))})` : ""}.</p></li>`;
+    return html`<li class="card${warn}">${head}<p>${c.analyses_6_mois ? "Toutes les analyses conformes" : html`Pas d'analyse publiée`}${c.derniere_analyse ? html` (dernière le ${dayFr(c.derniere_analyse)})` : ""}.</p></li>`.texte;
   }
-  return `<li class="card${warn}">${head}<ul class="rows eau">${c.a_surveiller.map((r) =>
-    `<li><span>Réseau ${esc(r.reseau)} <small>${r.quartiers ? `${esc(r.quartiers)} · ` : ""}${(r.non_conformites ?? []).map((n) => `${esc(n.date)}${n.depassements ? ` : ${esc(n.depassements.join(", "))}` : ""}`).join(" ; ")}</small></span>` +
-    ` <span class="q-mauvaise">${r.non_conformes_6_mois} non conforme${r.non_conformes_6_mois > 1 ? "s" : ""}</span></li>`).join("")}</ul></li>`;
+  return html`<li class="card${warn}">${head}<ul class="rows eau">${c.a_surveiller.map((r) =>
+    html`<li><span>Réseau ${r.reseau} <small>${r.quartiers ? html`${r.quartiers} · ` : ""}${(r.non_conformites ?? []).map((n, i) => html`${i ? " ; " : ""}${n.date}${n.depassements ? html` : ${n.depassements.join(", ")}` : ""}`)}</small></span> <span class="q-mauvaise">${r.non_conformes_6_mois} non conforme${r.non_conformes_6_mois > 1 ? "s" : ""}</span></li>`)}</ul></li>`.texte;
 }
 
 /**
@@ -951,15 +932,13 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
   const saison = saisonSansPrelevement(bains.map((s) => s.dernier_prelevement), now);
 
   const status = !d
-    ? loading("La qualité de l'eau")
+    ? brut(loading("La qualité de l'eau"))
     : bathOld
-    ? `<p>${esc(silentBath(bathRead(d)))}</p>`
-    : (saison ? `<p><b>${esc(saison)}</b></p>` : "") +
-      `<div class="now"><span class="big">${good}</span><p>plage${good > 1 ? "s" : ""} et bassin${good > 1 ? "s" : ""} sur <b>${d.baignades.length}</b> contrôlés par l'ARS en bonne qualité au dernier prélèvement${saison ? " de la saison passée" : ""}` +
-      `${lastSample ? ` (${esc(dayFr(lastSample))})` : ""}${notGood.length ? ` ; à surveiller : ${esc(notGood.map((s) => s.site).join(", "))}` : ""}.</p></div>` +
+    ? html`<p>${silentBath(bathRead(d))}</p>`
+    : html`${saison ? html`<p><b>${saison}</b></p>` : ""}<div class="now"><span class="big">${good}</span><p>plage${good > 1 ? "s" : ""} et bassin${good > 1 ? "s" : ""} sur <b>${d.baignades.length}</b> contrôlés par l'ARS en bonne qualité au dernier prélèvement${saison ? " de la saison passée" : ""}${lastSample ? html` (${dayFr(lastSample)})` : ""}${notGood.length ? html` ; à surveiller : ${notGood.map((s) => s.site).join(", ")}` : ""}.</p></div>${
       // No sample published for weeks (04/11/2026: none since 22/09): said under the count, never left to the dates alone;
       // the season's sentence above says it already.
-      (gap && !saison ? `<p class="note">${esc(gap)}</p>` : "");
+      gap && !saison ? html`<p class="note">${gap}</p>` : ""}`;
 
   const rank = (q?: string) => ["bonne", "moyenne", "mauvaise"].indexOf(q ?? "");
   // The worse last, drawn over the good ones next to them.
@@ -973,17 +952,17 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
   // The beaches whose round, on the map, would cover another's point or most of a line (apart()): listed under it.
   const outside: Marker[] = [];
   const offMap = (list: Marker[]) => list.length
-    ? `<p class="note hors" style="color:var(--on-night-muted)">Pas sur la carte, faute de place autour : ${list.map((m) => `<a href="${esc(m.href!)}">${esc(m.place ?? m.name)}</a> (${esc(m.say ?? m.label)})`).join(", ")}.</p>`
+    ? html`<p class="note hors" style="color:var(--on-night-muted)">Pas sur la carte, faute de place autour : ${list.map((m, i) => html`${i ? ", " : ""}<a href="${m.href!}">${m.place ?? m.name}</a> (${m.say ?? m.label})`)}.</p>`
     : "";
 
   const sites = bathOld
-    ? `<p class="card">${esc(silentBath(bathRead(d!)))}</p>`
+    ? html`<p class="card">${silentBath(bathRead(d!))}</p>`
     : d
-    ? `<ul class="zones">${[...new Set(bains.map((s) => s.commune))].sort((a, b) => a.localeCompare(b, "fr")).map((c) => {
+    ? html`<ul class="zones">${[...new Set(bains.map((s) => s.commune))].sort((a, b) => a.localeCompare(b, "fr")).map((c) => {
         const mine = bains.filter((s) => s.commune === c);
-        return `<li class="card"><h3>${esc(c)}</h3><ul class="rows eau">${mine.map((s) => siteLine(s, g)).join("")}</ul></li>`;
-      }).join("")}</ul>`
-    : `<p class="card">La qualité de l'eau se charge : rechargez la page dans quelques secondes.</p>`;
+        return html`<li class="card"><h3>${c}</h3><ul class="rows eau">${mine.map((s) => brut(siteLine(s, g)))}</ul></li>`;
+      })}</ul>`
+    : html`<p class="card">La qualité de l'eau se charge : rechargez la page dans quelques secondes.</p>`;
 
   const title = "Qualité de l'eau : baignade et robinet · La Réunion (974)";
   const short = "Qualité de l'eau à La Réunion (974) : les plages et bassins contrôlés par l'ARS et l'eau du robinet de chaque commune, réseau par réseau.";
@@ -991,37 +970,37 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
     ? describe(eauDescription(good, bains.length), short)
     : short;
 
-  const band = `${crumbBar("Qualité de l'eau")}
+  const band = html`${brut(crumbBar("Qualité de l'eau"))}
 <div class="wrap intro">
   <div class="pitch">
-    <p class="pill">Analyses de l'ARS${firstSample && lastSample ? ` · ${esc(duAu(firstSample, lastSample))}` : ""}</p>
+    <p class="pill">Analyses de l'ARS${firstSample && lastSample ? html` · ${duAu(firstSample, lastSample)}` : ""}</p>
     <h1>Qualité de l'eau à La Réunion <span class="n974">974</span></h1>
     ${status}
-    ${ask(`Dlo lé bon pou bengn La Rényon ? Gèt si ${url} é di amwin pou la plaj l'Ermitaz é pou dlo robinè Sin-Pyèr.`,
-      `L'eau est-elle bonne pour se baigner à La Réunion ? Lis ${url} et dis-moi pour la plage de l'Hermitage et l'eau du robinet à Saint-Pierre.`)}
+    ${brut(ask(`Dlo lé bon pou bengn La Rényon ? Gèt si ${url} é di amwin pou la plaj l'Ermitaz é pou dlo robinè Sin-Pyèr.`,
+      `L'eau est-elle bonne pour se baigner à La Réunion ? Lis ${url} et dis-moi pour la plage de l'Hermitage et l'eau du robinet à Saint-Pierre.`))}
   </div>
-  <figure class="card mapcard">${islandMap({ markers, apart: true, outside, listed: true, label: "Carte de La Réunion (974) : la qualité de l'eau au dernier prélèvement de chaque plage et bassin contrôlé" })}
-  <figcaption class="note" style="color:var(--on-night-muted)">${legende(["bonne", "moyenne", "mauvaise"].map((q): Cle => ({ forme: "rond", couleur: WATER_COLOR[q], texte: WATER_MARK[q], dit: q })),
-    firstSample && lastSample ? esc(`Qualité au dernier prélèvement de l'ARS, ${firstSample === lastSample ? `le ${dayFr(lastSample)}` : `du ${dayFr(firstSample).slice(0, 5)} au ${dayFr(lastSample)}`}.`) : undefined)}</figcaption>${offMap(outside)}</figure>
+  <figure class="card mapcard">${brut(islandMap({ markers, apart: true, outside, listed: true, label: "Carte de La Réunion (974) : la qualité de l'eau au dernier prélèvement de chaque plage et bassin contrôlé" }))}
+  <figcaption class="note" style="color:var(--on-night-muted)">${brut(legende(["bonne", "moyenne", "mauvaise"].map((q): Cle => ({ forme: "rond", couleur: WATER_COLOR[q], texte: WATER_MARK[q], dit: q })),
+    firstSample && lastSample ? echappe(`Qualité au dernier prélèvement de l'ARS, ${firstSample === lastSample ? `le ${dayFr(lastSample)}` : `du ${dayFr(firstSample).slice(0, 5)} au ${dayFr(lastSample)}`}.`) : undefined))}</figcaption>${offMap(outside)}</figure>
 </div>`;
 
-  const body = `<section aria-labelledby="h-baignade">
+  const body = html`<section aria-labelledby="h-baignade">
   <div class="sec-h"><p class="eyebrow">Plages et bassins</p><h2 id="h-baignade">L'eau de baignade</h2>
-  <p>${esc(EAU_TEXT.baignade)}</p></div>
+  <p>${EAU_TEXT.baignade}</p></div>
   ${sites}
-  ${d && !bathOld ? `<p class="note">${esc(noteBaignade(!!gap))}</p>` : ""}
-  ${d?.baignades_lu && !bathOld ? `<p class="note">${esc(keptBath(bathRead(d)))}</p>` : ""}
-  <p class="note">${BAIGNADE_LINE}</p>
+  ${d && !bathOld ? html`<p class="note">${noteBaignade(!!gap)}</p>` : ""}
+  ${d?.baignades_lu && !bathOld ? html`<p class="note">${keptBath(bathRead(d))}</p>` : ""}
+  <p class="note">${brut(BAIGNADE_LINE)}</p>
 </section>
 <section aria-labelledby="h-robinet">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-robinet">L'eau du robinet</h2>
-  <p>${d && !tapOld ? `${tapBad.length ? `Des analyses non conformes en 6 mois dans ${tapBad.length} commune${tapBad.length > 1 ? "s" : ""} sur ${d.communes.length}, sur un ou deux réseaux chacune.` : "Toutes les analyses des 6 derniers mois sont conformes."} ` : ""}${esc(EAU_TEXT.robinet)}</p></div>
-  ${tapOld ? `<p class="card">${esc(silentTap(tapRead(d!)))}</p>${Object.entries(d!.ne_pas_boire ?? {}).length ? `<ul class="zones">${Object.entries(d!.ne_pas_boire!).map(([c, n]) => `<li class="card warn"><h3>${esc(c)}</h3>${dryLine(n, c)}</li>`).join("")}</ul>` : ""}<p class="note"><a href="/coupures-eau">Les avis en cours →</a></p>` : ""}
-  ${d && !tapOld ? `<ul class="zones">${d.communes.map((c) => tapCard(c, d.ne_pas_boire?.[c.commune])).join("")}</ul><p class="note">${esc(tapNote("page"))}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? `<p class="note">${d.communes_lu ? esc(keptTap(tapRead(d))) : `Analyses rassemblées ${esc(leAt(d.lu))}.`}</p><p class="sources">Sources : ${esc(d.sources.map((x) => x.attribution).join(" ; "))}.</p>` : ""}` : ""}
+  <p>${d && !tapOld ? `${tapBad.length ? `Des analyses non conformes en 6 mois dans ${tapBad.length} commune${tapBad.length > 1 ? "s" : ""} sur ${d.communes.length}, sur un ou deux réseaux chacune.` : "Toutes les analyses des 6 derniers mois sont conformes."} ` : ""}${EAU_TEXT.robinet}</p></div>
+  ${tapOld ? html`<p class="card">${silentTap(tapRead(d!))}</p>${Object.entries(d!.ne_pas_boire ?? {}).length ? html`<ul class="zones">${Object.entries(d!.ne_pas_boire!).map(([c, n]) => html`<li class="card warn"><h3>${c}</h3>${brut(dryLine(n, c))}</li>`)}</ul>` : ""}<p class="note"><a href="/coupures-eau">Les avis en cours →</a></p>` : ""}
+  ${d && !tapOld ? html`<ul class="zones">${d.communes.map((c) => brut(tapCard(c, d.ne_pas_boire?.[c.commune])))}</ul><p class="note">${tapNote("page")}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d)) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
 </section>
-${connectorAsk("la qualité de l'eau", "Saint-Denis")}${bains.length ? g.feuille : ""}`;
+${brut(connectorAsk("la qualité de l'eau", "Saint-Denis"))}${bains.length ? brut(g.feuille) : ""}`;
 
-  return layout(origin, { title, description, path: "/eau", jsonld: [crumbs(origin, "Qualité de l'eau", "/eau"), webPage(origin, "/eau", title, description, data)], alerte }, band, g.ligne + body);
+  return layout(origin, { title, description, path: "/eau", jsonld: [crumbs(origin, "Qualité de l'eau", "/eau"), webPage(origin, "/eau", title, description, data)], alerte }, band.texte, g.ligne + body.texte);
 }
 
 const EAU_TEXT = {

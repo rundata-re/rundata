@@ -6,7 +6,7 @@ import { searchPage, stopPage } from "../src/web/arret.js";
 import { Cache, type Cached, MemoryStore } from "../src/cache.js";
 import { type ActualitesAnswer, type AgendaAnswer, buildSecheresse, type ElectriciteAnswer } from "../src/web/data.js";
 import { agendaPage } from "../src/web/agenda.js";
-import { actualitesPage, coupuresPage, courantItem, electriciteCommune, noticeCard, secheressePage } from "../src/web/domains.js";
+import { actualitesPage, bornesPage, busPage, coupuresPage, courantItem, eauPage, electriciteCommune, electricitePage, noticeCard, secheressePage, velosPage } from "../src/web/domains.js";
 import { concertsPage, weekendPage } from "../src/web/evenements.js";
 import { pointsSvg } from "../src/web/evenements-carte.js";
 import { type Fiche, fichePage, fichePassee } from "../src/web/fiche-evenement.js";
@@ -424,6 +424,51 @@ describe("on /ecoles-cyclone and /enfants, a text read elsewhere, trapped, never
   });
 });
 
+/** The live pages of the island's networks (power, buses, bikes, charging stations, water) with every text read elsewhere set to `t`, their links to `lien`. */
+function reseauxPieges(t: string, lien: string, now: Date) {
+  const c = (value: unknown) => ({ value, fetchedAt: now, stale: false }) as never;
+  const electricite = c({
+    resume: t, avertissements: [t], sources: [],
+    production: { heure_mesure: "28/11 08:55 heure de La Réunion", age_min: 5, total_mw: 400, renouvelable_pct: 60, statut: t, parts: [{ filiere: t, mw: 240, part_pct: 60, renouvelable: true }] },
+    meteo_electricite: { maintenant: { de: "28/11 09:00", signal: t }, mis_a_jour: t, periodes_de_tension: [{ quand: t, signal: t }], jusqu_au: t, explication: t },
+    coupures_annoncees: { a_savoir: t, depannage: t, injoignable: [{ texte: `${t} voir son site.`, site: lien }], avis: [{ texte: t, lien, nature: "programmée", commune: "Saint-Paul" }] },
+  });
+  const depart = { heure: "09:10", dans_min: 10, ligne: t, direction: t, reseau: t, temps_reel: t };
+  const bus = c({
+    reseaux: [{ nom: t, lignes: 3, exploitant: t }], sources: [], temps_reel: [{ reseau: t, heure: "28/11 08:59" }],
+    gares: [{ commune: "Saint-Pierre", arrets: [{ reseau: t, nom: t }, { reseau: t, nom: t, page: "saint-pierre/gare" }], departs: [depart, { ...depart, temps_reel: undefined, retard_min: 2 }] }],
+    alertes: [{ reseau: t, lignes: [t], titre: t, detail: `${t}.` }],
+  });
+  const velos = c({ stations: [{ nom: t, commune: "Saint-Pierre", velos_electriques: 3, trottinettes: 1, places_libres: 2, maj: "08:55", lat: -21.34, lon: 55.49 }], communes: [{ commune: "Saint-Pierre", velos_disponibles: 3 }], service: t, donnees: t, sources: [] });
+  const borne = { id: t, station: t, commune: "Saint-Paul", puissance_max_kw: 50, prises: [t], horaires: t, lon: 55.27, lat: -21.01, adresse: t, libres: 1, total: 2 };
+  const bornes = c({ stations: [borne], communes: [{ commune: "Saint-Paul", points: 2, stations: 1 }], recharge: t, donnees: t, avertissement: t, sources: [] });
+  const site = { site: t, commune: "Saint-Paul", lon: 55.22, lat: -21.08, qualite_dernier_prelevement: "moyenne", classement: `${t} (saison 2026)`, dernier_prelevement: "26/11/2026", derniers_prelevements: [{ enterocoques_100ml: t, e_coli_100ml: t }], mauvais_sur_12_mois: 1 };
+  const eau = c({
+    baignades: [site], lu: now.toISOString(), a_savoir: "", sources: [{ source: t, licence: t, attribution: t }], ne_pas_boire: { "Saint-Paul": { dit: t, lien } },
+    communes: [{ commune: "Saint-Paul", reseaux: 2, analyses_6_mois: 4, non_conformes_6_mois: 1, derniere_analyse: "2026-11-20", a_surveiller: [{ reseau: t, quartiers: t, non_conformes_6_mois: 1, non_conformites: [{ date: t, depassements: [t] }] }] }],
+  });
+  return { electricite, bus, velos, bornes, eau };
+}
+
+describe("on the island's networks' pages, a text read elsewhere, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-11-28T05:00:00Z");
+  const d = reseauxPieges(PIEGE, "https://exemple.re/a", now);
+  it("on /electricite: the production, EDF's signal, its periods, the power cuts and the sites that did not answer", () => sansInjection(electricitePage(O, d.electricite, now)));
+  it("on /electricite with no period of strain ahead: the date it was announced until", () => {
+    const e = reseauxPieges(PIEGE, "https://exemple.re/a", now).electricite as unknown as { value: { meteo_electricite: { periodes_de_tension: unknown[] } } };
+    e.value.meteo_electricite.periodes_de_tension = [];
+    const page = electricitePage(O, e as never, now);
+    expect(page).toContain("Pas de période de tension prévue");
+    sansInjection(page);
+  });
+  it("on /bus: the networks, the stations' stops, the departures, the real-time feed and the traffic alerts", () => sansInjection(busPage(O, d.bus, now)));
+  it("on /velos and /bornes: the stations, their plugs and hours, and the notes of the data", () => {
+    sansInjection(velosPage(O, d.velos, now));
+    sansInjection(bornesPage(O, d.bornes, now));
+  });
+  it("on /eau: the beaches, their results and classification, the tap water's networks and the notices not to drink", () => sansInjection(eauPage(O, d.eau, now)));
+});
+
 describe("a link read elsewhere never runs a script", () => {
   // Escaped, « javascript:… » would still run on a tap: a link of another site goes through href() (web/html.ts), which
   // writes « # » for a scheme that is not the web's, a mail or a phone. Elsewhere (a filter's key in data-k) the link
@@ -433,6 +478,13 @@ describe("a link read elsewhere never runs a script", () => {
     expect(horsJsonLd(page)).not.toMatch(/(href|src)="\s*javascript:/i);
     expect(page).toContain('href="#"');
   };
+
+  it("on the island's networks' pages: a power cut's notice, a site that did not answer, a notice not to drink", () => {
+    const now = new Date("2026-11-28T05:00:00Z");
+    const d = reseauxPieges("x", J, now);
+    sansScript(electricitePage(O, d.electricite, now));
+    sansScript(eauPage(O, d.eau, now));
+  });
 
   it("in the headlines, the live pages and the prefecture's releases (/actualites)", () => {
     const now = new Date("2026-10-24T08:05:00Z");

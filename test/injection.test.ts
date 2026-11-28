@@ -6,7 +6,7 @@ import { searchPage, stopPage } from "../src/web/arret.js";
 import { Cache, type Cached, MemoryStore } from "../src/cache.js";
 import { type ActualitesAnswer, type AgendaAnswer, buildSecheresse, type ElectriciteAnswer } from "../src/web/data.js";
 import { agendaPage } from "../src/web/agenda.js";
-import { actualitesPage, bornesPage, busPage, coupuresPage, courantItem, eauPage, electriciteCommune, electricitePage, noticeCard, randonneesPage, secheressePage, tracePage, velosPage } from "../src/web/domains.js";
+import { actualitesPage, bornesPage, busPage, coupuresPage, courantItem, daePage, eauPage, electriciteCommune, electricitePage, noticeCard, randonneesPage, secheressePage, tracePage, velosPage } from "../src/web/domains.js";
 import { concertsPage, weekendPage } from "../src/web/evenements.js";
 import { pointsSvg } from "../src/web/evenements-carte.js";
 import { type Fiche, fichePage, fichePassee } from "../src/web/fiche-evenement.js";
@@ -510,6 +510,16 @@ describe("on the hikers' pages, a text read elsewhere, trapped, never comes out 
     sansInjection(page);
   });
   it("on a hike's page: its closed trails, those of unknown state and the forest roads closed by its start", () => sansInjection(tracePage(O, "randonnee", "rando-a", PIEGE, d.rando, now)));
+});
+
+describe("on /defibrillateurs, a text of the national list, trapped, never comes out as a tag", () => {
+  it("the commune, the place, its address, where it is in the building and on which floor", () => {
+    const now = new Date("2026-11-28T05:00:00Z");
+    const t = PIEGE;
+    const liste = [{ lieu: t, adresse: t, acces: "extérieur, accès à toute heure", emplacement: t, etage: t, lat: -21.1, lon: 55.4 }, { lieu: t, adresse: t, acces: "accès réservé", lat: -21.1, lon: 55.4 }];
+    const value = { total: 3, urgence: t, communes: [{ commune: t, lon: 55.4, lat: -21.1, nombre: 3, toute_heure: 1, liste }] };
+    sansInjection(daePage(O, { value, fetchedAt: now, stale: false } as never, now));
+  });
 });
 
 describe("a link read elsewhere never runs a script", () => {

@@ -15,6 +15,8 @@ import { vigilancePage } from "../src/web/vigilance-page.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coupuresCommunePage } from "../src/web/coupures.js";
 import { pageOf, PAGES } from "../src/web/places.js";
+import { airLive, airPage } from "../src/web/air.js";
+import { cruesLive, cruesPage } from "../src/web/crues.js";
 import { seaPage } from "../src/web/mer-page.js";
 import { merHistoriquePage } from "../src/web/mer-historique.js";
 import { pageUv, type Simulation } from "../src/web/uv-moufia.js";
@@ -849,3 +851,67 @@ describe("on the pages of the sea, a text read from the buoys, the gauges, the s
     sansInjection(page);
   });
 });
+
+describe("on the pages of the air and of the rivers, a text read from Atmo Réunion, the LCSQA, the sensors, Vigicrues and the news, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-11-28T06:00:00Z");
+  const t = PIEGE;
+  // Without a space, so that a text cut at its first space still carries it whole.
+  const s = "<img/src=x/onerror=alert(2)>";
+  const c = <T>(value: T) => ({ value, fetchedAt: now, stale: false }) as never;
+  const communes = [
+    { commune: t, niveau: 3, qualite: t, polluants: [t], sous_indices: { ozone: 3, "particules PM10": 7 } },
+    { commune: `${t} 2`, niveau: 1, qualite: t, polluants: [], sous_indices: { ozone: 1 } },
+  ];
+  const air = {
+    resume: t, echeance: "2026-11-28", nature: t, diffusion: t, communes, avertissements: [], sources: [],
+    demain: { resume: t, echeance: "2026-11-29", nature: t, diffusion: t, communes },
+  };
+  const mesures = {
+    valeurs: [
+      { station: "Montgaillard", commune: t, polluant: "particules PM10", valeur: 20, unite: t, heure: "10:00", type: t, retard: t },
+      { station: "Luther King", commune: t, polluant: "particules PM10", valeur: 30, unite: t, heure: "09:00", type: t },
+      { station: t, commune: t, polluant: t, valeur: 5, unite: t, heure: t, type: t, retard: t },
+    ],
+    lu_par_rundata: `28/11/2026 ${s}`, source: t,
+  };
+
+  it("on /air: the forecast, tomorrow's, the sub-indices, the measures at the stations and the sensors' readings", () => {
+    const amateurs = { lu_par_rundata: `28/11/2026 ${s}`, lecture_ancienne: t, valeurs: [{ commune: t, pm2_5: 3, pm10: 5, mesurees: t, reseau: t }], lectures_impossibles: [t] };
+    const page = airPage(O, c({ ...air, mesures_aux_stations: mesures, capteurs_amateurs: amateurs }), now);
+    for (const block of ["Air prévu aujourd'hui", "Sous-indice de chaque polluant", 'id="h-demain-air"', "Mesuré aux stations d'Atmo Réunion", "non étalonné", "Montgaillard"]) expect(page).toContain(block);
+    sansInjection(page);
+  });
+
+  it("on /air without a measure: the forecast in words; the sensors none, or not read", () => {
+    const sans = airPage(O, c({ ...air, capteurs_amateurs: { aucun: t } }), now);
+    expect(sans).toContain("Une prévision d'Atmo Réunion pour la journée");
+    expect(sans).toContain("Brancher un capteur</a>");
+    sansInjection(sans);
+    const echec = airPage(O, c({ ...air, capteurs_amateurs: { echec: t } }), now);
+    expect(echec).toContain("Capteurs amateurs");
+    sansInjection(echec);
+    sansInjection(airLive(c(air), now)!.detail);
+  });
+
+  const station = { station: t, riviere: t, commune: t, hauteur_m: 1.2, tendance_30_min: "en hausse", heure_mesure: "28/11 09:50", debit_m3s: 3, crues_de_reference: [{ nom: t, hauteur_m: 3, debit_m3s: null }] };
+  const crues = {
+    resume: t, sources: [],
+    vigilance_crues: { active: true, bulletin: 5, date: "2026-11-28T05:00:00Z", observations: t, anticipation: t, rivieres: [{ nom: t, couleur: "jaune", precedente: t }, { nom: `${t} 2`, couleur: "orange", precedente: "vert" }] },
+    stations: [station, { station: `${t} b`, riviere: t, commune: t, hauteur_m: null, avertissement: t }, { station: `${t} c`, riviere: `${t} 2`, commune: t, hauteur_m: null }],
+  };
+
+  it("on /crues: the vigilance's bulletin and rivers, the gauges and their floods, and the news on the fords", () => {
+    const page = cruesPage(O, c(crues), now, undefined, { annonces: [{ titre: t, lien: t, source: t, heure: t }], lue: now });
+    for (const block of ["Ce que dit le bulletin", "À venir", "au bulletin précédent", "En hausse sur la dernière demi-heure", "Une station n'a pas de mesure récente", "Crues de référence", "Carte officielle"]) expect(page).toContain(block);
+    sansInjection(page);
+    sansInjection(cruesLive(c(crues), now)!.detail);
+  });
+
+  it("on /crues once the vigilance is over, and the home page's tile when a gauge rises", () => {
+    const fin = cruesPage(O, c({ ...crues, vigilance_crues: { active: false, aucun_bulletin_depuis: t, rivieres: [{ nom: t, couleur: "vert", precedente: t }] } }), now);
+    expect(fin).toContain("Dernier bulletin le");
+    sansInjection(fin);
+    sansInjection(cruesLive(c({ ...crues, vigilance_crues: undefined }), now)!.detail);
+  });
+});
+

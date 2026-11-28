@@ -12,7 +12,7 @@ import { SOURCE as VELOS } from "../providers/velos.js";
 import { PATH as CHIFFRES } from "../chiffres.js";
 import type { Alerte } from "./data.js";
 import { crumbBar, crumbs, lienNom, webPage } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, html } from "./html.js";
 import { layout } from "./pages.js";
 
 export const PATH = "/sources/transport";
@@ -67,13 +67,14 @@ export function jeux(): Jeu[] {
 /** The line at the foot of /bus, /velos and /bornes. */
 export const lienJeux = () => `<p class="sources">${lienNom(PATH, "Les jeux de données de transport.data.gouv.fr utilisés")}, avec leur licence.</p>`;
 
-const jeu = (j: Jeu) => `<li class="card" style="display:grid;gap:.25rem">
-    <h3>${esc(j.nom)}</h3>
-    <p><b>Producteur</b> : ${esc(j.producteur)}</p>
-    <p><b>Format</b> : ${esc(j.format)}</p>
-    <p><b>Licence</b> : ${esc(j.licence ?? "")}</p>
-    <p><b>Usage sur rundata.re</b> : ${esc(j.usage)}</p>
-    <p>${lienNom(j.fiche, "Fiche sur transport.data.gouv.fr")}</p>
+// lienNom(): HTML the site writes itself, its link checked.
+const jeu = (j: Jeu) => html`<li class="card" style="display:grid;gap:.25rem">
+    <h3>${j.nom}</h3>
+    <p><b>Producteur</b> : ${j.producteur}</p>
+    <p><b>Format</b> : ${j.format}</p>
+    <p><b>Licence</b> : ${j.licence ?? ""}</p>
+    <p><b>Usage sur rundata.re</b> : ${j.usage}</p>
+    <p>${brut(lienNom(j.fiche, "Fiche sur transport.data.gouv.fr"))}</p>
   </li>`;
 
 export function transportDonneesPage(origin: string, alerte?: Alerte): string {
@@ -85,7 +86,7 @@ export function transportDonneesPage(origin: string, alerte?: Alerte): string {
   const list = jeux();
   const body = `<section aria-labelledby="h-jeux" style="max-width:44rem;display:grid;gap:1rem">
   <h2 id="h-jeux">${list.length} jeux de données</h2>
-  <ul style="list-style:none;padding:0;margin:0;display:grid;gap:1rem">${list.map(jeu).join("")}</ul>
+  <ul style="list-style:none;padding:0;margin:0;display:grid;gap:1rem">${list.map(jeu).map((x) => x.texte).join("")}</ul>
   <p>Ces données servent aussi aux outils de rundata.re pour les assistants IA (<a href="/mcp">le connecteur</a>). Toutes les sources du site, tous domaines confondus : <a href="${CHIFFRES}#sources">rundata.re en chiffres</a>.</p>
 </section>`;
   return layout(origin, { title: TITLE, description: DESCRIPTION, path: PATH, jsonld: [crumbs(origin, H1, PATH, { name: "rundata.re en chiffres", path: CHIFFRES }), webPage(origin, PATH, TITLE, DESCRIPTION, null)], alerte }, band, body);

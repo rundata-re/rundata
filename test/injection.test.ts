@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as transit from "../src/providers/transit.js";
 import { findStops, stopPageDepartures } from "../src/tools/transports.js";
 import { searchPage, stopPage } from "../src/web/arret.js";
+import { tripGonePage, tripPage } from "../src/web/trajet.js";
+import { linePage } from "../src/web/ligne-page.js";
+import { traficPage } from "../src/web/trafic.js";
+import { answer, itinerairePage, journeyForm } from "../src/web/itineraire.js";
+import { carburantsPage } from "../src/web/carburants.js";
+import { aller } from "../src/web/aller.js";
+import type { TraficAnswer } from "../src/web/data.js";
 import { Cache, type Cached, MemoryStore } from "../src/cache.js";
 import { type ActualitesAnswer, type AgendaAnswer, buildSecheresse, type ElectriciteAnswer, type RandonneesAnswer, type SentiersAnswer, type TraceAnswer } from "../src/web/data.js";
 import { agendaPage } from "../src/web/agenda.js";
@@ -265,12 +272,13 @@ describe("a text read elsewhere, trapped, never comes out as a tag", () => {
       const p = transit.pageOfStop(findStops("gare routière Saint-Pierre").groups.find((g) => g.reseau === "carjaune")!.ids[0])!;
       const d = await stopPageDepartures(p.groups, now);
       expect(d.departs.length).toBeGreaterThan(0);
-      sansInjection(stopPage(O, piege(p, new Set(["nom"])), piege(d, new Set(["headsign", "arret", "nom"])), now));
+      sansInjection(stopPage(O, piege(p, new Set(["nom", "commune"])), piege(d, new Set(["headsign", "arret", "nom", "ligne"])), now));
     });
 
     it("on the search for a stop, whose words are the visitor's", () => {
       const found = findStops("gare routière Saint-Pierre").groups.map((g) => transit.pageOfStop(g.ids[0])!).filter(Boolean);
-      sansInjection(searchPage(O, PIEGE, found.map((p) => piege(p, new Set(["nom"])))));
+      sansInjection(searchPage(O, PIEGE, found.map((p) => piege(p, new Set(["nom", "commune"])))));
+      sansInjection(searchPage(O, PIEGE, []));
     });
   });
 });
@@ -962,6 +970,106 @@ describe("on the pages of the cyclones, a text read from GDACS, the RSMC's bulle
     const fin = alertePage(O, c(v), now, undefined, { decision: levee });
     expect(fin).toContain("Alerte levée, d&#39;après le communiqué de la préfecture");
     sansInjection(fin);
+  });
+});
+
+describe("on the pages of transport, a text read from the networks, the ONF, the media, the prefecture or typed by the visitor, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-10-23T03:30:00Z");
+  const t = PIEGE;
+  const c = <T>(value: T) => ({ value, fetchedAt: now, stale: false }) as never;
+  const gare = findStops("gare routière Saint-Pierre").groups.find((g) => g.reseau === "carjaune")!.ids[0];
+
+  it("on a trip's page, its stops followed live, and once the trip is gone", () => {
+    const at = now.getTime();
+    const stops = [
+      { id: gare, nom: t, commune: t, at, annonce: at + 180_000 },
+      { id: gare + 1, nom: t, commune: t, at: at + 600_000, annonce: at + 540_000 },
+      { id: gare + 2, nom: t, commune: t, at: at + 900_000, saute: true },
+    ];
+    const run = { reseau: "carjaune", ligne: t, nom_reseau: t, origine: t, direction: t, jour: 20261023, arrets: stops, depart: at, arrivee: at + 900_000 };
+    for (const direct of [{ etat: "suivi", flux: at }, { etat: "absent", flux: at }, { etat: "muet" }, undefined]) {
+      const page = tripPage(O, "/bus/trajet/carjaune/1/x", { ...run, direct } as never, gare, now);
+      expect(page).toContain("arrêt choisi");
+      sansInjection(page);
+    }
+    sansInjection(tripPage(O, "/bus/trajet/carjaune/1/x", { ...run, supprime: true, direct: { etat: "suivi", flux: at } } as never, undefined, now));
+    sansInjection(tripPage(O, "/bus/trajet/carjaune/1/x", { ...run, arrets: undefined } as never, undefined, now));
+    const stop = transit.pageOfStop(gare)!;
+    sansInjection(tripGonePage(O, "/bus/trajet/carjaune/1/x", t, undefined, false, piege(stop, new Set(["nom"]))));
+  });
+
+  it("on a line's page, its directions, other routes and stops", () => {
+    const stop = { ...transit.stop(gare), nom: t, commune: t };
+    const day = { ahead: 1, d: { ymd: 20261024, weekday: 5 }, today: { ymd: 20261023, weekday: 4 }, sens: [{ out: { direction: t, autres_parcours: [t] }, list: [stop, { ...stop, id: gare + 1 }], starts: [25_200, 28_800] }] };
+    const page = linePage(O, { slug: "carjaune/s1", reseau: "carjaune", ligne: t, nom: t, routes: [] }, day as never, now);
+    expect(page).toContain("Autres parcours");
+    sansInjection(page);
+  });
+
+  it("on /trafic: the buses late, the networks' notices, the forest roads, the media and the route du Littoral", () => {
+    const annonce = { etat: "fermée", media: t, prefecture: false, publie: "2026-10-23T02:00:00Z", heure: true, lien: "https://exemple.re/a" };
+    const d = {
+      bus: { retards: [{ gare: t, reseau: t, ligne: t, direction: t, heure: "07:40", retard_min: 6 }], suivis: 4, temps_reel: [{ reseau: t, heure: "07:29" }], alertes: [{ reseau: t, titre: t, detail: t }] },
+      routes_forestieres: { interdites: [{ route: t, cause: t, precision: t }], principales: [{ route: t, circulation: t, cause: t, precision: t }], mise_a_jour: "2026-10-23" },
+      medias: [{ titre: t, lien: "https://exemple.re/b", source: t, heure: "2026-10-23T02:30:00Z" }],
+      littoral: { annonces: [annonce, { ...annonce, etat: "4 voies", prefecture: true }], age_h: 1 },
+      sources: [],
+    } as unknown as TraficAnswer;
+    const page = traficPage(O, c(d), now);
+    expect(page).toContain("Route du Littoral");
+    sansInjection(page);
+    // The vigilance in force, the Enclos as the prefecture words it, and links that are not the web's.
+    const ailleurs = "javascript:alert(3)";
+    const autre = { ...d, enclos: { communique: { mots: t, jour: "2026-10-22", lien: "https://exemple.re/c" } }, medias: [{ ...d.medias![0], lien: ailleurs, heure: t }],
+      littoral: { annonces: [{ ...annonce, lien: ailleurs }], age_h: 1 } } as TraficAnswer;
+    const piegee = traficPage(O, c(autre), now, { couleur: 3, texte: t, court: { couleur: "orange", phenomenes: ["Fortes pluies / orages"], zones: ["Est"] } } as never);
+    expect(piegee).toContain("accès à l");
+    expect(piegee).not.toContain(ailleurs);
+    sansInjection(piegee);
+  });
+
+  it("on the search for a journey: the words typed, in the form and in the answer", async () => {
+    const asked = { de: t, a: t, jour: "", heure: "", arrivee: false };
+    expect(journeyForm(asked)).not.toContain(`value="${t}"`);
+    sansInjection(itinerairePage(O, { asked, quand: "", passee: true }, undefined, now));
+    sansInjection(itinerairePage(O, await answer(asked, now), undefined, now));
+  });
+
+  describe("on the journeys found, the networks' words for their lines and directions", () => {
+    const rows = JSON.parse(readFileSync(new URL("./fixtures/transit/itineraire.json", import.meta.url), "utf8")) as Record<string, Record<string, { id: number }[]>>;
+    const fake: transit.TransitDb = {
+      all: async <T>(sql: string, keys: unknown) => {
+        const table = /FROM passes/.test(sql) ? "passes" : /FROM pattern_stops/.test(sql) ? "pattern_stops" : "patterns";
+        return (JSON.parse(String(keys)) as [string, number][]).flatMap(([feed, id]) => rows[feed]?.[table]?.filter((r) => r.id === id).map((r) => ({ feed, ...r })) ?? []) as T[];
+      },
+    };
+    beforeEach(() => donnerTransit(fake));
+    afterEach(() => donnerTransit(undefined));
+
+    it("in each step, and in the words understood", async () => {
+      const r = await answer({ de: "Petite-Île", a: "aéroport Roland-Garros", jour: "2026-11-02", heure: "18:00", arrivee: true }, new Date("2026-10-31T10:00:00Z"));
+      expect(r.search?.trajets.length).toBeGreaterThan(0);
+      for (const j of r.search!.trajets) for (const l of j.legs) Object.assign(l, { ligne: t, direction: t, reseau: t });
+      Object.assign(r.de!, { nom: t });
+      Object.assign(r.a!, { nom: t });
+      const page = itinerairePage(O, { ...r, quand: t }, undefined, new Date("2026-10-31T10:00:00Z"));
+      expect(page).toContain("correspondance");
+      sansInjection(page);
+    });
+  });
+
+  it("on /carburants: the release's title, the products and their notes", () => {
+    const prix = { depuis: "2026-10-01", precedent_depuis: "2026-09-01", titre: t, lien: "https://www.reunion.gouv.fr/x", lu: "2026-10-01T04:00:00Z",
+      produits: [{ produit: "Gazole", unite: t, prix_eur: 1.8, precedent_eur: 1.7, note: t }, { produit: t, unite: "litre", prix_eur: 2, note: t }] };
+    const page = carburantsPage(O, c(prix), new Date("2026-10-10T04:00:00Z"));
+    expect(page).toContain("communiqué de la préfecture");
+    sansInjection(page);
+    expect(carburantsPage(O, c({ ...prix, lien: "javascript:alert(3)" }), new Date("2026-10-10T04:00:00Z"))).not.toContain("javascript:");
+  });
+
+  it("on the « Y aller » button: the place's name, address and town", () => {
+    sansInjection(aller({ nom: t, lat: -21.3, lon: 55.4, adresse: t, ou: t }));
+    sansInjection(aller({ nom: t, lat: -21.3, lon: 55.4 }, true));
   });
 });
 

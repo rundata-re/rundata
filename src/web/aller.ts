@@ -9,7 +9,7 @@
 import { type Office, positionNote } from "../providers/annuaire.js";
 import { ORSEC } from "../tools/ecoles.js";
 import type { Alerte } from "./data.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html } from "./html.js";
 import { hash } from "./pwa.js";
 
 export const MOTS = {
@@ -67,8 +67,8 @@ export function retire(a: Alerte | undefined, gardes: Genre[] = []): string {
   const phase = PHASES[cycloneOf(a)];
   if (!phase) return "";
   const vers = gardes.map((g) => VERS[g]).filter(Boolean);
-  const dit = vers.length ? `itinéraire proposé seulement vers ${vers.join(" et ")}, tant qu'elle dure` : "pas d'itinéraire proposé tant qu'elle dure";
-  return `<p class="note">${esc(phase.nom)} en cours\u00a0: ${dit}. <a href="/alerte-cyclone#${phase.id}">Les consignes</a> · <a href="${ORSEC.lien}" rel="noopener">la\u00a0préfecture\u00a0↗</a></p>`;
+  const dit = vers.length ? html`itinéraire proposé seulement vers ${vers.join(" et ")}, tant qu'elle dure` : html`pas d'itinéraire proposé tant qu'elle dure`;
+  return html`<p class="note">${phase.nom} en cours\u00a0: ${dit}. <a href="/alerte-cyclone#${phase.id}">Les consignes</a> · <a href="${lienSur(ORSEC.lien)}" rel="noopener">la\u00a0préfecture\u00a0↗</a></p>`.texte;
 }
 
 /**
@@ -121,7 +121,7 @@ export interface Lieu {
  */
 export const notePosition = (o: Office) => {
   const n = positionNote(o);
-  return n ? ` <span class="note">${esc(n)}</span>` : "";
+  return n ? html` <span class="note">${n}</span>`.texte : "";
 };
 
 /** The route to a place in Google Maps: the link without the script, the same on every device. */
@@ -135,8 +135,8 @@ export const route = (lat: number, lon: number, pied = false) =>
  */
 export function aller(l: Lieu, pied = false): string {
   if (!Number.isFinite(l.lat) || !Number.isFinite(l.lon)) return "";
-  return `<a class="aller" href="${esc(route(l.lat, l.lon, pied))}" rel="noopener"${l.adresse ? ` data-a="${esc(l.adresse)}"` : ""}` +
-    `${pied ? ' data-m="pied"' : ""}${l.ou ? ` data-n="${esc(l.nom)}"` : ""} aria-label="${esc(MOTS.label(l.ou ? `${l.nom}, ${l.ou}` : l.nom))}">${MOTS.bouton}</a>`;
+  return html`<a class="aller" href="${lienSur(route(l.lat, l.lon, pied))}" rel="noopener"${l.adresse ? html` data-a="${l.adresse}"` : ""}${
+    pied ? brut(' data-m="pied"') : ""}${l.ou ? html` data-n="${l.nom}"` : ""} aria-label="${MOTS.label(l.ou ? `${l.nom}, ${l.ou}` : l.nom)}">${MOTS.bouton}</a>`.texte;
 }
 
 /**
@@ -172,5 +172,4 @@ if(ev.target.closest("a"))setTimeout(()=>d.close(),400)})})();`;
 export const SCRIPT_PATH = `/aller-${hash(SCRIPT)}.js`;
 
 /** Once in a page that has buttons: the sheet and its script. */
-export const SHEET = `<dialog id="aller" class="aller-f" aria-labelledby="aller-t"><div><h2 id="aller-t"></h2><p class="note">${esc(MOTS.ouvrir)}</p><ul></ul>` +
-  `<p class="ok note" aria-live="polite"></p><button type="button" class="x">${esc(MOTS.annuler)}</button></div></dialog><script src="${SCRIPT_PATH}" defer></script>`;
+export const SHEET = html`<dialog id="aller" class="aller-f" aria-labelledby="aller-t"><div><h2 id="aller-t"></h2><p class="note">${MOTS.ouvrir}</p><ul></ul><p class="ok note" aria-live="polite"></p><button type="button" class="x">${MOTS.annuler}</button></div></dialog><script src="${SCRIPT_PATH}" defer></script>`.texte;

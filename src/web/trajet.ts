@@ -9,7 +9,7 @@ import * as transit from "../providers/transit.js";
 import { a, de, fr, heure } from "../tools/format.js";
 import { dayName, type TripRun, type TripStop } from "../tools/transports.js";
 import { crumbBar, crumbs, saidNow, STOP_PATH } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, html, type Html } from "./html.js";
 import { type Alerte, credit } from "./data.js";
 import { credits, DESCRIPTION_MAX, layout, SITE } from "./pages.js";
 import { casse } from "../tools/casse.js";
@@ -41,24 +41,24 @@ function dayOf(ms: number, now: Date): string {
 const timeOf = (ms: number, now: Date) => (Math.abs(ms - now.getTime()) < 36 * 3600_000 ? saidNow(clock(ms), ms, now) : clock(ms));
 
 /** What the feed says at a stop, HTML: « annoncé 07:12 (+5 min) », « à l'heure », « ne passe pas à cet arrêt ». */
-function liveAt(s: TripStop, now: Date): string {
-  if (s.saute) return ` <b class="rt">ne passe pas à cet arrêt</b>`;
+function liveAt(s: TripStop, now: Date): Html | "" {
+  if (s.saute) return html` <b class="rt">ne passe pas à cet arrêt</b>`;
   if (s.annonce === undefined) return "";
   const m = Math.floor(s.annonce / 60_000) - Math.floor(s.at / 60_000);
-  const said = m === 0 ? "à l'heure" : `annoncé ${esc(timeOf(s.annonce, now))} (${m > 0 ? `+${fr(m)} min` : `${fr(-m)} min d'avance`})`;
-  return ` <b class="rt" title="Heure annoncée en direct par le réseau">${said}</b>`;
+  const said = m === 0 ? html`à l'heure` : html`annoncé ${timeOf(s.annonce, now)} (${m > 0 ? `+${fr(m)} min` : html`${fr(-m)} min d'avance`})`;
+  return html` <b class="rt" title="Heure annoncée en direct par le réseau">${said}</b>`;
 }
 
 /** The note under the stops: what is scheduled and what is announced, by the network's feed or without one. */
-function liveNote(t: TripRun): string {
+function liveNote(t: TripRun): Html {
   const n = t.nom_reseau;
   // Without a feed, or with only times of it too far from the timetable to be believed.
-  if (!t.direct || t.direct.etat === "ecarte") return `Horaires publiés par ${n}, sans les retards ni les déviations.`;
-  if (t.direct.etat === "muet") return `Le flux en direct de ${n} ne répond pas pour le moment${NBSP}: horaires publiés seulement.`;
+  if (!t.direct || t.direct.etat === "ecarte") return html`Horaires publiés par ${n}, sans les retards ni les déviations.`;
+  if (t.direct.etat === "muet") return html`Le flux en direct de ${n} ne répond pas pour le moment${NBSP}: horaires publiés seulement.`;
   const at = feedTime(t.direct.flux);
   return t.direct.etat === "suivi"
-    ? `Prévu${NBSP}: horaires publiés par ${n}. Annoncé${NBSP}: heure donnée en direct par ${n}, données du réseau lues ${at}. Un bus en retard l'est souvent depuis sa course précédente.`
-    : `Ce bus ne figure pas dans les données en direct de ${n} (lues ${at})${NBSP}: horaires publiés seulement, sans les retards ni les déviations.`;
+    ? html`Prévu${NBSP}: horaires publiés par ${n}. Annoncé${NBSP}: heure donnée en direct par ${n}, données du réseau lues ${at}. Un bus en retard l'est souvent depuis sa course précédente.`
+    : html`Ce bus ne figure pas dans les données en direct de ${n} (lues ${at})${NBSP}: horaires publiés seulement, sans les retards ni les déviations.`;
 }
 
 /** The page of a trip; `chosen`, the stop clicked on (island-wide index), marked when the trip stops there. */
@@ -75,39 +75,39 @@ export function tripPage(origin: string, path: string, t: TripRun, chosen: numbe
     `Ligne ${t.ligne}, départ ${de(t.origine)} à ${start} vers ${t.direction}${lean}`,
   ].find((d) => d.length <= DESCRIPTION_MAX) ?? `Ligne ${t.ligne}, départ ${de(t.origine)} à ${start} vers ${t.direction}${lean}`;
 
-  const band = `${crumbBar(`Ligne ${t.ligne}`, { name: "Bus", path: "/bus" })}
+  // crumbBar(), credits(): HTML the site writes itself.
+  const band = html`${brut(crumbBar(`Ligne ${t.ligne}`, { name: "Bus", path: "/bus" }))}
 <div class="wrap intro">
   <div class="pitch">
-    <h1>Ligne ${esc(t.ligne)} vers ${esc(casse(t.direction))}</h1>
-    <p class="lead">${esc(t.nom_reseau)} · départ ${esc(de(t.origine))} à ${esc(start)}, ${esc(dayOf(t.depart, now))}</p>
+    <h1>Ligne ${t.ligne} vers ${casse(t.direction)}</h1>
+    <p class="lead">${t.nom_reseau} · départ ${de(t.origine)} à ${start}, ${dayOf(t.depart, now)}</p>
   </div>
 </div>`;
 
   const cut = t.supprime && t.direct && t.direct.etat !== "muet"
-    ? `<p class="card"><b class="rt">Départ supprimé, annoncé en direct par ${esc(t.nom_reseau)} (données du réseau lues ${esc(feedTime(t.direct.flux))}).</b></p>`
+    ? html`<p class="card"><b class="rt">Départ supprimé, annoncé en direct par ${t.nom_reseau} (données du réseau lues ${feedTime(t.direct.flux)}).</b></p>`
     : "";
   const stops = t.arrets
-    ? `<ol class="rows trajet">${t.arrets.map((s) => {
+    ? html`<ol class="rows trajet">${t.arrets.map((s) => {
         const here = s.id === chosen;
         // Each stop leads to its page: the way to the next bus there, and how search engines find the stops.
         const page = transit.pageOfStop(s.id);
-        const at = esc(timeOf(s.at, now));
-        return `<li id="arret-${s.id - transit.NETWORKS[t.reseau].first_stop}"${here ? ` class="ici" aria-current="location"` : ""}>` +
-          `<span class="note">${t.supprime ? `<s>${at}</s>` : at}</span>` +
+        const at = timeOf(s.at, now);
+        return html`<li id="arret-${s.id - transit.NETWORKS[t.reseau].first_stop}"${here ? brut(` class="ici" aria-current="location"`) : ""}><span class="note">${t.supprime ? html`<s>${at}</s>` : at}</span>${
           // What the feed says goes under the name: beside it, it leaves the name a few letters a line on a phone.
-          `<span>${page ? `<a href="${STOP_PATH}/${esc(page.slug)}">${esc(s.nom)}</a>` : esc(s.nom)} <small>${esc(s.commune)}${here ? " · arrêt choisi" : ""}</small>${t.supprime ? "" : liveAt(s, now)}</span></li>`;
-      }).join("")}</ol>`
-    : `<p class="card">Liste des arrêts indisponible pour le moment.</p>`;
+          ""}<span>${page ? html`<a href="${STOP_PATH}/${page.slug}">${s.nom}</a>` : s.nom} <small>${s.commune}${here ? " · arrêt choisi" : ""}</small>${t.supprime ? "" : liveAt(s, now)}</span></li>`;
+      })}</ol>`
+    : html`<p class="card">Liste des arrêts indisponible pour le moment.</p>`;
   const sources = [credit(transit.SOURCE), ...(t.direct && t.direct.etat !== "muet" ? [credit(rt.SOURCE)] : [])];
 
-  const body = `<section aria-label="Arrêts du parcours">
+  const body = html`<section aria-label="Arrêts du parcours">
   ${cut}
   ${stops}
   <p class="note">${liveNote(t)}</p>
-  <p class="sources">Sources : ${credits(sources)}.</p>
+  <p class="sources">Sources : ${brut(credits(sources))}.</p>
 </section>`;
 
-  return layout(origin, { title, description, path, noindex: true, jsonld: [crumbs(origin, `Ligne ${t.ligne}`, path, { name: "Bus", path: "/bus" })], alerte }, band, body);
+  return layout(origin, { title, description, path, noindex: true, jsonld: [crumbs(origin, `Ligne ${t.ligne}`, path, { name: "Bus", path: "/bus" })], alerte }, band.texte, body.texte);
 }
 
 /** A trip that the timetables no longer have, or that they could not say: said, with the way to the next departures. 404, so that engines forget the link. */
@@ -118,5 +118,5 @@ export function tripGonePage(origin: string, path: string, net: string | undefin
     ? "Les horaires de bus ne répondent pas pour le moment. Réessayer dans un instant."
     : n ? `Ce départ ne figure plus dans les horaires publiés par ${n}.` : "Ce départ ne figure plus dans les horaires publiés des réseaux.";
   return layout(origin, { title: `Page introuvable · ${SITE}`, description: said, path, noindex: true, jsonld: [], alerte },
-    `${crumbBar("Page introuvable", { name: "Bus", path: "/bus" })}<div class="wrap intro"><div class="pitch"><h1>Page introuvable</h1><p class="lead">${esc(said)}</p><p>${stop ? `<a href="${STOP_PATH}/${esc(stop.slug)}">Prochains bus ${esc(a(stop.nom))} →</a>` : `<a href="/bus">Prochains départs dans les gares →</a>`}</p></div></div>`, "");
+    html`${brut(crumbBar("Page introuvable", { name: "Bus", path: "/bus" }))}<div class="wrap intro"><div class="pitch"><h1>Page introuvable</h1><p class="lead">${said}</p><p>${stop ? html`<a href="${STOP_PATH}/${stop.slug}">Prochains bus ${a(stop.nom)} →</a>` : html`<a href="/bus">Prochains départs dans les gares →</a>`}</p></div></div>`.texte, "");
 }

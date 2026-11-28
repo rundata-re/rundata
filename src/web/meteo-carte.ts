@@ -13,7 +13,9 @@ import * as meteorOi from "../providers/meteor-oi.js";
 import { ditAmateur, NETWORKS } from "../tools/meteo.js";
 import type { StationNow } from "./data.js";
 import { ZOOM_SCRIPT, zoomButtons } from "./carte-zoom.js";
-import { apart, esc, FIN_SCRIPT, H, islandMap, KM, nameWithShown, project, W } from "./map.js";
+// The map is built as text, as map.ts builds the island: each text read elsewhere escaped by echappe.
+import { echappe } from "./html.js";
+import { apart, FIN_SCRIPT, H, islandMap, KM, nameWithShown, project, W } from "./map.js";
 import { CLASSES, PATH as PLUIE_RADAR } from "./pluie-radar.js";
 import { chip, deg, metres, shortName, stationId, thin, leAt, duAt } from "./pages.js";
 import { STOPS } from "./style.js";
@@ -57,7 +59,7 @@ export function windPill(s: StationNow): string {
   const said = ventText(s);
   if (!said) return "";
   const arrow = ventDe(s.direction, s.vent, VENT_DE) ? `<svg class="ar" viewBox="0 0 16 16" style="transform:rotate(${(s.direction! + 180) % 360}deg)"><path d="M8 14V3M4 7l4-4 4 4"/></svg>` : "";
-  return `<span class="pl" title="${esc(said)}"><span aria-hidden="true">${arrow}${thin(`${s.vent} km/h`)}</span><span class="sr">${esc(said)}</span></span>`;
+  return `<span class="pl" title="${echappe(said)}"><span aria-hidden="true">${arrow}${thin(`${s.vent} km/h`)}</span><span class="sr">${echappe(said)}</span></span>`;
 }
 
 /** A tile's rain: of the last hour, else of the last 6 minutes; blue while it rains. */
@@ -66,7 +68,7 @@ export function rainPill(s: StationNow): string {
   if (v == null) return "";
   const hour = s.pluie_1h != null;
   const said = thin(v > 0 ? `${fr(v)} mm de pluie ${hour ? "dans l'heure" : "en 6\u202fmin"}` : `pas de pluie mesurée ${hour ? "depuis 1\u202fh" : "en 6\u202fmin"}`);
-  return `<span class="pl${v > 0 ? " wet" : ""}" title="${esc(said)}"><span aria-hidden="true"><svg class="dr" viewBox="0 0 16 16"><path d="M8 2C6 5 4 7.5 4 10a4 4 0 0 0 8 0c0-2.5-2-5-4-8z"/></svg>${thin(`${fr(v)} mm`)}</span><span class="sr">${esc(said)}</span></span>`;
+  return `<span class="pl${v > 0 ? " wet" : ""}" title="${echappe(said)}"><span aria-hidden="true"><svg class="dr" viewBox="0 0 16 16"><path d="M8 2C6 5 4 7.5 4 10a4 4 0 0 0 8 0c0-2.5-2-5-4-8z"/></svg>${thin(`${fr(v)} mm`)}</span><span class="sr">${echappe(said)}</span></span>`;
 }
 
 /** « vent d'est 12 km/h, rafales 20 km/h ». */
@@ -172,7 +174,7 @@ function dot(l: string, x: number, y: number, fill: string, label: string | unde
   const shape = hollow
     ? `<circle class="sh l-${l}" cx="${x}" cy="${y}" r="${r - 3}" style="fill:#fff;stroke:${fill};stroke-width:5"/>`
     : `<circle class="sh l-${l}" cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
-  return shape + (label ? `<text class="mv l-${l}" x="${x}" y="${y + 11}">${esc(label)}</text>` : "");
+  return shape + (label ? `<text class="mv l-${l}" x="${x}" y="${y + 11}">${echappe(label)}</text>` : "");
 }
 
 /** A wind pill's width, as windMark() draws it. */
@@ -263,10 +265,10 @@ function station(s: StationNow, named: boolean, rain: number | undefined, hour: 
     (s.vent != null ? windMark(x, y, s, at.v) : "");
   // A touch area per layer, on its dot and shown with it (hits()).
   const hit = Object.entries(at.hit).map(([l, [hx, hy, hr]]) => `<circle class="hit l-${l}" cx="${hx}" cy="${hy}" r="${hr}" style="fill:transparent;stroke:none"/>`).join("");
-  const data = Object.entries(v).map(([k, x]) => (x ? ` data-tv${k}="${esc(x)}"` : "")).join("");
+  const data = Object.entries(v).map(([k, x]) => (x ? ` data-tv${k}="${echappe(x)}"` : "")).join("");
   // Its marks in a group that the full screen scales about the station's place (MARQUES_JS): a mark moved off it comes
   // back towards it as it gets smaller, its tie with it.
-  return `<a class="mk${has}${s.amateur ? " am" : ""}" href="#${stationId(s.nom)}" aria-label="${esc(said)}" data-pt="${pointsData(s, rain)}" data-tp="${esc(place)}" data-td="mesurée ${leAt(s.time)}${esc(by(s))}"${data} tabindex="-1">` +
+  return `<a class="mk${has}${s.amateur ? " am" : ""}" href="#${stationId(s.nom)}" aria-label="${echappe(said)}" data-pt="${pointsData(s, rain)}" data-tp="${echappe(place)}" data-td="mesurée ${leAt(s.time)}${echappe(by(s))}"${data} tabindex="-1">` +
     `<g class="mo" style="transform-origin:${x}px ${y}px">${hit}${shapes}</g></a>`;
 }
 
@@ -427,7 +429,7 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   // The amateur stations' apart (`-am`): the script adds them only once « Stations amateur » is ticked.
   const tData = (l: StationNow[]) => JSON.stringify(l.filter((s) => s.temperature != null).map((s) => [...project(s.lon, s.lat), s.altitude_m, s.temperature]));
   const voile = tData(t);
-  const voileAm = amateurs.length ? ` data-voile-am="${esc(tData(amateurs))}"` : "";
+  const voileAm = amateurs.length ? ` data-voile-am="${echappe(tData(amateurs))}"` : "";
   // A canvas rather than an image: the site's policy lets no picture be made in the page (img-src 'self').
   // The wind's data: each anemometer's place and where its wind goes, in km/h along the map's x and y (y down).
   // A wind without its direction says nothing of where the air goes: left out (a calm is a measure, and stays).
@@ -438,7 +440,7 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   }));
   const wd = winds(w);
   const vent = vData(w);
-  const ventAm = winds(amateurs).length ? ` data-vent-am="${esc(vData(amateurs))}"` : "";
+  const ventAm = winds(amateurs).length ? ` data-vent-am="${echappe(vData(amateurs))}"` : "";
   // The rose zones live (pluieScript): the official rain gauges' last hour, those of the newest time only, so that the
   // map shows one hour; nothing when none of them measured rain enough for the lightest tone.
   const rainEnd = hour ? list.reduce((m, s) => (s.pluie_1h != null && s.time > m ? s.time : m), "") : "";
@@ -450,9 +452,9 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
     .map((s) => [...project(s.lon, s.lat).map(r1), s.pluie_1h!, s.altitude_m]) : [];
   const pzWet = [...pzPts, ...pzAm].some((p) => p[2] >= PLUVIO_MM[0]);
   const fo = (l: string, canvas: string) => `<foreignObject class="l-${l}" width="${W}" height="${H}" clip-path="url(#isl-clip)">${canvas}</foreignObject>`;
-  const overlay = fo("t", `<canvas class="voile" data-voile="${esc(voile)}"${voileAm} data-alt="${esc(altPath)}" width="1" height="1"></canvas>`) +
-    (nRain ? fo("p", `<div class="vt"><canvas class="voile" data-pluie="${PLUIE_RADAR}"${pzWet ? ` data-pz="${esc(JSON.stringify(pzPts))}"${pzAm.length ? ` data-pz-am="${esc(JSON.stringify(pzAm))}"` : ""}` : ""} data-alt="${esc(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) : "") +
-    (wd.length ? fo("v", `<div class="vt"><canvas class="voile" data-vent="${esc(vent)}"${ventAm} data-alt="${esc(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) : "");
+  const overlay = fo("t", `<canvas class="voile" data-voile="${echappe(voile)}"${voileAm} data-alt="${echappe(altPath)}" width="1" height="1"></canvas>`) +
+    (nRain ? fo("p", `<div class="vt"><canvas class="voile" data-pluie="${PLUIE_RADAR}"${pzWet ? ` data-pz="${echappe(JSON.stringify(pzPts))}"${pzAm.length ? ` data-pz-am="${echappe(JSON.stringify(pzAm))}"` : ""}` : ""} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) : "") +
+    (wd.length ? fo("v", `<div class="vt"><canvas class="voile" data-vent="${echappe(vent)}"${ventAm} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) : "");
   const n = (k: number, one: string, many: string) => `${k} ${k > 1 ? many : one}`;
   // Once « Stations amateur » is ticked, each legend counts them apart, after the official ones, and dates the latest
   // of all those shown (wording validated on 10/11/2026); a layer that none of them measures keeps its legend.
@@ -482,7 +484,7 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
       // sentence, never read as the rose's (16/11/2026). With the amateur stations' rain among them once their box is
       // ticked, the legend that says so and their credit.
       `<span data-radar hidden></span>` +
-      (pzWet ? ` <span class="pz-now" hidden> ${both(esc(pluvioLive(rainEnd)), !!pzAm.length && `${esc(pluvioLive(rainEnd, PLUVIO_LEGENDE_AM))} ${PLUVIO_CREDIT_AM}.`)} <a href="#${PLUVIO_ANCRE}">${esc(PLUVIO_LIEN)}</a></span>` : "") },
+      (pzWet ? ` <span class="pz-now" hidden> ${both(echappe(pluvioLive(rainEnd)), !!pzAm.length && `${echappe(pluvioLive(rainEnd, PLUVIO_LEGENDE_AM))} ${PLUVIO_CREDIT_AM}.`)} <a href="#${PLUVIO_ANCRE}">${echappe(PLUVIO_LIEN)}</a></span>` : "") },
     w.length && { id: "v", tab: "Vent", legend: `<span class="lgs">0<i class="vgrad wgrad"></i>${thin("60 km/h")}</span>` + both(
       `${n(w.length, "anémomètre", "anémomètres")}, ${vFin(latest, "")}`,
       !!wAm && `${n(w.length, "anémomètre officiel", "anémomètres officiels")} et ${wAm} amateur (${NON_VERIFIEE}), ${vFin(latestAll, COMPRISES)}`,
@@ -516,7 +518,7 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   return `<figure class="card mapcard airmap wxmap"><div class="wxbar">${tabs}<div class="wxchk">${values}${box}</div>${pluvio}${zoomButtons(FOND, "ile")}</div>` +
     // Before the map: the class set before its marks are read (set after, the page took 15 % longer to be ready).
     `${script(VALEURS_JS)}` +
-    map + ZOOM_SCRIPT + script(MARQUES_JS + FIN_SCRIPT) + bubble + `<figcaption class="note">${replay}${legend}${amLegend}<a class="wx-k" href="${CARTE_METEO}">${esc(TOUTES_LES_COUCHES)}</a></figcaption></figure>`;
+    map + ZOOM_SCRIPT + script(MARQUES_JS + FIN_SCRIPT) + bubble + `<figcaption class="note">${replay}${legend}${amLegend}<a class="wx-k" href="${CARTE_METEO}">${echappe(TOUTES_LES_COUCHES)}</a></figcaption></figure>`;
 }
 
 /** The key of /meteo's map for the zoom's buttons and its fine relief's layer (`rf-w`). */
@@ -585,7 +587,7 @@ export const REVOIR: Record<(typeof DUREES)[number], [string, string]> = {
  */
 function replayBar(fin: string): string {
   const radios = DUREES.map((d) => `<input type="radio" name="rjd" id="rjd-${d}" value="${d}"><label for="rjd-${d}">${REVOIR[d][0]}</label>`).join("");
-  return `<div class="rj" data-rejeu="${rejeuScriptPath()}" data-fin="${esc(fin)}" hidden><div class="tabs" role="radiogroup" aria-labelledby="rjd-n"><span class="tabs-n" id="rjd-n">Revoir :</span>${radios}</div>` +
+  return `<div class="rj" data-rejeu="${rejeuScriptPath()}" data-fin="${echappe(fin)}" hidden><div class="tabs" role="radiogroup" aria-labelledby="rjd-n"><span class="tabs-n" id="rjd-n">Revoir :</span>${radios}</div>` +
     `<button type="button" class="rj-b" aria-label="${REVOIR["6h"][1]}">▶ Lire</button>${vitesseBouton("rj-v")}` +
     `<input type="range" min="0" max="1" step="any" value="1" aria-label="Moment affiché sur la carte" hidden>` +
     `<label class="rj-plus"><input type="checkbox"> Plus d'images</label><select class="rj-j" aria-label="Choisir un jour" hidden><option value="">Choisir un jour</option></select><span class="rj-q" hidden></span>` +

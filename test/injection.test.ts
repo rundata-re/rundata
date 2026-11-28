@@ -15,6 +15,7 @@ import { vigilancePage } from "../src/web/vigilance-page.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coupuresCommunePage } from "../src/web/coupures.js";
 import { pageOf, PAGES } from "../src/web/places.js";
+import { placePage } from "../src/web/lieu-page.js";
 import type { Evenement } from "../src/providers/agenda.js";
 import type { Communique } from "../src/providers/tco-communiques.js";
 import { resume, type Resume } from "../src/tools/resume.js";
@@ -729,6 +730,49 @@ describe("on the pages of the measures, a text read from the stations' networks,
     };
     const page = historiquePage(O, c(value), now);
     expect(page).toContain("Hier et cette nuit à Saint-Denis");
+    sansInjection(page);
+  });
+});
+
+describe("on a place's weather page, a text read from the stations, the sea and the forecast, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-11-28T05:00:00Z");
+  const t = PIEGE;
+  const c = <T>(value: T) => ({ value, fetchedAt: now, stale: false }) as never;
+  const st = (o: object = {}) => ({ station: t, source: "Météo-France", altitude_m: 9, distance_km: 6.1, direction: t, heure_mesure: t, age_min: 6, mesures: { temperature: t, vent_moyen: t, [t]: t }, avertissements: [t], ...o });
+
+  it("on a coast: the stations, the amateur one, since midnight, the sea, the forecast, the UV measured and the month's landmarks", () => {
+    const value = {
+      meteo: {
+        resume: "", sources: [],
+        stations: [st(), st({ amateur: true, source: "autre", credit: t })],
+        temperature_depuis_minuit: { station: t, distance_km: 3, periode: t, maximum: { valeur: 29, unite: t, quand: t }, minimum: { valeur: 20, unite: "°C", quand: t }, avertissements: [t] },
+      },
+      mer: { resume: t, sources: [], mesure: { temperature_eau: t, jour_mesure: "2026-11-27", distance_km: 3 }, houle_mesuree: { bouee: t, mesuree_a: t } },
+      prevision: {
+        resume: "", avertissements: [], sources: [],
+        modele: { nom: t, maille_km: 2.5, run_du_modele: t },
+        jours: [{ jour: t, periode: t, temperature_min: t, temperature_max: t, ciel_en_journee: t, pluie: t, rafales_max: t, indice_uv_max: t, confiance: t, confiance_pourquoi: `les scénarios divergent : ${t} d'écart sur le maximum` }],
+        indice_uv_mesure: { resume: t, incertitude: t, citation: `${t} javascript:alert(3)`, lien: "javascript:alert(3)" },
+      },
+      reperes: { poste: "97415590", station: t, distance_km: 6.1, mois: 10, periode: t, normale: { tx: 29.1, tn: 21.4, rr: 22 } },
+    };
+    const page = placePage(O, pageOf("saint-paul")!, c(value), now);
+    for (const block of ["Station amateur la plus proche", "Depuis minuit", "Température de la mer", "Prévision météo", "indice UV mesuré au Moufia", "Repères"]) expect(page).toContain(block);
+    expect(page).not.toContain('href="javascript:');
+    sansInjection(page);
+  });
+
+  it("in the Hauts: an old measure, the cloud sea and the sky of the night", () => {
+    const value = {
+      meteo: { resume: "", sources: [], stations: [st({ age_min: 600 })] },
+      prevision: {
+        resume: "", avertissements: [], sources: [], jours: [],
+        mer_de_nuages: { titre: t, ligne: t, resume: t, fenetres: [], prevision: t, mise_en_garde: t },
+        ciel_de_nuit: { titre: t, ligne: t, resume: t, fenetres: [], prevision: t, mise_en_garde: t },
+      },
+    };
+    const page = placePage(O, pageOf("maido")!, c(value), now);
+    for (const block of ["Ce n&#39;est pas le temps qu&#39;il fait maintenant", 'id="mer-de-nuages"', 'id="ciel-cette-nuit"']) expect(page).toContain(block);
     sansInjection(page);
   });
 });

@@ -22,7 +22,8 @@ import * as climat from "../providers/climat.js";
 import * as meteofrance from "../providers/meteofrance.js";
 import { VEILLE, type Veille } from "../providers/meteofrance-stations.js";
 import { type Observation, why } from "../types.js";
-import { esc, inScript } from "./map.js";
+import { brut, html } from "./html.js";
+import { inScript } from "./map.js";
 import type { MeteoAnswer } from "./data.js";
 import { hash } from "./pwa.js";
 
@@ -465,26 +466,27 @@ export function enChiffres(c: Chiffres | undefined, lieu: string, slug: string):
   if (!c?.stations.length) return "";
   const D = donnees(c);
   const d = dessine(D, DEFAUT, LARGEUR);
-  const radio = (name: string, v: string, label: string, on: boolean) => `<label><input type="radio" name="mx-${name}" value="${v}"${on ? " checked" : ""}> ${label}</label>`;
-  const tab = (p: string, label: string) => `<button type="button" data-p="${p}" aria-pressed="${p === DEFAUT.p}">${label}</button>`;
-  return `<section class="mx" id="mx" aria-labelledby="mx-t" data-s="${esc(slug)}" data-avant-ia>
-<div class="mx-bar"><div><h2 id="mx-t">${esc(lieu)} en chiffres</h2><p class="mx-lead" id="mx-lead">${d.lead}</p></div>
+  const radio = (name: string, v: string, label: string, on: boolean) => html`<label><input type="radio" name="mx-${name}" value="${v}"${on ? " checked" : ""}> ${label}</label>`;
+  const tab = (p: string, label: string) => html`<button type="button" data-p="${p}" aria-pressed="${String(p === DEFAUT.p)}">${label}</button>`;
+  // The drawing's parts (dessine): HTML the site writes itself, escaping each name it reads, as the page's script does.
+  return html`<section class="mx" id="mx" aria-labelledby="mx-t" data-s="${slug}" data-avant-ia>
+<div class="mx-bar"><div><h2 id="mx-t">${lieu} en chiffres</h2><p class="mx-lead" id="mx-lead">${brut(d.lead)}</p></div>
 <details class="mx-reg"><summary>Réglages</summary><template id="mx-reg-t">
 <div class="mx-panel">
 <fieldset><legend>Station</legend><div id="mx-st"></div><label><input type="checkbox" id="mx-am"> <span>Montrer aussi les stations amateur (MétéoR-OI), à la fiabilité non vérifiée</span></label></fieldset>
 <fieldset><legend>Unités</legend><p class="mx-sub">Température</p>${radio("ut", "c", "°C", true)}${radio("ut", "f", "°F", false)}<p class="mx-sub">Vent</p>${radio("uv", "kmh", "km/h", true)}${radio("uv", "kt", "nœuds", false)}${radio("uv", "ms", "m/s", false)}</fieldset>
 <fieldset><legend>Période de la courbe</legend>${radio("p", "24", "24\u00a0h", true)}${radio("p", "7", "7 jours", false)}${radio("p", "30", "30 jours", false)}</fieldset>
-<fieldset><legend>Chiffres affichés</legend><div id="mx-show">${FIGURES.map(([k, l]) => `<label><input type="checkbox" value="${k}" checked> ${l}</label>`).join("")}</div></fieldset>
+<fieldset><legend>Chiffres affichés</legend><div id="mx-show">${FIGURES.map(([k, l]) => html`<label><input type="checkbox" value="${k}" checked> ${l}</label>`)}</div></fieldset>
 <div class="mx-foot"><span>Vos réglages restent dans ce navigateur. Rien n'est envoyé, sans compte.</span><button type="button" id="mx-reset">Revenir aux réglages d'origine</button></div>
 </div></template></details></div>
-<div class="mx-chips" id="mx-chips">${d.chips}</div>
-<div class="mx-card"><div class="mx-ch"><h3 id="mx-ct">${d.titre}</h3><div class="tabs" role="group" aria-label="Période de la courbe">${tab("24", "24\u00a0h")}${tab("7", "7 jours")}${tab("30", "30 jours")}</div></div>
-<div class="mx-plot" id="mx-plot" tabindex="0" aria-label="Courbe\u00a0: flèches gauche et droite pour lire chaque valeur"><div id="mx-svg">${d.svg}</div><div class="mx-tip" id="mx-tip" role="status" hidden></div></div>
-<p class="note" id="mx-cn">${d.note}</p></div>
-<a class="mx-link" id="mx-link" href="${d.href}"${d.href ? "" : " hidden"}>${d.lien}</a>
-<script type="application/json" id="mx-d">${inScript(D)}</script>
+<div class="mx-chips" id="mx-chips">${brut(d.chips)}</div>
+<div class="mx-card"><div class="mx-ch"><h3 id="mx-ct">${brut(d.titre)}</h3><div class="tabs" role="group" aria-label="Période de la courbe">${tab("24", "24\u00a0h")}${tab("7", "7 jours")}${tab("30", "30 jours")}</div></div>
+<div class="mx-plot" id="mx-plot" tabindex="0" aria-label="Courbe\u00a0: flèches gauche et droite pour lire chaque valeur"><div id="mx-svg">${brut(d.svg)}</div><div class="mx-tip" id="mx-tip" role="status" hidden></div></div>
+<p class="note" id="mx-cn">${brut(d.note)}</p></div>
+<a class="mx-link" id="mx-link" href="${d.href}"${d.href ? "" : " hidden"}>${brut(d.lien)}</a>
+<script type="application/json" id="mx-d">${brut(inScript(D))}</script>
 <script src="${chiffresScriptPath()}" defer></script>
-</section>`;
+</section>`.texte;
 }
 
 /** The block's styles, in the site's sheet: the tokens of the page (the warm and cool of measure charts, the brand kit). */

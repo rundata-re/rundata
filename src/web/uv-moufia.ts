@@ -17,7 +17,7 @@
 import { count } from "../budget.js";
 import { contexte, secret } from "../contexte.js";
 import { fr } from "../tools/format.js";
-import { esc } from "./map.js";
+import { brut, echappe, html, type Html } from "./html.js";
 import { enTetes } from "./securite.js";
 import { typo } from "./typo.js";
 
@@ -98,7 +98,7 @@ export function heureLocale(t: string | null | undefined): string {
 /** The UTC instant of generation (« 2026-11-09T12:53Z »), as La Réunion's « 09/11/2026 à 16:53 ». */
 export function genereLe(t: string): string {
   const d = new Date(t.endsWith("Z") && t.length === 17 ? `${t.slice(0, 16)}:00Z` : t);
-  if (Number.isNaN(d.getTime())) return esc(t);
+  if (Number.isNaN(d.getTime())) return echappe(t);
   const l = new Date(d.getTime() + 4 * 3600_000).toISOString();
   return `${dateFr(l.slice(0, 10))} à ${l.slice(11, 16)}`;
 }
@@ -111,7 +111,7 @@ export function trace(o: { label: string; x: Axe; y: Axe; series: Serie[]; diag?
   const W = 640, H = o.h ?? 300, L = 50, R = 14, T = 12, B = 36;
   const X = (v: number) => r1(L + ((v - o.x.min) * (W - L - R)) / (o.x.max - o.x.min || 1));
   const Y = (v: number) => r1(T + ((o.y.max - v) * (H - T - B)) / (o.y.max - o.y.min || 1));
-  let s = `<svg class="uv-ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}">`;
+  let s = `<svg class="uv-ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${echappe(o.label)}">`;
   s += o.y.ticks.map((t) => `<line class="gr" x1="${L}" x2="${W - R}" y1="${Y(t.v)}" y2="${Y(t.v)}"/><text class="ax" x="${L - 6}" y="${Y(t.v) + 4}" text-anchor="end">${t.t}</text>`).join("");
   s += o.x.ticks.map((t) => `<line class="gr" x1="${X(t.v)}" x2="${X(t.v)}" y1="${T}" y2="${H - B}"/><text class="ax" x="${X(t.v)}" y="${H - B + 18}" text-anchor="middle">${t.t}</text>`).join("");
   if (o.ligne != null) s += `<line class="un" x1="${L}" x2="${W - R}" y1="${Y(o.ligne)}" y2="${Y(o.ligne)}"/>`;
@@ -177,7 +177,7 @@ export function graphiqueJour(c: Courbe, titre: string): string {
   const present = SERIES_JOUR.map(([nom]) => nom).filter((nom) => col(c, nom) >= 0 && c.lignes.some((l) => nombre(l[col(c, nom)]) != null));
   const series: Serie[] = present.map((nom) => ({ cls: SERIES_JOUR.find(([n]) => n === nom)![1], pts: c.lignes.map((l, i) => [ms[i], nombre(l[col(c, nom)])] as [number, Num]) }));
   const max = Math.max(1, ...series.flatMap((s) => s.pts.map((p) => p[1] ?? 0)));
-  return `<figure class="uv-fig">${trace({ label: `Indice UV, ${titre}, heure de La Réunion`, x: axeHeures(ms), y: axeY(max), series })}${legende(present)}<figcaption>${titre}. Heure de La Réunion.</figcaption></figure>`;
+  return `<figure class="uv-fig">${trace({ label: `Indice UV, ${titre}, heure de La Réunion`, x: axeHeures(ms), y: axeY(max), series })}${legende(present)}<figcaption>${echappe(titre)}. Heure de La Réunion.</figcaption></figure>`;
 }
 
 /** (b) against the Bentham, minute by minute: the cloud, y = x, and y = x / k. */
@@ -215,33 +215,35 @@ export function graphiqueDerive(d: Simulation["derive_mois"]): string {
       });
       return out;
     };
-    series.push({ cls: `d-p90 d-${l}`, pts: pts("rapport_p90") }, { cls: `d-med d-${l}`, pts: pts("rapport_median") });
+    // The place's id, read from the team's file, in a class written as text by trace(): escaped.
+    series.push({ cls: `d-p90 d-${echappe(l)}`, pts: pts("rapport_p90") }, { cls: `d-med d-${echappe(l)}`, pts: pts("rapport_median") });
   }
   const vals = d.flatMap((r) => [r.rapport_p90, r.rapport_median]).filter((v): v is number => v != null);
   const y = axeY(Math.max(...vals, 1), Math.min(...vals, 1));
   const lieux = [...new Set(d.map((r) => r.lieu))];
-  return `<figure class="uv-fig">${trace({ label: "Rapport de (b) à l'indice OMI par ciel clair, par mois", x: { min: lo, max: hi, ticks }, y, series, ligne: 1 })}
-<ul class="lg">${lieux.map((l) => `<li><svg viewBox="0 0 28 8" aria-hidden="true"><line class="d-p90 d-${l}" x1="1" x2="27" y1="4" y2="4"/></svg>${esc(lieu(l))}, 90e centile</li><li><svg viewBox="0 0 28 8" aria-hidden="true"><line class="d-med d-${l}" x1="1" x2="27" y1="4" y2="4"/></svg>${esc(lieu(l))}, médiane</li>`).join("")}</ul>
-<figcaption>Pour chaque jour, le maximum de tension converti en (b) au midi solaire, divisé par l'indice OMI par ciel clair à midi ; par mois, le 90e centile (enveloppe des jours clairs) et la médiane.</figcaption></figure>`;
+  // trace(): the chart, HTML the site writes itself.
+  return html`<figure class="uv-fig">${brut(trace({ label: "Rapport de (b) à l'indice OMI par ciel clair, par mois", x: { min: lo, max: hi, ticks }, y, series, ligne: 1 }))}
+<ul class="lg">${lieux.map((l) => html`<li><svg viewBox="0 0 28 8" aria-hidden="true"><line class="d-p90 d-${l}" x1="1" x2="27" y1="4" y2="4"/></svg>${lieu(l)}, 90e centile</li><li><svg viewBox="0 0 28 8" aria-hidden="true"><line class="d-med d-${l}" x1="1" x2="27" y1="4" y2="4"/></svg>${lieu(l)}, médiane</li>`)}</ul>
+<figcaption>Pour chaque jour, le maximum de tension converti en (b) au midi solaire, divisé par l'indice OMI par ciel clair à midi ; par mois, le 90e centile (enveloppe des jours clairs) et la médiane.</figcaption></figure>`.texte;
 }
 
 const statLigne = (nom: string, s: unknown) => {
   const v = s as Stat;
-  return `<tr><th scope="row">${esc(nom)}</th><td>${v ? fr(v.n) : "—"}</td><td>${n3(v?.mediane)}</td><td>${v ? `${n3(v.q25)} – ${n3(v.q75)}` : "—"}</td></tr>`;
+  return html`<tr><th scope="row">${nom}</th><td>${v ? fr(v.n) : "—"}</td><td>${n3(v?.mediane)}</td><td>${v ? `${n3(v.q25)} – ${n3(v.q75)}` : "—"}</td></tr>`;
 };
-const TETE_STAT = `<thead><tr><th scope="col">mesure</th><th scope="col">n</th><th scope="col">médiane</th><th scope="col">écart interquartile</th></tr></thead>`;
+const TETE_STAT = brut(`<thead><tr><th scope="col">mesure</th><th scope="col">n</th><th scope="col">médiane</th><th scope="col">écart interquartile</th></tr></thead>`);
 
 /** A table of statistics `{n, mediane, q25, q75}`; a nested set (by month, by half-year) as its own rows. */
 export function tableStats(stats: Record<string, unknown> | undefined, titre: string, prefixe = ""): string {
   if (!stats) return "";
-  const rows: string[] = [];
+  const rows: Html[] = [];
   for (const [nom, v] of Object.entries(stats)) {
     const court = prefixe && nom.startsWith(prefixe) ? nom.slice(prefixe.length) : nom;
     if (v && typeof v === "object" && !("n" in v)) {
       for (const [sous, w] of Object.entries(v)) rows.push(statLigne(`${court}, ${sous}`, w));
     } else rows.push(statLigne(court, v));
   }
-  return `<div class="tw"><table><caption class="sr">${esc(titre)}</caption>${TETE_STAT}<tbody>${rows.join("")}</tbody></table></div>`;
+  return html`<div class="tw"><table><caption class="sr">${titre}</caption>${TETE_STAT}<tbody>${rows}</tbody></table></div>`.texte;
 }
 
 /** (b)/Bentham by solar zenith angle, morning and afternoon, from the stats' keys « … SZA 20-30 matin ». */
@@ -262,8 +264,8 @@ export function tableAngles(stats: Record<string, unknown> | undefined): string 
     bandes.set(bande, b);
   }
   if (!bandes.size) return "";
-  const cell = (s: Stat | undefined) => (s ? `${n3(s.mediane)} <small>(n = ${fr(s.n)})</small>` : "—");
-  return `<div class="tw"><table><caption class="sr">(b)/Bentham par angle zénithal, matin et après-midi (médiane)</caption><thead><tr><th scope="col">angle zénithal</th><th scope="col">matin</th><th scope="col">après-midi</th></tr></thead><tbody>${[...bandes].map(([b, v]) => `<tr><th scope="row">${esc(b)}°</th><td>${cell(v.matin)}</td><td>${cell(v.apres)}</td></tr>`).join("")}</tbody></table></div>`;
+  const cell = (s: Stat | undefined) => (s ? html`${n3(s.mediane)} <small>(n = ${fr(s.n)})</small>` : "—");
+  return html`<div class="tw"><table><caption class="sr">(b)/Bentham par angle zénithal, matin et après-midi (médiane)</caption><thead><tr><th scope="col">angle zénithal</th><th scope="col">matin</th><th scope="col">après-midi</th></tr></thead><tbody>${[...bandes].map(([b, v]) => html`<tr><th scope="row">${b}°</th><td>${cell(v.matin)}</td><td>${cell(v.apres)}</td></tr>`)}</tbody></table></div>`.texte;
 }
 
 const CIELS: Record<string, string> = { clair: "clair", mixte: "mixte", nuageux: "nuageux" };
@@ -275,13 +277,13 @@ export function tableJours(jours: Jour[]): string {
     const m = `${j.lieu} ${j.date.slice(0, 7)}`;
     mois.set(m, [...(mois.get(m) ?? []), j]);
   }
-  const tete = `<thead><tr><th scope="col">jour</th><th scope="col">ciel</th><th scope="col">O₃ (DU)</th><th scope="col">midi solaire</th><th scope="col">SZA</th><th scope="col">(a)</th><th scope="col">(b)</th><th scope="col">(b) recalé</th><th scope="col">CAMS</th><th scope="col">CAMS ciel clair</th><th scope="col">UVE × 40</th><th scope="col">max (b)</th></tr></thead>`;
+  const tete = brut(`<thead><tr><th scope="col">jour</th><th scope="col">ciel</th><th scope="col">O₃ (DU)</th><th scope="col">midi solaire</th><th scope="col">SZA</th><th scope="col">(a)</th><th scope="col">(b)</th><th scope="col">(b) recalé</th><th scope="col">CAMS</th><th scope="col">CAMS ciel clair</th><th scope="col">UVE × 40</th><th scope="col">max (b)</th></tr></thead>`);
   const blocs = [...mois].map(([m, js], i, all) => {
     const [l, ym] = m.split(" ");
-    const rows = js.map((j) => `<tr><th scope="row">${dateFr(j.date)}</th><td>${esc(CIELS[j.ciel] ?? j.ciel)}</td><td>${j.o3 == null ? "—" : fr(Math.round(j.o3))}</td><td>${heureLocale(j.midi_t)}</td><td>${n2(j.midi_sza)}</td><td>${n2(j.midi_a)}</td><td>${n2(j.midi_b)}</td><td>${n2(j.midi_b_recale)}</td><td>${n2(j.midi_cams)}</td><td>${n2(j.midi_cams_ciel_clair)}</td><td>${n2(j.midi_uve40)}</td><td>${n2(j.max_b)} <small>${heureLocale(j.max_b_t)}</small></td></tr>`).join("");
-    return `<details${i === all.length - 1 ? " open" : ""}><summary>${esc(lieu(l))}, ${ym.slice(5, 7)}/${ym.slice(0, 4)} <small>(${js.length} jour${js.length > 1 ? "s" : ""})</small></summary><div class="tw"><table class="jours"><caption class="sr">${esc(lieu(l))}, ${ym.slice(5, 7)}/${ym.slice(0, 4)}</caption>${tete}<tbody>${rows}</tbody></table></div></details>`;
+    const rows = js.map((j) => html`<tr><th scope="row">${dateFr(j.date)}</th><td>${CIELS[j.ciel] ?? j.ciel}</td><td>${j.o3 == null ? "—" : fr(Math.round(j.o3))}</td><td>${heureLocale(j.midi_t)}</td><td>${n2(j.midi_sza)}</td><td>${n2(j.midi_a)}</td><td>${n2(j.midi_b)}</td><td>${n2(j.midi_b_recale)}</td><td>${n2(j.midi_cams)}</td><td>${n2(j.midi_cams_ciel_clair)}</td><td>${n2(j.midi_uve40)}</td><td>${n2(j.max_b)} <small>${heureLocale(j.max_b_t)}</small></td></tr>`);
+    return html`<details${i === all.length - 1 ? brut(" open") : ""}><summary>${lieu(l)}, ${ym.slice(5, 7)}/${ym.slice(0, 4)} <small>(${js.length} jour${js.length > 1 ? "s" : ""})</small></summary><div class="tw"><table class="jours"><caption class="sr">${lieu(l)}, ${ym.slice(5, 7)}/${ym.slice(0, 4)}</caption>${tete}<tbody>${rows}</tbody></table></div></details>`;
   });
-  return blocs.join("\n");
+  return blocs.map((x) => x.texte).join("\n");
 }
 
 const STYLE = `<style>
@@ -321,19 +323,20 @@ export function pageUv(d: Simulation): string {
   const kipp = d.reference_sol?.kipp_lacy;
   const bCourbes = (b?.courbes ?? []).map((c) => graphiqueJour(c, `${dateFr(c.date)}, Moufia, face au Bentham (balayages toutes les 15 min)`)).join("\n");
   const sources = [
-    ...m.sources.map((s) => `<li><strong>${esc(s.nom)}</strong>${s.donnees ? ` : ${esc(s.donnees)}` : ""}.${s.licence ? ` Licence : ${esc(s.licence)}.` : ""}</li>`),
-    ...(b ? [`<li><strong>${esc(b.source)}</strong>.${b.licence ? ` Licence : ${esc(b.licence)}.` : ""}</li>`] : []),
-    ...(kipp ? [`<li><strong>${esc(kipp.source)}</strong>.${kipp.licence ? ` Licence : ${esc(kipp.licence)}.` : ""}</li>`] : []),
+    ...m.sources.map((s) => html`<li><strong>${s.nom}</strong>${s.donnees ? ` : ${s.donnees}` : ""}.${s.licence ? ` Licence : ${s.licence}.` : ""}</li>`),
+    ...(b ? [html`<li><strong>${b.source}</strong>.${b.licence ? ` Licence : ${b.licence}.` : ""}</li>`] : []),
+    ...(kipp ? [html`<li><strong>${kipp.source}</strong>.${kipp.licence ? ` Licence : ${kipp.licence}.` : ""}</li>`] : []),
   ];
-  const methode = Object.entries(m.methode).map(([nom, t]) => `<dt>${esc(nom === "a" ? "(a)" : nom === "b" ? "(b)" : nom === "obscurite" ? "obscurité" : nom)}</dt><dd>${esc(t)}</dd>`).join("");
+  const methode = Object.entries(m.methode).map(([nom, t]) => html`<dt>${nom === "a" ? "(a)" : nom === "b" ? "(b)" : nom === "obscurite" ? "obscurité" : nom}</dt><dd>${t}</dd>`);
   const recalage = m.recalage
-    ? `<dt>(b) recalé</dt><dd>${esc(m.recalage.uvi_b_recale ?? "uvi_b × k")}, k = ${n3(m.recalage.k)}${m.recalage.origine ? ` : ${esc(m.recalage.origine)}` : ""}.</dd>`
+    ? html`<dt>(b) recalé</dt><dd>${m.recalage.uvi_b_recale ?? "uvi_b × k"}, k = ${n3(m.recalage.k)}${m.recalage.origine ? ` : ${m.recalage.origine}` : ""}.</dd>`
     : "";
-  const validite = m.recalage?.validite ? `<p class="mu"><strong>Validité du recalage :</strong> ${esc(m.recalage.validite)}.</p>` : "";
+  const validite = m.recalage?.validite ? html`<p class="mu"><strong>Validité du recalage :</strong> ${m.recalage.validite}.</p>` : "";
   const uve2015 = d.uve_2015_vs_omi?.length
-    ? `<h3>UVE publié en 2015 face à l'indice OMI au survol</h3><div class="tw"><table><caption class="sr">UVE publié en 2015 face à l'indice OMI au survol</caption><thead><tr><th scope="col">jour</th><th scope="col">survol (heure locale)</th><th scope="col">épaisseur optique des nuages (OMI)</th><th scope="col">OMI au survol</th><th scope="col">UVE publié × 40</th></tr></thead><tbody>${d.uve_2015_vs_omi.map((r) => `<tr><th scope="row">${dateFr(r.date)}</th><td>${heureLocale(`0000-00-00T${r.omi_t}`)}</td><td>${n2(r.omi_nuage_opt)}</td><td>${n2(r.omi_survol)}</td><td>${n2(r.uve40_publie)}</td></tr>`).join("")}</tbody></table></div>`
+    ? html`<h3>UVE publié en 2015 face à l'indice OMI au survol</h3><div class="tw"><table><caption class="sr">UVE publié en 2015 face à l'indice OMI au survol</caption><thead><tr><th scope="col">jour</th><th scope="col">survol (heure locale)</th><th scope="col">épaisseur optique des nuages (OMI)</th><th scope="col">OMI au survol</th><th scope="col">UVE publié × 40</th></tr></thead><tbody>${d.uve_2015_vs_omi.map((r) => html`<tr><th scope="row">${dateFr(r.date)}</th><td>${heureLocale(`0000-00-00T${r.omi_t}`)}</td><td>${n2(r.omi_nuage_opt)}</td><td>${n2(r.omi_survol)}</td><td>${n2(r.uve40_publie)}</td></tr>`)}</tbody></table></div>`
     : "";
-  const html = `<!doctype html>
+  // STYLE, the charts (trace) and the tables built above: HTML the site writes itself; genereLe() escapes what it cannot read.
+  const page = html`<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -341,13 +344,13 @@ export function pageUv(d: Simulation): string {
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Essai interne : indice UV du radiomètre de Moufia</title>
-${STYLE}
+${brut(STYLE)}
 </head>
 <body>
 <main>
 <p class="essai">Essai interne, non publié</p>
-<h1>${esc(m.titre)}</h1>
-<p class="mu">Simulation hors ligne, calculée le ${genereLe(m.genere_le)} (heure de La Réunion). Toutes les heures de cette page sont celles de La Réunion (UTC+4). Page privée, lisible seulement avec ce lien : merci de ne pas le diffuser.</p>
+<h1>${m.titre}</h1>
+<p class="mu">Simulation hors ligne, calculée le ${brut(genereLe(m.genere_le))} (heure de La Réunion). Toutes les heures de cette page sont celles de La Réunion (UTC+4). Page privée, lisible seulement avec ce lien : merci de ne pas le diffuser.</p>
 
 <h2 id="methode">Méthode</h2>
 <dl class="m">${methode}${recalage}</dl>
@@ -355,40 +358,40 @@ ${validite}
 
 <h2 id="jours">Onze jours</h2>
 <p>Pour chaque jour, l'indice tiré de la tension du canal UV-E sans correction (a), avec la correction ozone et angle zénithal (b), et (b) recalé du facteur k là où il s'applique ; en regard, CAMS (ciel réel et ciel clair, pas horaire interpolé) et, sur l'ancien site BSRN, l'UVE publié multiplié par 40.</p>
-<div class="grille">${courbes}</div>
+<div class="grille">${brut(courbes)}</div>
 
-${b ? `<h2 id="bentham">Face au Bentham</h2>
-<p>${esc(b.source)}. ${b.condition ? `Comparaison sur les ${esc(b.condition)}.` : ""}</p>
-${tableAngles(b.stats)}
-${nuageBentham(b, k)}
-<div class="grille">${bCourbes}</div>
+${b ? html`<h2 id="bentham">Face au Bentham</h2>
+<p>${b.source}. ${b.condition ? `Comparaison sur les ${b.condition}.` : ""}</p>
+${brut(tableAngles(b.stats))}
+${brut(nuageBentham(b, k))}
+<div class="grille">${brut(bCourbes)}</div>
 <h3>Statistiques</h3>
-${tableStats(b.stats, "Statistiques face au Bentham", "bentham: ")}` : ""}
+${brut(tableStats(b.stats, "Statistiques face au Bentham", "bentham: "))}` : ""}
 
-${kipp ? `<h2 id="kipp">Face au Kipp &amp; Zonen du LACy</h2>
-<p>${esc(kipp.source)}.</p>
-${tableStats(kipp.stats, "Statistiques face au Kipp & Zonen du LACy", "kipp lacy: ")}` : ""}
+${kipp ? html`<h2 id="kipp">Face au Kipp &amp; Zonen du LACy</h2>
+<p>${kipp.source}.</p>
+${brut(tableStats(kipp.stats, "Statistiques face au Kipp & Zonen du LACy", "kipp lacy: "))}` : ""}
 
 <h2 id="derive">Dérive, mois par mois</h2>
-${graphiqueDerive(d.derive_mois)}
+${brut(graphiqueDerive(d.derive_mois))}
 ${uve2015}
 
-${d.stats ? `<h2 id="stats">Face à CAMS et à OMI</h2>${tableStats(d.stats, "Statistiques face à CAMS et à OMI")}` : ""}
+${d.stats ? html`<h2 id="stats">Face à CAMS et à OMI</h2>${brut(tableStats(d.stats, "Statistiques face à CAMS et à OMI"))}` : ""}
 
 <h2 id="tableau">Tous les jours</h2>
 <p class="mu">Valeurs au midi solaire (heure de La Réunion), indice UV ; le maximum de (b) avec son heure. Un tableau par mois.</p>
-${tableJours(d.jours)}
+${brut(tableJours(d.jours))}
 
 <h2 id="limites">Limites</h2>
-<ul>${m.limites.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+<ul>${m.limites.map((l) => html`<li>${l}</li>`)}</ul>
 
 <h2 id="credits">Sources et crédits</h2>
-<ul>${sources.join("")}</ul>
+<ul>${sources}</ul>
 </main>
 </body>
 </html>
 `;
-  return typo(html);
+  return typo(page.texte);
 }
 
 /** The page behind its secret link; null when the path is not under UV_PATH. */

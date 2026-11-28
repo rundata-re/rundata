@@ -15,6 +15,9 @@ import { vigilancePage } from "../src/web/vigilance-page.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coupuresCommunePage } from "../src/web/coupures.js";
 import { pageOf, PAGES } from "../src/web/places.js";
+import { seaPage } from "../src/web/mer-page.js";
+import { merHistoriquePage } from "../src/web/mer-historique.js";
+import { pageUv, type Simulation } from "../src/web/uv-moufia.js";
 import { placePage } from "../src/web/lieu-page.js";
 import type { Evenement } from "../src/providers/agenda.js";
 import type { Communique } from "../src/providers/tco-communiques.js";
@@ -773,6 +776,76 @@ describe("on a place's weather page, a text read from the stations, the sea and 
     };
     const page = placePage(O, pageOf("maido")!, c(value), now);
     for (const block of ["Ce n&#39;est pas le temps qu&#39;il fait maintenant", 'id="mer-de-nuages"', 'id="ciel-cette-nuit"']) expect(page).toContain(block);
+    sansInjection(page);
+  });
+});
+
+describe("on the pages of the sea, a text read from the buoys, the gauges, the satellites and the team's files, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-11-28T05:00:00Z");
+  const n = now.getTime();
+  const t = PIEGE;
+  const c = <T>(value: T) => ({ value, fetchedAt: now, stale: false }) as never;
+
+  it("on /mer: the beaches, the buoys and their curves, the satellite's days, the tides, the swell and the corals", () => {
+    const ch = { derniere: 1.2, le: n - 3600_000, sur_24h: 0.3, max_7j: { valeur: 2, le: n - 86400_000 }, periode: { jours: 30, moyenne: 1, min: 0.5, max: 2 } };
+    const courbe = {
+      nom: t, debut: n - 7 * 86400_000, debut_t: n - 30 * 86400_000, hauteur: [1, 1.2], hmax: [2, 2.1], periode: [7, 8], temperature: [26, 26.5],
+      hauteur_selon: t, periode_selon: t, chiffres: { hauteur: ch, hmax: ch, periode: ch, temperature: { ...ch, derniere: 26 } },
+      prevision: { source: "x", modele: t, hauteur: [1], periode: [7], premier: 0, pas: 1, periode_moyenne: true },
+    };
+    const value = {
+      plages: [{ nom: t, commune: t, lon: 55.27, lat: -21.05, valeur: 26.4, jour: "2026-11-27", heure: "2026-11-27T10:00:00Z", distance_km: 3, houle: { hauteur_m: 1.2, maintenant: t, heure: t, max: t, max_jour: t, modele: t } }],
+      bouees: [{ bouee: t, t: n - 1800_000, mesuree_a: "28/11 08:30", hauteur_significative: t, venant: t, vague_max: t, periode: t, temperature_eau: t }],
+      maree: [{ maregraphe: t, hauteur_m: 0.6, tendance: t, heure_mesure: t, derniers_extremes: [{ type: t, heure: t, hauteur_m: 0.7 }], avertissement: t, age_texte: t }],
+      courbes: {
+        bouees: [courbe, { ...courbe, nom: `${t} 2`, prevision: undefined, chiffres: { hauteur: { ...ch, le: n - 5 * 3600_000 } } }],
+        satellite: { points: [{ nom: t, km: 2.1, sst: [26, 27] }], chiffres: [ch], ecart: [0.3], jours: ["2026-11-26", "2026-11-27"] },
+        satellite_lu: "2026-11-28T04:00:00Z",
+      },
+      sources: [],
+    };
+    const reef = c({ jour: "2026-11-27", jours: ["2026-11-27"], points: [{ nom: t, niveau: 1, dhw: 1.5, sst: 27.1 }] });
+    const page = seaPage(O, c(value), now, undefined, reef);
+    for (const block of ["Les bouées en courbes", "plus rien depuis", "La houle prévue près de chaque plage", "La marée en ce moment", 'id="h-coraux"', 'id="h-satellite-courbes"']) expect(page).toContain(block);
+    sansInjection(page);
+  });
+
+  it("on /mer/historique: the satellite's points and the buoys, their records and the same day of the other years; before the import, its note", () => {
+    const pt = (source: string) => ({
+      source, point: "p", nom: t, lat: -21, lon: 55.3, credit: t, du: 2003, au: 2026, annees: 23, jours: 8000, dernier: "2026-11-27",
+      records: [{ nom: t, valeur: 30, le: "2020-03-01", dit: t }], moyenne: { nom: t, par_jour: Array(366).fill(26) },
+      ce_jour_la: { jour: "11-28", valeurs: [{ annee: 2020, valeur: 26 }], moyenne: 26 },
+      par_an: [{ annee: 2020, moyenne: 26, jours: 360 }, { annee: 2021, moyenne: 26.5, jours: 360 }],
+      par_mois: [1, 1.2, null, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2], annee_en_cours: { annee: 2026, valeurs: [26, 27] },
+    });
+    const page = merHistoriquePage(O, c({ importe: true, jour: "2026-11-28", points: [pt("crw"), pt("candhis")] }), now);
+    for (const block of ["La température de la mer depuis", "La houle depuis", "un mois vide n'a pas assez de jours mesurés"]) expect(page).toContain(block);
+    sansInjection(page);
+    expect(merHistoriquePage(O, c({ importe: false, jour: "2026-11-28", points: [] }), now)).toContain('<a href="/mer#h-courbes">la page mer</a>');
+  });
+
+  it("on the internal page of the UV index: the team's texts, its places and its days", () => {
+    const sansEspace = "<img/src=x/onerror=alert(2)>";
+    const cles = new Set(["titre", "genere_le", "a", "b", "nom", "donnees", "licence", "origine", "validite", "uvi_b_recale", "pourquoi", "ciel", "source", "condition", "lieu"]);
+    const d = piege({
+      meta: {
+        titre: "", genere_le: "", methode: { a: "", b: "" }, sources: [{ nom: "", donnees: "", licence: "" }], limites: [t],
+        recalage: { k: 0.9, uvi_b_recale: "", origine: "", validite: "" },
+      },
+      courbes: [{ lieu: "", date: "2025-12-19", pourquoi: "", colonnes: ["t", "uvi_a", "uvi_b"], lignes: [["2025-12-19T04:15Z", 4, 5], ["2025-12-19T08:15Z", 12, 14]] }],
+      jours: [{ date: "2025-12-19", lieu: "", ciel: "", o3: 280, midi_t: "2025-12-19T08:15Z", midi_sza: 3, midi_a: 12, midi_b: 14, midi_b_recale: 12.6, midi_cams: 13, midi_cams_ciel_clair: 13.5, midi_uve40: null, max_b: 14.2, max_b_t: "2025-12-19T08:05Z", max_b_recale: 12.8 }],
+      derive_mois: [{ lieu: "", mois: "2025-11", jours: 20, rapport_p90: 1.2, rapport_median: 1.1 }, { lieu: "", mois: "2026-02", jours: 20, rapport_p90: 1.1, rapport_median: 1 }],
+      reference_sol: {
+        bentham: { source: "", condition: "", licence: "", stats: { [`bentham: ${t} SZA ${t}`]: { n: 3, mediane: 1.1, q25: 1, q75: 1.2 }, "bentham: x SZA 20-30 matin": { n: 3, mediane: 1.1, q25: 1, q75: 1.2 }, [`bentham: x SZA ${sansEspace} matin`]: { n: 3, mediane: 1.1, q25: 1, q75: 1.2 } }, colonnes: ["t", "uvi_b", "uvi_bentham"], lignes: [["2025-06-25T05:45Z", 2.8, 2.5]] },
+        kipp_lacy: { source: "", licence: "", stats: { [t]: { [t]: { n: 10, mediane: 1.3, q25: 1.2, q75: 1.4 } } } },
+      },
+      stats: { [t]: { n: 1, mediane: 1, q25: 1, q75: 1 } },
+    }, cles) as unknown as Simulation;
+    // A place's id and a band of angles are cut at their first space: a trap without one.
+    d.jours.push({ ...d.jours[0], lieu: sansEspace, date: "2025-11-19" });
+    const page = pageUv(d);
+    expect(page).not.toContain(sansEspace);
+    for (const block of ["Face au Bentham", "Dérive, mois par mois", "Tous les jours"]) expect(page).toContain(block);
     sansInjection(page);
   });
 });

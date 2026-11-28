@@ -9,7 +9,7 @@ import * as crwSerie from "../providers/crw-serie.js";
 import * as houle from "../providers/houle.js";
 import { type Chiffres, type CourbeBouee, type Courbes, APRES, AVANT, boueesDites, degres, ecartDit, jourMois, leQuand, metres, secondes } from "../tools/mer-courbes.js";
 import { chart, known } from "./graphe.js";
-import { esc } from "./map.js";
+import { brut, html } from "./html.js";
 
 const HOUR = 3600_000;
 /** Without a measurement for this long, the chart says since when. */
@@ -45,26 +45,26 @@ function auxBouees(bs: CourbeBouee[], span: (b: CourbeBouee) => string): string 
   if (!bs.length) return "";
   const spans = bs.map(span);
   const et = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} et ${xs.at(-1)}` : xs[0]);
-  if (spans.every((x) => x === spans[0])) return `${bs.length > 1 ? "aux bouées" : "à la bouée"} ${bs.map((b) => `de ${esc(b.nom)}`).join(", ").replace(/, (de [^,]+)$/, " et $1")} ${spans[0]}`;
-  return et(bs.map((b, i) => `à la bouée de ${esc(b.nom)} ${spans[i]}`));
+  if (spans.every((x) => x === spans[0])) return html`${bs.length > 1 ? "aux bouées" : "à la bouée"} ${bs.map((b) => `de ${b.nom}`).join(", ").replace(/, (de [^,]+)$/, " et $1")} ${spans[0]}`.texte;
+  return et(bs.map((b, i) => html`à la bouée de ${b.nom} ${spans[i]}`.texte));
 }
 
 /** The figures of one chart, in words: the last value with its time, 24 hours, the week's highest, the 30 days. */
 function chiffresDits(nom: string, c: Chiffres | undefined, mot: Mot, unite: "m" | "°C" | "s"): string {
   if (!c) return "";
   const parts = [
-    `<b>${esc(thin(mot(c.derniere)))}</b> ${esc(leQuand(c.le))}`,
-    ...(c.sur_24h != null ? [`en 24\u00a0h\u00a0: ${esc(thin(ecartDit(c.sur_24h, unite)))}`] : []),
-    ...(c.max_7j ? [`maximum ${c.max_7j.depuis != null ? `depuis le ${jourMois(c.max_7j.depuis)}` : "sur 7 jours"}\u00a0: ${esc(thin(mot(c.max_7j.valeur)))} ${esc(leQuand(c.max_7j.le))}`] : []),
-    ...(c.periode ? [`sur ${c.periode.jours} jours\u00a0: moyenne ${esc(thin(mot(c.periode.moyenne)))}, de ${esc(thin(mot(c.periode.min)))} à ${esc(thin(mot(c.periode.max)))}`] : []),
+    html`<b>${thin(mot(c.derniere))}</b> ${leQuand(c.le)}`,
+    ...(c.sur_24h != null ? [html`en 24\u00a0h\u00a0: ${thin(ecartDit(c.sur_24h, unite))}`] : []),
+    ...(c.max_7j ? [html`maximum ${c.max_7j.depuis != null ? `depuis le ${jourMois(c.max_7j.depuis)}` : "sur 7 jours"}\u00a0: ${thin(mot(c.max_7j.valeur))} ${leQuand(c.max_7j.le)}`] : []),
+    ...(c.periode ? [html`sur ${c.periode.jours} jours\u00a0: moyenne ${thin(mot(c.periode.moyenne))}, de ${thin(mot(c.periode.min))} à ${thin(mot(c.periode.max))}`] : []),
   ];
-  return `<li><span>${esc(nom)}</span> ${parts.join(" · ")}</li>`;
+  return html`<li><span>${nom}</span> ${parts.map((x, i) => html`${i ? " · " : ""}${x}`)}</li>`.texte;
 }
 
 /** « Pas de mesure depuis le 24/11 à 09:50 » when the buoy has been silent for a while. */
 function silence(b: CourbeBouee, now: Date): string {
   const last = Math.max(...Object.values(b.chiffres).map((c) => (typeof c?.le === "number" ? c.le : 0)));
-  return last && now.getTime() - last > MUET ? `<p class="note"><b>Pas de mesure depuis ${esc(leQuand(last))}</b>\u00a0: la courbe s'arrête à cette heure.</p>` : "";
+  return last && now.getTime() - last > MUET ? html`<p class="note"><b>Pas de mesure depuis ${leQuand(last)}</b>\u00a0: la courbe s'arrête à cette heure.</p>`.texte : "";
 }
 
 function houleCarte(b: CourbeBouee, now: Date): string {
@@ -83,10 +83,11 @@ function houleCarte(b: CourbeBouee, now: Date): string {
       ...(p ? [{ pts: p.hauteur, cls: "ln-no", debut: p.premier, pas: p.pas }] : []),
     ],
   });
-  return `<figure class="card"><h3>Hauteur des vagues à la bouée de ${esc(b.nom)} <small>(m)</small></h3>${svg}
-  <p class="note hg-k"><i class="k k-n"></i>hauteur significative mesurée (${esc(b.hauteur_selon)}) <i class="k k-t"></i>vague la plus haute mesurée${p ? ` <i class="k k-no"></i>hauteur prévue par le modèle ${esc(p.modele)} à la place de la bouée de ${esc(b.nom)}, pas une mesure` : ""}. Trait pointillé vertical\u00a0: maintenant.</p>
-  <ul class="crb">${chiffresDits("Hauteur significative", h, metres, "m")}${chiffresDits("Vague la plus haute", b.chiffres.hmax, metres, "m")}</ul>
-  ${silence(b, now)}</figure>`;
+  // svg (chart()), chiffresDits(), silence(): HTML the site writes itself.
+  return html`<figure class="card"><h3>Hauteur des vagues à la bouée de ${b.nom} <small>(m)</small></h3>${brut(svg)}
+  <p class="note hg-k"><i class="k k-n"></i>hauteur significative mesurée (${b.hauteur_selon}) <i class="k k-t"></i>vague la plus haute mesurée${p ? html` <i class="k k-no"></i>hauteur prévue par le modèle ${p.modele} à la place de la bouée de ${b.nom}, pas une mesure` : ""}. Trait pointillé vertical\u00a0: maintenant.</p>
+  <ul class="crb">${brut(chiffresDits("Hauteur significative", h, metres, "m"))}${brut(chiffresDits("Vague la plus haute", b.chiffres.hmax, metres, "m"))}</ul>
+  ${brut(silence(b, now))}</figure>`.texte;
 }
 
 function periodeCarte(b: CourbeBouee, now: Date): string {
@@ -101,10 +102,10 @@ function periodeCarte(b: CourbeBouee, now: Date): string {
     lines: [{ pts: b.periode, cls: "ln-n" }, ...(p ? [{ pts: p.periode, cls: "ln-no", debut: p.premier, pas: p.pas }] : [])],
   });
   const quoi = b.periode_selon === "TH1/3" ? "celle du tiers des plus hautes vagues" : "la période moyenne";
-  return `<figure class="card"><h3>Période des vagues à la bouée de ${esc(b.nom)} <small>(secondes)</small></h3>${svg}
-  <p class="note hg-k"><i class="k k-n"></i>période mesurée (${esc(b.periode_selon)}, ${quoi})${p ? ` <i class="k k-no"></i>période ${p.periode_moyenne ? "moyenne " : ""}prévue par le modèle ${esc(p.modele)} à la place de la bouée de ${esc(b.nom)}, pas une mesure` : ""}.${p?.periode_moyenne ? " Ce ne sont pas les mêmes périodes\u00a0: la période moyenne prévue est en général plus courte que la période mesurée, et les deux courbes ne se comparent pas directement." : ""}</p>
-  <ul class="crb">${chiffresDits("Période", t, secondes, "s")}</ul>
-  ${silence(b, now)}</figure>`;
+  return html`<figure class="card"><h3>Période des vagues à la bouée de ${b.nom} <small>(secondes)</small></h3>${brut(svg)}
+  <p class="note hg-k"><i class="k k-n"></i>période mesurée (${b.periode_selon}, ${quoi})${p ? html` <i class="k k-no"></i>période ${p.periode_moyenne ? "moyenne " : ""}prévue par le modèle ${p.modele} à la place de la bouée de ${b.nom}, pas une mesure` : ""}.${p?.periode_moyenne ? " Ce ne sont pas les mêmes périodes\u00a0: la période moyenne prévue est en général plus courte que la période mesurée, et les deux courbes ne se comparent pas directement." : ""}</p>
+  <ul class="crb">${brut(chiffresDits("Période", t, secondes, "s"))}</ul>
+  ${brut(silence(b, now))}</figure>`.texte;
 }
 
 function temperatureCarte(b: CourbeBouee, now: Date): string {
@@ -117,9 +118,9 @@ function temperatureCarte(b: CourbeBouee, now: Date): string {
     min: Math.floor(Math.min(...vs) - 0.5), max: Math.ceil(Math.max(...vs) + 0.5),
     lines: [{ pts: b.temperature, cls: "ln-t" }],
   });
-  return `<figure class="card"><h3>Température de la mer à la bouée de ${esc(b.nom)} <small>(°C)</small></h3>${svg}
-  <ul class="crb">${chiffresDits(`Mer à la bouée de ${b.nom}`, t, degres, "°C")}</ul>
-  ${silence(b, now)}</figure>`;
+  return html`<figure class="card"><h3>Température de la mer à la bouée de ${b.nom} <small>(°C)</small></h3>${brut(svg)}
+  <ul class="crb">${brut(chiffresDits(`Mer à la bouée de ${b.nom}`, t, degres, "°C"))}</ul>
+  ${brut(silence(b, now))}</figure>`.texte;
 }
 
 function satelliteCartes(c: Courbes): string {
@@ -134,9 +135,9 @@ function satelliteCartes(c: Courbes): string {
     const e = s.ecart[i];
     const said = `Température de la mer au large de ${p.nom} par satellite, jour par jour sur ${s.jours.length} jours, ${degres(f.derniere)} ${leQuand(f.le)}.`;
     const svg = chart({ label: said, labels: s.jours.map(ddmm), every: 7, h: 200, min: lo, max: hi, lines: [{ pts: p.sst, cls: "ln-t" }] });
-    return `<figure class="card"><h3>Au large de ${esc(p.nom)} <small>(°C)</small></h3>${svg}
-  <ul class="crb">${chiffresDits("Mer", f, degres, "°C")}${e != null ? `<li><span>Écart à la référence de NOAA</span> <b>${esc(thin(ecartDit(e, "°C")))}</b> ${esc(leQuand(f.le))}</li>` : ""}</ul>
-  <p class="note">Case de 5\u00a0km du satellite, dont le centre est à ${esc(String(p.km).replace(".", ","))}\u00a0km de la plage.</p></figure>`;
+    return html`<figure class="card"><h3>Au large de ${p.nom} <small>(°C)</small></h3>${brut(svg)}
+  <ul class="crb">${brut(chiffresDits("Mer", f, degres, "°C"))}${e != null ? html`<li><span>Écart à la référence de NOAA</span> <b>${thin(ecartDit(e, "°C"))}</b> ${leQuand(f.le)}</li>` : ""}</ul>
+  <p class="note">Case de 5\u00a0km du satellite, dont le centre est à ${String(p.km).replace(".", ",")}\u00a0km de la plage.</p></figure>`.texte;
   }).join("");
 }
 
@@ -153,20 +154,22 @@ export function courbesSection(c: Courbes | undefined, now: Date): string {
   // prévisions »): no forecast drawn, none said; a buoy that measures since fewer days, since when.
   const prevue = bs.some((b) => b.prevision);
   const tb = bs.filter((b) => b.chiffres.temperature);
-  return `<section aria-labelledby="h-courbes">
+  // auxBouees() and the cards: HTML the site writes itself, each escaping the names it reads.
+  return html`<section aria-labelledby="h-courbes">
   <div class="sec-h"><p class="eyebrow">${prevue ? "Mesures et prévision" : "Mesures"}</p><h2 id="h-courbes">Les bouées en courbes</h2>
-  <p>La houle mesurée ${auxBouees(bs, couvreHoule)}${prevue ? ", puis la prévision des 4 jours à venir en pointillé" : ""}.${tb.length ? ` La température de la mer ${auxBouees(tb, couvreTemperature)}.` : ""} Un trou dans une courbe est un moment sans mesure.</p></div>
-  <div class="hg crbs">${bs.map((b) => houleCarte(b, now) + periodeCarte(b, now) + temperatureCarte(b, now)).join("")}</div>
-  <p class="note">${esc(boueesDites(bs))}</p>
-  <p class="note">Mesure\u00a0: ${esc(candhis.SOURCE.attribution)} (${esc(candhis.SOURCE.licence)}), relevée toutes les 30 minutes, heure de La Réunion.${modeles.length ? ` Prévision\u00a0: ${modeles.map((m) => `${esc(m.attribution.replace(/ <[^>]+>/g, ""))} (${esc(m.licence)})`).join(", ")}.` : ""}</p>
-</section>`;
+  <p>La houle mesurée ${brut(auxBouees(bs, couvreHoule))}${prevue ? ", puis la prévision des 4 jours à venir en pointillé" : ""}.${tb.length ? html` La température de la mer ${brut(auxBouees(tb, couvreTemperature))}.` : ""} Un trou dans une courbe est un moment sans mesure.</p></div>
+  <div class="hg crbs">${bs.map((b) => brut(houleCarte(b, now) + periodeCarte(b, now) + temperatureCarte(b, now)))}</div>
+  <p class="note">${boueesDites(bs)}</p>
+  <p class="note">Mesure\u00a0: ${candhis.SOURCE.attribution} (${candhis.SOURCE.licence}), relevée toutes les 30 minutes, heure de La Réunion.${modeles.length ? html` Prévision\u00a0: ${modeles.map((m, i) => html`${i ? ", " : ""}${m.attribution.replace(/ <[^>]+>/g, "")} (${m.licence})`)}.` : ""}</p>
+</section>`.texte;
 }
 
 /** In block 4 of /mer (the sea off each beach, by satellite): the satellite's days off four beaches, or nothing. */
 export function satelliteSection(c: (Courbes & { satellite_lu?: string }) | undefined): string {
   const sat = c ? satelliteCartes(c) : "";
   if (!sat) return "";
-  return `<h3 id="h-satellite-courbes">Température de surface vue par le satellite, au large de quatre plages</h3><div class="hg crbs">${sat}</div>
-  <p class="note">Analyse quotidienne par satellite de NOAA Coral Reef Watch (CoralTemp), qui comble les trous laissés par les nuages\u00a0: une estimation au large, pas une mesure à la plage. ${esc(crwSerie.REFERENCE)}</p>
-  <p class="note">Source\u00a0: ${esc(crwSerie.SOURCE.attribution)} (${esc(crwSerie.SOURCE.licence)})${c!.satellite_lu ? `, lu ${esc(leQuand(Date.parse(c!.satellite_lu)))}` : ""}.</p>`;
+  // sat: the cards, HTML the site writes itself.
+  return html`<h3 id="h-satellite-courbes">Température de surface vue par le satellite, au large de quatre plages</h3><div class="hg crbs">${brut(sat)}</div>
+  <p class="note">Analyse quotidienne par satellite de NOAA Coral Reef Watch (CoralTemp), qui comble les trous laissés par les nuages\u00a0: une estimation au large, pas une mesure à la plage. ${crwSerie.REFERENCE}</p>
+  <p class="note">Source\u00a0: ${crwSerie.SOURCE.attribution} (${crwSerie.SOURCE.licence})${c!.satellite_lu ? `, lu ${leQuand(Date.parse(c!.satellite_lu))}` : ""}.</p>`.texte;
 }

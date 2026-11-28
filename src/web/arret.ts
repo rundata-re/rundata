@@ -9,7 +9,7 @@ import { distanceKm } from "../geo.js";
 import { porte, type Porte } from "./aller.js";
 import type { stopPageDepartures } from "../tools/transports.js";
 import { alertList, crumbBar, crumbs, departureLi, listClock, STOP_PATH, stopSearch, waitText } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, html } from "./html.js";
 import { arretsAutour } from "./arrets-autour.js";
 import { type Alerte, credit } from "./data.js";
 import { credits, DESCRIPTION_MAX, layout, leAt } from "./pages.js";
@@ -72,9 +72,9 @@ export function stopText(p: transit.StopPage, lignes: Departures["desserte"]): s
   const shown = lignes.slice(0, LIGNES_DITES);
   const more = lignes.length - shown.length;
   // « ou » between a line's terminus, « ; » between its lines.
-  const line = (l: (typeof lignes)[number]) => `${esc(l.ligne)}${l.terminus.length ? ` vers ${esc(either(l.terminus))}` : ""}`;
+  const line = (l: (typeof lignes)[number], i: number) => html`${i ? "\u00a0; " : ""}${l.ligne}${l.terminus.length ? ` vers ${either(l.terminus)}` : ""}`;
   const served = lignes.length
-    ? ` Il est desservi par ${lignes.length} ligne${lignes.length > 1 ? "s" : ""} ${esc(list(nets.map(deNom)))}\u00a0: ${shown.map(line).join("\u00a0; ")}${more ? `\u00a0; et ${more} autre${more > 1 ? "s" : ""} ligne${more > 1 ? "s" : ""}` : ""}.`
+    ? html` Il est desservi par ${lignes.length} ligne${lignes.length > 1 ? "s" : ""} ${list(nets.map(deNom))}\u00a0: ${shown.map(line)}${more ? `\u00a0; et ${more} autre${more > 1 ? "s" : ""} ligne${more > 1 ? "s" : ""}` : ""}.`
     : "";
   // How the times are known, true of each network: those with a real-time feed announce them when they publish them;
   // the others only publish their timetables (src/transit/network.json, `temps_reel`).
@@ -87,14 +87,14 @@ export function stopText(p: transit.StopPage, lignes: Departures["desserte"]): s
       ? `à l'horaire théorique\u00a0: rundata.re n'a pas d'heures en direct ${deNom(list(timetable))}.`
       : `à l'heure annoncée en direct par ${list(live)} quand ${live.length > 1 ? "ils la publient" : "il la publie"}, sinon à l'horaire théorique. Pour ${list(timetable)}, rundata.re n'a que l'horaire théorique.`;
   const near = transit.pagesNear(p, ARRETS_PROCHES)
-    .map(({ page }) => `<a href="${STOP_PATH}/${esc(page.slug)}">${esc(page.nom)}</a>${page.commune === p.commune ? "" : ` (${esc(page.commune)})`}`);
+    .map(({ page }, i) => html`${i ? ", " : ""}<a href="${STOP_PATH}/${page.slug}">${page.nom}</a>${page.commune === p.commune ? "" : ` (${page.commune})`}`);
   const day = pageOf(slugify(p.commune));
-  return `<section class="arret-texte"><div class="card">
-<p>L'arrêt ${esc(p.nom)} se trouve ${esc(a(p.commune))}.${served}</p>
-<p>Cette page donne les prochains départs${these}, ${esc(how)} Chaque départ mène à son parcours, arrêt par arrêt.</p>
-${near.length ? `<p>Arrêts proches\u00a0: ${near.join(", ")}.</p>` : ""}
-${day ? `<p><a href="/aujourdhui/${esc(day.slug)}">La journée ${esc(a(p.commune))}\u00a0: météo, vigilance, eau, sorties →</a></p>` : ""}
-</div></section>`;
+  return html`<section class="arret-texte"><div class="card">
+<p>L'arrêt ${p.nom} se trouve ${a(p.commune)}.${served}</p>
+<p>Cette page donne les prochains départs${these}, ${how} Chaque départ mène à son parcours, arrêt par arrêt.</p>
+${near.length ? html`<p>Arrêts proches\u00a0: ${near}.</p>` : ""}
+${day ? html`<p><a href="/aujourdhui/${day.slug}">La journée ${a(p.commune)}\u00a0: météo, vigilance, eau, sorties →</a></p>` : ""}
+</div></section>`.texte;
 }
 
 /** The stops of a page within this many metres of the first are one place: one « Y aller ». */
@@ -111,12 +111,13 @@ export function toStop(p: transit.StopPage, ya: Porte = porte()): string {
   // Nothing at all, not even the network's name, for a button the cyclone alert took away.
   if (together) {
     const go = ya.aller({ nom: titled(p), lat: first.lat, lon: first.lon }, "lieu", true);
-    return go ? `<p class="ya">${go}</p>` : "";
+    // go: the « Y aller » button (aller.ts), HTML the site writes itself.
+    return go ? html`<p class="ya">${brut(go)}</p>`.texte : "";
   }
   return p.groups.map((g) => {
     const net = transit.NETWORKS[g.reseau]?.nom ?? g.reseau;
     const go = ya.aller({ nom: `${titled(p)} (${net})`, lat: g.lat, lon: g.lon }, "lieu", true);
-    return go ? `<p class="ya">${esc(net)}\u00a0: ${go}</p>` : "";
+    return go ? html`<p class="ya">${net}\u00a0: ${brut(go)}</p>`.texte : "";
   }).join("");
 }
 
@@ -126,14 +127,15 @@ export function stopPage(origin: string, p: transit.StopPage, d: Departures, now
   const title = [`${titled(p)} : prochains bus · La Réunion (974)`, `${titled(p)} · La Réunion (974)`, `${titled(p)} : prochains bus · 974`]
     .find((t) => t.length <= TITLE_MAX) ?? `${titled(p)} · 974`;
   const description = described(p, d.lignes);
-  const names = p.groups.map((g) => `${esc(transit.NETWORKS[g.reseau]?.nom ?? g.reseau)} : ${esc(g.nom)}`).join(" · ");
+  const names = p.groups.map((g, i) => html`${i ? " · " : ""}${transit.NETWORKS[g.reseau]?.nom ?? g.reseau} : ${g.nom}`);
 
-  const band = `${crumbBar(p.nom, { name: "Bus", path: "/bus" })}
+  // crumbBar(), toStop(), departureLi(), credits(), stopText(), alertList(), stopSearch(), arretsAutour(): HTML the site writes itself.
+  const band = html`${brut(crumbBar(p.nom, { name: "Bus", path: "/bus" }))}
 <div class="wrap intro">
   <div class="pitch">
-    <h1>${esc(titled(p))}\u00a0: prochains bus</h1>
-    <p class="lead">${esc(p.commune)} · ${names}</p>
-    ${toStop(p, ya)}
+    <h1>${titled(p)}\u00a0: prochains bus</h1>
+    <p class="lead">${p.commune} · ${names}</p>
+    ${brut(toStop(p, ya))}
     <p>Les prochains bus qui passent à cet arrêt, toutes lignes et tous réseaux confondus.</p>
   </div>
 </div>`;
@@ -145,32 +147,31 @@ export function stopPage(origin: string, p: transit.StopPage, d: Departures, now
   };
   const rows = d.departs.length
     // The wait under the direction (.rows.departs, as on /bus and the communes): beside it, a delay announced leaves the direction no room on a phone.
-    ? `<ul class="rows departs">${d.departs.map((x) => departureLi(x, atStop(x.dans_min, listClock(x.heure_annoncee ?? x.heure)), listClock(x.heure_annoncee ?? x.heure))).join("")}</ul>`
-    : `<p>Pas de départ prévu dans les prochaines heures.</p>`;
+    ? html`<ul class="rows departs">${d.departs.map((x) => brut(departureLi(x, atStop(x.dans_min, listClock(x.heure_annoncee ?? x.heure)), listClock(x.heure_annoncee ?? x.heure))))}</ul>`
+    : html`<p>Pas de départ prévu dans les prochaines heures.</p>`;
   const flux = d.flux ? leAt(new Date(d.flux * 1000)) : undefined;
-  const note = `<p class="note">${d.direct.length && flux ? `${esc(d.direct.join(", "))} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${esc(flux)}). ` : ""}` +
-    `Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${esc(leAt(now))}.</p>`;
+  const note = html`<p class="note">${d.direct.length && flux ? `${d.direct.join(", ")} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${flux}). ` : ""}Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${leAt(now)}.</p>`;
 
-  const body = `<section>
-  <div class="card">${d.aucun ? `<p>${esc(d.aucun)}</p>` : ""}${rows}</div>
+  const body = html`<section>
+  <div class="card">${d.aucun ? html`<p>${d.aucun}</p>` : ""}${rows}</div>
   ${note}
-  <p class="sources">Sources : ${credits(d.sources.map(credit))}.</p>
+  <p class="sources">Sources : ${brut(credits(d.sources.map(credit)))}.</p>
 </section>
-${stopText(p, d.desserte ?? [])}
-${d.alertes.length ? `<section aria-labelledby="h-trafic"><h2 id="h-trafic">Info trafic</h2><div class="card">${alertList(d.alertes)}<p class="note">Publié par les réseaux dans leur flux en direct, repris tel quel.</p></div></section>` : ""}`;
+${brut(stopText(p, d.desserte ?? []))}
+${d.alertes.length ? html`<section aria-labelledby="h-trafic"><h2 id="h-trafic">Info trafic</h2><div class="card">${brut(alertList(d.alertes))}<p class="note">Publié par les réseaux dans leur flux en direct, repris tel quel.</p></div></section>` : ""}`;
 
-  return layout(origin, { title, description, path, ...(p.indexe ? {} : { noindex: true }), jsonld: [crumbs(origin, p.nom, path, { name: "Bus", path: "/bus" })], alerte }, band, ya.ligne + body + ya.feuille);
+  return layout(origin, { title, description, path, ...(p.indexe ? {} : { noindex: true }), jsonld: [crumbs(origin, p.nom, path, { name: "Bus", path: "/bus" })], alerte }, band.texte, html`${brut(ya.ligne)}${body}${brut(ya.feuille)}`.texte);
 }
 
 /** A search with several stops, or none: the list to choose from, or what to type. Never indexed. */
 export function searchPage(origin: string, q: string, found: transit.StopPage[], alerte?: Alerte): string {
   const shown = found.slice(0, SEARCH_MAX);
   const result = found.length
-    ? `<h2>${found.length} arrêts pour « ${esc(q)} » : choisissez le vôtre</h2>
-<ul class="rows bikes">${shown.map((p) => `<li><span><a href="${STOP_PATH}/${esc(p.slug)}">${esc(p.nom)}</a> · ${esc(p.commune)} · ${esc(networksOf(p).join(", "))}</span></li>`).join("")}</ul>
-${found.length > SEARCH_MAX ? `<p class="note">Les ${SEARCH_MAX} premiers sont affichés : ajoutez la commune pour affiner.</p>` : ""}`
-    : `<p>Aucun arrêt de bus trouvé pour « ${esc(q)} ». Donnez le nom de l'arrêt et sa commune (« Gare routière, Saint-Pierre »).</p>`;
-  const band = `${crumbBar("Arrêt de bus", { name: "Bus", path: "/bus" })}
-<div class="wrap intro"><div class="pitch"><h1>Arrêt de bus</h1>${stopSearch(q)}${arretsAutour()}</div></div>`;
-  return layout(origin, { title: "Arrêt de bus · La Réunion (974)", description: "Prochains bus à un arrêt de La Réunion (974), tous réseaux.", path: STOP_PATH, noindex: true, jsonld: [], alerte }, band, `<section class="card">${result}</section>`);
+    ? html`<h2>${found.length} arrêts pour « ${q} » : choisissez le vôtre</h2>
+<ul class="rows bikes">${shown.map((p) => html`<li><span><a href="${STOP_PATH}/${p.slug}">${p.nom}</a> · ${p.commune} · ${networksOf(p).join(", ")}</span></li>`)}</ul>
+${found.length > SEARCH_MAX ? html`<p class="note">Les ${SEARCH_MAX} premiers sont affichés : ajoutez la commune pour affiner.</p>` : ""}`
+    : html`<p>Aucun arrêt de bus trouvé pour « ${q} ». Donnez le nom de l'arrêt et sa commune (« Gare routière, Saint-Pierre »).</p>`;
+  const band = html`${brut(crumbBar("Arrêt de bus", { name: "Bus", path: "/bus" }))}
+<div class="wrap intro"><div class="pitch"><h1>Arrêt de bus</h1>${brut(stopSearch(q))}${brut(arretsAutour())}</div></div>`;
+  return layout(origin, { title: "Arrêt de bus · La Réunion (974)", description: "Prochains bus à un arrêt de La Réunion (974), tous réseaux.", path: STOP_PATH, noindex: true, jsonld: [], alerte }, band.texte, html`<section class="card">${result}</section>`.texte);
 }

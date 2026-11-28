@@ -8,7 +8,7 @@ import * as carburants from "../providers/carburants.js";
 import { eve, firstOf, fuelSay, INDISPONIBLE, keep } from "../tools/carburants.js";
 import { connectorCta, crumbBar, crumbs, jourMois, lienNom, webPage } from "./domains.js";
 import type { Alerte } from "./data.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html } from "./html.js";
 import { credits, DESCRIPTION_MAX, layout } from "./pages.js";
 import { faqPage, texteStable, type Faq } from "./texte-stable.js";
 
@@ -68,38 +68,41 @@ export function carburantsPage(origin: string, data: Cached<carburants.Prix> | n
   const p = data?.value;
   const s = p && fuelSay(p, now);
   // Early in a month, before the new order is published or read: the order in force, said as such.
-  const pending = s?.attente ? `<p class="note">${say(s.attente)}</p>` : "";
+  // say(): the text escaped, each day with its month kept together (jourMois): HTML the site writes itself.
+  const pending = s?.attente ? html`<p class="note">${brut(say(s.attente))}</p>` : "";
   const path = "/carburants";
   const description = descriptionOf(p);
   const title = titleOf(p);
   // The month in force: before the 1st, not the announced one.
   const h1 = s?.vigueur ? `Prix des carburants à La Réunion, ${carburants.monthOf(s.vigueur.depuis)}` : "Prix des carburants à La Réunion";
   // The prices unread (none in the store, the only place the Worker reads them): the tool's words, with the prefecture's link.
-  const lead = !s ? `<p class="lead">${esc(INDISPONIBLE.slice(0, -1))}\u00a0: voir la préfecture (${lienNom(carburants.SOURCE.url, "reunion.gouv.fr", ' rel="noopener"')}).</p>`
-    : s.annonce ? `<p class="lead">${say(s.annonce)}.</p>${s.jusquau ? `<p class="lead">${say(s.jusquau)}.</p>` : ""}`
-    : `<p class="lead">${say(`${s.depuis} : ${s.lignes}`)}.</p>${pending}`;
+  // lienNom(), crumbBar(): HTML the site writes itself.
+  const lead = !s ? html`<p class="lead">${INDISPONIBLE.slice(0, -1)}\u00a0: voir la préfecture (${brut(lienNom(carburants.SOURCE.url, "reunion.gouv.fr", ' rel="noopener"'))}).</p>`
+    : s.annonce ? html`<p class="lead">${brut(say(s.annonce))}.</p>${s.jusquau ? html`<p class="lead">${brut(say(s.jusquau))}.</p>` : ""}`
+    : html`<p class="lead">${brut(say(`${s.depuis} : ${s.lignes}`))}.</p>${pending}`;
 
-  const band = `${crumbBar("Prix des carburants")}
+  const band = html`${brut(crumbBar("Prix des carburants"))}
 <div class="wrap intro"><div class="pitch">
-  <p class="pill">Arrêté du préfet${s?.vigueur ? ` · Prix depuis le ${esc(firstOf(s.vigueur.depuis).replace(/ \d{4}$/, ""))}` : ""}</p>
-  <h1>${esc(h1)} <span class="n974">974</span></h1>
+  <p class="pill">Arrêté du préfet${s?.vigueur ? ` · Prix depuis le ${firstOf(s.vigueur.depuis).replace(/ \d{4}$/, "")}` : ""}</p>
+  <h1>${h1} <span class="n974">974</span></h1>
   ${lead}
 </div></div>`;
 
   // Before the 1st, the columns say which prices apply when.
   const head = (day: string, prev: boolean) => (s?.avenir ? (prev ? `Jusqu'au ${firstOf(eve(p!.depuis))}` : `Au ${firstOf(day)}`) : firstOf(day));
   const table = p
-    ? `<section aria-labelledby="h-prix"><div class="sec-h"><h2 id="h-prix">Tous les prix maximum</h2></div>
-  <div class="card table-wrap"><table class="drought"><caption class="sr">Tous les prix maximum</caption><thead><tr><th scope="col">Produit</th><th scope="col">${say(head(p.depuis, false))}</th>${p.precedent_depuis ? `<th scope="col">${say(head(p.precedent_depuis, true))}</th>` : ""}<th scope="col">Écart</th></tr></thead><tbody>
-  ${p.produits.map((x) => `<tr><th scope="row">${esc(carburants.label(x.produit))}${x.unite ? ` <span class="note">(${esc(x.unite)})</span>` : ""}${x.note ? `<br><span class="note">${esc(x.note)}</span>` : ""}</th><td><b>${esc(eur(x.prix_eur))}</b></td>${p.precedent_depuis ? `<td>${x.precedent_eur != null ? esc(eur(x.precedent_eur)) : ""}</td>` : ""}<td>${esc(signed(x))}</td></tr>`).join("\n  ")}
+    ? html`<section aria-labelledby="h-prix"><div class="sec-h"><h2 id="h-prix">Tous les prix maximum</h2></div>
+  <div class="card table-wrap"><table class="drought"><caption class="sr">Tous les prix maximum</caption><thead><tr><th scope="col">Produit</th><th scope="col">${brut(say(head(p.depuis, false)))}</th>${p.precedent_depuis ? html`<th scope="col">${brut(say(head(p.precedent_depuis, true)))}</th>` : ""}<th scope="col">Écart</th></tr></thead><tbody>
+  ${p.produits.map((x, i) => html`${i ? "\n  " : ""}<tr><th scope="row">${carburants.label(x.produit)}${x.unite ? html` <span class="note">(${x.unite})</span>` : ""}${x.note ? html`<br><span class="note">${x.note}</span>` : ""}</th><td><b>${eur(x.prix_eur)}</b></td>${p.precedent_depuis ? html`<td>${x.precedent_eur != null ? eur(x.precedent_eur) : ""}</td>` : ""}<td>${signed(x)}</td></tr>`)}
   </tbody></table></div>
-  <p class="note">D'après <a href="${esc(p.lien)}" rel="noopener">le communiqué de la préfecture</a> : « ${esc(p.titre)} ».</p></section>`
+  <p class="note">D'après <a href="${lienSur(p.lien)}" rel="noopener">le communiqué de la préfecture</a> : « ${p.titre} ».</p></section>`
     : "";
 
 
-  const body = `${table}
-<section>${p && data ? `<p class="note">Source : ${credits([{ source: carburants.SOURCE.nom, licence: carburants.SOURCE.licence, attribution: carburants.SOURCE.attribution }])}.</p>` : ""}</section>
-${texteStable(LIRE, FAQ)}
-${connectorCta("annuaire_services_publics", "les prix des carburants")}`;
-  return layout(origin, { title, description, path, jsonld: [crumbs(origin, "Prix des carburants", path), webPage(origin, path, title, description, data), faqPage(FAQ)], alerte, iaAside: true }, band, body);
+  // credits(), texteStable(), connectorCta(): HTML the site writes itself.
+  const body = html`${table}
+<section>${p && data ? html`<p class="note">Source : ${brut(credits([{ source: carburants.SOURCE.nom, licence: carburants.SOURCE.licence, attribution: carburants.SOURCE.attribution }]))}.</p>` : ""}</section>
+${brut(texteStable(LIRE, FAQ))}
+${brut(connectorCta("annuaire_services_publics", "les prix des carburants"))}`;
+  return layout(origin, { title, description, path, jsonld: [crumbs(origin, "Prix des carburants", path), webPage(origin, path, title, description, data), faqPage(FAQ)], alerte, iaAside: true }, band.texte, body.texte);
 }

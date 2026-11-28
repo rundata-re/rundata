@@ -9,7 +9,8 @@ import { casse } from "../tools/casse.js";
 import { de, nombre } from "../tools/format.js";
 import { LATE_MIN, type Alerte, type TraficAnswer } from "./data.js";
 import { fuelSay, keep } from "../tools/carburants.js";
-import { esc, fenetre, islandMap, type Marker } from "./map.js";
+import { brut, echappe, href as lienSur, html } from "./html.js";
+import { fenetre, islandMap, type Marker } from "./map.js";
 import { COUNT_COLOR, legende } from "./carte-legende.js";
 import { ask, icon, layout, type Live, leJour } from "./pages.js";
 import { script } from "./scripts-declares.js";
@@ -42,13 +43,14 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
   const url = `${origin}/trafic`;
   const first = WAZE_VIEWS[0];
 
-  const views = `<nav class="wz-views" aria-label="Vues de la carte Waze">${WAZE_VIEWS.map((v, i) =>
-    `<a href="${esc(wazeLink(v))}" data-lat="${v.lat}" data-lon="${v.lon}" data-z="${v.zoom}"${i ? "" : ' aria-current="true"'}>${esc(v.nom)}</a>`).join("")}</nav>`;
-  const waze = `<figure class="card mapcard wz">
-  <div id="wz-box" class="wz-box">${islandMap({ label: "Carte de La Réunion : la carte Waze en direct s'affiche ici à la demande", peaks: true })}
-  <div class="wz-cover"><button type="button" id="wz-go" class="btn sun">${icon("map")}Afficher la carte Waze en direct</button></div></div>
+  const views = html`<nav class="wz-views" aria-label="Vues de la carte Waze">${WAZE_VIEWS.map((v, i) =>
+    html`<a href="${lienSur(wazeLink(v))}" data-lat="${v.lat}" data-lon="${v.lon}" data-z="${v.zoom}"${i ? "" : brut(' aria-current="true"')}>${v.nom}</a>`)}</nav>`;
+  // islandMap(), icon(): HTML the site writes itself.
+  const waze = html`<figure class="card mapcard wz">
+  <div id="wz-box" class="wz-box">${brut(islandMap({ label: "Carte de La Réunion : la carte Waze en direct s'affiche ici à la demande", peaks: true }))}
+  <div class="wz-cover"><button type="button" id="wz-go" class="btn sun">${brut(icon("map"))}Afficher la carte Waze en direct</button></div></div>
   <figcaption class="note">La carte de Waze, chargée seulement si vous le demandez : Google et Waze y déposent des cookies, rundata.re aucun. ${views}
-  <a id="wz-open" class="wz-open" href="${esc(wazeLink(first))}">Ouvrir dans Waze ↗</a></figcaption></figure>`;
+  <a id="wz-open" class="wz-open" href="${lienSur(wazeLink(first))}">Ouvrir dans Waze ↗</a></figcaption></figure>`;
 
   const band = `${crumbBar("Circulation")}
 <div class="wrap intro solo">
@@ -64,19 +66,21 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
 
   // The route du Littoral as the media announce it, never as a measure: the card stays when none did, for those who look for it.
   const lit = d?.littoral;
-  const linked = (s: string) => esc(s).replace("infotrafic.re", `${lienNom(INFOTRAFIC, "infotrafic.re")}`);
+  // The text escaped, then its word « infotrafic.re » made the link (lienNom(): HTML the site writes itself).
+  const linked = (s: string) => brut(echappe(s).replace("infotrafic.re", () => lienNom(INFOTRAFIC, "infotrafic.re")));
+  // fenetre(): the attributes of a link that opens elsewhere; linkWord(): a word of the site's.
   const said = (a: littoral.Annonce) =>
-    `<b>${esc(littoral.etatText(a))}</b>, selon ${esc(a.media)}, <a href="${esc(a.lien)}" rel="noopener"${fenetre(a.lien)}>${littoral.linkWord(a)}</a> publié ${esc(littoral.publieText(a, now))}.`;
+    html`<b>${littoral.etatText(a)}</b>, selon ${a.media}, <a href="${lienSur(a.lien)}" rel="noopener"${brut(fenetre(a.lien))}>${brut(littoral.linkWord(a))}</a> publié ${littoral.publieText(a, now)}.`;
   const littoralBody = lit
     ? lit.annonces.length > 1
-      ? `<p>${linked(littoral.DISAGREE)}</p><ul class="plain">${lit.annonces.map((a) => `<li>${said(a)}</li>`).join("")}</ul>`
-      : `<p>${esc(littoral.agePrefix(lit))}${said(lit.annonces[0])}</p>`
+      ? html`<p>${linked(littoral.DISAGREE)}</p><ul class="plain">${lit.annonces.map((a) => html`<li>${said(a)}</li>`)}</ul>`
+      : html`<p>${littoral.agePrefix(lit)}${said(lit.annonces[0])}</p>`
     : lit === null
-      ? `<p>${linked(littoral.NONE)}</p>`
+      ? html`<p>${linked(littoral.NONE)}</p>`
       : "";
-  const littoralCard = `<section aria-labelledby="route-du-littoral">
+  const littoralCard = html`<section aria-labelledby="route-du-littoral">
   <div class="sec-h"><h2 id="route-du-littoral">Route du Littoral : ce qu'en disent les médias</h2></div>
-  <div class="card">${icon("car")}${littoralBody}${lit === null ? "" : `<p class="note">${linked(lit ? littoral.A_SAVOIR : "L'état officiel, en direct, est sur infotrafic.re.")}</p>`}</div>
+  <div class="card">${brut(icon("car"))}${littoralBody}${lit === null ? "" : html`<p class="note">${linked(lit ? littoral.A_SAVOIR : "L'état officiel, en direct, est sur infotrafic.re.")}</p>`}</div>
 </section>`;
 
   const official = `<section aria-labelledby="h-officiel">
@@ -85,58 +89,59 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
   <p>Le Centre régional de gestion du trafic (CRGT) de la Région Réunion y publie l'état des routes nationales : vitesses entre les panneaux à messages variables, accidents, travaux, routes fermées, radiers, basculement de la route du Littoral, et ses caméras. C'est la référence ; rundata.re n'en reprend rien.</p></a>
 </section>`;
 
-  const vigilance = `<div class="card">${icon("alert")}<h3>Vigilance météo</h3>
-  ${alerte ? `<p><span class="vg ${alerte.neutre ? "vgpre" : `vg${alerte.couleur}`}">${esc(alerte.texte)}</span></p><p>Par fortes pluies, des routes et des radiers ferment : la préfecture et la Région l'annoncent.</p>` : "<p>Pas de vigilance au-dessus du vert signalée en ce moment.</p>"}
+  const vigilance = html`<div class="card">${brut(icon("alert"))}<h3>Vigilance météo</h3>
+  ${alerte ? html`<p><span class="vg ${alerte.neutre ? "vgpre" : `vg${alerte.couleur}`}">${alerte.texte}</span></p><p>Par fortes pluies, des routes et des radiers ferment : la préfecture et la Région l'annoncent.</p>` : html`<p>Pas de vigilance au-dessus du vert signalée en ce moment.</p>`}
   <p><a href="/vigilance">La vigilance zone par zone</a> · <a href="/meteo">la météo</a> · <a href="/crues">les rivières</a></p></div>`;
 
   const b = d?.bus;
   const busCard = !d
-    ? `<div class="card">${loading("Les retards des bus")}</div>`
+    ? html`<div class="card">${brut(loading("Les retards des bus"))}</div>`
     : !b
-      ? `<div class="card">${icon("bus")}<h3>Retards des bus</h3><p class="note">Le flux en direct des bus ne répond pas pour le moment.</p></div>`
-      : `<div class="card">${icon("bus")}<h3>Retards des bus au départ des gares</h3>
+      ? html`<div class="card">${brut(icon("bus"))}<h3>Retards des bus</h3><p class="note">Le flux en direct des bus ne répond pas pour le moment.</p></div>`
+      // alertList(): HTML the site writes itself.
+      : html`<div class="card">${brut(icon("bus"))}<h3>Retards des bus au départ des gares</h3>
   <p class="note">Retards des bus, pas une mesure des bouchons : un car en retard l'est souvent depuis sa course précédente.</p>
   ${b.retards.length
-    ? `<ul class="rows eau">${b.retards.slice(0, 12).map((r) => `<li><span>${esc(r.reseau)} ${esc(r.ligne)} vers ${esc(casse(r.direction))} <small>gare ${esc(de(r.gare))}, départ prévu ${esc(atDay(saidNow(r.heure, data!.fetchedAt.getTime(), now)))}</small></span> <span class="score">${r.retard_min} min</span></li>`).join("")}</ul>`
-    : `<p>${b.suivis ? `Aucun des ${b.suivis} départs suivis en direct n'a plus de ${LATE_MIN} min de retard.` : "Pas de départ suivi en direct en ce moment."}</p>`}
-  ${b.alertes.length ? `<h4>Déviations et avis des réseaux</h4>${alertList(b.alertes)}` : ""}
-  ${b.temps_reel.length ? `<p class="note">Flux en direct : ${b.temps_reel.map((t) => `${esc(t.reseau)} ${esc(leJour(t.heure))}`).join(", ")}. <a href="/bus">Les prochains départs</a>.</p>` : `<p class="note"><a href="/bus">Les prochains départs</a>.</p>`}</div>`;
+    ? html`<ul class="rows eau">${b.retards.slice(0, 12).map((r) => html`<li><span>${r.reseau} ${r.ligne} vers ${casse(r.direction)} <small>gare ${de(r.gare)}, départ prévu ${atDay(saidNow(r.heure, data!.fetchedAt.getTime(), now))}</small></span> <span class="score">${r.retard_min} min</span></li>`)}</ul>`
+    : html`<p>${b.suivis ? html`Aucun des ${b.suivis} départs suivis en direct n'a plus de ${LATE_MIN} min de retard.` : "Pas de départ suivi en direct en ce moment."}</p>`}
+  ${b.alertes.length ? html`<h4>Déviations et avis des réseaux</h4>${brut(alertList(b.alertes))}` : ""}
+  ${b.temps_reel.length ? html`<p class="note">Flux en direct : ${b.temps_reel.map((t, i) => html`${i ? ", " : ""}${t.reseau} ${leJour(t.heure)}`)}. <a href="/bus">Les prochains départs</a>.</p>` : html`<p class="note"><a href="/bus">Les prochains départs</a>.</p>`}</div>`;
 
   const rf = d?.routes_forestieres;
   const roadsCard = !d
     ? ""
     : !rf
-      ? `<div class="card">${icon("mountain")}<h3>Routes forestières</h3><p class="note">La carte de l'ONF ne répond pas pour le moment.</p></div>`
-      : `<div class="card">${icon("mountain")}<h3>Routes forestières (ONF)</h3>
+      ? html`<div class="card">${brut(icon("mountain"))}<h3>Routes forestières</h3><p class="note">La carte de l'ONF ne répond pas pour le moment.</p></div>`
+      : html`<div class="card">${brut(icon("mountain"))}<h3>Routes forestières (ONF)</h3>
   <ul class="rows eau">${[...rf.principales, ...rf.interdites.filter((x) => !rf.principales.some((p) => p.route === x.route)).map((x) => ({ ...x, circulation: "Circulation interdite" }))].map((r) => {
     const shut = /interdit/i.test(r.circulation);
     // Open only when the ONF says so: a road without a state on its map (« inconnue ») is not called open.
     const open = !shut && /^Circulation autorisée/i.test(r.circulation);
     const hours = /de \d+ ?h à \d+ ?h/i.exec(r.circulation)?.[0];
-    const small = [r.cause, r.precision].filter(Boolean).map((x) => esc(x!)).join(" · ") || (hours ? `circulation ${esc(hours)}${r.circulation.includes(";") ? " sur une partie" : ""}` : "");
-    const etat = shut ? `<span class="q-mauvaise">interdite</span>` : open ? `<span class="q-bonne">ouverte</span>` : `<span class="note">état non publié par l'ONF</span>`;
-    return `<li><span>${esc(r.route)}${small ? `<small>${small}</small>` : ""}</span>${etat}</li>`;
-  }).join("")}</ul>
-  <p class="note">Les routes du volcan, du Maïdo et de Bébour-Bélouve, et toutes celles que l'ONF interdit à la circulation${rf.mise_a_jour ? `, d'après sa carte mise à jour le ${esc(dayOf(rf.mise_a_jour))}` : ""}. <a href="/sentiers">Sentiers fermés</a>.</p></div>`;
+    const small = [r.cause, r.precision].filter(Boolean).join(" · ") || (hours ? `circulation ${hours}${r.circulation.includes(";") ? " sur une partie" : ""}` : "");
+    const etat = shut ? html`<span class="q-mauvaise">interdite</span>` : open ? html`<span class="q-bonne">ouverte</span>` : html`<span class="note">état non publié par l'ONF</span>`;
+    return html`<li><span>${r.route}${small ? html`<small>${small}</small>` : ""}</span>${etat}</li>`;
+  })}</ul>
+  <p class="note">Les routes du volcan, du Maïdo et de Bébour-Bélouve, et toutes celles que l'ONF interdit à la circulation${rf.mise_a_jour ? html`, d'après sa carte mise à jour le ${dayOf(rf.mise_a_jour)}` : ""}. <a href="/sentiers">Sentiers fermés</a>.</p></div>`;
 
   // The Enclos in its short form, never « ouvert »; the trails, place by place, on /volcan.
   const enclosNow = d?.enclos && enclosShort(d.enclos);
   const enclos = enclosNow
-    ? `<div class="card">${icon("volcano")}<h3>Volcan : accès à l'Enclos</h3><p><b>${esc(enclosNow.valeur)}</b> (${esc(enclosNow.source)}). <a href="/volcan#monter">${esc(TITRE)} →</a></p></div>`
+    ? html`<div class="card">${brut(icon("volcano"))}<h3>Volcan : accès à l'Enclos</h3><p><b>${enclosNow.valeur}</b> (${enclosNow.source}). <a href="/volcan#monter">${TITRE} →</a></p></div>`
     : "";
 
   // What the media report on the roads and the blockades in the last hours, their headlines linked: first, as on a day of blockades it matters most.
   const medias = d?.medias?.length
-    ? `<div class="card">${icon("book")}<h3>Signalé par les médias</h3><ul class="plain">${d.medias.map((m) => `<li><a href="${esc(m.lien)}" rel="noopener"${fenetre(m.lien)}>${esc(m.titre)}</a> <span class="note">${esc(m.source)}${m.heure ? `, ${esc(m.heure)}` : ""}</span></li>`).join("")}</ul>
+    ? html`<div class="card">${brut(icon("book"))}<h3>Signalé par les médias</h3><ul class="plain">${d.medias.map((m) => html`<li><a href="${lienSur(m.lien)}" rel="noopener"${brut(fenetre(m.lien))}>${m.titre}</a> <span class="note">${m.source}${m.heure ? `, ${m.heure}` : ""}</span></li>`)}</ul>
   <p class="note">Routes, barrages et manifestations dans les titres des six dernières heures, et les communiqués du jour de la préfecture : lire l'article pour le détail. <a href="/actualites">Toutes les actualités</a>.</p></div>`
     : "";
 
   // Before the 1st, the new order announced and the month in force below, as on /carburants.
   const s = d?.carburants && fuelSay(d.carburants, now);
   const fuel = s && (s.annonce || s.lignes)
-    ? `<div class="card">${icon("car")}<h3>Prix des carburants</h3>` +
-      (s.annonce ? `<p>${jourMois(keep(s.annonce))}.</p>${s.jusquau ? `<p>${jourMois(keep(s.jusquau))}.</p>` : ""}` : `<p>${jourMois(keep(`${s.depuis}, fixés par le préfet : ${s.lignes}`))}.</p>`) +
-      `<p class="note">Les mêmes dans toute l'île. <a href="/carburants">Tous les prix du mois →</a></p></div>`
+    // jourMois(keep(…)): the site's own sentence on the prices, with its breaks: HTML the site writes itself.
+    ? html`<div class="card">${brut(icon("car"))}<h3>Prix des carburants</h3>${
+      s.annonce ? html`<p>${brut(jourMois(keep(s.annonce)))}.</p>${s.jusquau ? html`<p>${brut(jourMois(keep(s.jusquau)))}.</p>` : ""}` : html`<p>${brut(jourMois(keep(`${s.depuis}, fixés par le préfet : ${s.lignes}`)))}.</p>`}<p class="note">Les mêmes dans toute l'île. <a href="/carburants">Tous les prix du mois →</a></p></div>`
     : "";
   // The fixed speed cameras, from the ministry's yearly list bundled with the site: where they stand, never the mobile checks.
   const cameras = radars.byCommune();
@@ -145,18 +150,20 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
   // A limit is neither good nor bad: the night's colour, which the dark theme's ink would turn into white on white.
   const radarMarkers: Marker[] = radars.radars().map((r) => ({ lon: r.lon, lat: r.lat, label: r.vma_kmh != null ? String(r.vma_kmh) : "",
     name: r.vma_kmh != null ? `${r.commune}, ${r.vma_kmh}\u00a0km/h` : r.commune, color: COUNT_COLOR, quiet: true }));
-  const radarsCard = `<div class="card" id="radars">${icon("car")}<h3>Radars fixes</h3>
-  <p>${radarsLead}</p>
-  <figure class="mapcard">${islandMap({ markers: radarMarkers, label: radarsLead, apart: true })}
-  <figcaption class="note">${legende([{ forme: "pastille", couleur: COUNT_COLOR, texte: "90", dit: "Radar fixe : vitesse limitée en km/h" }])}</figcaption></figure>
-  <ul class="rows eau">${cameras.map((c) => `<li><span>${esc(c.commune)} <small>${esc(radars.vitesses(c.radars).join(", "))}</small></span> <span class="score">${c.radars.length}</span></li>`).join("")}</ul>
-  <details><summary>Où ils sont</summary><ul class="plain">${cameras.flatMap((c) => c.radars.map((r) => `<li>${esc(c.commune)}${r.vma_kmh != null ? `, ${r.vma_kmh}\u00a0km/h` : ""} : <a href="${esc(radars.carte(r))}" rel="noopener">la carte ↗</a></li>`)).join("")}</ul></details>
-  <p class="note">${esc(radars.RESERVE())}</p></div>`;
-  const ours = `<section aria-labelledby="h-nous">
+  // radarsLead: the site's sentence around the ministry's file day, as it was written here.
+  const radarsCard = html`<div class="card" id="radars">${brut(icon("car"))}<h3>Radars fixes</h3>
+  <p>${brut(radarsLead)}</p>
+  <figure class="mapcard">${brut(islandMap({ markers: radarMarkers, label: radarsLead, apart: true }))}
+  <figcaption class="note">${brut(legende([{ forme: "pastille", couleur: COUNT_COLOR, texte: "90", dit: "Radar fixe : vitesse limitée en km/h" }]))}</figcaption></figure>
+  <ul class="rows eau">${cameras.map((c) => html`<li><span>${c.commune} <small>${radars.vitesses(c.radars).join(", ")}</small></span> <span class="score">${c.radars.length}</span></li>`)}</ul>
+  <details><summary>Où ils sont</summary><ul class="plain">${cameras.flatMap((c) => c.radars.map((r) => html`<li>${c.commune}${r.vma_kmh != null ? `, ${r.vma_kmh}\u00a0km/h` : ""} : <a href="${lienSur(radars.carte(r))}" rel="noopener">la carte ↗</a></li>`))}</ul></details>
+  <p class="note">${radars.RESERVE()}</p></div>`;
+  // sourcesNote(): HTML the site writes itself.
+  const ours = html`<section aria-labelledby="h-nous">
   <div class="sec-h"><p class="eyebrow">Données ouvertes, en direct</p><h2 id="h-nous">Ce que rundata.re lit</h2>
   <p>Pas les bouchons : autour d'eux. La vigilance, les retards et déviations des bus, les routes forestières, le volcan, et ce que les médias signalent sur les routes.</p></div>
   <div class="two">${medias}${vigilance}${busCard}${roadsCard}${enclos}${fuel}${radarsCard}</div>
-  ${d && data && d.sources.length ? sourcesNote(d.sources, data) : ""}
+  ${d && data && d.sources.length ? brut(sourcesNote(d.sources, data)) : ""}
 </section>`;
 
   const why = `<section aria-labelledby="h-pourquoi"><div class="card warn">${icon("alert")}<h3 id="h-pourquoi">Pourquoi pas les bouchons ici</h3>
@@ -173,15 +180,16 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
   const description = announced
     ? describe(announced, describe(announced.replace(" (974)", ""), short))
     : "Circulation à La Réunion (974) : carte officielle des bouchons sur infotrafic.re, route du Littoral selon les médias, retards des bus.";
-  const body = `${littoralCard}
-${official}
+  // official, why, accidentsSection(), connectorCta(), script(): HTML the site writes itself, without a text read elsewhere.
+  const body = html`${littoralCard}
+${brut(official)}
 ${waze}
 ${ours}
-${why}
-${crash}
-${connectorCta("transports", "les bus en direct")}
-${script(WAZE_SCRIPT)}`;
-  return layout(origin, { title, description, path: "/trafic", jsonld: [crumbs(origin, "Circulation", "/trafic"), webPage(origin, "/trafic", title, description, data)], alerte }, band, body);
+${brut(why)}
+${brut(crash)}
+${brut(connectorCta("transports", "les bus en direct"))}
+${brut(script(WAZE_SCRIPT))}`;
+  return layout(origin, { title, description, path: "/trafic", jsonld: [crumbs(origin, "Circulation", "/trafic"), webPage(origin, "/trafic", title, description, data)], alerte }, band, body.texte);
 }
 
 /** The road kinds as said on /trafic, in the national file's order. */
@@ -195,7 +203,7 @@ export function accidentsSection(): string {
   const i = accidents.ILE;
   const y = accidents.ANNEE;
   const row = (name: string, b: accidents.Bilan, blesses = true) =>
-    `<tr><th scope="row">${esc(name)}</th><td>${nombre(b.accidents)}</td><td>${nombre(b.tues)}</td>${blesses ? `<td>${nombre(b.blesses)}</td>` : ""}</tr>`;
+    `<tr><th scope="row">${echappe(name)}</th><td>${nombre(b.accidents)}</td><td>${nombre(b.tues)}</td>${blesses ? `<td>${nombre(b.blesses)}</td>` : ""}</tr>`;
   const head = (first: string, blesses = true) => `<thead><tr><th scope="col">${first}</th><th scope="col">Accidents</th><th scope="col">Tués</th>${blesses ? `<th scope="col">Blessés</th>` : ""}</tr></thead>`;
   return `<section id="accidents" aria-labelledby="h-accidents">
   <div class="sec-h"><p class="eyebrow">Fichier national, ${y}</p><h2 id="h-accidents">Les accidents de la route en ${y}</h2></div>
@@ -223,7 +231,7 @@ function accidentsSerie(): string {
   const islandRows = ile.map(([year, a]) => `<tr><th scope="row">${year}</th>${cells(a)}</tr>`).join("");
   const total = { accidents: sum("accidents"), tues: sum("tues"), hospitalises: sum("hospitalises"), legers: sum("legers") };
   const communeRows = accidents.tuesParCommune()
-    .map(([nom, t]) => `<tr><th scope="row">${esc(nom)}</th>${t.map((n) => `<td>${n}</td>`).join("")}<td>${t.reduce((x, n) => x + n, 0)}</td></tr>`).join("");
+    .map(([nom, t]) => `<tr><th scope="row">${echappe(nom)}</th>${t.map((n) => `<td>${n}</td>`).join("")}<td>${t.reduce((x, n) => x + n, 0)}</td></tr>`).join("");
   const [du, au] = accidents.MIS_EN_LIGNE;
   return `<div class="sec-h"><h3 id="h-accidents-serie">De ${from} à ${to}</h3></div>
   <div class="card"><p>Les mêmes comptes sur cinq ans, d'après le fichier de chaque année, dans sa version lue le ${accidents.jour(accidents.LU_LE)}. L'ONISR corrige ces fichiers après leur publication : une année peut encore changer de quelques unités.</p></div>

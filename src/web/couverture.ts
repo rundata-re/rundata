@@ -7,7 +7,8 @@
  */
 import data from "../vie/couverture.json" with { type: "json" };
 import { nombre } from "../tools/format.js";
-import { esc, islandMap, W, zoomIsland } from "./map.js";
+import { islandMap, W, zoomIsland } from "./map.js";
+import { brut, html, type Html } from "./html.js";
 import { hash } from "./pwa.js";
 import { SOURCE_COUVERTURE } from "../vie/couverture.js";
 
@@ -54,15 +55,15 @@ export function couvertureFile(p: string): Response | null {
 }
 
 const choix = (name: string, label: string, list: readonly (readonly [string, string])[], on: string) =>
-  `<div class="tabs aqtabs" role="radiogroup" aria-label="${esc(label.replace(/ :$/, ""))}"><span class="tl" aria-hidden="true">${esc(label)}</span>` +
-  list.map(([v, tab]) => `<input type="radio" name="${name}" id="${name}-${v}" value="${v}"${v === on ? " checked" : ""}><label for="${name}-${v}">${esc(tab)}</label>`).join("") + `</div>`;
+  html`<div class="tabs aqtabs" role="radiogroup" aria-label="${label.replace(/ :$/, "")}"><span class="tl" aria-hidden="true">${label}</span>${
+    list.map(([v, tab]) => html`<input type="radio" name="${name}" id="${name}-${v}" value="${v}"${v === on ? brut(" checked") : ""}><label for="${name}-${v}">${tab}</label>`)}</div>`;
 
 const parts = data.parts as Record<string, Record<string, number>>;
 
-function tableau(): string {
+function tableau(): Html {
   const rows = [["aucun", MOTS.aucun] as const, ...OPS].map(([k, nom]) =>
-    `<tr><th scope="row">${esc(nom)}</th>${TECHNOS.map(([tk, tn]) => `<td data-label="${esc(tn)}">${nombre(parts[k][tk])}\u00a0%</td>`).join("")}</tr>`).join("");
-  return `<div class="card table-wrap"><table class="drought niveaux"><caption>${esc(MOTS.tableau)}</caption><thead><tr><th scope="col">Opérateur</th>${TECHNOS.map(([, tn]) => `<th scope="col">${esc(tn)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">${esc(MOTS.cote)}</p>`;
+    html`<tr><th scope="row">${nom}</th>${TECHNOS.map(([tk, tn]) => html`<td data-label="${tn}">${nombre(parts[k][tk])}\u00a0%</td>`)}</tr>`);
+  return html`<div class="card table-wrap"><table class="drought niveaux"><caption>${MOTS.tableau}</caption><thead><tr><th scope="col">Opérateur</th>${TECHNOS.map(([, tn]) => html`<th scope="col">${tn}</th>`)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">${MOTS.cote}</p>`;
 }
 
 /**
@@ -77,13 +78,12 @@ const HACHURES = `<defs><pattern id="couv-h" width="10" height="10" patternUnits
 
 export function couvertureSection(): string {
   const overlay = HACHURES + `<path class="trou" fill="url(#couv-h)" fill-rule="evenodd" d="${data.couches[PREMIERE]}"/>`;
-  const filtres = `<div class="couvf" hidden>${choix("co", MOTS.operateur, [["aucun", MOTS.aucun], ...OPS], "aucun")}${choix("ct", MOTS.techno, TECHNOS, "4g")}</div>`;
-  return `<section aria-labelledby="h-couv"><h2 id="h-couv">${esc(MOTS.titre)}</h2>
-  <p>${esc(MOTS.intro)}</p>
-  <figure class="card mapcard couvmap">${filtres}` +
-    zoomIsland(islandMap({ overlay, label: `Carte de La Réunion (974) : ${MOTS.titre.toLowerCase()} (Arcep)` }), "c", { id: "cmap" }) +
-    `<figcaption class="note"><span class="sw"><i></i>${esc(MOTS.legende)}</span> <span class="cpart">${esc(MOTS.aucun)}, ${esc(TECHNOS[0][1])} : ${esc(MOTS.part(parts.aucun["4g"]))}</span></figcaption></figure>
-  ${tableau()}</section>`;
+  const filtres = html`<div class="couvf" hidden>${choix("co", MOTS.operateur, [["aucun", MOTS.aucun], ...OPS], "aucun")}${choix("ct", MOTS.techno, TECHNOS, "4g")}</div>`;
+  // zoomIsland(islandMap()): the map the site draws, its label escaped there.
+  return html`<section aria-labelledby="h-couv"><h2 id="h-couv">${MOTS.titre}</h2>
+  <p>${MOTS.intro}</p>
+  <figure class="card mapcard couvmap">${filtres}${brut(zoomIsland(islandMap({ overlay, label: `Carte de La Réunion (974) : ${MOTS.titre.toLowerCase()} (Arcep)` }), "c", { id: "cmap" }))}<figcaption class="note"><span class="sw"><i></i>${MOTS.legende}</span> <span class="cpart">${MOTS.aucun}, ${TECHNOS[0][1]} : ${MOTS.part(parts.aucun["4g"])}</span></figcaption></figure>
+  ${tableau()}</section>`.texte;
 }
 
 /** The buttons: the layer asked for, from the page (the first) or the file, read once. */

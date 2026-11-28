@@ -16,7 +16,8 @@ import { dateLongue } from "../vie/internet.js";
 import type { Alerte } from "./data.js";
 import { crumbBar, crumbs, lienNom, webPage } from "./domains.js";
 import { MAX_ZOOM } from "./carte-zoom.js";
-import { esc, FOND_ZOOM, islandMap, project, zoomIsland } from "./map.js";
+import { FOND_ZOOM, islandMap, project, zoomIsland } from "./map.js";
+import { brut, html, type Html } from "./html.js";
 import { credits, layout, type Live } from "./pages.js";
 import { script } from "./scripts-declares.js";
 import { ficheBloc, ficheScript, MOTS as FICHE } from "./antennes-fiche.js";
@@ -170,19 +171,20 @@ new MutationObserver(()=>{if(!q)q=requestAnimationFrame(fit)}).observe(svg,{attr
 
 /** A row of buttons: its name, then « Tous » and the rest; several at once (boxes) or one (`one`). */
 const row = (name: string, label: string, list: { v: string; tab: string; k?: string }[], on: string, one = false) =>
-  `<div class="tabs aqtabs r-${name}" role="${one ? "radiogroup" : "group"}" aria-label="${esc(label.replace(/ :$/, ""))}"><span class="tl" aria-hidden="true">${esc(label)}</span>` +
-  list.map((x) => `<input type="${one ? "radio" : "checkbox"}" name="${name}" id="${name}-${x.v || "tous"}" value="${x.v}"${x.k ? ` data-k="${x.k}"` : ""}${x.v === on ? " checked" : ""}><label for="${name}-${x.v || "tous"}">${esc(x.tab)}</label>`).join("") + `</div>`;
+  html`<div class="tabs aqtabs r-${name}" role="${one ? "radiogroup" : "group"}" aria-label="${label.replace(/ :$/, "")}"><span class="tl" aria-hidden="true">${label}</span>${
+    list.map((x) => html`<input type="${one ? "radio" : "checkbox"}" name="${name}" id="${name}-${x.v || "tous"}" value="${x.v}"${x.k ? html` data-k="${x.k}"` : ""}${x.v === on ? brut(" checked") : ""}><label for="${name}-${x.v || "tous"}">${x.tab}</label>`)}</div>`;
 
-const swatch = (k: string, label: string) => `<span class="sw sw-${k}"><i style="--c:${COULEURS[k]}"></i>${esc(label)}</span>`;
+const swatch = (k: string, label: string) => html`<span class="sw sw-${k}"><i style="--c:${COULEURS[k]}"></i>${label}</span>`;
 
-function map(): string {
+function map(): Html {
   const codes = antennes.SUPPORTS.map(code);
   const parsed = codes.map(parse);
-  const filtres = `<div class="antf" hidden>` +
-    row("ao", MOTS.operateur, [{ v: "", tab: MOTS.tous }, ...OPS.map((x) => ({ v: x.id, tab: x.o, k: x.k }))], "") +
-    row("at", MOTS.type, [{ v: "", tab: MOTS.tous }, ...GENS.map((g) => ({ v: `${g}g`, tab: `${g}G` })), ...RADIOS.map((r) => ({ v: r.id, tab: r.tab }))], "") +
-    row("ac", MOTS.couleur, [{ v: "o", tab: MOTS.parOperateur }, { v: "t", tab: MOTS.parType }], "o", true) + `</div>`;
-  // Without the script: every mobile support, coloured by operator, as the filters' first choice.
+  const filtres = html`<div class="antf" hidden>${[
+    row("ao", MOTS.operateur, [{ v: "", tab: MOTS.tous }, ...OPS.map((x) => ({ v: x.id, tab: x.o, k: x.k }))], ""),
+    row("at", MOTS.type, [{ v: "", tab: MOTS.tous }, ...GENS.map((g) => ({ v: `${g}g`, tab: `${g}G` })), ...RADIOS.map((r) => ({ v: r.id, tab: r.tab }))], ""),
+    row("ac", MOTS.couleur, [{ v: "o", tab: MOTS.parOperateur }, { v: "t", tab: MOTS.parType }], "o", true)]}</div>`;
+  // Without the script: every mobile support, coloured by operator, as the filters' first choice. The ~2 000 circles stay
+  // text, their attributes numbers and codes of the bundled file: the map is drawn by islandMap() from that text.
   const supports = antennes.SUPPORTS.map((s, i) => {
     const [x, y] = project(s.lon, s.lat), l = look(parsed[i], [], [], "o")!;
     return `<circle class="s k${l[1]}${l[0] ? " r" : ""}" cx="${x}" cy="${y}" r="6" data-g="${codes[i]}" data-i="${s.id}"/>`;
@@ -191,26 +193,24 @@ function map(): string {
     const [x, y] = project(e.lon, e.lat);
     return `<circle class="e h" cx="${x}" cy="${y}" r="9" data-k="${RADIOS.filter((r) => e[r.id]).map((r) => r.id).join(" ")}"/>`;
   }).join("");
-  const formes = `<span class="formes"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5" class="in"/></svg><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4" class="ring"/></svg>${esc(MOTS.formes)}</span>`;
-  const legende = `<span class="lgc lgc-o">${OPS.map((x) => swatch(x.k, x.o)).join(" ")} ${swatch("m", MOTS.plusieurs)}</span>` +
-    ` <span class="lgc lgc-t" hidden>${["5", "4", "2", "r"].map((k) => swatch(k, MOTS.types[k])).join(" ")} <span class="tn">${esc(MOTS.typeNote)}</span></span>`;
+  const formes = html`<span class="formes"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5" class="in"/></svg><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4" class="ring"/></svg>${MOTS.formes}</span>`;
+  const legende = html`<span class="lgc lgc-o">${OPS.map((x, i) => html`${i ? " " : ""}${swatch(x.k, x.o)}`)} ${swatch("m", MOTS.plusieurs)}</span> <span class="lgc lgc-t" hidden>${["5", "4", "2", "r"].map((k, i) => html`${i ? " " : ""}${swatch(k, MOTS.types[k])}`)} <span class="tn">${MOTS.typeNote}</span></span>`;
   // Without the script, every mobile support: the script counts again what each choice shows.
   const all = parsed.map((d) => look(d, [], [], "o")!);
-  const compte = `<span class="lg">${esc(phrase(all.filter((l) => !l[0]).length, all.filter((l) => l[0]).length, 0, []))}</span>`;
-  return `<figure class="card mapcard antmap">${filtres}` +
-    zoomIsland(islandMap({ overlay: `<g class="ants">${supports}${emetteurs}</g>`, peaks: true, fond: "a", label: "Carte de La Réunion (974) : les supports d'antennes déclarés à l'ANFR, filtrés par opérateur et par type" }), "a", { id: "amap", mostFd: MAX_ZOOM * FOND_ZOOM / 2 }) +
-    `${script(TAILLE_SCRIPT)}<figcaption class="note">${legende}${formes}${compte}<span class="aide">${esc(FICHE.aide)}</span></figcaption></figure>` +
-    `${ficheBloc()}${script(FILTRES_SCRIPT)}${script(ficheScript())}`;
+  const compte = html`<span class="lg">${phrase(all.filter((l) => !l[0]).length, all.filter((l) => l[0]).length, 0, [])}</span>`;
+  // zoomIsland(islandMap()), script(), ficheBloc(): HTML the site writes itself.
+  return html`<figure class="card mapcard antmap">${filtres}${brut(zoomIsland(islandMap({ overlay: `<g class="ants">${supports}${emetteurs}</g>`, peaks: true, fond: "a", label: "Carte de La Réunion (974) : les supports d'antennes déclarés à l'ANFR, filtrés par opérateur et par type" }), "a", { id: "amap", mostFd: MAX_ZOOM * FOND_ZOOM / 2 }))}${
+    brut(script(TAILLE_SCRIPT))}<figcaption class="note">${legende}${formes}${compte}<span class="aide">${FICHE.aide}</span></figcaption></figure>${brut(ficheBloc())}${brut(script(FILTRES_SCRIPT))}${brut(script(ficheScript()))}`;
 }
 
-function table(): string {
+function table(): Html {
   const rows = Object.keys(INSEE).sort((a, b) => a.localeCompare(b, "fr")).map((nom) => {
     const { supports, emetteurs } = antennes.ofCommune(nom);
     const g5 = supports.filter((s) => antennes.generations(s, "operationnel").has("5")).length;
     const ops = antennes.OPERATEURS.map((o) => `${o} ${nombre(supports.filter((s) => s.ops[o]).length)}`).join(", ");
-    return `<tr><th scope="row">${esc(nom)}</th><td data-label="Supports mobiles">${nombre(supports.length)}</td><td data-label="Dont 5G techniquement opérationnelle">${nombre(g5)}</td><td data-label="Supports par opérateur">${esc(ops)}</td><td data-label="Supports radio et TV">${nombre(emetteurs.length)}</td></tr>`;
-  }).join("");
-  return `<div class="card table-wrap"><table class="drought niveaux"><caption class="sr">Par commune</caption><thead><tr><th scope="col">Commune</th><th scope="col">Supports mobiles</th><th scope="col">Dont 5G techniquement opérationnelle</th><th scope="col">Supports par opérateur</th><th scope="col">Supports radio et TV</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return html`<tr><th scope="row">${nom}</th><td data-label="Supports mobiles">${nombre(supports.length)}</td><td data-label="Dont 5G techniquement opérationnelle">${nombre(g5)}</td><td data-label="Supports par opérateur">${ops}</td><td data-label="Supports radio et TV">${nombre(emetteurs.length)}</td></tr>`;
+  });
+  return html`<div class="card table-wrap"><table class="drought niveaux"><caption class="sr">Par commune</caption><thead><tr><th scope="col">Commune</th><th scope="col">Supports mobiles</th><th scope="col">Dont 5G techniquement opérationnelle</th><th scope="col">Supports par opérateur</th><th scope="col">Supports radio et TV</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 // The words of the mobile sites out of service, the validated ones.
@@ -256,7 +256,7 @@ const sitesMot = (n: number) => (n > 1 ? `${nombre(n)} sites mobiles` : `${nombr
 /** The section of the sites out of service: the file's day, its sites by commune, and what the file leaves out. */
 export function horsService(c: Cached<sitesHs.Copie> | null, now: Date): string {
   let head: string;
-  let list = "";
+  let list: Html | "" = "";
   let note: string | undefined;
   if (!c) head = "Le fichier de l'Arcep n'a pas encore été lu.";
   else {
@@ -271,11 +271,11 @@ export function horsService(c: Cached<sitesHs.Copie> | null, now: Date): string 
       const k = ligneSite(s);
       lignes.set(k, [s, (lignes.get(k)?.[1] ?? 0) + 1]);
     }
-    if (sites.length) list = `<ul class="hs">${[...lignes.values()].map(([s, n]) => `<li>${esc(ligneSite(s, n))}</li>`).join("")}</ul>`;
+    if (sites.length) list = html`<ul class="hs">${[...lignes.values()].map(([s, n]) => html`<li>${ligneSite(s, n)}</li>`)}</ul>`;
     note = absents(sites);
   }
-  return `<section aria-labelledby="h-hs"><h2 id="h-hs">Sites mobiles hors service</h2>
-  <div class="card"><p>${esc(head)}</p>${list}${note ? `<p class="note">${esc(note)}</p>` : ""}</div></section>`;
+  return html`<section aria-labelledby="h-hs"><h2 id="h-hs">Sites mobiles hors service</h2>
+  <div class="card"><p>${head}</p>${list}${note ? html`<p class="note">${note}</p>` : ""}</div></section>`.texte;
 }
 
 /**
@@ -298,16 +298,17 @@ let built: { band: string; carte: string; couverture: string; reste: string } | 
 
 function build() {
   const lead = `${nombre(antennes.SUPPORTS.length)} supports d'antennes mobiles déclarés à l'ANFR au ${dateLongue(antennes.MOBILE_DU)}, et ${nombre(antennes.EMETTEURS.length)} supports d'émetteurs de radio et de télévision au ${dateLongue(antennes.RADIO_DU)}.`;
-  const band = `${crumbBar("Antennes")}
+  // crumbBar(), lienNom(), couvertureSection(), script(): HTML the site writes itself.
+  const band = html`${brut(crumbBar("Antennes"))}
 <div class="wrap intro"><div class="pitch">
-  <h1>${esc(T.h1)} <span class="n974">974</span></h1>
-  <p class="lead">${esc(lead)}</p>
-</div></div>`;
-  const carte = `<section aria-labelledby="h-carte"><h2 id="h-carte">Sur la carte</h2>${map()}</section>`;
-  const reste = `<section aria-labelledby="h-communes"><h2 id="h-communes">Par commune</h2>${table()}
+  <h1>${T.h1} <span class="n974">974</span></h1>
+  <p class="lead">${lead}</p>
+</div></div>`.texte;
+  const carte = html`<section aria-labelledby="h-carte"><h2 id="h-carte">Sur la carte</h2>${map()}</section>`.texte;
+  const reste = html`<section aria-labelledby="h-communes"><h2 id="h-communes">Par commune</h2>${table()}
   <p><a href="/mcp">Les antennes près de votre adresse : demandez à votre IA →</a></p></section>
 <section aria-labelledby="h-src"><h2 id="h-src">À savoir</h2>
-  <p class="note">${esc(T.note)}${lienNom("https://www.cartoradio.fr", "cartoradio.fr", ' rel="noopener"')}.</p>`;
+  <p class="note">${T.note}${brut(lienNom("https://www.cartoradio.fr", "cartoradio.fr", ' rel="noopener"'))}.</p>`.texte;
   const couverture = couvertureSection() + script(couvertureScript());
   return { band, carte, couverture, reste };
 }
@@ -322,8 +323,9 @@ const SOURCES = [antennes.SOURCE_MOBILE, antennes.SOURCE_RADIO, SOURCE_COUVERTUR
 /** `hs`: the copy of the sites out of service (providers/sites-hs.ts), its one read; null before the first. */
 export function antennesPage(origin: string, hs: Cached<sitesHs.Copie> | null, now = new Date(), alerte?: Alerte): string {
   built ??= build();
-  const body = `${built.carte}\n${horsService(hs, now)}\n${built.couverture}\n${built.reste}
-  <p class="sources">Sources : ${credits(SOURCES)}.</p>
+  // The parts built above, horsService(), credits(): HTML the site writes itself, each text in it escaped there.
+  const body = html`${brut(built.carte)}\n${brut(horsService(hs, now))}\n${brut(built.couverture)}\n${brut(built.reste)}
+  <p class="sources">Sources : ${brut(credits(SOURCES))}.</p>
 </section>`;
-  return layout(origin, { title: T.title, description: T.description, path: PATH, jsonld: [crumbs(origin, "Antennes", PATH), webPage(origin, PATH, T.title, T.description, hs)], alerte }, built.band, body);
+  return layout(origin, { title: T.title, description: T.description, path: PATH, jsonld: [crumbs(origin, "Antennes", PATH), webPage(origin, PATH, T.title, T.description, hs)], alerte }, built.band, body.texte);
 }

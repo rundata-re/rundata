@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as transit from "../src/providers/transit.js";
 import { findStops, stopPageDepartures } from "../src/tools/transports.js";
 import { searchPage, stopPage } from "../src/web/arret.js";
+import { terrainPage } from "../src/web/terrain.js";
+import { antennesPage } from "../src/web/antennes.js";
 import { tripGonePage, tripPage } from "../src/web/trajet.js";
 import { linePage } from "../src/web/ligne-page.js";
 import { traficPage } from "../src/web/trafic.js";
@@ -1070,6 +1072,76 @@ describe("on the pages of transport, a text read from the networks, the ONF, the
   it("on the « Y aller » button: the place's name, address and town", () => {
     sansInjection(aller({ nom: t, lat: -21.3, lon: 55.4, adresse: t, ou: t }));
     sansInjection(aller({ nom: t, lat: -21.3, lon: 55.4 }, true));
+  });
+});
+
+describe("on the fiche of an address and on /antennes, a text read from the sources or typed by the visitor, trapped, never comes out as a tag", () => {
+  const t = PIEGE;
+  const ailleurs = "javascript:alert(3)";
+  const fiche = {
+    lieu: { label: t, lon: 55.27, lat: -21.01, precision: t, insee: "97415" },
+    avertissement: t,
+    altitude_m: 12,
+    cadastre: { idu: t, section: t, numero: t, contenance_m2: 612 },
+    urbanisme: { zone: t, libelle: t, type: t, document: t, approuve_le: t, voir_le_reglement: ailleurs },
+    marche_immobilier: { perimetre: t, depuis: t, maisons: { ventes: t, prix_m2_median: t, prix_median: t }, appartements: { ventes: 2, note: t }, sur_la_voie: { voie: t, note: t } },
+    loyers_d_annonce: { commune: "Saint-Paul", maison: { logement: t, loyer_m2_charges_comprises: t, intervalle_95: t } },
+    internet_dans_la_commune: { au: t, eligibles_a_la_fibre: t },
+    antennes_a_moins_de_500_m: {
+      note: t,
+      antennes_mobiles: { fichier_du: t, supports: 2, puissance: t, plus_proches: [{ distance_m: t, support_n: t, support: t, hauteur_m: t, operateurs: [{ operateur: t, azimuts: t, systemes: [{ systeme: t, etat: t, mise_en_service: t, azimuts: t }] }] }] },
+    },
+    couverture_mobile_declaree: { trimestre: t, situation_au: t, note: t, operateurs: [{ operateur: t, internet_4g: t, appels: t }] },
+    risques: {
+      plans_de_prevention: [{ plan: t, au_point: t, approuve_ou_revise_le: t, voir_sur_la_carte: ailleurs }],
+      catastrophes_naturelles: { arretes_dans_la_commune: t, derniers: [{ evenement: t, du: t, au: t }] },
+      mouvements_de_terrain_recenses: { nombre: t },
+      seisme: t, radon: t, cyclone_et_volcan: t,
+    },
+    sources: [{ source: t, licence: t }],
+  };
+
+  it("on a fiche: the point, the parcel, the PLU, the risks, the sales, the rents, the fibre, the antennas and the coverage", () => {
+    const page = terrainPage(O, t, { fiche } as never);
+    for (const block of ["Lieu incertain", 'id="h-cadastre"', 'id="h-plu"', 'id="h-risques"', 'id="h-prix"', 'id="h-loyers"', 'id="h-fibre"', 'id="h-antennes"', 'id="h-couverture"', 'id="h-sources"']) expect(page).toContain(block);
+    expect(page).not.toContain(ailleurs);
+    sansInjection(page);
+  });
+
+  it("on a fiche of a commune, a street, the sales not read, and an address not found with its streets of a near name", () => {
+    const vague = { ...fiche, cadastre: undefined, risques: undefined, risques_dans_la_commune: { plans_de_prevention: t, seisme: t }, marche_immobilier: t, couverture_mobile_declaree: { note: t, non_calculee: t } };
+    delete (vague as Record<string, unknown>).cadastre;
+    sansInjection(terrainPage(O, t, { fiche: vague } as never));
+    const muette = { ...fiche, marche_immobilier: { secteur: t, sur_la_voie: { voie: t, non_lues: t } } };
+    sansInjection(terrainPage(O, t, { fiche: muette } as never));
+    const page = terrainPage(O, t, { erreur: { voies_proches: [t] } } as never);
+    expect(page).toContain("Voies au nom proche");
+    sansInjection(page);
+  });
+
+  it("on /antennes: the mobile sites out of service, as the Arcep's file names them", () => {
+    const site = { operateur: t, commune: t, insee: "97415", lon: 55.27, lat: -21.01, voix: false, data: false, voix_g: "2", raison: t, debut: "2026-11-20", fin: "2026-11-30" };
+    const now = new Date("2026-11-29T06:00:00Z");
+    const page = antennesPage(O, { value: { fichier_du: "2026-11-29", lu: now.toISOString(), sites: [site, { ...site, voix: true }] }, fetchedAt: now, stale: false } as never, now);
+    expect(page).toContain("Sites mobiles hors service");
+    sansInjection(page);
+  });
+
+  it("on a fiche: the parcel, the PLU and the sales said by the source in a sentence, the antennas counted in a text, the point found in another commune", () => {
+    const muet = `ventes non lues\u00a0: ${t}, heure de La Réunion`;
+    const phrases = {
+      ...fiche,
+      lieu: { ...fiche.lieu, insee: t },
+      cadastre: t,
+      urbanisme: t,
+      marche_immobilier: muet,
+      antennes_a_moins_de_500_m: { ...fiche.antennes_a_moins_de_500_m, antennes_mobiles: { ...fiche.antennes_a_moins_de_500_m.antennes_mobiles, supports: t } },
+      couverture_mobile_declaree: { note: t, non_calculee: t },
+    };
+    const page = terrainPage(O, "3 rue de la Gare, 97460 Saint-Paul", { fiche: phrases } as never);
+    expect(page).toContain("Lieu incertain");
+    sansInjection(page);
+    sansInjection(terrainPage(O, t, { fiche: { ...fiche, marche_immobilier: { secteur: muet, sur_la_voie: { voie: t, note: t } } } } as never));
   });
 });
 

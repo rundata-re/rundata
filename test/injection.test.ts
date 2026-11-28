@@ -45,6 +45,7 @@ import { volcanPage } from "../src/web/volcan.js";
 import { aujourdhuiPage } from "../src/web/aujourdhui.js";
 import { collectePage } from "../src/web/collecte.js";
 import { decheteriesPage } from "../src/web/decheteries.js";
+import { SITES as DECHETERIES } from "../src/vie/decheteries.js";
 import { lienNom } from "../src/web/domains.js";
 import { meteoPage } from "../src/web/meteo-page.js";
 import { stationPage } from "../src/web/station.js";
@@ -1145,3 +1146,29 @@ describe("on the fiche of an address and on /antennes, a text read from the sour
   });
 });
 
+describe("on /decheteries and /collecte, a text read from the TCO's or the CASUD's feeds, trapped, never comes out as a tag", () => {
+  const t = PIEGE;
+  const now = new Date("2026-11-28T08:00:00Z");
+  const avis = (sujet: Communique["sujet"]): Communique => ({ titre: t, lien: "javascript:alert(3)", publie: "2026-11-27T06:00:00Z", jusqu_au: "2026-11-30T20:00:00Z", sujet, communes: ["Saint-Paul", t] });
+
+  it("on /decheteries: the skips full and accepted as the staff said, a site not read, and the notices that close a site", () => {
+    const [a, b] = DECHETERIES;
+    const etats = [
+      { lien: a.lien, maj: new Date(now.getTime() - 3600_000).toISOString(), accepte: { [t]: false, [`${t} bis`]: true } },
+      { lien: b.lien, maj: "2026-11-20T08:00:00Z", accepte: { [t]: true } },
+    ];
+    const page = decheteriesPage(O, { value: { etats, avis: [avis("decheterie")], absents: [], sources: [] }, fetchedAt: now, stale: false } as never, now);
+    expect(page).toContain("Benne pleine");
+    expect(page).not.toContain("javascript:alert(3)");
+    sansInjection(page);
+  });
+
+  it("on /collecte and a commune's collection page: the TCO's notices of a collection put off", () => {
+    for (const commune of [undefined, "Saint-Paul"]) {
+      const page = collectePage(O, now, commune, undefined, [avis("collecte")]);
+      expect(page).toContain('role="note"');
+      expect(page).not.toContain("javascript:alert(3)");
+      sansInjection(page);
+    }
+  });
+});

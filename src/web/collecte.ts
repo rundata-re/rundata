@@ -10,8 +10,7 @@ import { a, de, nombre } from "../tools/format.js";
 import { insecables } from "../typographie.js";
 import type { Alerte } from "./data.js";
 import { connectorCta, crumbBar, crumbs, lienNom, webPage } from "./domains.js";
-import { esc } from "./map.js";
-import { href as lienSur } from "./html.js";
+import { brut, echappe as esc, href as lienSur, html, type Html } from "./html.js";
 import { cityLd, folded, layout } from "./pages.js";
 import { PAGES } from "./places.js";
 import { script } from "./scripts-declares.js";
@@ -77,7 +76,7 @@ out.className=hits.length?"card":"";out.replaceChildren(...hits.slice(0,20).map(
 const o=hits.length?null:hors(q.value,AI);if(o){const l=document.createElement("a");l.href=o.url;l.rel="noopener";l.textContent=o.lien;rien.replaceChildren(o.avant,l,o.apres)}else rien.textContent=dit;
 rien.hidden=t.length<3||hits.length>0})}}`;
 
-function groups(today: number, commune?: string): string {
+function groups(today: number, commune?: string): Html {
   const streets = commune ? col.STREETS.filter((s) => s.commune === commune) : col.STREETS;
   const byCal = new Map<string, { c: number; cals: number[]; commune: string; noms: string[] }>();
   for (const s of streets) {
@@ -97,7 +96,7 @@ function groups(today: number, commune?: string): string {
       same.noms.push(...g.noms);
     } else groupsOf.push(g);
   }
-  const list = (g: { noms: string[] }) => `<ul class="voies plain">${[...new Set(g.noms)].sort((x, y) => x.localeCompare(y, "fr")).map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
+  const list = (g: { noms: string[] }) => html`<ul class="voies plain">${[...new Set(g.noms)].sort((x, y) => x.localeCompare(y, "fr")).map((n) => html`<li>${n}</li>`)}</ul>`;
   // Each group folded under its rhythm's first part and its number of streets. Groups of a commune that
   // share that line get, under it, what tells them apart: the next collection whose rhythm differs, then the one
   // after while two still share it, or the first day that parts calendars said alike. A search opens the groups it
@@ -127,16 +126,17 @@ function groups(today: number, commune?: string): string {
   // On a line of its own under the heading, inside it: the heading is inline on a commune's page.
   const apart = (x: (typeof rhythms)[number]) => {
     const said = x.apart.filter(Boolean).join(", ");
-    return said ? `<br><span class="note">${esc(said)}</span>` : "";
+    return said ? html`<br><span class="note">${said}</span>` : "";
   };
   // The calendars' PDFs: in a row up to three; past that (12 of them at Saint-Paul on 28/12, calendars that differ
   // no more by the year's last days), folded under their number.
   const pdfs = (g: { cals: number[]; commune: string }) => {
-    const where = commune ? "" : `${esc(g.commune)} · `;
-    const links = g.cals.map((c) => lienNom(col.CALENDARS[c].pdf, `calendrier ${col.CALENDARS[c].code} ${col.epciOf(col.CALENDARS[c]).du} (PDF)`, ' rel="noopener"')).join(" · ");
+    const where = commune ? "" : html`${g.commune} · `;
+    // lienNom(): the site's link.
+    const links = g.cals.map((c, i) => html`${i ? " · " : ""}${brut(lienNom(col.CALENDARS[c].pdf, `calendrier ${col.CALENDARS[c].code} ${col.epciOf(col.CALENDARS[c]).du} (PDF)`, ' rel="noopener"'))}`);
     return g.cals.length > 3
-      ? `<details class="note"><summary>${where}${g.cals.length}\u00a0calendriers ${col.epciOf(col.CALENDARS[g.cals[0]]).du} (PDF)</summary><p>${links}</p></details>`
-      : `<p class="note">${where}${links}</p>`;
+      ? html`<details class="note"><summary>${where}${g.cals.length}\u00a0calendriers ${col.epciOf(col.CALENDARS[g.cals[0]]).du} (PDF)</summary><p>${links}</p></details>`
+      : html`<p class="note">${where}${links}</p>`;
   };
   // « La Possession » is glued by a no-break space: Chrome hyphenates no word of such a group and cut it bare,
   // « Posse|ssion ». In a <span>, the name gets its hyphen again, « Pos-session », with no new break before it. Its comma
@@ -148,40 +148,44 @@ function groups(today: number, commune?: string): string {
       const cal = col.CALENDARS[g.c];
       const r = x.parts.join("\u00a0; ");
       const e = col.epciOf(cal);
-      const feries = col.holidays(cal, today).map((h) => (h.reportee ? esc(col.holidayLine(h, e)) : `Jour férié : vérifiez <a href="${esc(cal.pdf)}" rel="noopener">le calendrier ${e.du} (PDF) →</a>`));
-      return `<div class="card groupe" data-c="${esc(g.commune)}" data-r="${esc(`${r}.`)}">${folded(true,
-        `<${hx}>${esc(cap(x.parts[0]))}\u00a0<span class="note">· ${commune ? "" : `${`${esc(g.commune)},`.replace(/^(Le|La|Les) (.+)/, "$1\u00a0<span>$2</span>")} `}${count(g)}</span>${apart(x)}</${hx}>`,
-        `<p>${esc(cap(r))}.</p>${feries.map((f) => `<p>${f}</p>`).join("")}
+      const feries = col.holidays(cal, today).map((h) => (h.reportee ? html`${col.holidayLine(h, e)}` : html`Jour férié : vérifiez <a href="${lienSur(cal.pdf)}" rel="noopener">le calendrier ${e.du} (PDF) →</a>`));
+      // The article glued to the escaped name, its <span> written by the site (see above).
+      const lieu = commune ? "" : html`${brut(`${esc(g.commune)},`.replace(/^(Le|La|Les) (.+)/, "$1\u00a0<span>$2</span>"))} `;
+      // folded(): the site's fold, around HTML built here.
+      return html`<div class="card groupe" data-c="${g.commune}" data-r="${`${r}.`}">${brut(folded(true,
+        html`<${hx}>${cap(x.parts[0])}\u00a0<span class="note">· ${lieu}${count(g)}</span>${apart(x)}</${hx}>`.texte,
+        html`<p>${cap(r)}.</p>${feries.map((f) => html`<p>${f}</p>`)}
 ${list(g)}
-${pdfs(g)}`)}</div>`;
+${pdfs(g)}`.texte))}</div>`;
     });
   // The streets without a calendar, after the others: the plural above their list, the singular in a street's line.
   const without = all.filter((g) => !col.CALENDARS[g.c]);
-  const said = esc(col.NO_CALENDAR_LIST.slice(0, col.NO_CALENDAR_LIST.lastIndexOf("Renseignez")));
+  const said = col.NO_CALENDAR_LIST.slice(0, col.NO_CALENDAR_LIST.lastIndexOf("Renseignez"));
   const nc = without.length
-    ? `<div class="sans"><h3>Voies sans calendrier du TCO</h3><p>${said}<a href="${col.TCO_CONTACT}" rel="noopener">Renseignez-vous auprès du TCO →</a></p>
-${without.map((g) => `<div class="card groupe" data-c="${esc(g.commune)}" data-r="${esc(col.NO_CALENDAR)}">${commune ? list(g) : folded(true, `<h3>${esc(g.commune)}\u00a0<span class="note">· ${count(g)}</span></h3>`, list(g))}</div>`).join("\n")}</div>`
+    ? html`<div class="sans"><h3>Voies sans calendrier du TCO</h3><p>${said}<a href="${lienSur(col.TCO_CONTACT)}" rel="noopener">Renseignez-vous auprès du TCO →</a></p>
+${without.map((g, i) => html`${i ? "\n" : ""}<div class="card groupe" data-c="${g.commune}" data-r="${col.NO_CALENDAR}">${commune ? list(g) : brut(folded(true, html`<h3>${g.commune}\u00a0<span class="note">· ${count(g)}</span></h3>`.texte, list(g).texte))}</div>`)}</div>`
     : "";
   // On /collecte, the calendars by commune, each folded under its name, its number of calendars and of streets: the
   // 130 calendars' lines made 16 000 px on a phone. The search opens the ones it finds (SCRIPT).
   const byCommune = commune ? dated : [...new Set(rhythms.map((x) => x.g.commune))].map((c) => {
     const mine = rhythms.flatMap((x, i) => (x.g.commune === c ? [i] : []));
     const rues = new Set(mine.flatMap((i) => rhythms[i].g.noms)).size;
-    return `<details class="pli commune"><summary><h3>${esc(c)} <small>· ${mine.length}\u00a0calendrier${mine.length > 1 ? "s" : ""}, ${nombre(rues)}\u00a0rue${rues > 1 ? "s" : ""}</small></h3></summary>
-${mine.map((i) => dated[i]).join("\n")}</details>`;
+    return html`<details class="pli commune"><summary><h3>${c} <small>· ${mine.length}\u00a0calendrier${mine.length > 1 ? "s" : ""}, ${nombre(rues)}\u00a0rue${rues > 1 ? "s" : ""}</small></h3></summary>
+${mine.map((i, k) => html`${k ? "\n" : ""}${dated[i]}`)}</details>`;
   });
-  return [commune ? byCommune.join("\n") : `<div class="plis">\n${byCommune.join("\n")}\n</div>`, nc].join("\n");
+  const lignes = byCommune.map((b, i) => html`${i ? "\n" : ""}${b}`);
+  return html`${commune ? lignes : html`<div class="plis">\n${lignes}\n</div>`}\n${nc}`;
 }
 
 /**
  * The TCO's notices running (a collection put off), on a commune of the West's page and on /collecte, with their
  * communes there; `avis` undefined when not read (outside the West), null when the feed did not answer.
  */
-function tcoNotices(avis: readonly tco.Communique[] | null | undefined, now: Date, commune?: string): string {
+function tcoNotices(avis: readonly tco.Communique[] | null | undefined, now: Date, commune?: string): Html | Html[] | "" {
   if (avis === undefined || (commune && !(tco.TCO_COMMUNES as readonly string[]).includes(commune))) return "";
-  if (avis === null) return commune ? `<p class="note">${esc(TCO_UNREAD)}</p>` : "";
+  if (avis === null) return commune ? html`<p class="note">${TCO_UNREAD}</p>` : "";
   return tco.running(avis, now, "collecte", commune).map((c) =>
-    `<p class="card" role="note">${esc(tco.line(c))}${commune ? "" : ` (${esc(c.communes.join(", "))})`}. <a href="${lienSur(c.lien)}" rel="noopener">Lire le communiqué</a></p>`).join("");
+    html`<p class="card" role="note">${tco.line(c)}${commune ? "" : html` (${c.communes.join(", ")})`}. <a href="${lienSur(c.lien)}" rel="noopener">Lire le communiqué</a></p>`);
 }
 
 export function collectePage(origin: string, now: Date, commune?: string, alerte?: Alerte, avis?: readonly tco.Communique[] | null): string {
@@ -193,25 +197,26 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
   const today = col.todayOf(now);
   // The year's end said for who collects: on a commune's page its intercommunality, on /collecte both.
   const ici = col.epciDe(commune);
-  const others = col.COMMUNES.filter((c) => c !== commune).map((c) => `<a href="/collecte/${communeSlug(c)}">${esc(c)}</a>`).join(" · ");
-  const band = `${crumbBar(commune ? `Collecte ${a(commune)}` : "Collecte des déchets", commune ? COLLECTE : undefined)}
+  const others = col.COMMUNES.filter((c) => c !== commune).map((c, i) => html`${i ? " · " : ""}<a href="/collecte/${communeSlug(c)}">${c}</a>`);
+  // crumbBar(), connectorCta(), script(): HTML the site writes itself.
+  const band = html`${brut(crumbBar(commune ? `Collecte ${a(commune)}` : "Collecte des déchets", commune ? COLLECTE : undefined))}
 <div class="wrap intro"><div class="pitch">
   <p class="pill">Calendriers ${des(commune)} · ${col.YEAR}</p>
-  <h1>${esc(commune ? h1Of(commune) : H1)}</h1>
-  <p class="lead">${esc(leadOf(commune))}</p>
+  <h1>${commune ? h1Of(commune) : H1}</h1>
+  <p class="lead">${leadOf(commune)}</p>
   ${tcoNotices(avis, now, commune)}
   <label class="search">Votre rue <input id="rue" type="search" placeholder="Rue, chemin, impasse…" autocomplete="off" aria-describedby="ouest"></label>
-  <p class="note" id="ouest">${esc(OUEST)}</p>
+  <p class="note" id="ouest">${OUEST}</p>
 </div></div>`;
-  const body = `<section aria-label="Votre rue"><div id="trouve" aria-live="polite"></div><p id="rien" hidden>${esc(NOT_FOUND_HERE)}</p></section>
+  const body = html`<section aria-label="Votre rue"><div id="trouve" aria-live="polite"></div><p id="rien" hidden>${NOT_FOUND_HERE}</p></section>
 <section aria-labelledby="h-voies">
-  <div class="sec-h"><h2 id="h-voies">${commune ? `Les rues ${esc(de(commune))}` : "Toutes les rues de l'Ouest, de l'Est, du Nord et de quatre communes du Sud"}</h2>
-  <p class="note">${esc(honesty())}</p></div>
-  ${col.pastYear(today) ? `<p class="card">${esc(col.notYet(ici))}</p>` : `${col.nearYearEnd(today) ? `<p class="card">${esc(col.untilYearEnd(ici))}</p>` : ""}${groups(today, commune)}`}
+  <div class="sec-h"><h2 id="h-voies">${commune ? html`Les rues ${de(commune)}` : html`Toutes les rues de l'Ouest, de l'Est, du Nord et de quatre communes du Sud`}</h2>
+  <p class="note">${honesty()}</p></div>
+  ${col.pastYear(today) ? html`<p class="card">${col.notYet(ici)}</p>` : html`${col.nearYearEnd(today) ? html`<p class="card">${col.untilYearEnd(ici)}</p>` : ""}${groups(today, commune)}`}
 </section>
-<section><p>${commune ? `Les autres communes : ${others}` : `Par commune : ${others}`}</p>
+<section><p>${commune ? html`Les autres communes : ${others}` : html`Par commune : ${others}`}</p>
 <p><a href="/decheteries">Les déchèteries de l'Ouest et leurs bennes en direct →</a></p></section>
-${connectorCta("annuaire_services_publics", "les jours de collecte")}
-${script(SCRIPT)}`;
-  return layout(origin, { title, description, path, jsonld: [crumbs(origin, commune ? `Collecte ${a(commune)}` : "Collecte des déchets", path, commune ? COLLECTE : undefined), webPage(origin, path, title, description, null, place ? cityLd(place) : undefined)], alerte }, band, body);
+${brut(connectorCta("annuaire_services_publics", "les jours de collecte"))}
+${brut(script(SCRIPT))}`;
+  return layout(origin, { title, description, path, jsonld: [crumbs(origin, commune ? `Collecte ${a(commune)}` : "Collecte des déchets", path, commune ? COLLECTE : undefined), webPage(origin, path, title, description, null, place ? cityLd(place) : undefined)], alerte }, band.texte, body.texte);
 }

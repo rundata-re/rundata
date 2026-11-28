@@ -10,7 +10,7 @@ import {
 } from "../tools/peche.js";
 import type { Alerte } from "./data.js";
 import { connectorCta, crumbBar, crumbs, webPage } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, echappe as esc, href as lienSur, html, type Html } from "./html.js";
 import { layout, type Live } from "./pages.js";
 
 export const PATH = "/peche";
@@ -39,47 +39,48 @@ export function pecheLive(now: Date): Live {
 
 const upper = (s: string) => s.replace(/^\p{L}/u, (c) => c.toUpperCase());
 
-function especeRow(e: Espece): string {
-  return `<tr><th scope="row">${esc(e.nom)}</th><td data-label="État"><span class="badge${e.ferme ? "" : " m"}">${esc(e.etat)}</span>` +
-    `${e.bientot ? `<p><b>${esc(e.bientot)}</b></p>` : ""}<p>${esc(e.regles)}</p><p class="note"><a href="${esc(e.lien)}" rel="noopener">${esc(upper(e.texte))}</a></p></td></tr>`;
+function especeRow(e: Espece): Html {
+  return html`<tr><th scope="row">${e.nom}</th><td data-label="État"><span class="badge${e.ferme ? "" : " m"}">${e.etat}</span>${
+    e.bientot ? html`<p><b>${e.bientot}</b></p>` : ""}<p>${e.regles}</p><p class="note"><a href="${lienSur(e.lien)}" rel="noopener">${upper(e.texte)}</a></p></td></tr>`;
 }
 
 const regleRow = (r: Regle) =>
-  `<tr><th scope="row">${esc(r.espece)}</th><td data-label="Règle">${esc(r.regle)}</td><td data-label="Texte">${esc(r.article)}</td></tr>`;
+  html`<tr><th scope="row">${r.espece}</th><td data-label="Règle">${r.regle}</td><td data-label="Texte">${r.article}</td></tr>`;
 
 export function pechePage(origin: string, alerte?: Alerte, now = new Date()): string {
   const day = jourLocal(now);
   const especes = especesDuJour(day);
-  const band = `${crumbBar(NOM)}
+  // crumbBar(), connectorCta(): HTML the site writes itself.
+  const band = html`${brut(crumbBar(NOM))}
 <div class="wrap intro solo"><div class="pitch">
   <p class="pill">Arrêtés du préfet</p>
-  <h1>${esc(H1)} <span class="n974">974</span></h1>
-  <p class="lead">${esc(LEAD)}</p>
+  <h1>${H1} <span class="n974">974</span></h1>
+  <p class="lead">${LEAD}</p>
 </div></div>`;
-  const today = `<section aria-labelledby="h-jour">
-  <div class="sec-h"><h2 id="h-jour">Aujourd'hui, ${esc(longDate(day).replace(/ \d{4}$/, ""))}</h2></div>
-  <div class="card"><table class="drought niveaux"><caption class="sr">Aujourd'hui, ${esc(longDate(day).replace(/ \d{4}$/, ""))}</caption><thead><tr><th scope="col">Espèce</th><th scope="col">Aujourd'hui</th></tr></thead><tbody>${especes.map(especeRow).join("")}</tbody></table>
-  ${especes.some((e) => e.cle === "bichiques" && e.heures) ? `<p class="note">${esc(HEURES_NOTE)}</p>` : ""}</div>
+  const today = html`<section aria-labelledby="h-jour">
+  <div class="sec-h"><h2 id="h-jour">Aujourd'hui, ${longDate(day).replace(/ \d{4}$/, "")}</h2></div>
+  <div class="card"><table class="drought niveaux"><caption class="sr">Aujourd'hui, ${longDate(day).replace(/ \d{4}$/, "")}</caption><thead><tr><th scope="col">Espèce</th><th scope="col">Aujourd'hui</th></tr></thead><tbody>${especes.map(especeRow)}</tbody></table>
+  ${especes.some((e) => e.cle === "bichiques" && e.heures) ? html`<p class="note">${HEURES_NOTE}</p>` : ""}</div>
 </section>`;
-  const sizes = `<section aria-labelledby="h-tailles">
+  const sizes = html`<section aria-labelledby="h-tailles">
   <div class="sec-h"><h2 id="h-tailles">Les tailles et les quantités</h2></div>
-  <div class="card"><table class="drought niveaux"><caption class="sr">Les tailles et les quantités</caption><thead><tr><th scope="col">Espèce</th><th scope="col">Règle</th><th scope="col">Texte</th></tr></thead><tbody>${TAILLES.map(regleRow).join("")}</tbody></table></div>
+  <div class="card"><table class="drought niveaux"><caption class="sr">Les tailles et les quantités</caption><thead><tr><th scope="col">Espèce</th><th scope="col">Règle</th><th scope="col">Texte</th></tr></thead><tbody>${TAILLES.map(regleRow)}</tbody></table></div>
 </section>`;
-  const never = `<section aria-labelledby="h-interdits">
+  const never = html`<section aria-labelledby="h-interdits">
   <div class="sec-h"><h2 id="h-interdits">Interdits à la pêche de loisir, d'après l'arrêté\u00a0:</h2></div>
-  <div class="card"><table class="drought niveaux"><caption class="sr">Interdits à la pêche de loisir, d'après l'arrêté</caption><thead><tr><th scope="col">Espèce</th><th scope="col">Règle</th><th scope="col">Texte</th></tr></thead><tbody>${INTERDITS.map(regleRow).join("")}</tbody></table></div>
+  <div class="card"><table class="drought niveaux"><caption class="sr">Interdits à la pêche de loisir, d'après l'arrêté</caption><thead><tr><th scope="col">Espèce</th><th scope="col">Règle</th><th scope="col">Texte</th></tr></thead><tbody>${INTERDITS.map(regleRow)}</tbody></table></div>
 </section>`;
-  const lagons = `<section aria-labelledby="h-lagons">
+  const lagons = html`<section aria-labelledby="h-lagons">
   <div class="sec-h"><h2 id="h-lagons">Dans les lagons</h2></div>
-  <div class="card"><p>${esc(LAGONS)}</p><p class="note">${esc(upper(LAGONS_ARTICLE))}.</p></div>
+  <div class="card"><p>${LAGONS}</p><p class="note">${upper(LAGONS_ARTICLE)}.</p></div>
 </section>
-<section aria-labelledby="h-ailleurs"><div class="card warn"><h2 id="h-ailleurs">À savoir</h2><p>${esc(AILLEURS)}</p>
-  <p><a href="${CARTE_BICHIQUES}" rel="noopener">La carte des zones de pêche des bichiques →</a></p></div></section>`;
+<section aria-labelledby="h-ailleurs"><div class="card warn"><h2 id="h-ailleurs">À savoir</h2><p>${AILLEURS}</p>
+  <p><a href="${lienSur(CARTE_BICHIQUES)}" rel="noopener">La carte des zones de pêche des bichiques →</a></p></div></section>`;
   const lues = LUES_LE.split("-").reverse().join("/");
-  const sources = `<section aria-labelledby="h-textes">
+  const sources = html`<section aria-labelledby="h-textes">
   <div class="sec-h"><h2 id="h-textes">Les textes</h2></div>
-  <p class="sources">Sources\u00a0: arrêté préfectoral n° 1743 du 15 juillet 2008, <a href="${PDF_1743}" rel="noopener">version consolidée par la DMSOI</a> (Direction de la mer Sud océan Indien) au 1er janvier 2023, et <a href="${PAGE_DMSOI}" rel="noopener">la page de la DMSOI</a>. Arrêté préfectoral n° 2026-1319 du 17 août 2026 sur les bichiques (<a href="${PDF_BICHIQUES}" rel="noopener">arrêté signé</a>, <a href="${PAGE_DEAL}" rel="noopener">page de la DEAL de La Réunion</a>). Contenus sous Licence Ouverte 2.0 (etalab). Relus le ${lues}.</p>
+  <p class="sources">Sources\u00a0: arrêté préfectoral n° 1743 du 15 juillet 2008, <a href="${lienSur(PDF_1743)}" rel="noopener">version consolidée par la DMSOI</a> (Direction de la mer Sud océan Indien) au 1er janvier 2023, et <a href="${lienSur(PAGE_DMSOI)}" rel="noopener">la page de la DMSOI</a>. Arrêté préfectoral n° 2026-1319 du 17 août 2026 sur les bichiques (<a href="${lienSur(PDF_BICHIQUES)}" rel="noopener">arrêté signé</a>, <a href="${lienSur(PAGE_DEAL)}" rel="noopener">page de la DEAL de La Réunion</a>). Contenus sous Licence Ouverte 2.0 (etalab). Relus le ${lues}.</p>
 </section>`;
-  const body = `${today}\n${sizes}\n${never}\n${lagons}\n${sources}\n${connectorCta("peche_loisir", "les règles de la pêche de loisir")}`;
-  return layout(origin, { title: TITLE, description: META, path: PATH, jsonld: [crumbs(origin, NOM, PATH), webPage(origin, PATH, TITLE, META, null)], alerte }, band, body);
+  const body = html`${today}\n${sizes}\n${never}\n${lagons}\n${sources}\n${brut(connectorCta("peche_loisir", "les règles de la pêche de loisir"))}`;
+  return layout(origin, { title: TITLE, description: META, path: PATH, jsonld: [crumbs(origin, NOM, PATH), webPage(origin, PATH, TITLE, META, null)], alerte }, band.texte, body.texte);
 }

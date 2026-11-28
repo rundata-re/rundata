@@ -15,7 +15,8 @@ import { parCommune } from "../vie/parcoursup-formations.js";
 import { CARTE, motsVoie, SOURCE as SOURCE_CARTE, trouve } from "../vie/carte-scolaire.js";
 import { credit, type Alerte } from "./data.js";
 import { crumbBar, crumbs, webPage } from "./domains.js";
-import { esc, islandMap, project, W, zoomIsland } from "./map.js";
+import { islandMap, project, W, zoomIsland } from "./map.js";
+import { brut, echappe as esc, href as lienSur, html, type Html } from "./html.js";
 import { anchorId, credits, dayMonth, layout } from "./pages.js";
 import { PAGES } from "./places.js";
 import { script } from "./scripts-declares.js";
@@ -67,11 +68,15 @@ const rowId = (e: ecoles.Etablissement) => `e-${e.uai}`;
  * No « Y aller »: a commune has up to 119 of them. `attrs`, the row's own (its id and the filter's data on /ecoles).
  */
 export function schoolLi(e: ecoles.Etablissement, attrs = ""): string {
+  // attrs: the row's attributes, written by the site.
+  return ecoleLi(e, brut(attrs)).texte;
+}
+
+function ecoleLi(e: ecoles.Etablissement, attrs: Html | "" = ""): Html {
   const link = e.web ?? e.onisep;
-  const name = link ? `<a href="${esc(link)}" rel="noopener">${esc(e.nom)}</a>` : esc(e.nom);
-  const tel = e.tel ? ` <small><a href="tel:${esc(e.tel.replace(/\s/g, ""))}">${esc(e.tel)}</a></small>` : "";
-  return `<li${attrs}><span>${name} <small>${esc(ecoles.services(e).join(" · "))}</small></span>` +
-    ` <span class="l2"><span><small class="adr">${esc(e.adresse)}</small>${tel}</span></span></li>`;
+  const name = link ? html`<a href="${lienSur(link)}" rel="noopener">${e.nom}</a>` : html`${e.nom}`;
+  const tel = e.tel ? html` <small><a href="tel:${e.tel.replace(/\s/g, "")}">${e.tel}</a></small>` : "";
+  return html`<li${attrs}><span>${name} <small>${ecoles.services(e).join(" · ")}</small></span> <span class="l2"><span><small class="adr">${e.adresse}</small>${tel}</span></span></li>`;
 }
 
 // ---------------------------------------------------------------- the collège of an address
@@ -105,26 +110,27 @@ say(el("p",null,"Plusieurs voies portent ce nom "+de+". Laquelle ?"),ul)}};
 f.addEventListener("submit",(e)=>{e.preventDefault();search()});
 sel.addEventListener("change",()=>{const o=sel.selectedOptions[0];say();mairie.hidden=!o.dataset.p;if(o.dataset.p)mairie.href=o.dataset.p;if(o.dataset.u)search()})})();`;
 
-function collegeSection(): string {
+function collegeSection(): Html {
   const options = COMMUNES.map((c) => {
     const file = CARTE.communes[INSEE[c]];
     if (!file) return "";
     // A commune with a single sector: its collège shown as soon as it is chosen, no address asked.
-    return `<option value="${esc(file)}" data-de="${esc(deCommune(c))}"${hub(c) ? ` data-p="${esc(hub(c)!)}"` : ""}${CARTE.uniques.includes(INSEE[c]) ? ' data-u="1"' : ""}>${esc(c)}</option>`;
-  }).join("");
+    return html`<option value="${file}" data-de="${deCommune(c)}"${hub(c) ? html` data-p="${hub(c)!}"` : ""}${CARTE.uniques.includes(INSEE[c]) ? brut(' data-u="1"') : ""}>${c}</option>`;
+  });
   // No name on the fields and no action: nothing typed can go into an address, even without the script.
-  return `<section id="college" aria-labelledby="h-college">
-  <div class="sec-h"><h2 id="h-college">${esc(T.college)}</h2><p>${esc(T.collegeIntro)}</p></div>
+  // script(): the site's own script.
+  return html`<section id="college" aria-labelledby="h-college">
+  <div class="sec-h"><h2 id="h-college">${T.college}</h2><p>${T.collegeIntro}</p></div>
   <form id="cs" class="card filter cs" role="search" aria-label="Collège de secteur d'une adresse" autocomplete="off" hidden>
-    <label>${esc(T.commune)} <select required><option value="">${esc(T.choisir)}</option>${options}</select></label>
-    <label class="q">${esc(T.adresse)} <input type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${esc(T.exemple)}"></label>
-    <button class="btn sun" type="submit">${esc(T.chercher)}</button>
+    <label>${T.commune} <select required><option value="">${T.choisir}</option>${options}</select></label>
+    <label class="q">${T.adresse} <input type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${T.exemple}"></label>
+    <button class="btn sun" type="submit">${T.chercher}</button>
   </form>
-  <noscript><p class="card">${esc(T.sansScript)}</p></noscript>
+  <noscript><p class="card">${T.sansScript}</p></noscript>
   <div id="cs-r" aria-live="polite"></div>
-  <p class="note">${esc(T.primaire)} <a id="cs-m" href="#" hidden>${esc(T.mairie)} →</a></p>
-  <p class="note">${esc(T.carteNote(CARTE.maj, CARTE.troncons))}</p>
-</section>${script(COLLEGE_SCRIPT)}`;
+  <p class="note">${T.primaire} <a id="cs-m" href="#" hidden>${T.mairie} →</a></p>
+  <p class="note">${T.carteNote(CARTE.maj, CARTE.troncons)}</p>
+</section>${brut(script(COLLEGE_SCRIPT))}`;
 }
 
 /** « de Saint-Paul », « du Port », « de L'Étang-Salé »: the commune after « de ». */
@@ -144,14 +150,14 @@ C.forEach((c)=>{c.querySelectorAll(".kind").forEach((g)=>{g.hidden=!g.querySelec
 n.textContent=k===T?"":k+(k>1?" établissements":" établissement")+" sur "+T};
 f.addEventListener("change",go);go()})();`;
 
-function filterForm(): string {
+function filterForm(): Html {
   const kinds = [{ v: "", t: T.tous }, ...ecoles.KINDS.map((k) => ({ v: k.type, t: k.court[0].toUpperCase() + k.court.slice(1) }))];
-  return `<form id="ef" class="ef" role="search" aria-label="Filtrer les établissements" hidden>` +
-    `<div class="tabs aqtabs" role="radiogroup" aria-label="${esc(T.type)}"><span class="tl" aria-hidden="true">${esc(T.type)}</span>` +
-    kinds.map((k) => `<input type="radio" name="et" id="et-${k.v || "tous"}" value="${k.v}"${k.v ? "" : " checked"}><label for="et-${k.v || "tous"}"${k.v ? ` class="${KIND_CLS[k.v as ecoles.Kind]}"` : ""}>${esc(k.t)}</label>`).join("") + `</div>` +
-    `<div class="tabs aqtabs" role="group" aria-label="${esc(T.offre)}"><span class="tl" aria-hidden="true">${esc(T.offre)}</span>` +
-    T.services.map(([v, t]) => `<input type="checkbox" name="es" id="es-${v}" value="${v}"><label for="es-${v}">${esc(t)}</label>`).join("") + `</div>` +
-    `<p class="note" id="ef-n" aria-live="polite"></p></form>`;
+  return html`<form id="ef" class="ef" role="search" aria-label="Filtrer les établissements" hidden>${""
+    }<div class="tabs aqtabs" role="radiogroup" aria-label="${T.type}"><span class="tl" aria-hidden="true">${T.type}</span>${
+    kinds.map((k) => html`<input type="radio" name="et" id="et-${k.v || "tous"}" value="${k.v}"${k.v ? "" : brut(" checked")}><label for="et-${k.v || "tous"}"${k.v ? html` class="${KIND_CLS[k.v as ecoles.Kind]}"` : ""}>${k.t}</label>`)}</div>${""
+    }<div class="tabs aqtabs" role="group" aria-label="${T.offre}"><span class="tl" aria-hidden="true">${T.offre}</span>${
+    T.services.map(([v, t]) => html`<input type="checkbox" name="es" id="es-${v}" value="${v}"><label for="es-${v}">${t}</label>`)}</div>${""
+    }<p class="note" id="ef-n" aria-live="polite"></p></form>`;
 }
 
 function map(): string {
@@ -170,18 +176,18 @@ function map(): string {
     `<figcaption class="note"><span class="lgc">${legend}</span></figcaption></figure>`;
 }
 
-function list(): string {
-  return `<ul class="zones top" id="ecl">${COMMUNES.map((c) => {
+function list(): Html {
+  return html`<ul class="zones top" id="ecl">${COMMUNES.map((c) => {
     const of = ecoles.inCommune(c);
     if (!of.length) return "";
     const page = hub(c);
-    return `<li class="card tgt" id="${anchorId("c", c)}"><details><summary><h3>${esc(c)} <span class="note">${of.length} établissements</span></h3></summary><div class="kinds">` +
-      (page ? `<p><a href="${page}#ecoles">${esc(T.versCommune(c))} →</a></p>` : "") +
+    return html`<li class="card tgt" id="${anchorId("c", c)}"><details><summary><h3>${c} <span class="note">${of.length} établissements</span></h3></summary><div class="kinds">${
+      page ? html`<p><a href="${page}#ecoles">${T.versCommune(c)} →</a></p>` : ""}${
       ecoles.KINDS.map((k) => {
         const rows = of.filter((e) => e.type === k.type);
-        return rows.length ? `<div class="kind"><h4>${esc(k.court[0].toUpperCase() + k.court.slice(1))}</h4><ul class="rows eau">${rows.map((e) => schoolLi(e, ` id="${rowId(e)}" data-t="${e.type}" data-s="${flags(e)}"`)).join("")}</ul></div>` : "";
-      }).join("") + `</div></details></li>`;
-  }).join("")}</ul>`;
+        return rows.length ? html`<div class="kind"><h4>${k.court[0].toUpperCase() + k.court.slice(1)}</h4><ul class="rows eau">${rows.map((e) => ecoleLi(e, html` id="${rowId(e)}" data-t="${e.type}" data-s="${flags(e)}"`))}</ul></div>` : "";
+      })}</div></details></li>`;
+  })}</ul>`;
 }
 
 // ---------------------------------------------------------------- the collèges' and lycées' social profile and results
@@ -218,23 +224,23 @@ const compte = (n: number, un: string, des: string) => `${n} ${n > 1 ? des : un}
  * The collèges and lycées of each commune with their IPS and their rates beside the expected ones, in alphabetical
  * order: never sorted, coloured, averaged nor ranked, and nothing in the page to sort them by.
  */
-function profileSection(): string {
+function profileSection(): Html {
   const all = ips.parCommune();
   const lyc = (e: ips.Lycee) => {
     const rows = ([[R.gt, e.gt, ips.SEUIL.gt], [R.pro, e.pro, ips.SEUIL.pro]] as const).filter(([, v]) => v)
-      .map(([nom, v, seuil]) => `<tr><th scope="row">${esc(nom)}</th><td>${esc(tauxText(v!.acces, v!.presents, seuil))}</td><td>${esc(tauxText(v!.reussite, v!.presents, seuil))}</td><td>${nombre(v!.presents)}</td></tr>`);
-    return `<h5>${esc(e.nom)} <span class="note">IPS ${ipsText(e.ips)}</span></h5>` + (rows.length
-      ? `<div class="table-wrap defile"><table class="drought histo passe ipsva"><caption class="sr">${esc(e.nom)}</caption><thead><tr><th scope="col">Voie</th><th scope="col">Accès de la seconde au bac</th><th scope="col">Réussite au bac</th><th scope="col">Présents au bac</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
-      : `<p class="note">${esc(R.sansBac)}</p>`);
+      .map(([nom, v, seuil]) => html`<tr><th scope="row">${nom}</th><td>${tauxText(v!.acces, v!.presents, seuil)}</td><td>${tauxText(v!.reussite, v!.presents, seuil)}</td><td>${nombre(v!.presents)}</td></tr>`);
+    return html`<h5>${e.nom} <span class="note">IPS ${ipsText(e.ips)}</span></h5>${rows.length
+      ? html`<div class="table-wrap defile"><table class="drought histo passe ipsva"><caption class="sr">${e.nom}</caption><thead><tr><th scope="col">Voie</th><th scope="col">Accès de la seconde au bac</th><th scope="col">Réussite au bac</th><th scope="col">Présents au bac</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : html`<p class="note">${R.sansBac}</p>`}`;
   };
-  return `<section id="colleges-lycees" aria-labelledby="h-colleges-lycees">
-  <div class="sec-h"><p class="eyebrow">${esc(R.eyebrow)}</p><h2 id="h-colleges-lycees">${esc(R.h2)}</h2><p>${esc(R.lead(ips.COLLEGES.length, ips.LYCEES.length, ips.RENTREE, ips.SESSION))}</p></div>
-  <div class="card"><p>${esc(R.ips)}</p><p>${esc(R.attendu)} ${esc(R.va)}</p><p>${esc(R.marge)}</p><p>${esc(R.classement)}</p></div>
-  <ul class="zones top" id="ipsl">${all.map(([c, cols, lycs]) => `<li class="card tgt" id="${anchorId("r", c)}"><details><summary><h3>${esc(c)} <span class="note">${esc([cols.length ? compte(cols.length, "collège", "collèges") : "", lycs.length ? compte(lycs.length, "lycée", "lycées") : ""].filter(Boolean).join(", "))}</span></h3></summary><div class="kinds">` +
-    (cols.length ? `<div class="kind"><h4>Collèges</h4><div class="table-wrap defile"><table class="drought histo passe ipsva"><caption class="sr">${esc(`Collèges, ${c}`)}</caption><thead><tr><th scope="col">Collège</th><th scope="col">IPS</th><th scope="col">Réussite au brevet, série générale</th><th scope="col">Candidats</th></tr></thead><tbody>` +
-      cols.map((e) => `<tr><th scope="row">${esc(e.nom)}</th><td>${ipsText(e.ips)}</td><td>${esc(tauxText(e.reussite, e.candidats, ips.SEUIL.college))}</td><td>${nombre(e.candidats)}</td></tr>`).join("") + `</tbody></table></div></div>` : "") +
-    (lycs.length ? `<div class="kind"><h4>Lycées</h4>${lycs.map(lyc).join("")}</div>` : "") + `</div></details></li>`).join("")}</ul>
-  <p class="note">${esc(R.credit(ips.RENTREE, ips.SESSION))} ${esc(R.jeux)} : ${ips.PAGES.map((j) => `<a href="${esc(j.page)}" rel="noopener">${esc(j.titre)}</a>`).join(", ")}. <a href="${NOTE_IPS}" rel="noopener">${esc(R.plus)}</a>.</p>
+  return html`<section id="colleges-lycees" aria-labelledby="h-colleges-lycees">
+  <div class="sec-h"><p class="eyebrow">${R.eyebrow}</p><h2 id="h-colleges-lycees">${R.h2}</h2><p>${R.lead(ips.COLLEGES.length, ips.LYCEES.length, ips.RENTREE, ips.SESSION)}</p></div>
+  <div class="card"><p>${R.ips}</p><p>${R.attendu} ${R.va}</p><p>${R.marge}</p><p>${R.classement}</p></div>
+  <ul class="zones top" id="ipsl">${all.map(([c, cols, lycs]) => html`<li class="card tgt" id="${anchorId("r", c)}"><details><summary><h3>${c} <span class="note">${[cols.length ? compte(cols.length, "collège", "collèges") : "", lycs.length ? compte(lycs.length, "lycée", "lycées") : ""].filter(Boolean).join(", ")}</span></h3></summary><div class="kinds">${
+    cols.length ? html`<div class="kind"><h4>Collèges</h4><div class="table-wrap defile"><table class="drought histo passe ipsva"><caption class="sr">${`Collèges, ${c}`}</caption><thead><tr><th scope="col">Collège</th><th scope="col">IPS</th><th scope="col">Réussite au brevet, série générale</th><th scope="col">Candidats</th></tr></thead><tbody>${
+      cols.map((e) => html`<tr><th scope="row">${e.nom}</th><td>${ipsText(e.ips)}</td><td>${tauxText(e.reussite, e.candidats, ips.SEUIL.college)}</td><td>${nombre(e.candidats)}</td></tr>`)}</tbody></table></div></div>` : ""}${
+    lycs.length ? html`<div class="kind"><h4>Lycées</h4>${lycs.map(lyc)}</div>` : ""}</div></details></li>`)}</ul>
+  <p class="note">${R.credit(ips.RENTREE, ips.SESSION)} ${R.jeux} : ${ips.PAGES.map((j, i) => html`${i ? ", " : ""}<a href="${lienSur(j.page)}" rel="noopener">${j.titre}</a>`)}. <a href="${lienSur(NOTE_IPS)}" rel="noopener">${R.plus}</a>.</p>
 </section>`;
 }
 
@@ -244,23 +250,22 @@ function profileSection(): string {
  * The formations of the island in Parcoursup, by commune, establishment and formation, in alphabetical order: places,
  * taux d'accès and sheet. Never sorted by the taux, nor coloured, nor averaged; the ministry's words say what it is.
  */
-function afterBacSection(): string {
+function afterBacSection(): Html {
   const all = parCommune();
   const n = all.reduce((k, [, list]) => k + list.reduce((m, e) => m + e.formations.length, 0), 0);
   const y = parcoursup.SESSION;
-  return `<section id="apres-bac" aria-labelledby="h-apres-bac">
-  <div class="sec-h"><p class="eyebrow">Parcoursup, session ${y}</p><h2 id="h-apres-bac">Après le bac</h2><p>${esc(`${nombre(n)} formations dans ${all.length} communes, hors apprentissage, avec leurs places et leur taux d'accès.`)}</p></div>
-  <div class="card"><p>${esc("Le taux d'accès, selon le ministère de l'Enseignement supérieur : « rapport entre le nombre de candidats dont le rang de classement est inférieur ou égal au rang du dernier appelé de son groupe et le nombre de candidats ayant validé un vœu pour la formation étudiée en phase principale (hors GDD) ». « Si le taux est de 100 %, cela signifie qu'aucun candidat n'était en attente de proposition dans cette formation à la fin de la PP (hors GDD). »")}</p>
-  <p class="note">${esc("PP : phase principale. GDD : « phase permettant de redistribuer les places laissées vacantes à l'issue de la phase principale aux néo-bacheliers sans proposition ».")}</p>
-  <p>${esc("Un taux d'accès bas veut dire que les candidats étaient nombreux pour les places : il ne dit rien de la qualité de la formation. Chaque candidat fait jusqu'à 10 vœux.")}</p></div>
+  return html`<section id="apres-bac" aria-labelledby="h-apres-bac">
+  <div class="sec-h"><p class="eyebrow">Parcoursup, session ${y}</p><h2 id="h-apres-bac">Après le bac</h2><p>${`${nombre(n)} formations dans ${all.length} communes, hors apprentissage, avec leurs places et leur taux d'accès.`}</p></div>
+  <div class="card"><p>${"Le taux d'accès, selon le ministère de l'Enseignement supérieur : « rapport entre le nombre de candidats dont le rang de classement est inférieur ou égal au rang du dernier appelé de son groupe et le nombre de candidats ayant validé un vœu pour la formation étudiée en phase principale (hors GDD) ». « Si le taux est de 100 %, cela signifie qu'aucun candidat n'était en attente de proposition dans cette formation à la fin de la PP (hors GDD). »"}</p>
+  <p class="note">${"PP : phase principale. GDD : « phase permettant de redistribuer les places laissées vacantes à l'issue de la phase principale aux néo-bacheliers sans proposition »."}</p>
+  <p>${"Un taux d'accès bas veut dire que les candidats étaient nombreux pour les places : il ne dit rien de la qualité de la formation. Chaque candidat fait jusqu'à 10 vœux."}</p></div>
   <ul class="zones top" id="pbl">${all.map(([c, list]) => {
     const k = list.reduce((m, e) => m + e.formations.length, 0);
-    return `<li class="card tgt" id="${anchorId("b", c)}"><details><summary><h3>${esc(c)} <span class="note">${k} formation${k > 1 ? "s" : ""}</span></h3></summary><div class="kinds">` +
-      list.map((e) => `<div class="kind"><h4>${esc(e.nom)}</h4><div class="table-wrap"><table class="drought histo passe psup"><caption class="sr">${esc(e.nom)}</caption><thead><tr><th scope="col">Formation</th><th scope="col">Places</th><th scope="col">Taux d'accès</th></tr></thead><tbody>` +
-        e.formations.map((f) => `<tr><th scope="row"><a href="${esc(f.fiche)}" rel="noopener">${esc(f.nom)}</a></th><td>${nombre(f.places)}</td><td>${f.tauxAcces}\u00a0%</td></tr>`).join("") +
-        `</tbody></table></div></div>`).join("") + `</div></details></li>`;
-  }).join("")}</ul>
-  <p class="note">${esc(`Parcoursup - Traitement SIES, session ${y} (données arrêtées au ${parcoursup.jour(parcoursup.ARRETE_LE)}), Licence Ouverte.`)}</p>
+    return html`<li class="card tgt" id="${anchorId("b", c)}"><details><summary><h3>${c} <span class="note">${k} formation${k > 1 ? "s" : ""}</span></h3></summary><div class="kinds">${
+      list.map((e) => html`<div class="kind"><h4>${e.nom}</h4><div class="table-wrap"><table class="drought histo passe psup"><caption class="sr">${e.nom}</caption><thead><tr><th scope="col">Formation</th><th scope="col">Places</th><th scope="col">Taux d'accès</th></tr></thead><tbody>${
+        e.formations.map((f) => html`<tr><th scope="row"><a href="${lienSur(f.fiche)}" rel="noopener">${f.nom}</a></th><td>${nombre(f.places)}</td><td>${f.tauxAcces}\u00a0%</td></tr>`)}</tbody></table></div></div>`)}</div></details></li>`;
+  })}</ul>
+  <p class="note">${`Parcoursup - Traitement SIES, session ${y} (données arrêtées au ${parcoursup.jour(parcoursup.ARRETE_LE)}), Licence Ouverte.`}</p>
 </section>`;
 }
 
@@ -269,22 +274,23 @@ let built: { band: string; body: string } | undefined;
 
 function build() {
   const counts = ecoles.KINDS.map((k) => ecoles.counted(k.type, ecoles.LIST.filter((e) => e.type === k.type).length)).join(", ");
-  const band = `${crumbBar("Écoles")}
+  // crumbBar(), map(), credits(), script(): HTML the site writes itself.
+  const band = html`${brut(crumbBar("Écoles"))}
 <div class="wrap intro"><div class="pitch">
-  <h1>${esc(T.h1)} <span class="n974">974</span></h1>
-  <p class="lead">${esc(T.lead(ecoles.LIST.length))}</p>
+  <h1>${T.h1} <span class="n974">974</span></h1>
+  <p class="lead">${T.lead(ecoles.LIST.length)}</p>
 </div></div>`;
-  const body = `${collegeSection()}
-<section aria-labelledby="h-ecarte"><div class="sec-h"><h2 id="h-ecarte">${esc(T.carte)}</h2><p>${esc(counts)}.</p></div>
-${filterForm()}${map()}</section>
-<section aria-labelledby="h-eliste"><div class="sec-h"><h2 id="h-eliste">${esc(T.liste)}</h2></div>
+  const body = html`${collegeSection()}
+<section aria-labelledby="h-ecarte"><div class="sec-h"><h2 id="h-ecarte">${T.carte}</h2><p>${counts}.</p></div>
+${filterForm()}${brut(map())}</section>
+<section aria-labelledby="h-eliste"><div class="sec-h"><h2 id="h-eliste">${T.liste}</h2></div>
 ${list()}
-<p class="note">${esc(T.servicesNote)} ${esc(`Annuaire de l'Éducation nationale, lu le ${dayMonth(ecoles.BUILT)}.`)}</p>
-<p class="sources">Sources : ${credits([credit(ecoles.SOURCE), credit(SOURCE_CARTE)])}.</p>
+<p class="note">${T.servicesNote} ${`Annuaire de l'Éducation nationale, lu le ${dayMonth(ecoles.BUILT)}.`}</p>
+<p class="sources">Sources : ${brut(credits([credit(ecoles.SOURCE), credit(SOURCE_CARTE)]))}.</p>
 </section>
 ${profileSection()}
-${afterBacSection()}${script(FILTER_SCRIPT)}`;
-  return { band, body };
+${afterBacSection()}${brut(script(FILTER_SCRIPT))}`;
+  return { band: band.texte, body: body.texte };
 }
 
 export function annuaireEcolesPage(origin: string, alerte?: Alerte): string {

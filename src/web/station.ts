@@ -13,7 +13,7 @@ import { why } from "../types.js";
 import type { Alerte, StationNow } from "./data.js";
 import { crumbBar, crumbs, describe, webPage } from "./domains.js";
 import { chart, known } from "./graphe.js";
-import { esc } from "./map.js";
+import { brut, echappe, html, type Html } from "./html.js";
 import { inseeCommune, ventText } from "./meteo-carte.js";
 import { credits, dayMonth, deg, hm, layout, metres, shortName, thin, leAt, duAt } from "./pages.js";
 import { a, enGrand, fr } from "../tools/format.js";
@@ -123,13 +123,14 @@ function band(d: StationData, now: Date): string {
   const commune = inseeCommune(d.id);
   const m = d.derniere?.mesures ?? {};
   const at = d.derniere ? leAt(d.derniere.time) : "";
-  const where = `par la station ${cirad(d.nom) ? "du CIRAD" : "Météo-France"}${airport ? " de l'aéroport" : ""}${commune ? `, ${esc(a(commune))}` : ""}, ${metres(d.altitude_m)} d'altitude`;
+  const where = html`par la station ${cirad(d.nom) ? "du CIRAD" : "Météo-France"}${airport ? html` de l'aéroport` : ""}${commune ? html`, ${a(commune)}` : ""}, ${metres(d.altitude_m)} d'altitude`;
   const said = !d.derniere
     ? ""
     : m.temperature != null
-      ? `<div class="now"><span class="big span">${enGrand(thin(deg(m.temperature)))}</span><p>mesurés ${cirad(d.nom) ? "" : "sous abri "}<b>${at}</b> ${where}.</p></div>`
+      // enGrand(), crumbBar(), chart(), credits(): HTML the site writes itself.
+      ? html`<div class="now"><span class="big span">${brut(enGrand(thin(deg(m.temperature))))}</span><p>mesurés ${cirad(d.nom) ? "" : "sous abri "}<b>${at}</b> ${where}.</p></div>`
       // A rain gauge says what it measures; another station without a thermometer, its measures.
-      : `<div class="now"><p>${Object.keys(m).every((k) => k.startsWith("pluie")) ? `Pluie mesurée <b>${at}</b>` : `Mesures <b>${duAt(d.derniere!.time)}</b>`} ${where}.</p></div>`;
+      : html`<div class="now"><p>${Object.keys(m).every((k) => k.startsWith("pluie")) ? html`Pluie mesurée <b>${at}</b>` : html`Mesures <b>${duAt(d.derniere!.time)}</b>`} ${where}.</p></div>`;
   // The last round hour, in the box only when it ends before the last measure, and not long before.
   const h = d.heures[0] && d.derniere && Date.parse(d.heures[0].fin) <= Date.parse(d.derniere.time) && Date.parse(d.derniere.time) - Date.parse(d.heures[0].fin) <= 2 * HOUR_MS ? d.heures[0] : undefined;
   const span = h && `de ${hm(new Date(Date.parse(h.fin) - HOUR_MS))} à ${hm(h.fin)}`;
@@ -143,21 +144,21 @@ function band(d: StationData, now: Date): string {
   // Not the sunshine of an hour wholly at night.
   if (h?.ins != null && (h.ins > 0 || daylight(d, h.fin))) rows.push(["Soleil", `${h.ins}${T}min ${span}`]);
   const box = d.derniere
-    ? `<figure class="card mapcard sta-now"><h2>La dernière mesure, ${at}</h2>
-    <ul class="bars">${rows.map(([k, v]) => `<li><span>${k}</span> <b>${esc(v)}</b></li>`).join("")}</ul>
+    ? html`<figure class="card mapcard sta-now"><h2>La dernière mesure, ${at}</h2>
+    <ul class="bars">${rows.map(([k, v]) => html`<li><span>${k}</span> <b>${v}</b></li>`)}</ul>
     <p class="note">${cirad(d.nom) ? "Mesures du CIRAD, diffusées par Météo-France" : "Mesures de Météo-France"}, toutes les 6${T}minutes. <a href="/meteo#stations">Les autres stations →</a></p>
   </figure>`
-    : `<figure class="card mapcard sta-now"><p>${esc(silence(d, now))} <a href="/meteo#stations">Les autres stations →</a></p></figure>`;
-  const title = tag(d.nom) ? `${esc(bare(d.nom))} <span class="n974">${tag(d.nom)}</span>` : esc(name);
-  return `${crumbBar(name, { name: "Météo", path: "/meteo" })}
+    : html`<figure class="card mapcard sta-now"><p>${silence(d, now)} <a href="/meteo#stations">Les autres stations →</a></p></figure>`;
+  const title = tag(d.nom) ? html`${bare(d.nom)} <span class="n974">${tag(d.nom)}</span>` : name;
+  return html`${brut(crumbBar(name, { name: "Météo", path: "/meteo" }))}
 <div class="wrap intro">
   <div class="pitch">
-    ${live(d) ? `<p class="pill"><span class="dot"></span>Mesure en direct</p>` : ""}
+    ${live(d) ? html`<p class="pill"><span class="dot"></span>Mesure en direct</p>` : ""}
     <h1>${title}</h1>
     ${said}
   </div>
   ${box}
-</div>`;
+</div>`.texte;
 }
 
 /** The last 24 hours, oldest first: temperature, rain of each hour, wind and gusts. */
@@ -182,20 +183,19 @@ function lastDay(d: StationData): string {
   }
   const first = hs[0].fin, last = hs[hs.length - 1].fin;
   const intro = `Heure par heure, de ${hm(first)} le ${dayMonth(local(first))} à ${hm(last)} le ${dayMonth(local(last))}${parts.length ? ` : ${parts.join(", ")}` : ""}.`;
-  const cards: string[] = [];
-  if (ts.length) cards.push(`<figure class="card"><h3>Température <small>(°C)</small></h3>${chart({ label: `Température heure par heure, ${parts[0]}`, labels, every: 4, lines: [{ pts: t, cls: "ln-t" }] })}</figure>`);
+  const cards: Html[] = [];
+  if (ts.length) cards.push(html`<figure class="card"><h3>Température <small>(°C)</small></h3>${brut(chart({ label: `Température heure par heure, ${parts[0]}`, labels, every: 4, lines: [{ pts: t, cls: "ln-t" }] }))}</figure>`);
   if (rain.length) {
-    cards.push(`<figure class="card"><h3>Pluie de chaque heure <small>(mm)</small></h3>${total > 0
-      ? chart({ label: `Pluie de chaque heure, ${num(total)} mm en tout`, labels, every: 4, bars: rr, min: 0, max: Math.max(1, Math.ceil(Math.max(...rain))) })
-      : `<p class="sta-0">Pas de pluie mesurée ces 24 heures.</p>`}</figure>`);
+    cards.push(html`<figure class="card"><h3>Pluie de chaque heure <small>(mm)</small></h3>${total > 0
+      ? brut(chart({ label: `Pluie de chaque heure, ${num(total)} mm en tout`, labels, every: 4, bars: rr, min: 0, max: Math.max(1, Math.ceil(Math.max(...rain))) }))
+      : html`<p class="sta-0">Pas de pluie mesurée ces 24 heures.</p>`}</figure>`);
   }
   if (known(ff).length) {
-    cards.push(`<figure class="card"><h3>Vent moyen et rafales <small>(km/h)</small></h3>${chart({ label: "Vent moyen et rafales heure par heure", labels, every: 4, lines: [{ pts: raf, cls: "ln-r" }, { pts: ff, cls: "ln-v" }], arrows: hs.map((h) => (h.ff ? h.dd : null)), min: 0 })}` +
-      `<p class="note"><i class="k k-v"></i>vent moyen <i class="k k-r"></i>rafales ; les flèches montrent où va le vent (un vent d'est vient de l'est).</p></figure>`);
+    cards.push(html`<figure class="card"><h3>Vent moyen et rafales <small>(km/h)</small></h3>${brut(chart({ label: "Vent moyen et rafales heure par heure", labels, every: 4, lines: [{ pts: raf, cls: "ln-r" }, { pts: ff, cls: "ln-v" }], arrows: hs.map((h) => (h.ff ? h.dd : null)), min: 0 }))}<p class="note"><i class="k k-v"></i>vent moyen <i class="k k-r"></i>rafales ; les flèches montrent où va le vent (un vent d'est vient de l'est).</p></figure>`);
   }
-  return `<section aria-labelledby="h-24"><div class="sec-h"><p class="eyebrow">Mesuré</p><h2 id="h-24">Les dernières 24 heures</h2>
-  <p>${esc(intro)}</p></div>
-  <div class="sta-grid">${cards.join("")}</div></section>`;
+  return html`<section aria-labelledby="h-24"><div class="sec-h"><p class="eyebrow">Mesuré</p><h2 id="h-24">Les dernières 24 heures</h2>
+  <p>${intro}</p></div>
+  <div class="sta-grid">${cards}</div></section>`.texte;
 }
 
 // What the history's summaries hold (tools/historique.ts, `summary` and `groupedRows`).
@@ -215,40 +215,41 @@ function archive(h: StationHistory, now: Date): string {
   const days = h.trente.jours;
   const labels = days.map((j) => ddmm(j.date));
   const tmin = days.map((j) => j.tmin ?? null), tmax = days.map((j) => j.tmax ?? null), rr = days.map((j) => j.pluie_mm ?? null);
-  const cards: string[] = [];
-  if (known(tmax).length) cards.push(`<figure class="card"><h3>Minimales et maximales <small>(°C)</small></h3>${chart({ label: "Températures minimales et maximales de chaque jour", labels, every: 7, band: [tmin, tmax], lines: [{ pts: tmax, cls: "ln-t" }, { pts: tmin, cls: "ln-n" }] })}</figure>`);
-  if (known(rr).length) cards.push(`<figure class="card"><h3>Pluie de chaque jour <small>(mm)</small></h3>${chart({ label: "Pluie de chaque jour", labels, every: 7, bars: rr, min: 0, max: Math.max(1, Math.ceil(Math.max(...known(rr)))) })}</figure>`);
-  const trente = `<section aria-labelledby="h-30"><div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-30">Les 30 derniers jours${now.getTime() - Date.parse(h.trente.au) > ARCHIVE_LATE_DAYS * 86_400_000 ? " de mesure" : ""}</h2>
-  <p>${esc(`Du ${dated(h.trente.du, now)} au ${dated(h.trente.au, now)}${parts.length ? ` : ${parts.join(" ; ")}` : ""}.`)}</p></div>
-  <div class="sta-grid two">${cards.join("")}</div></section>`;
+  const cards: Html[] = [];
+  if (known(tmax).length) cards.push(html`<figure class="card"><h3>Minimales et maximales <small>(°C)</small></h3>${brut(chart({ label: "Températures minimales et maximales de chaque jour", labels, every: 7, band: [tmin, tmax], lines: [{ pts: tmax, cls: "ln-t" }, { pts: tmin, cls: "ln-n" }] }))}</figure>`);
+  if (known(rr).length) cards.push(html`<figure class="card"><h3>Pluie de chaque jour <small>(mm)</small></h3>${brut(chart({ label: "Pluie de chaque jour", labels, every: 7, bars: rr, min: 0, max: Math.max(1, Math.ceil(Math.max(...known(rr)))) }))}</figure>`);
+  const trente = html`<section aria-labelledby="h-30"><div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-30">Les 30 derniers jours${now.getTime() - Date.parse(h.trente.au) > ARCHIVE_LATE_DAYS * 86_400_000 ? " de mesure" : ""}</h2>
+  <p>${`Du ${dated(h.trente.du, now)} au ${dated(h.trente.au, now)}${parts.length ? ` : ${parts.join(" ; ")}` : ""}.`}</p></div>
+  <div class="sta-grid two">${cards}</div></section>`;
 
   const y = h.annee.resume as Resume;
-  const since = y.pluie?.jours_mesures ? thin(` Depuis janvier : ${fr(Math.round(y.pluie.total_mm))} mm de pluie${y.pluie.rapport_a_la_normale ? `, ${esc(String(y.pluie.rapport_a_la_normale))} de la normale` : ""}.`) : "";
-  const cell = (v: number | undefined, unit: string, normal?: number, round = num) => (v == null ? "<td>—</td>" : `<td><b>${thin(`${round(v)} ${unit}`)}</b>${normal != null ? ` <small>normale ${round(normal)}</small>` : ""}</td>`);
+  const since = y.pluie?.jours_mesures ? thin(` Depuis janvier : ${fr(Math.round(y.pluie.total_mm))} mm de pluie${y.pluie.rapport_a_la_normale ? `, ${echappe(String(y.pluie.rapport_a_la_normale))} de la normale` : ""}.`) : "";
+  const cell = (v: number | undefined, unit: string, normal?: number, round = num) => (v == null ? html`<td>—</td>` : html`<td><b>${thin(`${round(v)} ${unit}`)}</b>${normal != null ? html` <small>normale ${round(normal)}</small>` : ""}</td>`);
   const whole = (n: number) => fr(Math.round(n));
   const rows = h.annee.mois.map((m) => {
     const name = String(m.mois).replace(/ \d{4}$/, "");
-    return `<tr><td>${esc(name.charAt(0).toUpperCase() + name.slice(1))}</td>${cell(m.pluie_mm, "mm", m.pluie_normale_mm, whole)}${cell(m.tmax_moyenne, "°C", m.tmax_normale)}${cell(m.soleil_h_par_jour, "h")}</tr>`;
-  }).join("");
+    return html`<tr><td>${name.charAt(0).toUpperCase() + name.slice(1)}</td>${cell(m.pluie_mm, "mm", m.pluie_normale_mm, whole)}${cell(m.tmax_moyenne, "°C", m.tmax_normale)}${cell(m.soleil_h_par_jour, "h")}</tr>`;
+  });
   // The month of the last day, when it is not over.
   const au = h.annee.mois.length ? h.jusqu_au : "";
   const next = au && new Date(Date.parse(au) + 86_400_000).toISOString().slice(5, 7) === au.slice(5, 7);
   const lastMonth = next ? String(h.annee.mois[h.annee.mois.length - 1].mois).replace(/ \d{4}$/, "") : "";
-  const annee = `<section aria-labelledby="h-an"><div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-an">Mois par mois en ${h.annee.annee}</h2>
-  <p>Comparés à la normale 1991-2020 de la station.${since}</p></div>
+  // since: our figures, its one text escaped here.
+  const annee = html`<section aria-labelledby="h-an"><div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-an">Mois par mois en ${h.annee.annee}</h2>
+  <p>Comparés à la normale 1991-2020 de la station.${brut(since)}</p></div>
   <div class="card"><div class="table-wrap defile"><table class="sta-m"><caption class="sr">Mois par mois en ${h.annee.annee}</caption><thead><tr><th>Mois</th><th>Pluie</th><th>Maximales</th><th>Soleil par jour</th></tr></thead><tbody>${rows}</tbody></table></div>
-  ${lastMonth ? `<p class="note">${esc(lastMonth.charAt(0).toUpperCase() + lastMonth.slice(1))} jusqu'au ${dated(au, now)}.</p>` : ""}</div></section>`;
+  ${lastMonth ? html`<p class="note">${lastMonth.charAt(0).toUpperCase() + lastMonth.slice(1)} jusqu'au ${dated(au, now)}.</p>` : ""}</div></section>`;
 
   const rec = h.records;
   const card = (label: string, x: { valeur: number; date: string } | undefined, v: (n: number) => string) =>
-    x ? `<li class="card"><span>${label}</span> <b>${thin(v(x.valeur))}</b> <small>le ${esc(x.date)}</small></li>` : "";
+    x ? html`<li class="card"><span>${label}</span> <b>${thin(v(x.valeur))}</b> <small>le ${x.date}</small></li>` : "";
   const items = rec
-    ? card("Température la plus haute", rec.temperature_max, deg) + card("Température la plus basse", rec.temperature_min, deg) +
-      card("Pluie en un jour", rec.pluie_en_un_jour_mm, (n) => `${fr(Math.round(n))} mm`) + card("Rafale la plus forte", rec.rafale_max_kmh, (n) => `${n} km/h`)
-    : "";
-  const records = items ? `<section aria-labelledby="h-rec"><div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-rec">Les records de la station</h2></div>
+    ? [card("Température la plus haute", rec.temperature_max, deg), card("Température la plus basse", rec.temperature_min, deg),
+      card("Pluie en un jour", rec.pluie_en_un_jour_mm, (n) => `${fr(Math.round(n))} mm`), card("Rafale la plus forte", rec.rafale_max_kmh, (n) => `${n} km/h`)]
+    : [];
+  const records = items.some(Boolean) ? html`<section aria-labelledby="h-rec"><div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-rec">Les records de la station</h2></div>
   <ul class="sta-rec">${items}</ul></section>` : "";
-  return `${trente}\n${annee}\n${records}`;
+  return html`${trente}\n${annee}\n${records}`.texte;
 }
 
 const SOURCES = [meteofrance.SOURCE, climat.SOURCE].map((s) => ({ source: s.nom, licence: s.licence, attribution: s.attribution }));
@@ -271,9 +272,9 @@ export function stationPage(origin: string, data: Cached<StationData> | null, id
   // Its commune and altitude when it fits in what search engines show.
   const description = describe(told(commune ? ` (${commune}, ${metres(d.altitude_m)} d'altitude)` : ""), told(""));
   const none = !h ? `<p class="note">${d.derniere && !d.heures.length ? "Dernière mesure seulement : rundata.re n'a pas l'historique de cette station." : "rundata.re n'a pas l'historique de cette station."}</p>` : "";
-  const body = `${lastDay(d)}
-${h ? archive(h, now) : none}
-<p class="sources">Sources : ${credits(SOURCES)}.</p>`;
+  const body = html`${brut(lastDay(d))}
+${brut(h ? archive(h, now) : none)}
+<p class="sources">Sources : ${brut(credits(SOURCES))}.</p>`.texte;
   return layout(origin, {
     title, description, path, alerte,
     hook: on ? `Ce que mesure cette station en ce moment${h ? `, et son historique depuis ${h.depuis}` : ""}.` : h ? `L'historique de cette station, de ${h.depuis} au ${full(h.jusqu_au)}.` : "",

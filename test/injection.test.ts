@@ -27,6 +27,9 @@ import { aujourdhuiPage } from "../src/web/aujourdhui.js";
 import { collectePage } from "../src/web/collecte.js";
 import { decheteriesPage } from "../src/web/decheteries.js";
 import { lienNom } from "../src/web/domains.js";
+import { meteoPage } from "../src/web/meteo-page.js";
+import { stationPage } from "../src/web/station.js";
+import { historiquePage } from "../src/web/historique.js";
 import { secteurPage } from "../src/web/randonnees.js";
 import { sentiersPage } from "../src/web/sentiers.js";
 import { SECTEURS } from "../src/traces/secteurs.js";
@@ -679,5 +682,53 @@ describe("a link read elsewhere never runs a script", () => {
   it("in a declared association's site (the directory under /associations)", () => {
     const liste = [{ id: "W1", titre: "Club", objet: "Sport.", insee: "97415", creee: "1999-01-01", site: J }];
     sansScript(annuaireSection({ maj: "2026-11-01", mot: "club", page: 1, trouve: { liste, total: 1 } }));
+  });
+});
+
+describe("on the pages of the measures, a text read from the stations' networks, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-11-28T05:00:00Z");
+  const t = PIEGE;
+  const c = <T>(value: T) => ({ value, fetchedAt: now, stale: false }) as never;
+
+  it("on /meteo: the coldest station, a station not answering, the sea off a beach and the records of the stations of reference", () => {
+    const st = (nom: string, temperature: number) => ({ nom, source: "meteofrance", lon: 55.52, lat: -20.89, altitude_m: 10, time: "2026-11-28T04:54:00Z", stale: false, temperature });
+    const home = { stations: [st("Saint-Denis-Gillot", 26.1), st(t, 12.4)], toutes: [], sources: [], indisponibles: [t], mer: [{ nom: t, valeur: 25.1, jour: "2026-11-27" }] };
+    const historique = { records_reference: [{ station: t, zone: t, depuis: 1952, temperature_max: { valeur: 35.2, date: t } }], periode: { du: "29/10/2026", au: t } };
+    const page = meteoPage(O, c(home), now, undefined, historique as never);
+    expect(page).toContain("Momentanément indisponible");
+    sansInjection(page);
+  });
+
+  it("on /meteo: the coldest and the warmest stations measured, under the island's figure", () => {
+    const st = (nom: string, temperature: number) => ({ nom, source: "meteofrance", lon: 55.52, lat: -20.89, altitude_m: 10, time: "2026-11-28T04:54:00Z", stale: false, temperature });
+    for (const stations of [[st("Saint-Denis-Gillot", 26.1), st(t, 12.4)], [st("Le Maïdo", 12.4), st(t, 26.1)]]) {
+      const page = meteoPage(O, c({ stations, toutes: stations, sources: [], indisponibles: [], mer: [] }), now);
+      expect(page).toContain("mesurés sous abri par les stations de l'île");
+      sansInjection(page);
+    }
+  });
+
+  it("on a station's page: its rain against the normal, the months of its year and its records", () => {
+    const historique = {
+      depuis: 1952, jusqu_au: "2026-11-27",
+      trente: { du: "2026-10-29", au: "2026-11-27", resume: {}, jours: [{ date: "27/11/2026", tmin: 18, tmax: 27, pluie_mm: 2 }] },
+      annee: { annee: 2026, resume: { pluie: { total_mm: 500, jours_de_pluie: 50, jours_mesures: 300, rapport_a_la_normale: t } }, mois: [{ mois: `${t} 2026`, pluie_mm: 50, tmax_moyenne: 28 }] },
+      records: { temperature_max: { valeur: 35.2, date: t } },
+    };
+    const page = stationPage(O, c({ id: "97418110", nom: "Saint-Denis Gillot (aéroport)", altitude_m: 8, heures: [], historique }), "97418110", now);
+    expect(page).toContain("Mois par mois en 2026");
+    sansInjection(page);
+  });
+
+  it("on /historique: the stations and their climate, the notes, and yesterday hour by hour", () => {
+    const value = {
+      resume: "", sources: [], a_savoir: [t],
+      periode: { du: "29/10/2026", au: "27/11/2026", jours: 30 },
+      stations: [{ zone: t, station: t, altitude_m: 10, lon: 55.52, lat: -20.89, pluie: { total_mm: 20, jours_de_pluie: 3, normale_mm: 60, rapport_a_la_normale: "33 %" } }],
+      heures: { resume: t, heure_par_heure: { stations: [{ station: t, mesure: "heure par heure : vent" }], heures: [{ heure: t, temperature: 24, vent_kmh: 12, vent_de: t }] } },
+    };
+    const page = historiquePage(O, c(value), now);
+    expect(page).toContain("Hier et cette nuit à Saint-Denis");
+    sansInjection(page);
   });
 });

@@ -1428,9 +1428,10 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
   // Off the ONF's map of the day: its sentence, the main trail of a deviation and the official map linked.
   const hc = d?.hors_carte;
   const horsCarte = hc
+    // The replacements as functions: a « $& » or « $' » in a name read elsewhere stays a text, never a pattern of replace().
     ? html`<p>${brut(echappe(hc.texte)
-      .replace(hc.principal ? `déviation du ${echappe(hc.principal.sentier)}` : "\u0000", hc.principal ? html`déviation du <a href="${lienSur(hc.principal.page.replace(/^https:\/\/rundata\.re/, ""))}">${hc.principal.sentier}</a>`.texte : "")
-      .replace(`carte officielle de l${echappe("'")}ONF`, html`<a href="${lienSur(hc.carte_officielle)}" rel="noopener">carte officielle de l${"'"}ONF</a>`.texte))}</p>`
+      .replace(hc.principal ? `déviation du ${echappe(hc.principal.sentier)}` : "\u0000", () => (hc.principal ? html`déviation du <a href="${lienSur(hc.principal.page.replace(/^https:\/\/rundata\.re/, ""))}">${hc.principal.sentier}</a>`.texte : ""))
+      .replace(`carte officielle de l${echappe("'")}ONF`, () => html`<a href="${lienSur(hc.carte_officielle)}" rel="noopener">carte officielle de l${"'"}ONF</a>`.texte))}</p>`
     : "";
   const state = d ? html`<p class="lead">${d.ferme || hc ? brut("<b>") : ""}${etat!}${d.ferme || hc ? brut("</b>") : ""}</p>${horsCarte}` : "";
   // A hike crossing a closed trail says so before anything else: above the map and the download.

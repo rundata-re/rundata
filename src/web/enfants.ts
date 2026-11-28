@@ -19,7 +19,8 @@ import { aCommune, deCommune } from "./aujourdhui.js";
 import type { Alerte, EnfantsAnswer } from "./data.js";
 import { connectorCta, crumbBar, crumbs, lienNom, loading, webPage } from "./domains.js";
 import { agendaHours, eventGo } from "./agenda.js";
-import { communeMap, esc, islandMap, type Spot } from "./map.js";
+import { communeMap, islandMap, type Spot } from "./map.js";
+import { brut, echappe, href, html, type Html } from "./html.js";
 import { COUNT_COLOR, legende } from "./carte-legende.js";
 import { PATH as ECOLES } from "./ecoles-annuaire.js";
 import { nombre } from "../tools/format.js";
@@ -60,7 +61,7 @@ const CRECHES = {
 };
 
 /** The badge of an age: bold when the source gives it, « · indicatif » when it is rundata.re's (its note on hover, set by the script). */
-const badge = (a: enfants.Age) => `<span class="age${a.fait ? "" : a.texte === enfants.NO_AGE ? " i" : " i n"}">${esc(a.texte)}</span>`;
+const badge = (a: enfants.Age) => html`<span class="age${a.fait ? "" : a.texte === enfants.NO_AGE ? " i" : " i n"}">${a.texte}</span>`;
 
 /**
  * The tile of a list of places (the island's on the home page, a commune's on its page): how many, then three kinds,
@@ -73,13 +74,13 @@ export function enfantsLive(list = enfants.LIEUX, order?: enfants.Kind[]): Live 
   return { valeur: `${list.length} lieu${list.length > 1 ? "x" : ""}`, detail: kinds.slice(0, 3).map(([k, n]) => enfants.counted(k, n)).join(" · ") + (all.length > 3 ? " · …" : "") };
 }
 
-function eventLi(r: Row, g: Porte): string {
+function eventLi(r: Row, g: Porte): Html {
   const a = enfants.eventAge(r.age);
   const hours = agendaHours(r.quand);
   const small = [r.quand.replace(/ (de|à) \d\d:\d\d.*$/, "") + (hours ? ` · ${hours}` : ""), r.commune, r.lieu && r.lieu.length < 80 ? r.lieu : undefined, r.source ? `Source\u00a0: ${r.source}` : r.publie_par]
-    .filter(Boolean).map((x) => esc(x!)).join(" · ");
-  const status = r.statut && r.statut !== "complet" ? `<span class="badge">${esc(r.statut)}</span> ` : "";
-  return `<li data-b="${a.bands.join(" ")}" data-t="agenda"><span>${status}${r.lien ? `<a href="${esc(r.lien)}" rel="noopener"${ACCUEILS.has(r.lien) ? ' target="_blank"' : ""}>${esc(r.titre)}</a>` : esc(r.titre)} <small>${small}</small>${eventGo(r, g)}</span>${badge(a)}</li>`;
+    .filter(Boolean).map((x, i) => html`${i ? " · " : ""}${x!}`);
+  const status = r.statut && r.statut !== "complet" ? html`<span class="badge">${r.statut}</span> ` : "";
+  return html`<li data-b="${a.bands.join(" ")}" data-t="agenda"><span>${status}${r.lien ? html`<a href="${href(r.lien)}" rel="noopener"${ACCUEILS.has(r.lien) ? html` target="_blank"` : ""}>${r.titre}</a>` : r.titre} <small>${small}</small>${brut(eventGo(r, g))}</span>${badge(a)}</li>`;
 }
 
 /**
@@ -87,25 +88,23 @@ function eventLi(r: Row, g: Porte): string {
  * has the width of the first line (29/10: under the name alone, the button nearly doubled the list's height).
  */
 /** A pool's hours that no open source gives, and the commune's pages that announce them when known (vie/enfants.ts). */
-function poolHours(l: enfants.Lieu): string {
+function poolHours(l: enfants.Lieu): Html | "" {
   const h = enfants.poolHours(l);
   if (!h) return "";
-  return ` <small class="hor">${esc(h.texte)}${h.lien ? ` (<a href="${esc(h.lien)}" rel="noopener">${esc(`site de la mairie ${deCommune(l.commune)}`)}</a>)` : ""}</small>`;
+  return html` <small class="hor">${h.texte}${h.lien ? html` (<a href="${href(h.lien)}" rel="noopener">${`site de la mairie ${deCommune(l.commune)}`}</a>)` : ""}</small>`;
 }
 
 const second = (l: enfants.Lieu, nom: string, a: enfants.Age, today: string | undefined, g: Porte) =>
-  `<span class="l2"><span>${l.adresse ? `<small class="adr">${esc(l.adresse)}</small> ` : ""}${badge(a)}${today ? ` <small>${esc(`aujourd'hui ${today}`)}</small>` : poolHours(l)}</span>` +
-  `${g.aller({ nom, lat: l.lat, lon: l.lon, adresse: l.adresse })}</span>`;
+  html`<span class="l2"><span>${l.adresse ? html`<small class="adr">${l.adresse}</small> ` : ""}${badge(a)}${today ? html` <small>${`aujourd'hui ${today}`}</small>` : poolHours(l)}</span>${brut(g.aller({ nom, lat: l.lat, lon: l.lon, adresse: l.adresse }))}</span>`;
 
-function placeLi(l: enfants.Lieu, now: Date, g: Porte): string {
+function placeLi(l: enfants.Lieu, now: Date, g: Porte): Html {
   const a = enfants.ageOf(l);
   const today = enfants.hoursToday(l, now);
   const link = l.site ?? l.lien;
   // A site that asks for its name with each link (mentions.ts): right after the address.
-  const small = [l.detail, mentionOf(link)].filter(Boolean).map((x) => esc(x!)).join(" · ");
-  const name = esc(enfants.nameOf(l));
-  return `<li data-b="${a.bands.join(" ")}" data-t="${l.type}"><span>${link ? `<a href="${esc(link)}" rel="noopener">${name}</a>` : name}${small ? `<small>${small}</small>` : ""}</span>` +
-    `${second(l, enfants.nameOf(l), a, today, g)}</li>`;
+  const small = [l.detail, mentionOf(link)].filter(Boolean).map((x, i) => html`${i ? " · " : ""}${x!}`);
+  const name = enfants.nameOf(l);
+  return html`<li data-b="${a.bands.join(" ")}" data-t="${l.type}"><span>${link ? html`<a href="${href(link)}" rel="noopener">${name}</a>` : name}${small.length ? html`<small>${small}</small>` : ""}</span>${second(l, enfants.nameOf(l), a, today, g)}</li>`;
 }
 
 // The note of an indicated age on hover: once in the page (#enf's data-note), not on each of its hundreds of rows. The
@@ -136,24 +135,27 @@ const MARMAILLES = {
  * follows, whose page says their state: never read here (no read more for /enfants), never said open.
  */
 export function marmaillesSection(): string {
+  return sentiersMarmailles().texte;
+}
+function sentiersMarmailles(): Html {
   const li = (m: marmailles.Marmaille) => {
-    const onf = m.sentiers_onf.map((nom) => {
+    const onf = m.sentiers_onf.map((nom, i) => {
       const t = traces.SENTIERS[nom];
-      return t ? `<a href="/sentiers/${t.slug}">${esc(nom)}</a>` : esc(nom);
+      return html`${i ? ", " : ""}${t ? html`<a href="/sentiers/${t.slug}">${nom}</a>` : nom}`;
     });
-    const etat = onf.length ? `${esc(MARMAILLES.etat)}${onf.join(", ")}${m.part_onf < marmailles.PRESQUE ? esc(MARMAILLES.reste) : ""}` : esc(MARMAILLES.nonSuivi);
-    return `<li><span>${esc(m.nom)} <small>${esc(marmailles.figures(m))}</small> <small>${etat}</small></span></li>`;
+    const etat = onf.length ? html`${MARMAILLES.etat}${onf}${m.part_onf < marmailles.PRESQUE ? MARMAILLES.reste : ""}` : html`${MARMAILLES.nonSuivi}`;
+    return html`<li><span>${m.nom} <small>${marmailles.figures(m)}</small> <small>${etat}</small></span></li>`;
   };
   const cards = marmailles.communes().map((c) => {
     const list = marmailles.inCommune(c);
-    return `<li class="card" id="${anchorId("m", c)}"><details><summary><h3>${esc(c)} <span class="note">${list.length} sentier${list.length > 1 ? "s" : ""}</span></h3></summary><ul class="rows eau">${list.map(li).join("")}</ul></details></li>`;
-  }).join("");
+    return html`<li class="card" id="${anchorId("m", c)}"><details><summary><h3>${c} <span class="note">${list.length} sentier${list.length > 1 ? "s" : ""}</span></h3></summary><ul class="rows eau">${list.map(li)}</ul></details></li>`;
+  });
   const lu = marmailles.LU_LE.split("-").reverse().join("/");
-  return `<section aria-labelledby="h-marmailles">
+  return html`<section aria-labelledby="h-marmailles">
   <div class="sec-h"><p class="eyebrow">En famille</p><h2 id="h-marmailles">Sentiers marmailles</h2></div>
-  <div class="card"><p>${esc(MARMAILLES.intro(marmailles.SENTIERS.length))}</p><p><b>${esc(marmailles.AVERTISSEMENT)}</b></p><p><a href="/carte#c=marmailles">${esc(MARMAILLES.carte)} →</a></p></div>
+  <div class="card"><p>${MARMAILLES.intro(marmailles.SENTIERS.length)}</p><p><b>${marmailles.AVERTISSEMENT}</b></p><p><a href="/carte#c=marmailles">${MARMAILLES.carte} →</a></p></div>
   <ul class="zones top">${cards}</ul>
-  <p class="note">${esc(MARMAILLES.credit(lu))}</p>
+  <p class="note">${MARMAILLES.credit(lu)}</p>
 </section>`;
 }
 
@@ -164,7 +166,7 @@ export function enfantsPage(origin: string, data: Cached<EnfantsAnswer> | null, 
   const communes = [...new Set(enfants.LIEUX.map((l) => l.commune))].sort((x, y) => x.localeCompare(y, "fr"));
   const count = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
   // The count of a card, which a filter turns into « 1 lieu sur 15 ».
-  const note = (n: number, one: string, many: string) => `<span class="note" data-n="${n}" data-s="${one}" data-p="${many}">${count(n, one, many)}</span>`;
+  const note = (n: number, one: string, many: string) => html`<span class="note" data-n="${n}" data-s="${one}" data-p="${many}">${count(n, one, many)}</span>`;
 
   const markers = communes.map((c) => {
     const list = enfants.inCommune(c);
@@ -175,42 +177,37 @@ export function enfantsPage(origin: string, data: Cached<EnfantsAnswer> | null, 
   const weekend = new Set((d?.ce_week_end ?? []).map((r) => `${r.titre}|${r.date}`));
   const later = (d?.evenements ?? []).filter((r) => !weekend.has(`${r.titre}|${r.date}`));
   const card = (title: string, rows: Row[]) =>
-    rows.length ? `<li class="card" data-k><h3>${esc(title)} ${note(rows.length, "activité", "activités")}</h3><ul class="rows eau">${rows.map((r) => eventLi(r, g)).join("")}</ul></li>` : "";
+    rows.length ? html`<li class="card" data-k><h3>${title} ${note(rows.length, "activité", "activités")}</h3><ul class="rows eau">${rows.map((r) => eventLi(r, g))}</ul></li>` : "";
   const activities = !d
-    ? loading("L'agenda des enfants")
+    ? brut(loading("L'agenda des enfants"))
     : d.ce_week_end.length || later.length
-      ? `<ul class="zones top">${card("Ce week-end", d.ce_week_end)}${card("Dans les deux semaines qui viennent", later)}</ul>`
-      : `<p class="card">${EMPTY}</p>`;
+      ? html`<ul class="zones top">${card("Ce week-end", d.ce_week_end)}${card("Dans les deux semaines qui viennent", later)}</ul>`
+      : html`<p class="card">${brut(EMPTY)}</p>`;
 
-  const places = `<ul class="zones top">${communes.map((c) => {
+  const places = html`<ul class="zones top">${communes.map((c) => {
     const list = enfants.inCommune(c);
     // Folded: 24 communes, hundreds of places. The map, a link to the commune or a filter opens it.
-    return `<li class="card tgt" id="${anchorId("c", c)}" data-k><details><summary><h3>${esc(c)} ${note(list.length, "lieu", "lieux")}</h3></summary><div class="kinds">` +
-      (pathOf(c) ? `<p><a href="${pathOf(c)}">${esc(MOTS.versPage(c))} →</a></p>` : "") +
-      enfants.TYPES.map((t) => {
+    return html`<li class="card tgt" id="${anchorId("c", c)}" data-k><details><summary><h3>${c} ${note(list.length, "lieu", "lieux")}</h3></summary><div class="kinds">${pathOf(c) ? html`<p><a href="${pathOf(c)!}">${MOTS.versPage(c)} →</a></p>` : ""}${enfants.TYPES.map((t) => {
         const of = list.filter((l) => l.type === t.type);
-        return of.length ? `<div class="kind" data-k><h4>${esc(t.nom)}</h4><ul class="rows eau">${of.map((l) => placeLi(l, now, g)).join("")}</ul></div>` : "";
-      }).join("") + `</div></details></li>`;
-  }).join("")}</ul>`;
+        return of.length ? html`<div class="kind" data-k><h4>${t.nom}</h4><ul class="rows eau">${of.map((l) => placeLi(l, now, g))}</ul></div>` : "";
+      })}</div></details></li>`;
+  })}</ul>`;
 
-  const filter = `<form id="kf" class="card filter" hidden role="search" aria-label="Filtrer par âge et par type">` +
-    `<label>Âge <select name="b"><option value="">Tous</option>${enfants.BANDS.map((b) => `<option value="${b.key}">${esc(b.nom)}</option>`).join("")}</select></label>` +
-    `<label>Type <select name="t"><option value="">Tous</option><option value="agenda">${ACTIVITIES}</option>${enfants.TYPES.map((t) => `<option value="${t.type}">${esc(t.nom)}</option>`).join("")}</select></label>` +
-    `<p class="note">${esc(enfants.AGES_NOTE)}</p><p class="note" id="kf-n" aria-live="polite"></p></form>`;
+  const filter = html`<form id="kf" class="card filter" hidden role="search" aria-label="Filtrer par âge et par type"><label>Âge <select name="b"><option value="">Tous</option>${enfants.BANDS.map((b) => html`<option value="${b.key}">${b.nom}</option>`)}</select></label><label>Type <select name="t"><option value="">Tous</option><option value="agenda">${ACTIVITIES}</option>${enfants.TYPES.map((t) => html`<option value="${t.type}">${t.nom}</option>`)}</select></label><p class="note">${enfants.AGES_NOTE}</p><p class="note" id="kf-n" aria-live="polite"></p></form>`;
 
-  const band = `${crumbBar("Enfants")}
+  const band = html`${brut(crumbBar("Enfants"))}
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">De 0 à 17 ans</p>
-    <h1>${esc(H1)} <span class="n974">974</span></h1>
-    <p class="lead">${esc(LEAD)}</p>
-    ${ask(ASK_KREOL, ASK_FRANCAIS)}
+    <h1>${H1} <span class="n974">974</span></h1>
+    <p class="lead">${LEAD}</p>
+    ${brut(ask(ASK_KREOL, ASK_FRANCAIS))}
   </div>
-  <figure class="card mapcard">${islandMap({ markers, apart: true, listed: true, label: "Carte de La Réunion (974) : le nombre de lieux pour les enfants par commune" })}
-  <figcaption class="note" style="color:var(--on-night-muted)">${legende([{ forme: "rond", couleur: COUNT_COLOR, texte: "12", dit: "lieux pour les enfants dans la commune" }], esc(`Lieux d'OpenStreetMap, Data ES et Basilic, liste lue le ${dayMonth(enfants.BUILT)}.`))}</figcaption></figure>
+  <figure class="card mapcard">${brut(islandMap({ markers, apart: true, listed: true, label: "Carte de La Réunion (974) : le nombre de lieux pour les enfants par commune" }))}
+  <figcaption class="note" style="color:var(--on-night-muted)">${brut(legende([{ forme: "rond", couleur: COUNT_COLOR, texte: "12", dit: "lieux pour les enfants dans la commune" }], echappe(`Lieux d'OpenStreetMap, Data ES et Basilic, liste lue le ${dayMonth(enfants.BUILT)}.`)))}</figcaption></figure>
 </div>`;
 
-  const body = `<div id="enf" data-note="${esc(enfants.INDICATIF_NOTE)}">
+  const body = html`<div id="enf" data-note="${enfants.INDICATIF_NOTE}">
 ${filter}
 <section aria-labelledby="h-act" data-k>
   <div class="sec-h"><p class="eyebrow">Ce week-end d'abord</p><h2 id="h-act">${ACTIVITIES}</h2></div>
@@ -219,21 +216,21 @@ ${filter}
 <section aria-labelledby="h-lieux">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-lieux">Où aller avec les enfants</h2></div>
   ${places}
-  <div class="card"><p>${MISSING}</p></div>
-  <p class="note">${esc(enfants.HOURS_NOTE)}</p>
-  <p class="note">${esc(enfants.INDICATIF_NOTE)}</p>
-  <p class="note">${esc(CREDITS)}</p>
+  <div class="card"><p>${brut(MISSING)}</p></div>
+  <p class="note">${enfants.HOURS_NOTE}</p>
+  <p class="note">${enfants.INDICATIF_NOTE}</p>
+  <p class="note">${CREDITS}</p>
 </section>
-${marmaillesSection()}
-${crechesSection()}
+${sentiersMarmailles()}
+${placesCreches()}
 <section aria-labelledby="h-ecoles">
   <div class="sec-h"><p class="eyebrow">À l'école</p><h2 id="h-ecoles">Écoles</h2></div>
-  <div class="card"><p>${esc(ECOLES_TEXTE(ecoles.LIST.length))}</p><p><a href="${ECOLES}">Les écoles sur la carte →</a> · <a href="${ECOLES}#college">Quel collège pour votre adresse\u00a0? →</a></p></div>
+  <div class="card"><p>${ECOLES_TEXTE(ecoles.LIST.length)}</p><p><a href="${ECOLES}">Les écoles sur la carte →</a> · <a href="${ECOLES}#college">Quel collège pour votre adresse\u00a0? →</a></p></div>
 </section>
-</div>${script(FILTER_SCRIPT)}${g.feuille}
-${connectorCta("annuaire_services_publics", "les lieux pour les enfants")}`;
+</div>${brut(script(FILTER_SCRIPT))}${brut(g.feuille)}
+${brut(connectorCta("annuaire_services_publics", "les lieux pour les enfants"))}`;
 
-  return layout(origin, { title: TITLE, description: DESCRIPTION, path, jsonld: [crumbs(origin, "Enfants", path), webPage(origin, path, TITLE, DESCRIPTION, data)], alerte }, band, g.ligne + body);
+  return layout(origin, { title: TITLE, description: DESCRIPTION, path, jsonld: [crumbs(origin, "Enfants", path), webPage(origin, path, TITLE, DESCRIPTION, data)], alerte }, band.texte, g.ligne + body.texte);
 }
 
 /**
@@ -242,18 +239,21 @@ ${connectorCta("annuaire_services_publics", "les lieux pour les enfants")}`;
  * intercommunalité's line only. No crèche named: monenfant.fr does not allow it.
  */
 export function crechesSection(): string {
+  return placesCreches().texte;
+}
+function placesCreches(): Html {
   const cells = (o: creches.Offre) =>
-    `<td>${creches.taux(o.creche)}</td><td>${creches.taux(o.global)}</td><td>${nombre(o.places_creche)}</td>`;
-  const head = (first: string) => `<thead><tr><th scope="col">${first}</th><th scope="col">${CRECHES.creche}</th><th scope="col">${CRECHES.global}</th><th scope="col">${CRECHES.places}</th></tr></thead>`;
-  const rows = creches.communes().map(([nom, o]) => `<tr><th scope="row">${esc(nom)}</th>${cells(o)}</tr>`).join("");
-  const ile = `<tr><th scope="row">${CRECHES.ile}</th>${cells(creches.ILE)}</tr>`;
-  const epci = creches.intercommunalites().map((e) => `<tr><th scope="row">${esc(e.nom[0].toUpperCase() + e.nom.slice(1))} <small>${esc(creches.nomsDe(e).join(", "))}</small></th>${cells(e)}</tr>`).join("");
-  return `<section id="creches" aria-labelledby="h-creches">
+    html`<td>${creches.taux(o.creche)}</td><td>${creches.taux(o.global)}</td><td>${nombre(o.places_creche)}</td>`;
+  const head = (first: string) => html`<thead><tr><th scope="col">${first}</th><th scope="col">${brut(CRECHES.creche)}</th><th scope="col">${brut(CRECHES.global)}</th><th scope="col">${brut(CRECHES.places)}</th></tr></thead>`;
+  const rows = creches.communes().map(([nom, o]) => html`<tr><th scope="row">${nom}</th>${cells(o)}</tr>`);
+  const ile = html`<tr><th scope="row">${CRECHES.ile}</th>${cells(creches.ILE)}</tr>`;
+  const epci = creches.intercommunalites().map((e) => html`<tr><th scope="row">${e.nom[0].toUpperCase() + e.nom.slice(1)} <small>${creches.nomsDe(e).join(", ")}</small></th>${cells(e)}</tr>`);
+  return html`<section id="creches" aria-labelledby="h-creches">
   <div class="sec-h"><p class="eyebrow">Avant l'école</p><h2 id="h-creches">${CRECHES.titre}</h2></div>
-  <div class="card"><p>${esc(CRECHES.intro(creches.ANNEE))}</p><p>${esc(CRECHES.sans(creches.sansChiffre()))}</p><p>${CRECHES.saintDenis}</p><p>${CRECHES.trouver}</p></div>
+  <div class="card"><p>${CRECHES.intro(creches.ANNEE)}</p><p>${CRECHES.sans(creches.sansChiffre())}</p><p>${brut(CRECHES.saintDenis)}</p><p>${brut(CRECHES.trouver)}</p></div>
   <div class="card table-wrap"><table class="drought histo passe"><caption class="sr">Crèches, par commune</caption>${head("Commune")}<tbody>${ile}${rows}</tbody></table></div>
   <div class="card table-wrap"><table class="drought histo passe"><caption class="sr">Crèches, par intercommunalité</caption>${head("Inter\u00adcommunalité")}<tbody>${epci}</tbody></table></div>
-  <p class="note">${esc(CRECHES.credit(creches.ANNEE, dayMonth(creches.PUBLIE_LE), creches.PUBLIE_LE.slice(0, 4)))}</p>
+  <p class="note">${CRECHES.credit(creches.ANNEE, dayMonth(creches.PUBLIE_LE), creches.PUBLIE_LE.slice(0, 4))}</p>
 </section>`;
 }
 
@@ -290,7 +290,7 @@ const MOTS = {
   dansListe: "Voir dans la liste",
   fermer: "Fermer la fiche",
   activites: (c: string) => `Activités et spectacles ${aCommune(c)}`,
-  aucune: (c: string) => typo(`Les agendas lus par rundata.re n'annoncent pas d'activité pour les enfants ${esc(aCommune(c))} dans les deux semaines qui viennent. Ils ne disent pas tout : voyez aussi <a href="/enfants">les activités dans toute l'île</a>.`),
+  aucune: (c: string) => typo(`Les agendas lus par rundata.re n'annoncent pas d'activité pour les enfants ${echappe(aCommune(c))} dans les deux semaines qui viennent. Ils ne disent pas tout : voyez aussi <a href="/enfants">les activités dans toute l'île</a>.`),
   lieux: "Les lieux, type par type",
   ile: "Les 24 communes",
   versPage: (c: string) => `La carte des lieux ${deCommune(c)}`,
@@ -356,19 +356,16 @@ document.querySelectorAll("#ecl [data-k]").forEach((g)=>{g.hidden=!g.querySelect
 /** A place's name on its commune's page: an unnamed one by its kind and its district, else its commune. */
 const nomOf = (l: enfants.Lieu) => enfants.nameOf(l, l.quartier || l.commune);
 
-function communeLi(l: enfants.Lieu, i: number, now: Date, g: Porte): string {
+function communeLi(l: enfants.Lieu, i: number, now: Date, g: Porte): Html {
   const a = enfants.ageOf(l);
   const today = enfants.hoursToday(l, now);
   const link = l.site ?? l.lien;
   // An unnamed place has its kind and its district in its name already: its sheet says nothing more.
   const named = enfants.named(l);
-  const small = [named ? l.quartier : undefined, l.detail, mentionOf(link)].filter(Boolean).map((x) => esc(x!)).join(" · ");
-  const name = esc(nomOf(l));
+  const small = [named ? l.quartier : undefined, l.detail, mentionOf(link)].filter(Boolean).map((x, j) => html`${j ? " · " : ""}${x!}`);
+  const name = nomOf(l);
   // Its site, for the bubble of its dot (carte-points.ts).
-  return `<li id="lieu-${i}" class="tgt" data-i="${i}" data-t="${l.type}"${l.site ? ` data-site="${esc(l.site)}"` : ""}${named ? ` data-n="${esc(capital(enfants.typeOf(l.type).un))}"` : ""}${named && l.quartier ? ` data-q="${esc(l.quartier)}"` : ""}>` +
-    `<span><span class="nm">${link ? `<a href="${esc(link)}" rel="noopener">${name}</a>` : name}</span>${small ? `<small>${small}</small>` : ""}</span>` +
-    ` <span class="end"><button type="button" class="tomap f-${familleOf(l.type).f}" hidden aria-label="${esc(MOTS.surCarte(nomOf(l)))}">${icon("pin")}</button></span>` +
-    `${second(l, nomOf(l), a, today, g)}</li>`;
+  return html`<li id="lieu-${i}" class="tgt" data-i="${i}" data-t="${l.type}"${l.site ? html` data-site="${l.site}"` : ""}${named ? html` data-n="${capital(enfants.typeOf(l.type).un)}"` : ""}${named && l.quartier ? html` data-q="${l.quartier}"` : ""}><span><span class="nm">${link ? html`<a href="${href(link)}" rel="noopener">${name}</a>` : name}</span>${small.length ? html`<small>${small}</small>` : ""}</span> <span class="end"><button type="button" class="tomap f-${familleOf(l.type).f}" hidden aria-label="${MOTS.surCarte(nomOf(l))}">${brut(icon("pin"))}</button></span>${second(l, nomOf(l), a, today, g)}</li>`;
 }
 
 /** The words of Saint-Denis's crèches, on its children's page. */
@@ -382,16 +379,16 @@ const CRECHES_SD = {
  * Saint-Denis's crèches, from the list of its CCAS (vie/creches-saint-denis.ts): said with its date and « vérifiez
  * l'accueil auprès de la crèche », folded under its count. The only commune whose crèches are named.
  */
-function crechesSaintDenis(g: Porte): string {
+function crechesSaintDenis(g: Porte): Html {
   const rows = saintDenis.LISTE.map((c) =>
-    `<li><span><span class="nm">${esc(c.nom)}</span> <small>${esc(saintDenis.detail(c))}</small></span>` +
-    `<span class="l2"><span><small class="adr">${esc(c.adresse)}</small></span>${g.aller({ nom: c.nom, lat: c.lat, lon: c.lon, adresse: c.adresse })}</span></li>`).join("");
-  const head = `<h3>${esc(CRECHES_SD.titre)}\u00a0<span class="note">· ${saintDenis.LISTE.length}</span></h3>`;
-  return `<section id="creches" aria-labelledby="h-creches">
-  <div class="sec-h"><p class="eyebrow">Avant l'école</p><h2 id="h-creches">${esc(CRECHES_SD.titre)}</h2></div>
-  <p class="card">${esc(CRECHES_SD.intro)}</p>
-  <div class="card kind">${folded(true, head, `<ul class="rows eau">${rows}</ul>`)}</div>
-  <p class="note">${esc(CRECHES_SD.credit)}</p>
+    html`<li><span><span class="nm">${c.nom}</span> <small>${saintDenis.detail(c)}</small></span>${
+      html`<span class="l2"><span><small class="adr">${c.adresse}</small></span>${brut(g.aller({ nom: c.nom, lat: c.lat, lon: c.lon, adresse: c.adresse }))}</span>`}</li>`);
+  const head = html`<h3>${CRECHES_SD.titre}\u00a0<span class="note">· ${saintDenis.LISTE.length}</span></h3>`;
+  return html`<section id="creches" aria-labelledby="h-creches">
+  <div class="sec-h"><p class="eyebrow">Avant l'école</p><h2 id="h-creches">${CRECHES_SD.titre}</h2></div>
+  <p class="card">${CRECHES_SD.intro}</p>
+  <div class="card kind">${brut(folded(true, head.texte, html`<ul class="rows eau">${rows}</ul>`.texte))}</div>
+  <p class="note">${CRECHES_SD.credit}</p>
 </section>`;
 }
 
@@ -412,23 +409,20 @@ export function enfantsCommunePage(origin: string, p: PlacePage, data: Cached<En
   const kinds = enfants.TYPES.filter((t) => list.some((l) => l.type === t.type));
   const families = FAMILLES.filter((x) => list.some((l) => x.types.includes(l.type)));
 
-  const chips = `<form id="ecf" class="kchips" hidden role="search" aria-label="${esc(MOTS.filtre)}">` +
-    `<label class="chip"><input type="radio" name="t" value="" checked> ${esc(MOTS.tous)} <span class="n">${list.length}</span></label>` +
-    kinds.map((t) => `<label class="chip"><input type="radio" name="t" value="${t.type}"> <i class="ksw f-${familleOf(t.type).f}"></i>${esc(FILTRES[t.type])} <span class="n">${list.filter((l) => l.type === t.type).length}</span></label>`).join("") +
-    `</form>`;
-  const legend = `<p class="klegend note">${families.map((x) => `<span><i class="ksw f-${x.f}"></i>${esc(couleur(x.types, list))}</span>`).join(" ")}</p>`;
-  const sheet = `<div id="ecs" class="card ksheet" hidden aria-live="polite"><button type="button" class="x" aria-label="${esc(MOTS.fermer)}">×</button><p class="nm"></p><p class="note tp"></p><p class="ya"></p><p><a class="go" href="#">${esc(MOTS.dansListe)}</a></p></div>`;
+  const chips = html`<form id="ecf" class="kchips" hidden role="search" aria-label="${MOTS.filtre}"><label class="chip"><input type="radio" name="t" value="" checked> ${MOTS.tous} <span class="n">${list.length}</span></label>${kinds.map((t) => html`<label class="chip"><input type="radio" name="t" value="${t.type}"> <i class="ksw f-${familleOf(t.type).f}"></i>${FILTRES[t.type]} <span class="n">${list.filter((l) => l.type === t.type).length}</span></label>`)}</form>`;
+  const legend = html`<p class="klegend note">${families.map((x, i) => html`${i ? " " : ""}<span><i class="ksw f-${x.f}"></i>${couleur(x.types, list)}</span>`)}</p>`;
+  const sheet = html`<div id="ecs" class="card ksheet" hidden aria-live="polite"><button type="button" class="x" aria-label="${MOTS.fermer}">×</button><p class="nm"></p><p class="note tp"></p><p class="ya"></p><p><a class="go" href="#">${MOTS.dansListe}</a></p></div>`;
 
   // Each kind folded, its count in its line (the validated words), but in a short list or a commune of one kind.
   const fold = list.length > FOLD_ROWS && kinds.length > 1;
-  const places = `<div id="ecl">${kinds.map((t) => {
+  const places = html`<div id="ecl">${kinds.map((t) => {
     const of = list.map((l, i) => [l, i] as const).filter(([l]) => l.type === t.type);
     // The dot kept after its last word, never starting a line; a plain space after it, so that the word can still be cut
     // with a hyphen: glued to the count too (« bibliothèques·10 »), Chrome never hyphenates it and cuts it at a letter.
-    const head = `<h3>${esc(t.nom)}${fold ? "\u00a0" : " "}<span class="note">${fold ? "· " : ""}${of.length}</span></h3>`;
-    const rows = `<ul class="rows eau">${of.map(([l, i]) => communeLi(l, i, now, g)).join("")}</ul>`;
-    return `<div class="card kind" data-k>${folded(fold, head, rows)}</div>`;
-  }).join("")}</div>`;
+    const head = html`<h3>${t.nom}${fold ? "\u00a0" : " "}<span class="note">${fold ? "· " : ""}${of.length}</span></h3>`;
+    const rows = html`<ul class="rows eau">${of.map(([l, i]) => communeLi(l, i, now, g))}</ul>`;
+    return html`<div class="card kind" data-k>${brut(folded(fold, head.texte, rows.texte))}</div>`;
+  })}</div>`;
 
   const d = data?.value;
   const here = (rows: Row[]) => rows.filter((r) => r.commune === c);
@@ -436,40 +430,40 @@ export function enfantsCommunePage(origin: string, p: PlacePage, data: Cached<En
   const soon = here(d?.ce_week_end ?? []);
   const later = here((d?.evenements ?? []).filter((r) => !weekend.has(`${r.titre}|${r.date}`)));
   const activities = !d
-    ? loading("L'agenda des enfants")
+    ? brut(loading("L'agenda des enfants"))
     : soon.length || later.length
-      ? `<ul class="rows eau card">${[...soon, ...later].map((r) => eventLi(r, g)).join("")}</ul>`
-      : `<p class="card">${MOTS.aucune(c)}</p>`;
+      ? html`<ul class="rows eau card">${[...soon, ...later].map((r) => eventLi(r, g))}</ul>`
+      : html`<p class="card">${brut(MOTS.aucune(c))}</p>`;
 
-  const band = `${crumbBar(c, { name: "Enfants", path: "/enfants" })}
+  const band = html`${brut(crumbBar(c, { name: "Enfants", path: "/enfants" }))}
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">De 0 à 17 ans</p>
-    <h1>${esc(MOTS.h1(c))} <span class="n974">974</span></h1>
-    <p class="lead">${esc(MOTS.lead(c, list.length))}</p>
+    <h1>${MOTS.h1(c)} <span class="n974">974</span></h1>
+    <p class="lead">${MOTS.lead(c, list.length)}</p>
   </div>
 </div>`;
 
-  const body = `<div id="enfc">
-<section aria-label="${esc(MOTS.carte(c))}" class="ecarte">
+  const body = html`<div id="enfc">
+<section aria-label="${MOTS.carte(c)}" class="ecarte">
   ${chips}
-  <figure class="card mapcard">${communeMap({ commune: c, spots, label: MOTS.carte(c), id: "ecm", listed: true })}${legend}</figure>
+  <figure class="card mapcard">${brut(communeMap({ commune: c, spots, label: MOTS.carte(c), id: "ecm", listed: true }))}${legend}</figure>
   ${sheet}
 </section>
 <section aria-labelledby="h-lieux">
-  <div class="sec-h"><h2 id="h-lieux">${esc(MOTS.lieux)}</h2></div>
+  <div class="sec-h"><h2 id="h-lieux">${MOTS.lieux}</h2></div>
   ${places}
 </section>
 <section aria-labelledby="h-act">
-  <div class="sec-h"><h2 id="h-act">${esc(MOTS.activites(c))}</h2></div>
+  <div class="sec-h"><h2 id="h-act">${MOTS.activites(c)}</h2></div>
   ${activities}
 </section>
 ${c === saintDenis.COMMUNE ? crechesSaintDenis(g) : ""}
-<p><a href="/enfants">${esc(MOTS.ile)} →</a></p>
-<p class="note">${esc(enfants.HOURS_NOTE)}</p>
-<p class="note">${esc(enfants.INDICATIF_NOTE)}</p>
-<p class="note">${esc(CREDITS)}</p>
-</div>${script(MAP_SCRIPT)}${g.feuille}`;
+<p><a href="/enfants">${MOTS.ile} →</a></p>
+<p class="note">${enfants.HOURS_NOTE}</p>
+<p class="note">${enfants.INDICATIF_NOTE}</p>
+<p class="note">${CREDITS}</p>
+</div>${brut(script(MAP_SCRIPT))}${brut(g.feuille)}`;
 
-  return layout(origin, { title, description, path, jsonld: [crumbs(origin, c, path, { name: "Enfants", path: "/enfants" }), webPage(origin, path, title, description, data, cityLd(p))], alerte }, band, g.ligne + body);
+  return layout(origin, { title, description, path, jsonld: [crumbs(origin, c, path, { name: "Enfants", path: "/enfants" }), webPage(origin, path, title, description, data, cityLd(p))], alerte }, band.texte, g.ligne + body.texte);
 }

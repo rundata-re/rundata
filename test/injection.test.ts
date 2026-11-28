@@ -28,6 +28,7 @@ import { collectePage } from "../src/web/collecte.js";
 import { decheteriesPage } from "../src/web/decheteries.js";
 import { lienNom } from "../src/web/domains.js";
 import { sportPage } from "../src/web/sport.js";
+import { communePage } from "../src/web/commune.js";
 import { ecolesPage } from "../src/web/ecoles.js";
 import { enfantsCommunePage, enfantsPage } from "../src/web/enfants.js";
 import type { Cyclone } from "../src/providers/prefecture.js";
@@ -367,6 +368,31 @@ describe("on a commune's day, a text read elsewhere, trapped, never comes out as
   });
 });
 
+/** A commune's copies, each text `t` and each link `lien`: its town hall, its buses and their alerts, its bikes, its point-justice, its sea. */
+function communePiegee(t: string, lien: string, now: Date) {
+  const c = (value: unknown) => ({ value, fetchedAt: now, stale: false });
+  const office = { nom: t, insee: "97415", adresse: t, telephone: t, lon: 55.27, lat: -21.01, horaires: [], fiche: lien };
+  return {
+    place: c({ mer: { mesure: { temperature_eau: t, jour_mesure: t } } }),
+    // A holiday today, the town hall then said probably closed.
+    calendrier: c({ resume: t, jours_feries: { aujourd_hui: t, prochains: [], note: t }, sources: [] }),
+    commune: c({
+      mairie: office,
+      bus: { gare: false, arrets: [{ nom: t, reseau: t, page: t }], departs: [{ heure: "09:10", dans_min: 10, ligne: t, direction: t, reseau: t, arret: t }], alertes: [{ reseau: t, titre: t, detail: t }] },
+      velos: [{ nom: t, commune: "Saint-Paul", velos_electriques: 3, maj: "07:55", lat: -21.34, lon: 55.49 }],
+      justice: { lieu: office, dans_la_commune: 0, km: 3 },
+      sources: [],
+    }),
+  } as never;
+}
+
+describe("on a commune's page, a text read elsewhere, trapped, never comes out as a tag", () => {
+  it("in its town hall, its buses, its bikes, its point-justice and its sea", () => {
+    const now = new Date("2026-11-28T05:00:00Z");
+    sansInjection(communePage(O, pageOf("saint-paul")!, communePiegee(PIEGE, "https://example.org/a", now), now));
+  });
+});
+
 /** The cyclone's phase de sauvegarde, the prefecture's end of the alert and its release on the reopening, titled `t` and linked to `lien`. */
 function sauvegarde(t: string, lien: string) {
   const at = (local: string) => new Date(`${local}+04:00`).toISOString().replace(".000", "");
@@ -444,6 +470,11 @@ describe("a link read elsewhere never runs a script", () => {
     expect(page).toContain(">Programme sportif<");
     expect(page).toContain(">Tournoi<");
     sansScript(page);
+  });
+
+  it("on a commune's page: its town hall's and its point-justice's records", () => {
+    const now = new Date("2026-11-28T05:00:00Z");
+    sansScript(communePage(O, pageOf("saint-paul")!, communePiegee("x", J, now), now));
   });
 
   it("on /ecoles-cyclone and /enfants: the prefecture's releases and the children's activities", () => {

@@ -44,7 +44,8 @@ import { volcanLive } from "./volcan.js";
 import { aq } from "./air.js";
 import { calendrierLive } from "./calendrier.js";
 import { communePath as enfantsPath, enfantsLive } from "./enfants.js";
-import { esc, islandMap, laterMap } from "./map.js";
+import { islandMap, laterMap } from "./map.js";
+import { brut, echappe, html, type Html } from "./html.js";
 import { communeNames, SURVOL_SCRIPT } from "./carte-communes.js";
 import { ask, connector, credits, cycloneVg, dayMonth, deg, lesJours, empty, hm, icon, ISLAND, layout, type Live, lue, metres, officielLive, readAt, seaName, SITE, thin, vg, leJour, jourDit } from "./pages.js";
 import { coastal, PAGES, type PlacePage } from "./places.js";
@@ -148,17 +149,17 @@ const spanStyle = (s: number[]) => {
 };
 
 function tile(t: Tile, span: number[] = []): string {
-  const head = t.href ? `<h3><a href="${t.href}">${esc(t.nom)}${t.sr ? `<span class="sr"> ${esc(t.sr)}</span>` : ""}</a></h3>` : `<h3>${esc(t.nom)}</h3>`;
+  const head = t.href ? html`<h3><a href="${t.href}">${t.nom}${t.sr ? html`<span class="sr"> ${t.sr}</span>` : ""}</a></h3>` : html`<h3>${t.nom}</h3>`;
   const body = t.live?.vide
-    ? `<p class="td all">${t.live.detail}</p>`
+    ? html`<p class="td all">${brut(t.live.detail)}</p>`
     : t.live
-    ? `<p class="tv">${enGrand(t.live.valeur)}</p><p class="td${t.live.entier ? " all" : ""}"${t.live.title ? ` title="${esc(t.live.title)}"` : ""}>${t.live.detail}</p>`
+    ? html`<p class="tv">${brut(enGrand(t.live.valeur))}</p><p class="td${t.live.entier ? " all" : ""}"${t.live.title ? html` title="${t.live.title}"` : ""}>${brut(t.live.detail)}</p>`
     : t.question
-      ? `<p class="tq">« ${esc(t.question)} »</p>`
+      ? html`<p class="tq">« ${t.question} »</p>`
       // No copy at all: the read is under way (a copy with nothing to show says so, `vide`).
-      : `<p class="td all">Se met à jour : rechargez la page dans quelques secondes.</p>`;
+      : html`<p class="td all">Se met à jour : rechargez la page dans quelques secondes.</p>`;
   const foot = t.foot ?? (t.href ? `<span class="go" aria-hidden="true">Voir →</span>` : "");
-  return `<li class="tile${t.wide ? " wide" : ""}"${spanStyle(span)}>${icon(t.icon)}${head}${body}${t.more ?? ""}${foot ? `<p class="tf"><span></span>${foot}</p>` : ""}</li>`;
+  return html`<li class="tile${t.wide ? " wide" : ""}"${brut(spanStyle(span))}>${brut(icon(t.icon))}${head}${body}${brut(t.more ?? "")}${foot ? html`<p class="tf"><span></span>${brut(foot)}</p>` : ""}</li>`.texte;
 }
 
 function weather(p: PlacePage, data: Cached<PlaceData> | null, now: Date): Live | undefined {
@@ -170,10 +171,10 @@ function weather(p: PlacePage, data: Cached<PlaceData> | null, now: Date): Live 
   const jours = joursDuJour(data!.value.prevision?.jours, data.fetchedAt, now);
   const f = (evening && jours[1]) || jours[0];
   return {
-    valeur: esc(thin(s.mesures.temperature!)),
+    valeur: echappe(thin(s.mesures.temperature!)),
     // What makes it speak less well for the commune, as the tools say it in full: « 249 m plus haut », « autre versant\u00a0: est ».
-    detail: `station ${esc(s.station)}${communeDite(s, p.nom) ? ` ${esc(a(communeDite(s, p.nom)!))}` : ""} (${[metres(s.altitude_m), ...(s.distance_km != null ? [`à ${fr(s.distance_km)} km`] : []), ...ecartsCourts(s).map(esc)].join(", ")}), mesuré ${esc(leJour(s.heure_mesure))}` +
-      (f?.temperature_min && f.temperature_max ? ` · prévision ${esc(f.jour.toLowerCase())}${f.periode ? ` ${esc(f.periode)}` : ""} : ${esc(thin(fourchette(f.temperature_min, f.temperature_max)))}` : ""),
+    detail: html`station ${s.station}${communeDite(s, p.nom) ? html` ${a(communeDite(s, p.nom)!)}` : ""} (${[metres(s.altitude_m), ...(s.distance_km != null ? [`à ${fr(s.distance_km)} km`] : []), ...ecartsCourts(s)].join(", ")}), mesuré ${leJour(s.heure_mesure)}${
+      f?.temperature_min && f.temperature_max ? html` · prévision ${f.jour.toLowerCase()}${f.periode ? html` ${f.periode}` : ""} : ${thin(fourchette(f.temperature_min, f.temperature_max))}` : ""}`.texte,
   };
 }
 
@@ -186,20 +187,20 @@ function vigilance(p: PlacePage, data: Cached<mf.Vigilance> | null | undefined, 
   const cyc = v.zones[mf.ISLAND]?.[mf.CYCLONE] ?? [];
   if (cycloneOn(cyc, now)) {
     const c = Math.max(2, cycloneLevel(cyc, now));
-    return officielLive(lue({ valeur: `<span class="vg ${cycloneVg(c)}">Cyclone : ${esc(mf.cycloneName(c))}</span>`, detail: esc(cyclone(v, now)) }, data!, now), mf.OFFICIEL_CYCLONE);
+    return officielLive(lue({ valeur: html`<span class="vg ${cycloneVg(c)}">Cyclone : ${mf.cycloneName(c)}</span>`.texte, detail: echappe(cyclone(v, now)) }, data!, now), mf.OFFICIEL_CYCLONE);
   }
   // The zone of Météo-France, as its own, the commune only said to be in it: never a colour given to a commune.
   const zone = mf.ZONE_OF_COMMUNE[p.nom];
   const name = zoneShort(zone);
   const { above, issued } = zoneLevels(v, zone, now);
   const colour = (c: number) => vg(c, feminine(mf.colour(c)));
-  const said = above.length ? above.map((x) => `${colour(x.couleur)} ${esc(x.phenomene.toLowerCase())}`).join(", ") : issued ? colour(1) : esc(NONE_ISSUED);
+  const said = above.length ? above.map((x, i) => html`${i ? ", " : ""}${brut(colour(x.couleur))} ${x.phenomene.toLowerCase()}`) : issued ? brut(colour(1)) : NONE_ISSUED;
   const coast = coastal(p) ? coastText(v) : undefined;
   return officielLive(lue({
     // The zone named, under the tile's title « Vigilance », never said twice (UX review of 04/11/2026, 06/11):
     // « Zone Ouest : verte » / « Saint-Paul est dans cette zone de Météo-France ».
-    valeur: `Zone ${esc(name)} : ${said}`,
-    detail: esc(`${p.nom} est dans cette zone de Météo-France`) + (coast ? ` · ${esc(coast)}` : ""),
+    valeur: html`Zone ${name} : ${said}`.texte,
+    detail: html`${`${p.nom} est dans cette zone de Météo-France`}${coast ? html` · ${coast}` : ""}`.texte,
   }, data!, now), mf.OFFICIEL_VIGILANCE);
 }
 
@@ -221,32 +222,32 @@ function air(p: PlacePage, data: Cached<AirAnswer> | null | undefined, now: Date
   const c = airOf(p, data);
   if (!c) return empty(`${p.nom} n'est pas dans l'indice ATMO lu ${readAt(data.fetchedAt, now).a}.`);
   // Always its day, never « aujourd'hui »: a copy of the page read the next day says which day it was for.
-  return { valeur: aq(c.niveau), detail: `indice ATMO prévu pour le ${airDay(data)}${c.polluants.length ? ` (${esc(c.polluants.join(", "))})` : ""}, d'Atmo Réunion` };
+  return { valeur: aq(c.niveau), detail: html`indice ATMO prévu pour le ${airDay(data)}${c.polluants.length ? html` (${c.polluants.join(", ")})` : ""}, d'Atmo Réunion`.texte };
 }
 
 function sea(p: PlacePage, mer: Cached<SeaData> | null | undefined, place: Cached<PlaceData> | null, now: Date): Live | undefined {
   const mine = mer?.value.plages.filter((b) => b.commune === p.nom) ?? [];
   // The next tide, computed at the view (no request): a computation of rundata, never the SHOM's prediction.
   const t = tidesNear(p.place.lon, p.place.lat, now, mer?.value.maree ?? [], mer?.fetchedAt)?.next.liste[0];
-  const tide = t ? ` · ${esc(t.type)} ${esc(t.heure)} (marée calculée, pas le SHOM)` : "";
+  const tide = t ? html` · ${t.type} ${t.heure} (marée calculée, pas le SHOM)` : "";
   const beaches = mine.filter((b) => b.valeur != null);
   // The waves are a forecast: said after the measurement, and called so.
   const waves = mine.map((b) => b.houle?.hauteur_m).filter((h): h is number => h != null);
   const placeWaves = place?.value.mer?.etat_de_la_mer?.maintenant.hauteur;
   const swell = waves.length ? `${fr(Math.max(...waves))} m` : placeWaves;
-  const prevue = swell ? ` · houle prévue : ${esc(thin(swell))}` : "";
+  const prevue = swell ? html` · houle prévue : ${thin(swell)}` : "";
   if (beaches.length) {
     const v = beaches.map((b) => b.valeur!);
     const lo = Math.round(Math.min(...v));
     const hi = Math.round(Math.max(...v));
     return {
       valeur: lo === hi ? thin(deg(lo)) : `${lo} à ${thin(deg(hi))}`,
-      detail: `au large ${beaches.length > 1 ? "des plages" : "de la plage"} ${esc(beaches.map((b) => seaName(b.nom)).join(", "))}, par satellite ${esc(lesJours(beaches.map((b) => b.jour!)))}${prevue}${tide}`,
+      detail: html`au large ${beaches.length > 1 ? "des plages" : "de la plage"} ${beaches.map((b) => seaName(b.nom)).join(", ")}, par satellite ${lesJours(beaches.map((b) => b.jour!))}${prevue}${tide}`.texte,
     };
   }
   const m = place?.value.mer?.mesure;
-  if (m) return { valeur: esc(thin(m.temperature_eau)), detail: `au large, par satellite le ${esc(dayMonth(m.jour_mesure))}${prevue}${tide}` };
-  if (swell) return { valeur: esc(thin(swell)), detail: `houle prévue au large (prévision d'un modèle, pas une mesure)${tide}` };
+  if (m) return { valeur: echappe(thin(m.temperature_eau)), detail: html`au large, par satellite le ${dayMonth(m.jour_mesure)}${prevue}${tide}`.texte };
+  if (swell) return { valeur: echappe(thin(swell)), detail: html`houle prévue au large (prévision d'un modèle, pas une mesure)${tide}`.texte };
   const read = mer ?? place;
   return read ? empty(`Pas de mesure satellite au large ${de(p.nom)} dans la lecture ${readAt(read.fetchedAt, now).de}.`) : undefined;
 }
@@ -260,17 +261,17 @@ function buses(p: PlacePage, data: Cached<CommuneData> | null | undefined, now: 
   const left = stillToCome(b.departs, data.fetchedAt, now).slice(0, 4);
   // The stop named links its page (wording validated on 22/11/2026), same words; a copy made before the pages were kept has none.
   const page = (b.gare ? b.arrets.find((s) => s.page) : b.arrets[0])?.page;
-  const link = (words: string) => (page ? `<a href="${STOP_PATH}/${esc(page)}">${words}</a>` : words);
-  const where = b.gare ? `à ${link(`la gare ${esc(de(p.nom))}`)}` : `près du centre, arrêt ${link(esc(b.arrets[0].nom))}`;
+  const link = (words: Html) => (page ? html`<a href="${STOP_PATH}/${page}">${words}</a>` : words);
+  const where = b.gare ? html`à ${link(html`la gare ${de(p.nom)}`)}` : html`près du centre, arrêt ${link(html`${b.arrets[0].nom}`)}`;
   // A copy past what it knows: not « pas de départ », its refresh is on its way (web/data.ts `snapshot`).
   if (!left.length && busOutran(b, now.getTime() - data.fetchedAt.getTime())) return { live: { valeur: "", detail: HORAIRES_EN_ATTENTE, vide: true } };
-  if (!left.length) return { live: { valeur: "Pas de départ", detail: `${where} dans les prochaines heures, d'après les horaires publiés` } };
+  if (!left.length) return { live: { valeur: "Pas de départ", detail: html`${where} dans les prochaines heures, d'après les horaires publiés`.texte } };
   const first = left.find(({ x }) => !x.temps_reel) ?? left[0];
   return {
-    live: { valeur: esc(first.heure), detail: `prochain départ ${where} : ligne ${esc(first.x.ligne)} vers ${esc(casse(first.x.direction))} (${esc(first.x.reseau)})` },
+    live: { valeur: echappe(first.heure), detail: html`prochain départ ${where} : ligne ${first.x.ligne} vers ${casse(first.x.direction)} (${first.x.reseau})`.texte },
     // The hour, never « dans 1 min », which a copy of the page would keep; /bus and the stops count the wait.
-    more: `<ul class="rows departs cols">${left.map(({ x, heure }) => departureLi(x, heure.startsWith("demain") ? listClock(heure) : `à ${listClock(heure)}`, listClock(heure))).join("")}</ul>` +
-      (b.alertes?.length ? `<div class="note">Info trafic : ${alertList(b.alertes)}</div>` : ""),
+    more: html`<ul class="rows departs cols">${left.map(({ x, heure }) => brut(departureLi(x, heure.startsWith("demain") ? listClock(heure) : `à ${listClock(heure)}`, listClock(heure))))}</ul>${
+      b.alertes?.length ? html`<div class="note">Info trafic : ${brut(alertList(b.alertes))}</div>` : ""}`.texte,
   };
 }
 
@@ -287,9 +288,9 @@ const BIKES_SHOWN = 4;
 const readOn = (at: Date, now: Date) => readAt(at, now).a;
 
 /** A station on one line: its name and its bikes, « Y aller » beside them when its copy kept its position. */
-function bikeLine(s: NonNullable<CommuneData["velos"]>[number], g: Porte): string {
+function bikeLine(s: NonNullable<CommuneData["velos"]>[number], g: Porte): Html {
   const go = g.aller({ nom: s.nom, lat: s.lat ?? NaN, lon: s.lon ?? NaN });
-  return `<li><span>${esc(s.nom)} <small>${bikeStock(s)}</small></span>${go ? ` <span class="ya">${go}</span>` : ""}</li>`;
+  return html`<li><span>${s.nom} <small>${brut(bikeStock(s))}</small></span>${go ? html` <span class="ya">${brut(go)}</span>` : ""}</li>`;
 }
 
 /** The commune's Altervélo stations: how many bikes in all, and those with the most; only their number once the count is old. */
@@ -304,7 +305,7 @@ function bikes(data: Cached<CommuneData> | null | undefined, g: Porte, now: Date
   const total = list.filter((s) => !s.etat || s.etat === "dépôt impossible en ce moment").reduce((n, s) => n + s.velos_electriques + (s.trottinettes ?? 0), 0);
   return {
     live: { valeur: `${total} vélo${total > 1 ? "s" : ""}`, detail: `électriques en libre-service dans ${stations} Altervélo, relevé ${at}` },
-    more: `<ul class="rows velos cols">${list.slice(0, BIKES_SHOWN).map((s) => bikeLine(s, g)).join("")}</ul>`,
+    more: html`<ul class="rows velos cols">${list.slice(0, BIKES_SHOWN).map((s) => bikeLine(s, g))}</ul>`.texte,
   };
 }
 
@@ -342,9 +343,9 @@ function pharmacies(p: PlacePage): Live {
 /** How many of the commune's remarkable places are named, with their text, before the others fold. */
 export const DECOUVRIR_SHOWN = 4;
 
-function lieuLi(l: decouvrir.Lieu): string {
+function lieuLi(l: decouvrir.Lieu): Html {
   const texte = decouvrir.resume(l.texte);
-  return `<li><span><b>${esc(l.nom)}</b>${l.monument ? " · monument historique" : ""}${texte ? `<small>${esc(texte)}</small>` : ""}</span></li>`;
+  return html`<li><span><b>${l.nom}</b>${l.monument ? " · monument historique" : ""}${texte ? html`<small>${texte}</small>` : ""}</span></li>`;
 }
 
 /**
@@ -357,10 +358,10 @@ function discover(p: PlacePage): { live: Live; more: string } | undefined {
   if (!list.length) return undefined;
   const [shown, rest] = [list.slice(0, DECOUVRIR_SHOWN), list.slice(DECOUVRIR_SHOWN)];
   return {
-    live: { valeur: `${list.length} lieu${list.length > 1 ? "x" : ""}`, detail: esc(decouvrir.counts(list).map(([c, n]) => `${n} ${c.toLowerCase()}`).join(" · ")) },
-    more: `<ul class="rows lieux cols">${shown.map(lieuLi).join("")}</ul>` +
-      (rest.length ? `<details class="plus"><summary>${rest.length === 1 ? "Un autre lieu" : `Les ${rest.length} autres lieux`}</summary><ul class="rows lieux cols">${rest.map(lieuLi).join("")}</ul></details>` : "") +
-      `<p class="note">Liste du SIT de La Réunion, mise à jour chaque semaine (version du ${dayMonth(decouvrir.LISTE_DU)}). Horaires et visites\u00a0: à demander au lieu.</p>`,
+    live: { valeur: `${list.length} lieu${list.length > 1 ? "x" : ""}`, detail: echappe(decouvrir.counts(list).map(([c, n]) => `${n} ${c.toLowerCase()}`).join(" · ")) },
+    more: html`<ul class="rows lieux cols">${shown.map(lieuLi)}</ul>${
+      rest.length ? html`<details class="plus"><summary>${rest.length === 1 ? "Un autre lieu" : `Les ${rest.length} autres lieux`}</summary><ul class="rows lieux cols">${rest.map(lieuLi)}</ul></details>` : ""}${
+      html`<p class="note">Liste du SIT de La Réunion, mise à jour chaque semaine (version du ${dayMonth(decouvrir.LISTE_DU)}). Horaires et visites\u00a0: à demander au lieu.</p>`}`.texte,
   };
 }
 
@@ -374,20 +375,20 @@ function children(p: PlacePage): Live | undefined {
  * The commune's schools, collèges and lycées (vie/ecoles.ts), a folded card by kind: the directory's services, never
  * which one an address depends on (the mairie and the Département decide it, said under the cards).
  */
-function schools(p: PlacePage): string {
+function schools(p: PlacePage): Html | "" {
   const list = ecoles.inCommune(p.nom);
   if (!list.length) return "";
   const cards = ecoles.KINDS.map((k) => {
     const of = list.filter((e) => e.type === k.type);
-    return of.length ? `<li class="card" data-k><details><summary><h3>${esc(k.court[0].toUpperCase() + k.court.slice(1))} <span class="note">${of.length}</span></h3></summary><ul class="rows eau">${of.map((e) => schoolLi(e)).join("")}</ul></details></li>` : "";
-  }).join("");
-  return `<section id="ecoles" aria-labelledby="h-ecoles">
-  <div class="sec-h"><h2 id="h-ecoles">Écoles, collèges et lycées ${esc(aCommune(p.nom))}</h2>
-  <p>${esc(`${ecoles.KINDS.map((k) => [k.type, list.filter((e) => e.type === k.type).length] as const).filter(([, n]) => n).map(([t, n]) => ecoles.counted(t, n)).join(", ")}, publics et privés, avec la cantine, l'internat ou l'ULIS quand l'établissement les déclare.`)}</p></div>
+    return of.length ? html`<li class="card" data-k><details><summary><h3>${k.court[0].toUpperCase() + k.court.slice(1)} <span class="note">${of.length}</span></h3></summary><ul class="rows eau">${of.map((e) => brut(schoolLi(e)))}</ul></details></li>` : "";
+  });
+  return html`<section id="ecoles" aria-labelledby="h-ecoles">
+  <div class="sec-h"><h2 id="h-ecoles">Écoles, collèges et lycées ${aCommune(p.nom)}</h2>
+  <p>${`${ecoles.KINDS.map((k) => [k.type, list.filter((e) => e.type === k.type).length] as const).filter(([, n]) => n).map(([t, n]) => ecoles.counted(t, n)).join(", ")}, publics et privés, avec la cantine, l'internat ou l'ULIS quand l'établissement les déclare.`}</p></div>
   <ul class="zones top">${cards}</ul>
-  <p class="note">${esc(`Le secteur d'une adresse est fixé par la mairie pour l'école et par le Département pour le collège\u00a0: l'établissement le plus proche n'est pas forcément celui du secteur. Annuaire de l'Éducation nationale, lu le ${dayMonth(ecoles.BUILT)}.`)}</p>
+  <p class="note">${`Le secteur d'une adresse est fixé par la mairie pour l'école et par le Département pour le collège\u00a0: l'établissement le plus proche n'est pas forcément celui du secteur. Annuaire de l'Éducation nationale, lu le ${dayMonth(ecoles.BUILT)}.`}</p>
   <p><a href="${ECOLES}#college">Le collège de secteur de votre adresse, et les écoles de toute l'île →</a></p>
-  <p class="sources">Source\u00a0: ${credits([credit(ecoles.SOURCE)])}.</p>
+  <p class="sources">Source\u00a0: ${brut(credits([credit(ecoles.SOURCE)]))}.</p>
 </section>
 `;
 }
@@ -402,7 +403,7 @@ function sector1({ total, secteur_1 }: medecins.Specialite): string {
  * specialists by speciality. Never a name nor an address (the user's decision of 01/11/2026): those are on the Assurance
  * Maladie's directory, linked here, its general practitioners by postcode.
  */
-function doctors(p: PlacePage): string {
+function doctors(p: PlacePage): Html | "" {
   const c = medecins.ofCommune(p.nom);
   if (!c) return "";
   const g = c.generalistes;
@@ -420,18 +421,18 @@ function doctors(p: PlacePage): string {
     ["adhérents à l'OPTAM", g.optam, true],
   ] as const;
   const gpCard = g.total
-    ? `<li class="card" data-k><h3>Généralistes <span class="note">${g.total}</span></h3><ul class="rows eau">${bySector.filter(([, k, always]) => k || always).map(([what, k]) => `<li><span>${esc(what[0].toUpperCase() + what.slice(1))}</span> <span>${k}</span></li>`).join("")}</ul></li>`
+    ? html`<li class="card" data-k><h3>Généralistes <span class="note">${g.total}</span></h3><ul class="rows eau">${bySector.filter(([, k, always]) => k || always).map(([what, k]) => html`<li><span>${what[0].toUpperCase() + what.slice(1)}</span> <span>${k}</span></li>`)}</ul></li>`
     : "";
   const specCard = others
-    ? `<li class="card" data-k><details><summary><h3>Spécialistes <span class="note">${others}</span></h3></summary><ul class="rows eau">${specialities.map(([s, k]) => `<li><span>${esc(s)} <small>${esc(sector1(k))}</small></span> <span>${k.total}</span></li>`).join("")}</ul></details></li>`
+    ? html`<li class="card" data-k><details><summary><h3>Spécialistes <span class="note">${others}</span></h3></summary><ul class="rows eau">${specialities.map(([s, k]) => html`<li><span>${s} <small>${sector1(k)}</small></span> <span>${k.total}</span></li>`)}</ul></details></li>`
     : "";
   const lead = [g.total && n(g.total, "généraliste"), others && n(others, "spécialiste")].filter(Boolean).join(" et ");
-  return `<section id="medecins" aria-labelledby="h-medecins">
-  <div class="sec-h"><h2 id="h-medecins">Médecins ${esc(aCommune(p.nom))}</h2>
-  <p>${esc(`Les médecins libéraux\u00a0: ${lead}, d'après l'annuaire santé de l'Assurance Maladie.`)} Leurs noms, adresses et horaires sont sur <a href="${medecins.AMELI}" rel="noopener">l'annuaire santé Ameli</a>${g.total && c.codes_postaux.length ? `\u00a0; les généralistes du ${c.codes_postaux.map((cp) => `<a href="${esc(medecins.ameliGps(cp))}" rel="noopener">${cp}</a>`).join(", ")}` : ""}.</p></div>
+  return html`<section id="medecins" aria-labelledby="h-medecins">
+  <div class="sec-h"><h2 id="h-medecins">Médecins ${aCommune(p.nom)}</h2>
+  <p>${`Les médecins libéraux\u00a0: ${lead}, d'après l'annuaire santé de l'Assurance Maladie.`} Leurs noms, adresses et horaires sont sur <a href="${medecins.AMELI}" rel="noopener">l'annuaire santé Ameli</a>${g.total && c.codes_postaux.length ? html`\u00a0; les généralistes du ${c.codes_postaux.map((cp, i) => html`${i ? ", " : ""}<a href="${medecins.ameliGps(cp)}" rel="noopener">${cp}</a>`)}` : ""}.</p></div>
   <ul class="zones top">${gpCard}${specCard}</ul>
-  <p class="note">${esc(`${medecins.SECTORS} Un médecin qui a plusieurs cabinets dans la commune compte une fois\u00a0; Ameli montre chaque cabinet. L'annuaire ne dit pas si un médecin prend de nouveaux patients\u00a0: le demander au cabinet. Annuaire santé de l'Assurance Maladie, fichier du ${dayMonth(medecins.COMPTES.mis_a_jour)}.`)}</p>
-  <p class="sources">Source\u00a0: ${credits([credit(medecins.SOURCE)])}.</p>
+  <p class="note">${`${medecins.SECTORS} Un médecin qui a plusieurs cabinets dans la commune compte une fois\u00a0; Ameli montre chaque cabinet. L'annuaire ne dit pas si un médecin prend de nouveaux patients\u00a0: le demander au cabinet. Annuaire santé de l'Assurance Maladie, fichier du ${dayMonth(medecins.COMPTES.mis_a_jour)}.`}</p>
+  <p class="sources">Source\u00a0: ${brut(credits([credit(medecins.SOURCE)]))}.</p>
 </section>
 `;
 }
@@ -439,27 +440,27 @@ function doctors(p: PlacePage): string {
 const TOURS = elections.TOURS;
 
 /** A block's figures, in the ministry's words and order; the abstention also as a share of the inscrits. */
-function figures(b: elections.Bloc): string {
+function figures(b: elections.Bloc): Html {
   const nuls = b.blancs === null ? `blancs et nuls\u00a0: ${nombre(b.nuls)}` : `blancs\u00a0: ${nombre(b.blancs)} · nuls\u00a0: ${nombre(b.nuls)}`;
-  return `<p class="note">${esc(`Inscrits\u00a0: ${nombre(b.inscrits)} · votants\u00a0: ${nombre(b.votants)} · abstentions\u00a0: ${nombre(b.abstentions)}, soit ${elections.pourcent(b.abstentions, b.inscrits)} des inscrits · ${nuls} · exprimés\u00a0: ${nombre(b.exprimes)}`)}</p>`;
+  return html`<p class="note">${`Inscrits\u00a0: ${nombre(b.inscrits)} · votants\u00a0: ${nombre(b.votants)} · abstentions\u00a0: ${nombre(b.abstentions)}, soit ${elections.pourcent(b.abstentions, b.inscrits)} des inscrits · ${nuls} · exprimés\u00a0: ${nombre(b.exprimes)}`}</p>`;
 }
 
 /**
  * A block's ballot lines in the order of their panels, each with its voix and its share of the exprimés: no mark on any.
  * Four short columns, to fit a phone without scrolling; no panel column where the file has none.
  */
-function ballot(b: elections.Bloc, type: elections.Type, nom: string): string {
+function ballot(b: elections.Bloc, type: elections.Type, nom: string): Html {
   const panneaux = b.lignes.some((l) => l.panneau !== null);
-  const rows = b.lignes.map((l) => `<tr>${panneaux ? `<td>${l.panneau}</td>` : ""}<td>${esc(l.nom ?? `Liste conduite par ${l.tete}`)}${l.nom && l.tete ? `<small>${esc(`Tête de liste\u00a0: ${l.tete}`)}</small>` : ""}</td><td>${nombre(l.voix)}</td><td>${elections.pourcent(l.voix, b.exprimes)}</td></tr>`);
-  return `<div class="table-wrap"><table class="drought histo votes"><caption class="sr">${esc(nom)}</caption><thead><tr>${panneaux ? `<th scope="col">N°</th>` : ""}<th scope="col">${esc(elections.TYPES[type].ligne)}</th><th scope="col">Voix</th><th scope="col">%</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  const rows = b.lignes.map((l) => html`<tr>${panneaux ? html`<td>${String(l.panneau)}</td>` : ""}<td>${l.nom ?? `Liste conduite par ${l.tete}`}${l.nom && l.tete ? html`<small>${`Tête de liste\u00a0: ${l.tete}`}</small>` : ""}</td><td>${nombre(l.voix)}</td><td>${elections.pourcent(l.voix, b.exprimes)}</td></tr>`);
+  return html`<div class="table-wrap"><table class="drought histo votes"><caption class="sr">${nom}</caption><thead><tr>${panneaux ? html`<th scope="col">N°</th>` : ""}<th scope="col">${elections.TYPES[type].ligne}</th><th scope="col">Voix</th><th scope="col">%</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /** One scrutin, folded: round by round, each block's figures and ballot, a heading for each block of a split commune. */
-function scrutin(s: elections.Scrutin): string {
+function scrutin(s: elections.Scrutin): Html {
   const rounds = s.tours.map((blocs, t) => blocs.length
-    ? `<div class="kind">${s.tours.length > 1 ? `<h5>${TOURS[t]}</h5>` : ""}${blocs.map((b, i) => (blocs.length > 1 ? `<h6>${esc(elections.partie(s.type, b, i, blocs.length))}</h6>` : "") + figures(b) + ballot(b, s.type, [s.nom, s.tours.length > 1 ? TOURS[t] : "", blocs.length > 1 ? elections.partie(s.type, b, i, blocs.length) : ""].filter(Boolean).join(", "))).join("")}</div>`
-    : "").join("");
-  return `<details><summary><h4>${esc(s.nom)}</h4></summary>${rounds}</details>`;
+    ? html`<div class="kind">${s.tours.length > 1 ? html`<h5>${TOURS[t]}</h5>` : ""}${blocs.map((b, i) => html`${blocs.length > 1 ? html`<h6>${elections.partie(s.type, b, i, blocs.length)}</h6>` : ""}${figures(b)}${ballot(b, s.type, [s.nom, s.tours.length > 1 ? TOURS[t] : "", blocs.length > 1 ? elections.partie(s.type, b, i, blocs.length) : ""].filter(Boolean).join(", "))}`)}</div>`
+    : "");
+  return html`<details><summary><h4>${s.nom}</h4></summary>${rounds}</details>`;
 }
 
 /** The path of the commune's elections page. */
@@ -471,24 +472,24 @@ export const electionsPath = (p: PlacePage) => elections.chemin(p.slug);
  * file's first year. The ministry's figures and its order of the panels, whatever the result: no political nuance, no
  * colour, no bar, nothing in bold, no « élu » nor « en tête », no link to a candidate.
  */
-function votes(p: PlacePage): string {
+function votes(p: PlacePage): Html | "" {
   const types = elections.parType(p.nom);
   if (!types.length) return "";
   // The cantonales' note in one sentence; in full on /a-propos#cantonales, the same for every commune.
-  const cards = types.map(({ type, scrutins }) => `<li class="card" data-k><h3>${esc(elections.TYPES[type].nom)}</h3>${scrutins.map(scrutin).join("")}${type === "cant"
-    ? `<p class="note">${esc(elections.CANTONALES)} <a href="/a-propos#cantonales">${esc("Pourquoi elles ne se comparent pas aux départementales →")}</a></p>`
-    : ""}</li>`).join("");
+  const cards = types.map(({ type, scrutins }) => html`<li class="card" data-k><h3>${elections.TYPES[type].nom}</h3>${scrutins.map(scrutin)}${type === "cant"
+    ? html`<p class="note">${elections.CANTONALES} <a href="/a-propos#cantonales">${"Pourquoi elles ne se comparent pas aux départementales →"}</a></p>`
+    : ""}</li>`);
   const series = elections.participation(p.nom);
   const serie = series.length
-    ? `<li class="card" data-k><h3>Participation</h3><details><summary><h4>${esc(`Au 1er tour, depuis ${elections.DEBUT}`)}</h4></summary><div class="table-wrap"><table class="drought votes"><caption class="sr">Participation</caption><thead><tr><th scope="col">Scrutin</th><th scope="col">Inscrits</th><th scope="col">Votants</th><th scope="col">%</th></tr></thead><tbody>${
-      series.flatMap((x) => x.tours.map((t) => `<tr><td>${esc(`${x.nom} ${t.annee}`)}</td><td>${nombre(t.inscrits)}</td><td>${nombre(t.votants)}</td><td>${elections.pourcent(t.votants, t.inscrits)}</td></tr>`)).join("")
-    }</tbody></table></div><p class="note">${esc(`La participation ${aCommune(p.nom)} au 1er tour de chaque scrutin depuis ${elections.DEBUT}, sauf les cantonales, où seule une partie des cantons votait\u00a0: les votants et leur % des inscrits. Les bureaux de vote changent de périmètre d'une élection à l'autre\u00a0: la série est donnée pour la commune entière.`)}</p></details></li>`
+    ? html`<li class="card" data-k><h3>Participation</h3><details><summary><h4>${`Au 1er tour, depuis ${elections.DEBUT}`}</h4></summary><div class="table-wrap"><table class="drought votes"><caption class="sr">Participation</caption><thead><tr><th scope="col">Scrutin</th><th scope="col">Inscrits</th><th scope="col">Votants</th><th scope="col">%</th></tr></thead><tbody>${
+      series.flatMap((x) => x.tours.map((t) => html`<tr><td>${`${x.nom} ${t.annee}`}</td><td>${nombre(t.inscrits)}</td><td>${nombre(t.votants)}</td><td>${elections.pourcent(t.votants, t.inscrits)}</td></tr>`))
+    }</tbody></table></div><p class="note">${`La participation ${aCommune(p.nom)} au 1er tour de chaque scrutin depuis ${elections.DEBUT}, sauf les cantonales, où seule une partie des cantons votait\u00a0: les votants et leur % des inscrits. Les bureaux de vote changent de périmètre d'une élection à l'autre\u00a0: la série est donnée pour la commune entière.`}</p></details></li>`
     : "";
   const all = types.flatMap((x) => x.scrutins);
-  return `<section id="elections" aria-label="${esc(`Les scrutins ${aCommune(p.nom)}`)}">
+  return html`<section id="elections" aria-label="${`Les scrutins ${aCommune(p.nom)}`}">
   <ul class="zones top">${cards}${serie}</ul>
-  <p class="note">${esc([elections.ORDRE, ...elections.notes(all)].join(" "))}</p>
-  <p class="sources">Source\u00a0: ${credits([{ ...credit(elections.SOURCE), source: elections.SOURCE.attribution }])}, jeu mis à jour le ${esc(elections.MIS_A_JOUR.split("-").reverse().join("/"))}.</p>
+  <p class="note">${[elections.ORDRE, ...elections.notes(all)].join(" ")}</p>
+  <p class="sources">Source\u00a0: ${brut(credits([{ ...credit(elections.SOURCE), source: elections.SOURCE.attribution }]))}, jeu mis à jour le ${elections.MIS_A_JOUR.split("-").reverse().join("/")}.</p>
 </section>
 `;
 }
@@ -497,14 +498,14 @@ function votes(p: PlacePage): string {
  * On the commune's page, its own summary (wording validated on 20/11/2026): the participation in the 1st round of its latest
  * scrutin, against the island's, no candidate named; then the link to its elections page.
  */
-function votesSummary(p: PlacePage): string {
+function votesSummary(p: PlacePage): Html | "" {
   const d = elections.derniere(p.nom);
   if (!d) return "";
-  return `<section id="elections" aria-labelledby="h-elections">
-  <div class="sec-h"><p class="eyebrow">Ministère de l'Intérieur</p><h2 id="h-elections">Élections ${esc(aCommune(p.nom))}</h2></div>
-  <p>${esc(`${d.nom}, 1er tour\u00a0: ${elections.pourcent(d.votants, d.inscrits)} des inscrits ont voté ${aCommune(p.nom)}, ${elections.pourcent(d.ile.votants, d.ile.inscrits)} dans toute l'île.`)}</p>
-  <p><a href="${electionsPath(p)}">${esc(`Les élections ${aCommune(p.nom)} depuis ${elections.debut(p.nom)}\u00a0: participation et résultats →`)}</a></p>
-  <p class="sources">Source\u00a0: ${credits([{ ...credit(elections.SOURCE), source: elections.SOURCE.attribution }])}, jeu mis à jour le ${esc(elections.MIS_A_JOUR.split("-").reverse().join("/"))}.</p>
+  return html`<section id="elections" aria-labelledby="h-elections">
+  <div class="sec-h"><p class="eyebrow">Ministère de l'Intérieur</p><h2 id="h-elections">Élections ${aCommune(p.nom)}</h2></div>
+  <p>${`${d.nom}, 1er tour\u00a0: ${elections.pourcent(d.votants, d.inscrits)} des inscrits ont voté ${aCommune(p.nom)}, ${elections.pourcent(d.ile.votants, d.ile.inscrits)} dans toute l'île.`}</p>
+  <p><a href="${electionsPath(p)}">${`Les élections ${aCommune(p.nom)} depuis ${elections.debut(p.nom)}\u00a0: participation et résultats →`}</a></p>
+  <p class="sources">Source\u00a0: ${brut(credits([{ ...credit(elections.SOURCE), source: elections.SOURCE.attribution }]))}, jeu mis à jour le ${elections.MIS_A_JOUR.split("-").reverse().join("/")}.</p>
 </section>
 `;
 }
@@ -514,16 +515,16 @@ function votesSummary(p: PlacePage): string {
  * The commune's polling stations, folded, under its results: the Insee's places, their address and their bureaux'
  * numbers, the date of the list, and where an elector learns their own bureau (never said here: vie/bureaux-vote.ts).
  */
-function pollingStations(p: PlacePage): string {
+function pollingStations(p: PlacePage): Html | "" {
   const lieux = bureauxVote.lieuxDe(p.nom);
   if (!lieux.length) return "";
-  const li = (l: bureauxVote.Lieu) => `<li><span>${l.lieu ? `<b>${esc(l.lieu)}</b> · ` : ""}${esc(bureauxVote.numeros(l.bureaux))} <small>${esc(l.adresse)}</small></span></li>`;
-  return `<section id="bureaux" aria-labelledby="h-bureaux">
-  <div class="sec-h"><p class="eyebrow">Insee</p><h2 id="h-bureaux">${esc(`Bureaux de vote ${aCommune(p.nom)}`)}</h2></div>
-  <details class="plus"><summary>${esc(`${bureauxVote.nombreDe(lieux)} bureaux de vote dans ${lieux.length} lieux`)}</summary><ul class="rows lieux cols">${lieux.map(li).join("")}</ul></details>
-  <p class="note">${esc(bureauxVote.A_SAVOIR)}</p>
-  <p>${esc(bureauxVote.SON_BUREAU)} ${lienNom(bureauxVote.ISE, "Interroger sa situation électorale", ' rel="noopener"')}</p>
-  <p class="sources">Source\u00a0: ${credits([{ ...credit(bureauxVote.SOURCE), source: bureauxVote.SOURCE.attribution }])}.</p>
+  const li = (l: bureauxVote.Lieu) => html`<li><span>${l.lieu ? html`<b>${l.lieu}</b> · ` : ""}${bureauxVote.numeros(l.bureaux)} <small>${l.adresse}</small></span></li>`;
+  return html`<section id="bureaux" aria-labelledby="h-bureaux">
+  <div class="sec-h"><p class="eyebrow">Insee</p><h2 id="h-bureaux">${`Bureaux de vote ${aCommune(p.nom)}`}</h2></div>
+  <details class="plus"><summary>${`${bureauxVote.nombreDe(lieux)} bureaux de vote dans ${lieux.length} lieux`}</summary><ul class="rows lieux cols">${lieux.map(li)}</ul></details>
+  <p class="note">${bureauxVote.A_SAVOIR}</p>
+  <p>${bureauxVote.SON_BUREAU} ${brut(lienNom(bureauxVote.ISE, "Interroger sa situation électorale", ' rel="noopener"'))}</p>
+  <p class="sources">Source\u00a0: ${brut(credits([{ ...credit(bureauxVote.SOURCE), source: bureauxVote.SOURCE.attribution }]))}.</p>
 </section>
 `;
 }
@@ -531,7 +532,7 @@ function pollingStations(p: PlacePage): string {
 export function electionsPage(origin: string, p: PlacePage, alerte?: Alerte): string | undefined {
   const results = votes(p);
   if (!results) return undefined;
-  const body = results + pollingStations(p);
+  const body = html`${results}${pollingStations(p)}`.texte;
   const depuis = elections.debut(p.nom);
   const ou = aCommune(p.nom);
   const path = electionsPath(p);
@@ -548,15 +549,15 @@ export function electionsPage(origin: string, p: PlacePage, alerte?: Alerte): st
     },
     { "@context": "https://schema.org", "@type": "WebPage", name: title, description, inLanguage: "fr-FR", url: `${origin}${path}`, dateModified: elections.MIS_A_JOUR },
   ];
-  const band = `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li><a href="/communes">Communes</a></li><li><a href="${hub(p)}">${esc(p.nom)}</a></li><li aria-current="page">Élections</li></ol></nav></div>
+  const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li><a href="/communes">Communes</a></li><li><a href="${hub(p)}">${p.nom}</a></li><li aria-current="page">Élections</li></ol></nav></div>
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Ministère de l'Intérieur</p>
-    <h1>${esc(`Élections ${ou}`)}</h1>
-    <p class="lead">${esc(`Chaque scrutin ${ou}, tel que le ministère de l'Intérieur le publie\u00a0: inscrits, votants, blancs, nuls, exprimés, puis les voix de chaque candidat ou liste. Le jeu de données commence en ${elections.DEBUT}\u00a0: les scrutins plus anciens ne sont pas repris.`)}</p>
+    <h1>${`Élections ${ou}`}</h1>
+    <p class="lead">${`Chaque scrutin ${ou}, tel que le ministère de l'Intérieur le publie\u00a0: inscrits, votants, blancs, nuls, exprimés, puis les voix de chaque candidat ou liste. Le jeu de données commence en ${elections.DEBUT}\u00a0: les scrutins plus anciens ne sont pas repris.`}</p>
   </div>
 </div>`;
-  return layout(origin, { title, description, path, jsonld, alerte }, band, body);
+  return layout(origin, { title, description, path, jsonld, alerte }, band.texte, body);
 }
 
 /** The rents asked in the ads (vie/loyers.ts): a reference flat's per m², and a house's; one vintage a year. */
@@ -566,10 +567,10 @@ function rents(p: PlacePage): Live | undefined {
   if (!f) return undefined;
   // The validated words (26/10), the ANIL's mention word for word.
   return {
-    valeur: esc(loyers.m2(f.loyer_m2)),
-    detail: `appartement type de ${loyers.SURFACE.appartement}\u00a0m², non meublé, charges comprises, d'après les annonces du 3e trimestre ${loyers.MILLESIME}` +
-      `${c.maison ? ` · maison type ${esc(loyers.m2(c.maison.loyer_m2))}` : ""} · ${esc(loyers.SOURCE.attribution)}` +
-      `${f.zone ? " · estimé avec des communes voisines, faute d'annonces assez nombreuses" : ""}${loyers.fragile(f) ? " · à prendre avec prudence, selon l'ANIL" : ""}`,
+    valeur: echappe(loyers.m2(f.loyer_m2)),
+    detail: html`appartement type de ${loyers.SURFACE.appartement}\u00a0m², non meublé, charges comprises, d'après les annonces du 3e trimestre ${loyers.MILLESIME}${
+      c.maison ? html` · maison type ${loyers.m2(c.maison.loyer_m2)}` : ""} · ${loyers.SOURCE.attribution}${
+      f.zone ? html` · estimé avec des communes voisines, faute d'annonces assez nombreuses` : ""}${loyers.fragile(f) ? html` · à prendre avec prudence, selon l'ANIL` : ""}`.texte,
     // Never cut to three lines: the ANIL's mention must be read wherever a rent is.
     entier: true,
   };
@@ -624,9 +625,9 @@ function connexion(p: PlacePage): Live | undefined {
   const next = internet.TECHNOS.filter((t) => t !== "fibre" && c[t]).sort((x, y) => c[y]! - c[x]!)[0];
   // The validated words (26/10): « éligible » with « ce qui ne veut pas dire raccordés », never « fibré » nor « couvert ».
   return {
-    valeur: esc(internet.pct(internet.part(c, "fibre"))),
-    detail: `des logements et locaux professionnels sont éligibles à la fibre au ${internet.dateLongue()}, ce qui ne veut pas dire raccordés` +
-      `${next === "4g_fixe" ? ` · 4G fixe au mieux pour ${esc(internet.pct(internet.part(c, next)))}` : ""} · Arcep, Ma connexion internet`,
+    valeur: echappe(internet.pct(internet.part(c, "fibre"))),
+    detail: html`des logements et locaux professionnels sont éligibles à la fibre au ${internet.dateLongue()}, ce qui ne veut pas dire raccordés${
+      next === "4g_fixe" ? html` · 4G fixe au mieux pour ${internet.pct(internet.part(c, next))}` : ""} · Arcep, Ma connexion internet`.texte,
     // Never cut to three lines: « ce qui ne veut pas dire raccordés » must be read.
     entier: true,
   };
@@ -646,10 +647,10 @@ function antennas(p: PlacePage, hs?: Cached<sitesHs.Copie> | null): Live | undef
   return {
     valeur: `${nombre(supports.length)}`,
     // One support may carry several operators: « Orange sur 2 », never a sum.
-    detail: `supports d'antennes mobiles dans la commune, déclarés à l'ANFR au ${internet.dateLongue(antennes.MOBILE_DU)}, ${g5 ? `dont ${nombre(g5)} avec la 5G techniquement opérationnelle` : "aucun avec la 5G techniquement opérationnelle"}` +
-      ` · ${ops.map(([o, n]) => `${o} sur ${nombre(n)}`).join(", ")}` +
-      `${emetteurs.length ? ` · ${nombre(emetteurs.length)} ${emetteurs.length > 1 ? "supports" : "support"} d'émetteurs de radio ou de télévision de plus de 5\u00a0W (FM, TNT, DAB+)` : ""} · ANFR` +
-      `${horsService(hs, p) ? ` · ${esc(horsService(hs, p)!)}` : ""}`,
+    detail: html`supports d'antennes mobiles dans la commune, déclarés à l'ANFR au ${internet.dateLongue(antennes.MOBILE_DU)}, ${g5 ? `dont ${nombre(g5)} avec la 5G techniquement opérationnelle` : "aucun avec la 5G techniquement opérationnelle"} · ${
+      ops.map(([o, n]) => `${o} sur ${nombre(n)}`).join(", ")}${
+      emetteurs.length ? html` · ${nombre(emetteurs.length)} ${emetteurs.length > 1 ? "supports" : "support"} d'émetteurs de radio ou de télévision de plus de 5\u00a0W (FM, TNT, DAB+)` : ""} · ANFR${
+      horsService(hs, p) ? html` · ${horsService(hs, p)!}` : ""}`.texte,
     entier: true,
   };
 }
@@ -666,14 +667,14 @@ function townHall(data: Cached<CommuneData> | null | undefined, now: Date, calen
   if (!o) return undefined;
   const day = (d: Date) => new Date(d.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
   const ferie = calendrier && day(calendrier.fetchedAt) === day(now) ? calendrier.value.jours_feries?.aujourd_hui : undefined;
-  if (ferie) return { valeur: "Sans doute fermée", etat: "sans doute fermée", detail: `jour férié (${esc(ferie)}) · ${esc(o.adresse)}${o.telephone ? ` · ${esc(o.telephone)}` : ""}` };
+  if (ferie) return { valeur: "Sans doute fermée", etat: "sans doute fermée", detail: html`jour férié (${ferie}) · ${o.adresse}${o.telephone ? html` · ${o.telephone}` : ""}`.texte };
   const open = openNow(o, now);
   const today = hoursOn(o, now);
   // Its state with the hour it was worked out, and the day of its hours: a copy never says « ouverte » of another time.
   return {
     valeur: open === null ? "Horaires absents de l'annuaire" : `${open ? "Ouverte" : "Fermée"} à ${hm(now)}`,
     ...(open !== null && { etat: open ? "ouverte" : "fermée" }),
-    detail: `${open === null ? "" : today ? `${jourDit(now)}, ${esc(today)} · ` : `fermée le ${jourDit(now)} · `}${esc(o.adresse)}${o.telephone ? ` · ${esc(o.telephone)}` : ""}`,
+    detail: html`${open === null ? "" : today ? html`${jourDit(now)}, ${today} · ` : `fermée le ${jourDit(now)} · `}${o.adresse}${o.telephone ? html` · ${o.telephone}` : ""}`.texte,
   };
 }
 
@@ -681,23 +682,23 @@ function townHall(data: Cached<CommuneData> | null | undefined, now: Date, calen
  * The mayor, then the deputy mayors folded, under the town hall: the RNE's, their name and their office only, with the
  * day of the ministry's file (vie/elus.ts).
  */
-function elusHtml(p: PlacePage): string {
+function elusHtml(p: PlacePage): Html | "" {
   const e = elus.elusDe(p.nom);
   if (!e) return "";
-  const li = (a: elus.Adjoint) => `<li><span>${esc(`${elus.fonctionDe(a)} : ${elus.nomDe(a)}`)}</span></li>`;
-  return `<p>${esc(`Maire : ${elus.nomDe(e.maire)}`)}</p>` +
-    (e.adjoints.length ? `<details class="plus"><summary>Adjoints au maire <span class="note">${e.adjoints.length}</span></summary><ul class="rows">${e.adjoints.map(li).join("")}</ul></details>` : "") +
-    `<p class="note">${esc(`${elus.SOURCE.attribution}, ${elus.DONNEES_DU}`)}</p>`;
+  const li = (a: elus.Adjoint) => html`<li><span>${`${elus.fonctionDe(a)} : ${elus.nomDe(a)}`}</span></li>`;
+  return html`<p>${`Maire : ${elus.nomDe(e.maire)}`}</p>${
+    e.adjoints.length ? html`<details class="plus"><summary>Adjoints au maire <span class="note">${e.adjoints.length}</span></summary><ul class="rows">${e.adjoints.map(li)}</ul></details>` : ""}${
+    html`<p class="note">${`${elus.SOURCE.attribution}, ${elus.DONNEES_DU}`}</p>`}`;
 }
 
 /** Saint-Denis's mairies annexes and centres municipaux, folded under its town hall: the Ville's list, without hours. */
-function annexes(p: PlacePage): string {
+function annexes(p: PlacePage): Html | "" {
   if (p.nom !== annexesSd.COMMUNE) return "";
   // « 97400 Saint-Denis » kept on one line.
-  const where = (s: string) => esc(s).replace(/974\d\d .+$/, (t) => `<span class="nw">${t}</span>`);
-  const li = (l: annexesSd.Lieu) => `<li><span><b>${esc(l.nom)}</b> · ${esc(l.nature.toLowerCase())} <small>${where(l.adresse)}</small></span></li>`;
-  return `<details class="plus"><summary>${annexesSd.TITRE} <span class="note">${annexesSd.LIEUX.length}</span></summary>` +
-    `<ul class="rows lieux cols">${annexesSd.LIEUX.map(li).join("")}</ul><p class="note">${esc(annexesSd.LISTE)}</p></details>`;
+  const where = (s: string) => brut(echappe(s).replace(/974\d\d .+$/, (t) => `<span class="nw">${t}</span>`));
+  const li = (l: annexesSd.Lieu) => html`<li><span><b>${l.nom}</b> · ${l.nature.toLowerCase()} <small>${where(l.adresse)}</small></span></li>`;
+  return html`<details class="plus"><summary>${annexesSd.TITRE} <span class="note">${annexesSd.LIEUX.length}</span></summary>${
+    html`<ul class="rows lieux cols">${annexesSd.LIEUX.map(li)}</ul><p class="note">${annexesSd.LISTE}</p></details>`}`;
 }
 
 /**
@@ -714,11 +715,11 @@ function justice(data: Cached<CommuneData> | null | undefined, g: Porte, now: Da
   const n = j.dans_la_commune;
   const where = n > 1 ? "le plus proche du centre\u00a0: " : n ? "" : "le plus proche\u00a0: ";
   const hours = open === null ? "horaires non publiés" : today ? `${open ? "ouvert" : "fermé"} à ${hm(now)} · ${jourDit(now)}, ${today}` : `fermé le ${jourDit(now)}`;
-  const tel = o.telephone ? ` · tél. <a href="tel:${esc(o.telephone.replace(/\s/g, ""))}">${esc(o.telephone.replace(/ /g, "\u00a0"))}</a>` : "";
+  const tel = o.telephone ? html` · tél. <a href="tel:${o.telephone.replace(/\s/g, "")}">${o.telephone.replace(/ /g, "\u00a0")}</a>` : "";
   const go = g.aller({ nom: o.nom, lat: o.lat ?? NaN, lon: o.lon ?? NaN, adresse: o.adresse });
   return {
-    live: { valeur: n ? `${n} dans la commune` : "Aucun dans la commune", detail: esc(`${where}${o.nom}, ${o.adresse}`) },
-    more: `<p class="note">${esc(`${j.km != null ? `à ${j.km} km à vol d'oiseau · ` : ""}${hours}`)}${tel}</p>${go ? `<p class="ya">${go}${notePosition(o)}</p>` : ""}`,
+    live: { valeur: n ? `${n} dans la commune` : "Aucun dans la commune", detail: echappe(`${where}${o.nom}, ${o.adresse}`) },
+    more: html`<p class="note">${`${j.km != null ? `à ${j.km} km à vol d'oiseau · ` : ""}${hours}`}${tel}</p>${go ? html`<p class="ya">${brut(go)}${brut(notePosition(o))}</p>` : ""}`.texte,
   };
 }
 
@@ -733,7 +734,7 @@ function sunTimes(p: PlacePage, calendrier: Cached<CalendrierAnswer> | null | un
 }
 
 /** The commune's own text, when it has one (communes-textes.ts): two paragraphs, fixed, the lead of the band. */
-const texteDe = (slug: string) => TEXTES[slug]?.map((x) => `<p class="lead">${esc(x)}</p>`).join("\n    ");
+const texteDe = (slug: string) => TEXTES[slug]?.map((x) => html`<p class="lead">${x}</p>`.texte).join("\n    ");
 
 /**
  * The commune's open procurement notices, from the copy of /marches-publics, with the link that opens that page on the
@@ -747,7 +748,7 @@ function marchesTile(p: PlacePage, c: Cached<MarchesAnswer> | null | undefined, 
   if (!n) return undefined;
   return {
     href: `${MARCHES}?commune=${p.slug}`,
-    live: { valeur: `${n}\u00a0avis`, detail: `${n > 1 ? "ouverts" : "ouvert"} aux réponses ${esc(aCommune(p.nom))}, d'après le BOAMP lu ${readAt(d.lu ? new Date(d.lu) : c.fetchedAt, now).a}` },
+    live: { valeur: `${n}\u00a0avis`, detail: html`${n > 1 ? "ouverts" : "ouvert"} aux réponses ${aCommune(p.nom)}, d'après le BOAMP lu ${readAt(d.lu ? new Date(d.lu) : c.fetchedAt, now).a}`.texte },
   };
 }
 
@@ -783,7 +784,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
       icon: "building",
       nom: "Mairie",
       live: mairie,
-      ...(toHall || quartiers || elu ? { more: `${toHall ? `<p class="ya">${toHall}${notePosition(o!)}</p>` : ""}${elu}${quartiers}` } : {}),
+      ...(toHall || quartiers || elu ? { more: html`${toHall ? html`<p class="ya">${brut(toHall)}${brut(notePosition(o!))}</p>` : ""}${elu}${quartiers}`.texte } : {}),
       ...(quartiers ? { full: true } : {}),
       question: `La mairie ${de(p.nom)} est ouverte ?`,
       foot: fiche ? `${lienNom(fiche, "Fiche service-public.fr", ' rel="noopener"')}` : `<a href="/mcp">Demandez à votre IA →</a>`,
@@ -795,7 +796,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
       ? [{
         icon: "calendar", nom: "Collecte des déchets", href: `/collecte/${collecte.communeSlug(p.nom)}`, sr: aCommune(p.nom),
         // Its detail whole (entier): cut after three lines on a phone, it lost the calendar's year and whose it is.
-        live: { valeur: "Jour par rue", detail: esc(`ordures ménagères, tri et déchets verts, d'après le calendrier ${collecte.YEAR} ${collecte.epciOf(collecte.STREETS.find((s) => s.commune === p.nom)!).du}`), entier: true },
+        live: { valeur: "Jour par rue", detail: echappe(`ordures ménagères, tri et déchets verts, d'après le calendrier ${collecte.YEAR} ${collecte.epciOf(collecte.STREETS.find((s) => s.commune === p.nom)!).du}`), entier: true },
         foot: `<a href="/collecte/${collecte.communeSlug(p.nom)}">Chercher ma rue →</a>`,
       }]
       : []),
@@ -839,11 +840,11 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
   // web/site.ts `communeWaits`; a source that does not answer): the same note as a place's page (web/lieu-page.ts).
   const mesureA = s && l.place ? new Date(l.place.fetchedAt.getTime() - s.age_min * 60_000) : undefined;
   const perimee = s && mesureA && ageMinutes(mesureA, now) > OLD_MINUTES
-    ? `<p class="note">${esc(`Dernière mesure lue à la station ${s.station} : ${leJour(s.heure_mesure)}. Ce n'est pas le temps qu'il fait maintenant.`)}</p>`
+    ? html`<p class="note">${`Dernière mesure lue à la station ${s.station} : ${leJour(s.heure_mesure)}. Ce n'est pas le temps qu'il fait maintenant.`}</p>`
     : "";
   const headline = s
-    ? `${perimee}<div class="now"><span class="big">${enGrand(esc(thin(s.mesures.temperature!)))}</span>` +
-      `<p>mesurés <b>${esc(leJour(s.heure_mesure))}</b> par la station <b>${esc(s.station)}</b>${esc(ailleurs(s, p.nom))}${ecartsCourts(s).map((x) => `, ${esc(x)}`).join("")}${mairie ? `. Mairie <b>${mairie.valeur.toLowerCase()}</b>` : ""}${bus.live && !bus.live.vide && bus.live.valeur !== "Pas de départ" ? `, prochain bus à <b>${bus.live.valeur}</b>` : ""}.</p></div>`
+    ? html`${perimee}<div class="now"><span class="big">${brut(enGrand(echappe(thin(s.mesures.temperature!))))}</span>${
+      html`<p>mesurés <b>${leJour(s.heure_mesure)}</b> par la station <b>${s.station}</b>${ailleurs(s, p.nom)}${ecartsCourts(s).map((x) => `, ${x}`)}${mairie ? html`. Mairie <b>${brut(mairie.valeur.toLowerCase())}</b>` : ""}${bus.live && !bus.live.vide && bus.live.valeur !== "Pas de départ" ? html`, prochain bus à <b>${brut(bus.live.valeur)}</b>` : ""}.</p></div>`}`
     : "";
 
   // Each of the commune's two pages says its role (UX review of 04/11/2026, words validated on 06/11): this
@@ -881,17 +882,17 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
 
   // The island situating the commune: hidden on a phone (nophone), where building it still cost 400 ms before the page was
   // read, so put in only when it nears the screen (laterMap()), its room kept until then (`.sit`). Hidden, it never comes.
-  const band = `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li><a href="/communes">Communes</a></li><li aria-current="page">${esc(p.nom)}</li></ol></nav></div>
+  const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li><a href="/communes">Communes</a></li><li aria-current="page">${p.nom}</li></ol></nav></div>
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Fiche de la commune</p>
-    <h1>${esc(p.nom)} <span class="n974">974</span> : la fiche de la commune</h1>
+    <h1>${p.nom} <span class="n974">974</span> : la fiche de la commune</h1>
     ${headline}
-    <p class="hero-cta"><a class="btn glass" href="/aujourdhui/${p.slug}">${esc(LINK(p))}</a></p>
-    ${ask(`Kosa i spas ${p.nom} astèr ? Gèt si ${url} é di amwin.`,
-      `Que se passe-t-il en ce moment ${a(p.nom)} ? Lis ${url} et résume-moi la météo, la vigilance, l'air, les prochains bus et si la mairie est ouverte, avec l'heure des données.`)}
+    <p class="hero-cta"><a class="btn glass" href="/aujourdhui/${p.slug}">${LINK(p)}</a></p>
+    ${brut(ask(`Kosa i spas ${p.nom} astèr ? Gèt si ${url} é di amwin.`,
+      `Que se passe-t-il en ce moment ${a(p.nom)} ? Lis ${url} et résume-moi la météo, la vigilance, l'air, les prochains bus et si la mairie est ouverte, avec l'heure des données.`))}
   </div>
-  <figure class="card mapcard nophone"><div class="sit">${laterMap(islandMap({ highlight: p.nom, label: `Carte de La Réunion (974) situant ${p.nom}` }))}</div></figure>
+  <figure class="card mapcard nophone"><div class="sit">${brut(laterMap(islandMap({ highlight: p.nom, label: `Carte de La Réunion (974) situant ${p.nom}` })))}</div></figure>
 </div>`;
 
   // Every tile's producers, as their licences ask: a page with its own sources has none in its footer (layout).
@@ -919,34 +920,34 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
     ...(l.electricite?.value.sources ?? []),
   ];
   const faq = communeFaq(p.nom, p.slug, l.commune?.value.bus?.desservis);
-  const body = `<section id="en-ce-moment" aria-labelledby="h-now">
-  <div class="sec-h"><p class="eyebrow">En direct</p><h2 id="h-now">${esc(p.nom)} en ce moment</h2>
-  <p>Chaque catégorie a sa page pour toute l'île ; ici, ce qui concerne ${esc(p.nom)}. Mise à jour en continu, chaque donnée avec son heure et sa source.</p></div>
-  <ul class="tiles fit" aria-label="Catégories">${tiles.map((t, i) => tile(t, grid[i])).join("")}</ul>
-  ${sources.length ? `<p class="note">Bus : horaires théoriques publiés par les réseaux, sans les retards. Mairie : horaires publiés sur service-public.fr, sans les fermetures exceptionnelles.</p><p class="sources">Sources : ${credits(sources)}.</p>` : ""}
-  ${coastal(p) ? `<p class="or">${BAIGNADE_LINE}</p>` : ""}
+  const body = html`<section id="en-ce-moment" aria-labelledby="h-now">
+  <div class="sec-h"><p class="eyebrow">En direct</p><h2 id="h-now">${p.nom} en ce moment</h2>
+  <p>Chaque catégorie a sa page pour toute l'île ; ici, ce qui concerne ${p.nom}. Mise à jour en continu, chaque donnée avec son heure et sa source.</p></div>
+  <ul class="tiles fit" aria-label="Catégories">${tiles.map((t, i) => brut(tile(t, grid[i])))}</ul>
+  ${sources.length ? html`<p class="note">Bus : horaires théoriques publiés par les réseaux, sans les retards. Mairie : horaires publiés sur service-public.fr, sans les fermetures exceptionnelles.</p><p class="sources">Sources : ${brut(credits(sources))}.</p>` : ""}
+  ${coastal(p) ? html`<p class="or">${brut(BAIGNADE_LINE)}</p>` : ""}
 </section>
-${habiter.length ? `<section aria-labelledby="h-habiter">
-  <div class="sec-h"><h2 id="h-habiter">Habiter ${esc(aCommune(p.nom))}</h2>
+${habiter.length ? html`<section aria-labelledby="h-habiter">
+  <div class="sec-h"><h2 id="h-habiter">Habiter ${aCommune(p.nom)}</h2>
   <p>Des chiffres publiés une fois par an, par trimestre, par mois ou par semaine, chacun avec sa date.</p></div>
-  <ul class="tiles" aria-label="Habiter ${esc(aCommune(p.nom))}">${habiter.map((t) => tile(t)).join("")}</ul>
+  <ul class="tiles" aria-label="Habiter ${aCommune(p.nom)}">${habiter.map((t) => brut(tile(t)))}</ul>
 </section>
-` : ""}${schools(p)}${doctors(p)}${votesSummary(p)}${texteStable(COMMUNE_LIRE, faq)}
+` : ""}${schools(p)}${doctors(p)}${votesSummary(p)}${brut(texteStable(COMMUNE_LIRE, faq))}
 <section aria-labelledby="h-ile">
   <h2 id="h-ile">Et pour toute l'île</h2>
-  <ul class="tiles" aria-label="Toute l'île">${island.map((t) => tile(t)).join("")}</ul>
+  <ul class="tiles" aria-label="Toute l'île">${island.map((t) => brut(tile(t)))}</ul>
 </section>
 <section class="card cta" aria-labelledby="h-ia">
-  <h2 id="h-ia">Votre IA, branchée sur ${esc(p.nom)}</h2>
-  <p>Branchez le connecteur une fois sur ChatGPT, Claude ou Le Chat : à chaque « le prochain bus ${esc(de(p.nom))} ? » ou « il pleut ${esc(a(p.nom))} ? », il ira chercher lui-même la donnée, avec son heure et sa source. Gratuit, sans compte. <a href="/mcp#h-brancher">Comment le brancher</a>.</p>
-  ${connector(origin, "mcp-url")}
+  <h2 id="h-ia">Votre IA, branchée sur ${p.nom}</h2>
+  <p>Branchez le connecteur une fois sur ChatGPT, Claude ou Le Chat : à chaque « le prochain bus ${de(p.nom)} ? » ou « il pleut ${a(p.nom)} ? », il ira chercher lui-même la donnée, avec son heure et sa source. Gratuit, sans compte. <a href="/mcp#h-brancher">Comment le brancher</a>.</p>
+  ${brut(connector(origin, "mcp-url"))}
 </section>
 <section aria-labelledby="h-autres">
   <h2 id="h-autres">Les autres communes</h2>
-  <ul class="chips">${COMMUNES.filter((x) => x.slug !== p.slug).map((x) => `<li><a href="${hub(x)}">${esc(x.nom)}</a></li>`).join("")}</ul>
+  <ul class="chips">${COMMUNES.filter((x) => x.slug !== p.slug).map((x) => html`<li><a href="${hub(x)}">${x.nom}</a></li>`)}</ul>
 </section>`;
   const rss = { href: rssPath(p), title: rssTitle(p), link: rssLink(p), hint: RSS_HINT };
-  return layout(origin, { title, description, path: hub(p), jsonld: faq.length ? [...jsonld, faqPage(faq)] : jsonld, alerte, rss, iaAside: true, texte: texteDe(p.slug), hook: `La fiche ${deCommune(p.nom)} : la mairie, les écoles, les médecins, les élections, le logement, et les données du moment.` }, band, g.ligne + (body.includes('class="aller"') ? body + ALLER : body));
+  return layout(origin, { title, description, path: hub(p), jsonld: faq.length ? [...jsonld, faqPage(faq)] : jsonld, alerte, rss, iaAside: true, texte: texteDe(p.slug), hook: `La fiche ${deCommune(p.nom)} : la mairie, les écoles, les médecins, les élections, le logement, et les données du moment.` }, band.texte, g.ligne + (body.texte.includes('class="aller"') ? body.texte + ALLER : body.texte));
 }
 
 /** The 24 communes, by vigilance zone: the island's own way of splitting itself (Nord, Est, Sud, Ouest). */
@@ -965,22 +966,22 @@ export function communesPage(origin: string, alerte?: Alerte): string {
     },
     { "@context": "https://schema.org", "@type": "WebPage", name: title, description, inLanguage: "fr-FR", url: `${origin}/communes`, about: ISLAND },
   ];
-  const band = `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Communes</li></ol></nav></div>
+  const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Communes</li></ol></nav></div>
 <div class="wrap intro">
   <div class="pitch">
     <h1>Les 24 communes <span class="n974">974</span></h1>
     <p class="lead">Une page par commune, avec tout ce qui la concerne en ce moment : la météo de sa station, la vigilance de sa zone, la qualité de son air, la mer sur la côte, les prochains bus, sa mairie ouverte ou non, le lever et le coucher du soleil.</p>
   </div>
-  <figure class="card mapcard noms">${islandMap({ links: Object.fromEntries(COMMUNES.map((c) => [c.nom, { href: hub(c) }])), names: communeNames((nom) => hub(COMMUNES.find((c) => c.nom === nom)!), true), label: "Carte des 24 communes de La Réunion (974)" })}
-  <figcaption class="note" style="color:var(--on-night-muted)">Choisissez une commune pour ouvrir sa page.</figcaption></figure>${script(SURVOL_SCRIPT)}
+  <figure class="card mapcard noms">${brut(islandMap({ links: Object.fromEntries(COMMUNES.map((c) => [c.nom, { href: hub(c) }])), names: communeNames((nom) => hub(COMMUNES.find((c) => c.nom === nom)!), true), label: "Carte des 24 communes de La Réunion (974)" }))}
+  <figcaption class="note" style="color:var(--on-night-muted)">Choisissez une commune pour ouvrir sa page.</figcaption></figure>${brut(script(SURVOL_SCRIPT))}
 </div>`;
-  const body = `<section aria-labelledby="h-communes"><h2 id="h-communes">Choisissez votre commune</h2>
+  const body = html`<section aria-labelledby="h-communes"><h2 id="h-communes">Choisissez votre commune</h2>
   <ul class="zones">${zones.map((z) => {
     const [name] = mf.ZONES[z].split(" :");
     const list = COMMUNES.filter((c) => mf.ZONE_OF_COMMUNE[c.nom] === z);
-    return `<li class="card"><h3>${esc(name)}</h3><ul class="chips">${list.map((c) => `<li><a href="${hub(c)}">${esc(c.nom)}</a></li>`).join("")}</ul></li>`;
-  }).join("")}</ul>
+    return html`<li class="card"><h3>${name}</h3><ul class="chips">${list.map((c) => html`<li><a href="${hub(c)}">${c.nom}</a></li>`)}</ul></li>`;
+  })}</ul>
   <p class="note">Regroupées par zone de vigilance de Météo-France. Pour un lieu précis (un cirque, une plage, le volcan), la météo a aussi <a href="/meteo#communes">sa page par lieu</a>.</p>
 </section>`;
-  return layout(origin, { title, description, path: "/communes", jsonld, alerte }, band, body);
+  return layout(origin, { title, description, path: "/communes", jsonld, alerte }, band.texte, body.texte);
 }

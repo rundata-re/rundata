@@ -1,8 +1,8 @@
 /**
  * An address written in a page's text: where it may go to the next line (domains.ts writes its links with lienNom()). On
- * its own, needing only esc(), so that the forms' messages (avis.ts, which pages.ts reads while it loads) can write one.
+ * its own, needing only echappe(), so that the forms' messages (avis.ts, which pages.ts reads while it loads) can write one.
  */
-import { esc } from "./map.js";
+import { echappe as esc } from "./html.js";
 
 // An address in an escaped text (« infotrafic.re », « geo.api.gouv.fr », « contact@rundata.re »): letters, digits, « - »,
 // « _ » or a soft hyphen, then each « . » or « @ » between a lowercase letter or a digit and a lowercase letter, with the

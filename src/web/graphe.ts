@@ -2,7 +2,7 @@
  * The small charts of the pages, drawn on the server in SVG: lines, bars, a band between two lines, arrows of the wind.
  * No library and no request; without a script they are read as drawn (station.ts, the history of /historique).
  */
-import { esc } from "./map.js";
+import { echappe } from "./html.js";
 import { fr } from "../tools/format.js";
 
 const num = (n: number) => fr(Math.round(n * 10) / 10);
@@ -40,7 +40,7 @@ export function chart(o: {
   const x = (i: number) => Math.round((L + ((i + 0.5) * (W - L - R)) / n) * 10) / 10;
   const y = (v: number) => Math.round((TOP + ((hi - v) * (H - TOP - B)) / (hi - lo)) * 10) / 10;
   const ticks = [lo, (lo + hi) / 2, hi];
-  let s = `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}"${o.data ? ` ${o.data}` : ""}>`;
+  let s = `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${echappe(o.label)}"${o.data ? ` ${o.data}` : ""}>`;
   s += ticks.map((t) => `<line class="gr" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="ax" x="${L - 8}" y="${y(t) + 7}" text-anchor="end">${num(t)}</text>`).join("");
   if (o.bars) {
     const w = Math.round((((W - L - R) / n) * 0.62) * 10) / 10;

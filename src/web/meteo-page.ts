@@ -14,7 +14,8 @@ import { localTime } from "../geo.js";
 import { a, enGrand, fr } from "../tools/format.js";
 import type { Alerte, HistoriqueAnswer, HomeData } from "./data.js";
 import { confianceExplication } from "../tools/prevision.js";
-import { esc, islandMap, type Marker } from "./map.js";
+import { brut, html } from "./html.js";
+import { islandMap, type Marker } from "./map.js";
 import { pleinEcran } from "./plein-ecran.js";
 import { ALTITUDES_CREDIT, METEO_SCRIPT, RADAR_CREDIT, stationsMap } from "./meteo-carte.js";
 import { coupable } from "./domains.js";
@@ -24,7 +25,7 @@ import { ask, chip, coldest, connector, credits, deg, fit, icon, ISLAND, layout,
 /** The map and every station, from the coast to the summits. */
 function weatherLive(data: Cached<HomeData> | null, now: Date): string {
   if (!data) {
-    return `<p class="card">Les mesures se chargent : rechargez la page dans quelques secondes. Les stations Météo-France publient toutes les 6 minutes.</p>`;
+    return html`<p class="card">Les mesures se chargent : rechargez la page dans quelques secondes. Les stations Météo-France publient toutes les 6 minutes.</p>`.texte;
   }
   const d = data.value;
   const sorted = [...d.stations].sort((a, b) => a.altitude_m - b.altitude_m);
@@ -34,11 +35,8 @@ function weatherLive(data: Cached<HomeData> | null, now: Date): string {
       ? { lon: s.lon, lat: s.lat, label: `${Math.round(s.temperature)}°`, say: `${Math.round(s.temperature)} °C`, name: shortName(s.nom), color: chip(s.temperature), round: true, href: `#${stationId(s.nom)}` }
       : { lon: s.lon, lat: s.lat - 0.022, label: `${s.vent ?? "—"} km/h`, say: s.vent != null ? `vent ${s.vent} km/h` : "pas de mesure", name: s.nom.split(" ").pop()!, color: "#44555a", href: `#${stationId(s.nom)}` },
   );
-  return `<div class="live"><figure class="card mapcard">` +
-    islandMap({ markers, peaks: true, listed: true, label: `Carte de La Réunion (974) avec les températures mesurées ${leAt(latest || data.fetchedAt.toISOString())}` }) +
-    `<figcaption class="legend">8 °C<i></i>33 °C · températures mesurées sous abri</figcaption></figure>` +
-    `<div class="card"><h3>Station par station</h3><ul class="stations">${sorted.map((s) => stationItem(s, now)).join("")}</ul>` +
-    `${d.indisponibles.length ? `<p class="note">Momentanément indisponible : ${esc(d.indisponibles.join(", "))}.</p>` : ""}</div></div><p class="sources">Sources : ${credits(d.sources)}.</p>`;
+  // islandMap(), stationItem(), credits(): HTML the site writes itself.
+  return html`<div class="live"><figure class="card mapcard">${brut(islandMap({ markers, peaks: true, listed: true, label: `Carte de La Réunion (974) avec les températures mesurées ${leAt(latest || data.fetchedAt.toISOString())}` }))}<figcaption class="legend">8 °C<i></i>33 °C · températures mesurées sous abri</figcaption></figure><div class="card"><h3>Station par station</h3><ul class="stations">${sorted.map((s) => brut(stationItem(s, now)))}</ul>${d.indisponibles.length ? html`<p class="note">Momentanément indisponible : ${d.indisponibles.join(", ")}.</p>` : ""}</div></div><p class="sources">Sources : ${brut(credits(d.sources))}.</p>`.texte;
 }
 
 /** The id of what the confidence says on /meteo, where each place page's forecast links. */
@@ -61,24 +59,25 @@ const WEATHER_NOTES = `<section aria-labelledby="h-notes">
 export function recordsSection(h: HistoriqueAnswer | undefined): string {
   // A box per record: its words, its figure big, its date small (the cards of a station's page, station.ts).
   const box = (cls: string, label: string, x: { valeur: number; date: string } | undefined, v: (n: number) => string) =>
-    x ? `<li class="${cls}"><span>${label}</span> <b>${thin(v(x.valeur))}</b> <small>le ${esc(x.date)}</small></li>` : "";
+    x ? html`<li class="${cls}"><span>${label}</span> <b>${thin(v(x.valeur))}</b> <small>le ${x.date}</small></li>` : "";
   const items = (h?.records_reference ?? []).flatMap((r) => {
-    const boxes =
-      box("chaud", "Le plus chaud", r.temperature_max, deg) +
-      box("frais", "Le plus frais", r.temperature_min, deg) +
-      box("pluie", "La plus forte pluie en un jour", r.pluie_en_un_jour_mm, (n) => `${fr(Math.round(n * 10) / 10)} mm`) +
-      box("rafale", "La plus forte rafale", r.rafale_max_kmh, (n) => `${fr(n)} km/h`);
-    if (!boxes) return [];
+    const boxes = [
+      box("chaud", "Le plus chaud", r.temperature_max, deg),
+      box("frais", "Le plus frais", r.temperature_min, deg),
+      box("pluie", "La plus forte pluie en un jour", r.pluie_en_un_jour_mm, (n) => `${fr(Math.round(n * 10) / 10)} mm`),
+      box("rafale", "La plus forte rafale", r.rafale_max_kmh, (n) => `${fr(n)} km/h`),
+    ];
+    if (!boxes.some(Boolean)) return [];
     // Its climate and the year of its first measure on a line of their own, under its name: never a parenthesis in another.
     const zone = `${r.zone.charAt(0).toUpperCase()}${r.zone.slice(1)}`;
-    return [`<li class="card"><h3>${esc(r.station)}</h3><p>${esc(zone)} · <span>mesures depuis ${r.depuis}</span></p><ul>${boxes}</ul></li>`];
+    return [html`<li class="card"><h3>${r.station}</h3><p>${zone} · <span>mesures depuis ${r.depuis}</span></p><ul>${boxes}</ul></li>`];
   });
   if (!items.length || !h) return "";
-  return `<section id="records" aria-labelledby="h-records">
+  return html`<section id="records" aria-labelledby="h-records">
   <div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-records">Les records des stations de référence</h2>
-  <p>Une station par climat de l'île, comme sur <a href="/historique">la page Historique</a> : ses records depuis le début de ses mesures quotidiennes publiées par Météo-France, jusqu'au ${esc(h.periode.au)}. Un jour sans mesure n'est pas compté.</p></div>
-  <ul class="records">${items.join("")}</ul>
-</section>`;
+  <p>Une station par climat de l'île, comme sur <a href="/historique">la page Historique</a> : ses records depuis le début de ses mesures quotidiennes publiées par Météo-France, jusqu'au ${h.periode.au}. Un jour sans mesure n'est pas compté.</p></div>
+  <ul class="records">${items}</ul>
+</section>`.texte;
 }
 
 /**
@@ -86,7 +85,7 @@ export function recordsSection(h: HistoriqueAnswer | undefined): string {
  * the data of /historique. The record of each station of reference is in the block « Records » just above it
  * (recordsSection()).
  */
-const meteoLire = () => `<p>Tout ce qui est sur cette page est <b>mesuré</b>. La prévision est à part, sur la page de chaque commune, et elle est toujours présentée comme une prévision.</p>
+const meteoLire = () => html`<p>Tout ce qui est sur cette page est <b>mesuré</b>. La prévision est à part, sur la page de chaque commune, et elle est toujours présentée comme une prévision.</p>
 <p>Chaque chiffre est la dernière mesure d'une station, avec son heure. Les mesures viennent de plusieurs réseaux :</p>
 <ul class="plain"><li><b>Les stations de Météo-France</b> publient une mesure toutes les 6 minutes, et rundata.re les relit toutes les ${METEOFRANCE_RELECTURE_MIN} minutes.</li>
 <li><b>Les deux aéroports</b> publient leurs observations toutes les 30 minutes.</li>
@@ -96,11 +95,11 @@ const meteoLire = () => `<p>Tout ce qui est sur cette page est <b>mesuré</b>. L
 <p><b>Ce que la page réunit et qu'aucune source ne montre seule :</b></p>
 <ul class="plain"><li>les stations officielles, celles des aéroports, les balises et les stations amateur, sur une même carte et à la même heure ;</li>
 <li>la possibilité de rejouer les 6 dernières heures, les 24 dernières heures ou les 7 derniers jours.</li></ul>
-<p id="${CONFIANCE_ANCRE}"><b>La confiance des prévisions, pour chaque commune et chaque lieu\u00a0:</b> ${esc(confianceExplication())}</p>
+<p id="${CONFIANCE_ANCRE}"><b>La confiance des prévisions, pour chaque commune et chaque lieu\u00a0:</b> ${confianceExplication()}</p>
 <p><b>L'historique et les records :</b> voir <a href="/historique">la page Historique</a>.</p>
 <ul class="plain"><li>Elle compare les 30 derniers jours à la normale 1991-2020, à ${STATIONS_REFERENCE} stations de référence.</li>
 <li>Elle donne la température de chaque année depuis ${(chaud.annees as [number, number][])[0][0]} ${a(chaud.station.replace(/ \(aéroport\)$/, ""))}.</li>
-<li>Avec le connecteur, votre assistant IA lit aussi les mesures quotidiennes des stations que Météo-France a eues sur l'île, records compris.</li></ul>`;
+<li>Avec le connecteur, votre assistant IA lit aussi les mesures quotidiennes des stations que Météo-France a eues sur l'île, records compris.</li></ul>`.texte;
 
 /** The FAQ's answer on the rose zones (wording validated on 16/11/2026), its figures those of the map (meteo-carte.ts, PLUVIO_*). */
 const ZONES_ROSES = "Les zones roses estiment la pluie de l'heure affichée autour des pluviomètres de Météo-France, et des stations amateur quand la case «\u00a0Stations amateur\u00a0» est cochée. " +
@@ -133,15 +132,14 @@ export function meteoPage(origin: string, data: Cached<HomeData> | null, now = n
   const latest = l.reduce((m, s) => (s.time > m ? s.time : m), "");
 
   const status = live
-    ? `<div class="now"><span class="big span">${enGrand(live.valeur)}</span><p>mesurés sous abri par les stations de l'île, de <b>${esc(shortName(coldest(l).nom))}</b> (${metres(coldest(l).altitude_m)}) à <b>${esc(shortName(warmest(l).nom))}</b>. Dernière mesure <b>${leAt(latest!)}</b>.</p></div>`
-    : `<p class="lead">Les mesures se chargent : rechargez la page dans quelques secondes. Les stations Météo-France publient toutes les 6 minutes.</p>`;
+    // enGrand(): HTML the site writes itself, from our measure.
+    ? html`<div class="now"><span class="big span">${brut(enGrand(live.valeur))}</span><p>mesurés sous abri par les stations de l'île, de <b>${shortName(coldest(l).nom)}</b> (${metres(coldest(l).altitude_m)}) à <b>${shortName(warmest(l).nom)}</b>. Dernière mesure <b>${leAt(latest!)}</b>.</p></div>`
+    : html`<p class="lead">Les mesures se chargent : rechargez la page dans quelques secondes. Les stations Météo-France publient toutes les 6 minutes.</p>`;
 
   // Its own title in the night band only (a copy made before every station was kept): in the section « La mer au
   // large », its h2 says it, and the light of the night band was white on the white card.
   const sea = (titled: boolean) => data?.value.mer.length
-    ? `<figure class="card mapcard">${titled ? `<h3 style="color:var(--on-night)">La mer au large</h3>` : ""}<ul class="bars">` +
-      data.value.mer.map((m) => `<li><span>${esc(seaName(m.nom))}</span> <b>${thin(deg(m.valeur))}</b></li>`).join("") +
-      `</ul><p class="note">Par satellite, ${esc(lesJours(data.value.mer.map((m) => m.jour)))}. <a href="/mer">Toutes les plages →</a></p></figure>`
+    ? html`<figure class="card mapcard">${titled ? html`<h3 style="color:var(--on-night)">La mer au large</h3>` : ""}<ul class="bars">${data.value.mer.map((m) => html`<li><span>${seaName(m.nom)}</span> <b>${thin(deg(m.valeur))}</b></li>`)}</ul><p class="note">Par satellite, ${lesJours(data.value.mer.map((m) => m.jour))}. <a href="/mer">Toutes les plages →</a></p></figure>`
     : "";
 
   const title = "Météo en direct : stations et prévisions · La Réunion (974)";
@@ -183,48 +181,50 @@ export function meteoPage(origin: string, data: Cached<HomeData> | null, now = n
     },
   ];
 
-  const band = `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Météo</li></ol></nav></div>
+  // ask(), the stations' map, pleinEcran(), stationsList(), credits(), script(), cumulsSection(), placeLinks(), coupable(),
+  // connector(), recordsSection(), texteStable(): HTML the site writes itself.
+  const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Météo</li></ol></nav></div>
 <div class="wrap intro haut">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Mesures en direct</p>
     <h1>Météo à La Réunion <span class="n974">974</span></h1>
     ${status}
-    ${ask(`I fé koman lo tan La Rényon astèr ? Gèt bann mézir an dirèk si ${url} é di amwin lèr la mézir.`,
-      `Quel temps fait-il en ce moment à La Réunion ? Lis les mesures en direct sur ${url} et donne-moi l'heure des mesures.`)}
+    ${brut(ask(`I fé koman lo tan La Rényon astèr ? Gèt bann mézir an dirèk si ${url} é di amwin lèr la mézir.`,
+      `Quel temps fait-il en ce moment à La Réunion ? Lis les mesures en direct sur ${url} et donne-moi l'heure des mesures.`))}
   </div>
-  ${all.length ? `<div class="wxbox">${stationsMap(all)}</div>${pleinEcran({ boite: ".wxbox", carte: ".wxmap", barre: ".wxbar", panneau: [], legende: ".wxmap>figcaption" })}` : sea(true)}
+  ${all.length ? html`<div class="wxbox">${brut(stationsMap(all))}</div>${brut(pleinEcran({ boite: ".wxbox", carte: ".wxmap", barre: ".wxbar", panneau: [], legende: ".wxmap>figcaption" }))}` : sea(true)}
 </div>`;
 
-  const body = all.length ? `<section id="stations" aria-labelledby="h-stations">
+  const body = all.length ? html`<section id="stations" aria-labelledby="h-stations">
   <div class="sec-h"><p class="eyebrow">En direct</p><h2 id="h-stations">Les ${all.filter((s) => !s.amateur).length} stations, de la côte aux sommets</h2>
   <p>La dernière mesure de chaque station, avec son heure ; sans autre date, c'est le ${localTime(now).split(" ")[0]}. Les stations de Météo-France publient toutes les 6 minutes.</p></div>
-  ${stationsList(all, now)}
-  <p class="sources">Sources : ${credits([...data!.value.sources, ALTITUDES_CREDIT, RADAR_CREDIT])}.</p>
-</section>${script(METEO_SCRIPT)}
-${cumulsSection()}${script(CUMULS_LOADER)}
-${sea(false) ? `<section id="mer" aria-labelledby="h-mer"><div class="sec-h"><p class="eyebrow">La mer</p><h2 id="h-mer">La mer au large</h2></div>${sea(false)}</section>` : ""}
+  ${brut(stationsList(all, now))}
+  <p class="sources">Sources : ${brut(credits([...data!.value.sources, ALTITUDES_CREDIT, RADAR_CREDIT]))}.</p>
+</section>${brut(script(METEO_SCRIPT))}
+${brut(cumulsSection())}${brut(script(CUMULS_LOADER))}
+${sea(false) ? html`<section id="mer" aria-labelledby="h-mer"><div class="sec-h"><p class="eyebrow">La mer</p><h2 id="h-mer">La mer au large</h2></div>${sea(false)}</section>` : ""}
 <section id="communes" aria-labelledby="h-communes">
   <div class="sec-h"><p class="eyebrow">Prévisions</p><h2 id="h-communes">Prévision par commune et par lieu</h2>
   <p>Pour chaque commune, les cirques, le volcan et les plages : la mesure de la station qui représente le mieux le lieu (proche, à une altitude voisine, du même versant) et la prévision sur 7 jours, aujourd'hui compris (une <b>prévision</b> de modèle, pas une mesure).</p></div>
-  ${placeLinks()}
-</section>` : `<section id="en-ce-moment" aria-labelledby="h-live">
+  ${brut(placeLinks())}
+</section>` : html`<section id="en-ce-moment" aria-labelledby="h-live">
   <div class="sec-h"><p class="eyebrow">En direct</p><h2 id="h-live">De la côte aux sommets</h2>
   <p>Les températures, la pluie et le vent mesurés par les stations de l'île, de Saint-Denis au Maïdo, de Cilaos à Saint-Pierre. Toutes les 6 minutes, datés et sourcés.</p></div>
-  ${weatherLive(data, now)}
+  ${brut(weatherLive(data, now))}
 </section>
 <section id="communes" aria-labelledby="h-communes">
   <div class="sec-h"><p class="eyebrow">Partout sur l'île</p><h2 id="h-communes">Météo par commune et par lieu</h2>
   <p>La station la plus pertinente, la température de la mer sur la côte et la prévision des prochains jours, pour chaque commune, les cirques, le volcan et les plages.</p></div>
-  ${placeLinks()}
+  ${brut(placeLinks())}
 </section>
 <section class="card cta" aria-labelledby="h-ia">
   <h2 id="h-ia">Votre IA, branchée sur la météo de l'île</h2>
-  <p>Avec le connecteur, votre assistant va chercher lui-même la mesure de la station la plus pertinente (outils <code>${coupable("meteo_actuelle")}</code> et <code>${coupable("prevision_meteo")}</code>), avec son heure et sa source. Gratuit, sans compte. <a href="/mcp#h-brancher">Comment le brancher</a>.</p>
-  ${connector(origin, "mcp-url")}
+  <p>Avec le connecteur, votre assistant va chercher lui-même la mesure de la station la plus pertinente (outils <code>${brut(coupable("meteo_actuelle"))}</code> et <code>${brut(coupable("prevision_meteo"))}</code>), avec son heure et sa source. Gratuit, sans compte. <a href="/mcp#h-brancher">Comment le brancher</a>.</p>
+  ${brut(connector(origin, "mcp-url"))}
 </section>`;
   // After the data, on both pages, with stations or without: the block « Records », then « Comment lire cette page » and
   // the questions, which the FAQPage below says.
-  return layout(origin, { title, description, path: "/meteo", jsonld: [...jsonld, faqPage(METEO_FAQ)], alerte, iaAside: true }, band, `${body}
-${recordsSection(historique)}
-${texteStable(meteoLire(), METEO_FAQ)}${all.length ? "" : `\n${WEATHER_NOTES}`}`);
+  return layout(origin, { title, description, path: "/meteo", jsonld: [...jsonld, faqPage(METEO_FAQ)], alerte, iaAside: true }, band.texte, html`${body}
+${brut(recordsSection(historique))}
+${brut(texteStable(meteoLire(), METEO_FAQ))}${all.length ? "" : brut(`\n${WEATHER_NOTES}`)}`.texte);
 }

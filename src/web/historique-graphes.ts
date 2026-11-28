@@ -9,7 +9,7 @@ import { GREY_SIGMA } from "../tools/historique.js";
 import { a, fr } from "../tools/format.js";
 import type { HistoriqueAnswer } from "./data.js";
 import { chart, known } from "./graphe.js";
-import { esc } from "./map.js";
+import { brut, echappe, html } from "./html.js";
 import chaud from "../historique/plus-chaud.json" with { type: "json" };
 
 type Row = HistoriqueAnswer["stations"][number];
@@ -29,7 +29,8 @@ const data = (kind: string, days: Day[], series: (number | null | undefined)[][]
 const lastOf = (days: Day[], has: (j: Day) => boolean) => [...days].reverse().find(has)?.date;
 
 function card(r: Row, unit: string, svg: string, note = ""): string {
-  return `<figure class="card"><h3>${esc(r.station)} <small>(${unit})</small></h3>${svg}<p class="ch-v" aria-hidden="true"></p>${note ? `<p class="note nn">${note}</p>` : ""}</figure>`;
+  // svg, note: HTML the site writes itself, from our figures.
+  return html`<figure class="card"><h3>${r.station} <small>(${unit})</small></h3>${brut(svg)}<p class="ch-v" aria-hidden="true"></p>${note ? html`<p class="note nn">${brut(note)}</p>` : ""}</figure>`.texte;
 }
 
 /** The rain summed since the first day, and the normal summed the same way. */
@@ -113,17 +114,17 @@ export function warmer(): string {
     const L = 52, R = 10, TOP = 14, B = 40, w = (W - L - R) / n;
     const y = (v: number) => r1(TOP + ((hi - v) * (H - TOP - B)) / (hi - lo));
     const x = (i: number) => r1(L + i * w);
-    let s = `<svg class="ch ${size}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(said)}" data-k="ecart" data-d="${ys.map(([a]) => a).join(",")}" data-s="${ys.map(([, g]) => g).join(",")}">`;
+    let s = `<svg class="ch ${size}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${echappe(said)}" data-k="ecart" data-d="${ys.map(([a]) => a).join(",")}" data-s="${ys.map(([, g]) => g).join(",")}">`;
     for (let v = lo; v <= hi + 1e-9; v += 0.5) s += `<line class="gr${v === 0 ? " z" : ""}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 8}" y="${y(v) + 7}" text-anchor="end">${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${fr(Math.abs(v))}</text>`;
     s += ys.map(([, g], i) => `<rect class="${g >= 0 ? "up" : "dn"}" x="${r1(x(i) + w * 0.12)}" y="${Math.min(y(g), y(0))}" width="${r1(w * 0.76)}" height="${r1(Math.abs(y(g) - y(0)))}"/>`).join("");
     s += ys.map(([a], i) => (a % 10 ? "" : `<text class="ax" x="${r1(x(i) + w / 2)}" y="${H - 8}" text-anchor="middle">${a}</text>`)).join("");
     return `${s}</svg>`;
   };
-  return `<section aria-labelledby="h-g-chaud"><div class="sec-h"><p class="eyebrow">Mesures Météo-France, année par année</p><h2 id="h-g-chaud">Il fait plus chaud qu'avant\u00a0?</h2>
-  <p>À ${esc(chaud.station)}, la température moyenne de chaque année depuis ${ys[0][0]}, comparée à la normale 1991-2020 de la station (${fr(chaud.normale_c)}\u00a0°C). De ${first[0][0]} à ${first[9][0]}\u00a0: ${signed(mean(first))} en moyenne. De ${last[0][0]} à ${last[9][0]}\u00a0: ${signed(mean(last))}. Année la plus chaude\u00a0: ${hot[0]}, ${signed(hot[1])}.</p></div>
+  return html`<section aria-labelledby="h-g-chaud"><div class="sec-h"><p class="eyebrow">Mesures Météo-France, année par année</p><h2 id="h-g-chaud">Il fait plus chaud qu'avant\u00a0?</h2>
+  <p>À ${chaud.station}, la température moyenne de chaque année depuis ${ys[0][0]}, comparée à la normale 1991-2020 de la station (${fr(chaud.normale_c)}\u00a0°C). De ${first[0][0]} à ${first[9][0]}\u00a0: ${signed(mean(first))} en moyenne. De ${last[0][0]} à ${last[9][0]}\u00a0: ${signed(mean(last))}. Année la plus chaude\u00a0: ${hot[0]}, ${signed(hot[1])}.</p></div>
   <p class="note hg-k"><i class="k k-up"></i>année plus chaude que la normale, barre vers le haut <i class="k k-dn"></i>plus fraîche, vers le bas. En degrés Celsius.</p>
-  <figure class="card hg-an">${chart(600, 260, "an-n")}${chart(1600, 380, "an-l")}<p class="ch-v" aria-hidden="true"></p>
-  <figcaption class="note">Moyenne des maximales et des minimales de chaque jour, sous abri. Une année compte quand ses douze mois ont au moins 20 jours mesurés. Mesures brutes de la station, sans correction d'un changement d'abri ou d'emplacement. Calcul rundata.re le ${chaud.consulte.split("-").reverse().join("/")}.</figcaption></figure></section>`;
+  <figure class="card hg-an">${brut(chart(600, 260, "an-n"))}${brut(chart(1600, 380, "an-l"))}<p class="ch-v" aria-hidden="true"></p>
+  <figcaption class="note">Moyenne des maximales et des minimales de chaque jour, sous abri. Une année compte quand ses douze mois ont au moins 20 jours mesurés. Mesures brutes de la station, sans correction d'un changement d'abri ou d'emplacement. Calcul rundata.re le ${chaud.consulte.split("-").reverse().join("/")}.</figcaption></figure></section>`.texte;
 }
 
 /** The three sections of charts, after the table of /historique; empty without the days. */

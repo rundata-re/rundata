@@ -8,7 +8,8 @@
  * The page holds only the section's title: the map and the places, with the script, are asked only when the visitor
  * comes near it (10.8 kB compressed in the page, 70 places and the island drawn a second time).
  */
-import { esc, H, inScript, islandMap, KM, project, W } from "./map.js";
+import { html } from "./html.js";
+import { H, inScript, islandMap, KM, project, W } from "./map.js";
 import { GH, GW, MM_CHARS, MM_MIN, MM_STEP } from "./pluie-radar.js";
 import { de, deNom } from "../articles.js";
 import * as meteofrance from "../providers/meteofrance.js";
@@ -129,8 +130,8 @@ export const deStation = (nom: string): string => (/^(Le|Les) /.test(nom) ? de(n
 function figure(): string {
   const options = meteofrance.stations().sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map((s) => {
     const [x, y] = project(s.lon, s.lat);
-    return `<option value="${esc(s.id)}" data-de="${esc(deStation(s.nom))}" data-x="${Math.round(x)}" data-y="${Math.round(y)}">${esc(s.nom)}</option>`;
-  }).join("");
+    return html`<option value="${s.id}" data-de="${deStation(s.nom)}" data-x="${Math.round(x)}" data-y="${Math.round(y)}">${s.nom}</option>`;
+  }).map((o) => o.texte).join("");
   const radios = [`<input type="radio" name="cud" id="cud-a" value="a"><label for="cud-a">Début de l'averse</label>`,
     ...DUREES_H.map((h) => `<input type="radio" name="cud" id="cud-${h}" value="${h}"><label for="cud-${h}">${h}\u00a0h</label>`)].join("");
   const legend = PALIERS.map((p, i) => `<span class="cu-sw"><i style="--c:var(--cu${i})"></i>${i < PALIERS.length - 1 ? `${p} à ${PALIERS[i + 1]}\u00a0mm` : `${p}\u00a0mm et plus`}</span>`).join(" ");

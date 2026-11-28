@@ -9,7 +9,7 @@ import { CONSIGNE, CONSIGNE_PAGE, inSeason, ORSEC_PDF as PDF } from "../eau/cycl
 import { BUILT, distributeur, MAIRIE_SAINTE_MARIE, partage, phrasePartage } from "../eau/distributeurs.js";
 import { a } from "../tools/format.js";
 import { lienNom } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html, type Html } from "./html.js";
 import { PAGES } from "./places.js";
 
 // The plan's words and the season, shared with the tools qualite_eau and coupures_eau.
@@ -45,33 +45,35 @@ export function coverageLine(commune: string): string {
 }
 
 const quote = () =>
-  `<div class="card"><p>« ${esc(CONSIGNE)} »</p><p class="note">Dispositif ORSEC Cyclones de la préfecture (arrêté 2026-182), consignes de la phase de sauvegarde <span>(<a href="${PDF}#page=${CONSIGNE_PAGE}" rel="noopener">p. ${CONSIGNE_PAGE}</a>)</span></p></div>`;
-const foot = `<p class="note">Distributeurs d'après le contrôle sanitaire de l'ARS (Hub'Eau), prélèvements des six derniers mois, table du ${esc(BUILT.split("-").reverse().join("/"))}. ${lienNom(EAUDUROBINET, "La qualité de l'eau de votre réseau, sur le site de l'ARS : eaudurobinet.re →", ' rel="noopener"')}</p>`;
+  html`<div class="card"><p>« ${CONSIGNE} »</p><p class="note">Dispositif ORSEC Cyclones de la préfecture (arrêté 2026-182), consignes de la phase de sauvegarde <span>(<a href="${lienSur(PDF)}#page=${CONSIGNE_PAGE}" rel="noopener">p. ${CONSIGNE_PAGE}</a>)</span></p></div>`;
+// lienNom(): HTML the site writes itself, its link checked.
+const foot = html`<p class="note">Distributeurs d'après le contrôle sanitaire de l'ARS (Hub'Eau), prélèvements des six derniers mois, table du ${BUILT.split("-").reverse().join("/")}. ${brut(lienNom(EAUDUROBINET, "La qualité de l'eau de votre réseau, sur le site de l'ARS : eaudurobinet.re →", ' rel="noopener"'))}</p>`;
 
 /** The section, for one commune or for the island; `now` says whether it leads (the season) or closes the page. */
 export function cycloneWater(now: Date, commune?: string): { html: string; lead: boolean } {
   const lead = inSeason(now);
-  let lines: string;
-  if (commune) lines = `<p>${esc(coverageLine(commune))}</p>`;
+  let lines: Html;
+  if (commune) lines = html`<p>${coverageLine(commune)}</p>`;
   else {
     const read = COMMUNES.filter((c) => distributeur(c)?.avis);
     const unread = COMMUNES.filter((c) => distributeur(c) && !distributeur(c)!.avis);
     // Shared between distributors none of whose notices are read: named together.
     const shared = COMMUNES.filter((c) => !distributeur(c) && partage(c));
     const unknown = COMMUNES.filter((c) => !distributeur(c) && !partage(c));
-    lines = `<ul class="plain" id="communes-lues">
-  <li><b>Avis lus</b> : ${read.map(link).join(", ")}.</li>
-  <li><b>Avis non lus par rundata.re</b> : ${[...new Set(unread.map((c) => distributeur(c)!.nom))].map((nom) => `${esc(nom)} (${unread.filter((c) => distributeur(c)!.nom === nom).map(link).join(", ")})`).join(", ")}${shared.map((c) => `, ${esc(partage(c)!.par.map((x) => x.nom).join(" et "))} (${link(c)})`).join("")}.</li>
-  ${unknown.length ? `<li><b>Distributeur non identifié</b> : ${unknown.map(link).join(", ")}.</li>` : ""}
+    const links = (list: string[]) => list.map((c, i) => html`${i ? ", " : ""}${link(c)}`);
+    lines = html`<ul class="plain" id="communes-lues">
+  <li><b>Avis lus</b> : ${links(read)}.</li>
+  <li><b>Avis non lus par rundata.re</b> : ${[...new Set(unread.map((c) => distributeur(c)!.nom))].map((nom, i) => html`${i ? ", " : ""}${nom} (${links(unread.filter((c) => distributeur(c)!.nom === nom))})`)}${shared.map((c) => html`, ${partage(c)!.par.map((x) => x.nom).join(" et ")} (${link(c)})`)}.</li>
+  ${unknown.length ? html`<li><b>Distributeur non identifié</b> : ${links(unknown)}.</li>` : ""}
 </ul>`;
   }
-  const html = `<section aria-labelledby="h-cyclone-eau">
+  const section = html`<section aria-labelledby="h-cyclone-eau">
   <div class="sec-h"><p class="eyebrow">Plan ORSEC Cyclones</p><h2 id="h-cyclone-eau">Après un cyclone : l'eau du robinet</h2></div>
   ${quote()}
   ${lines}
   ${foot}
 </section>`;
-  return { html, lead };
+  return { html: section.texte, lead };
 }
 
-const link = (commune: string) => `<a href="/coupures-eau/${PAGES.find((p) => p.commune && p.nom === commune)!.slug}">${esc(commune)}</a>`;
+const link = (commune: string) => html`<a href="/coupures-eau/${PAGES.find((p) => p.commune && p.nom === commune)!.slug}">${commune}</a>`;

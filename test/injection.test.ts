@@ -15,6 +15,10 @@ import { vigilancePage } from "../src/web/vigilance-page.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coupuresCommunePage } from "../src/web/coupures.js";
 import { pageOf, PAGES } from "../src/web/places.js";
+import { cyclonesLive, cyclonesPage } from "../src/web/cyclones.js";
+import { alertePage } from "../src/web/alerte-cyclone.js";
+import * as pref from "../src/providers/prefecture.js";
+import type { Info } from "../src/providers/actualites.js";
 import { airLive, airPage } from "../src/web/air.js";
 import { cruesLive, cruesPage } from "../src/web/crues.js";
 import { seaPage } from "../src/web/mer-page.js";
@@ -912,6 +916,52 @@ describe("on the pages of the air and of the rivers, a text read from Atmo Réun
     expect(fin).toContain("Dernier bulletin le");
     sansInjection(fin);
     sansInjection(cruesLive(c({ ...crues, vigilance_crues: undefined }), now)!.detail);
+  });
+});
+
+describe("on the pages of the cyclones, a text read from GDACS, the RSMC's bulletins and the prefecture, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-11-28T06:00:00Z");
+  const t = PIEGE;
+  const c = <T>(value: T) => ({ value, fetchedAt: now, stale: false }) as never;
+  const saison = (nom: string) => ({ nom, systemes: [{ nom: t, du: t, au: t, centre: t, rapport: t }] });
+  const base = { resume: t, a_savoir: t, phases_alerte: t, saison: t, officiel: t, consulter: {}, sources: [], saison_en_cours: saison(t), saison_precedente: saison(t) };
+
+  it("on /cyclones while a system is active: its card, the path it travelled, the alert and the seasons", () => {
+    const value = {
+      ...base, alerte_cyclonique: t,
+      systemes_actifs: [{ nom: t, stade: t, dernier_avis: t, centre: t, rapport: t }],
+      parcours: [{ nom: t, stade: t, heure: "2026-11-28T04:00:00Z", points: [[55, -15], [56, -16]], premier: 3, dernier: 6, manquent: 1 }],
+    };
+    const page = cyclonesPage(O, c(value), now);
+    for (const block of ["Dernier avis du CMRS", "le chemin déjà parcouru", "le chemin commence à l", 'id="h-saison"', 'id="h-saison-prec"']) expect(page).toContain(block);
+    sansInjection(page);
+    sansInjection(cyclonesLive(c(value))!.detail);
+  });
+
+  it("on /cyclones while the RSMC follows a system GDACS does not list yet, and in calm weather", () => {
+    const suivi = { ...base, suivi_cmrs: [{ systeme: t, stade: t, dernier_avis: t, source: t }] };
+    const page = cyclonesPage(O, c(suivi), now);
+    expect(page).toContain("Systèmes suivis");
+    sansInjection(page);
+    sansInjection(cyclonesLive(c(suivi))!.detail);
+    const calme = cyclonesPage(O, c(base), now);
+    expect(calme).toContain("Aucun système dans le bassin en ce moment");
+    sansInjection(calme);
+    sansInjection(cyclonesLive(c(base))!.detail);
+  });
+
+  it("on /alerte-cyclone: the prefecture's release and the note on its section not read", () => {
+    const v = mf.parse({ update_time: "2026-11-28T02:00:00Z", timelaps: { domain_ids: [{ domain_id: mf.ISLAND, phenomenon_items: [{ phenomenon_id: mf.CYCLONE, timelaps_items: [] }] }] } });
+    const release = { titre: `Cyclone ${t} : déclenchement de l'alerte rouge « Je me confine » à 19h00`, lien: "https://www.reunion.gouv.fr/x", publie: "2026-11-28T05:00:00Z", media: t, heure: false, communes: [], lieux: [], sujets: [] } as unknown as Info;
+    const decision = pref.decisionOf([release])!;
+    const page = alertePage(O, c(v), now, undefined, { decision }, t);
+    expect(page).toContain("communiqué de la préfecture");
+    sansInjection(page);
+    // The end of the alert said by a release: its words in the state's own sentence.
+    const levee = pref.decisionOf([{ ...release, titre: `Cyclone ${t} : levée de l'alerte cyclonique` } as Info])!;
+    const fin = alertePage(O, c(v), now, undefined, { decision: levee });
+    expect(fin).toContain("Alerte levée, d&#39;après le communiqué de la préfecture");
+    sansInjection(fin);
   });
 });
 

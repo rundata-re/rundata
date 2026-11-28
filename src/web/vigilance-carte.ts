@@ -7,7 +7,7 @@
 import * as carte from "../providers/vigilance-carte.js";
 import * as mf from "../providers/vigilance.js";
 import { localTime } from "../geo.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html } from "./html.js";
 import { officielHtml } from "./pages.js";
 import { script } from "./scripts-declares.js";
 
@@ -20,7 +20,7 @@ const leA = (iso: string) => {
 const aOuLe = (iso: string, _now?: Date) => leA(iso);
 
 const pdfLink = (b: NonNullable<carte.Carte["bulletin"]>) =>
-  `<p class="note"><a href="${carte.pdfPath(b.empreinte)}" type="application/pdf">Le bulletin complet de Météo-France en PDF, émis ${leA(b.emis)}</a></p>`;
+  html`<p class="note"><a href="${carte.pdfPath(b.empreinte)}" type="application/pdf">Le bulletin complet de Météo-France en PDF, émis ${leA(b.emis)}</a></p>`;
 
 /**
  * The map on /vigilance: the newest bulletin's picture with its caption; else the line that says why there is none
@@ -35,7 +35,7 @@ export function carteHtml(c: carte.Carte | undefined, now: Date): string {
     return `<div class="card mf-carte"><p>La carte officielle de Météo-France n'a pas pu être lue ${aOuLe(c.illisible ?? now.toISOString(), now)}. ${officielHtml(mf.OFFICIEL_VIGILANCE)}</p></div>`;
   }
   if (c.image?.empreinte !== b.empreinte) {
-    return `<div class="card mf-carte"><p>La carte du dernier bulletin de Météo-France, émis ${leA(b.emis)} (heure de La Réunion), n'a pas pu être affichée ici. ${officielHtml(mf.OFFICIEL_VIGILANCE)}</p>${pdfLink(b)}</div>`;
+    return `<div class="card mf-carte"><p>La carte du dernier bulletin de Météo-France, émis ${leA(b.emis)} (heure de La Réunion), n'a pas pu être affichée ici. ${officielHtml(mf.OFFICIEL_VIGILANCE)}</p>${pdfLink(b).texte}</div>`;
   }
   return figure(b, "card mf-carte mf-bas");
 }
@@ -54,8 +54,9 @@ export function carteHero(c: carte.Carte | undefined): string {
 /** The picture, lazy: one of the two is out of sight (display:none), and a browser does not fetch it then. */
 function figure(b: NonNullable<carte.Carte["bulletin"]>, cls: string): string {
   const alt = `Première page du bulletin de suivi de la vigilance à La Réunion, publié par Météo-France ${leA(b.emis)} (heure de La Réunion) : carte de l'île colorée par zone, frise des 24 heures par phénomène, puis synthèse. Le niveau de chaque zone est écrit en texte sur cette page.`;
-  return `<figure class="${cls}"><a href="${mf.OFFICIEL_VIGILANCE}" rel="noopener"><img src="${carte.imagePath(b.empreinte)}" width="595" height="842" loading="lazy" decoding="async" alt="${esc(alt)}"></a>
-<figcaption>Source : Météo-France. Bulletin de suivi vigilance à La Réunion, émis ${leA(b.emis)} (heure de La Réunion). ${officielHtml(mf.OFFICIEL_VIGILANCE)}</figcaption>${pdfLink(b)}</figure>`;
+  // officielHtml(): the official site's link, HTML the site writes itself.
+  return html`<figure class="${cls}"><a href="${lienSur(mf.OFFICIEL_VIGILANCE)}" rel="noopener"><img src="${carte.imagePath(b.empreinte)}" width="595" height="842" loading="lazy" decoding="async" alt="${alt}"></a>
+<figcaption>Source : Météo-France. Bulletin de suivi vigilance à La Réunion, émis ${leA(b.emis)} (heure de La Réunion). ${brut(officielHtml(mf.OFFICIEL_VIGILANCE))}</figcaption>${pdfLink(b)}</figure>`.texte;
 }
 
 /** The page Cloudflare's browser photographs: page 1 of the bulletin `empreinte`, drawn by pdf.js, nothing else. */

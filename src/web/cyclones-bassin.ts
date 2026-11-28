@@ -14,7 +14,8 @@ import best from "../historique/cyclones-traces.json" with { type: "json" };
 import type { Parcours } from "../providers/cmrs-trace.js";
 import { PASSES } from "../historique/cyclones-passes.js";
 import ocean from "./ocean.json" with { type: "json" };
-import { esc } from "./map.js";
+// An SVG built as text: its texts escaped one by one, as the other maps (map.ts).
+import { echappe } from "./html.js";
 
 /** The frame, in degrees: the RSMC's zone (from Africa to 90° E, the equator to 40° S) with a margin. */
 const LON0 = 28, LON1 = 92, LAT0 = -44, LAT1 = 2;
@@ -149,11 +150,11 @@ export function basinMap(traces = false, parcours: Parcours[] = []): string {
   const zoneName = `<text class="zl" x="${zx - 18}" y="${zy - 24}" style="text-anchor:end">Zone suivie par le CMRS</text>`;
   const names = LANDS.map((l) => {
     const [x, y] = xy(l.lon, l.lat);
-    return `<text class="ln" x="${x}" y="${y}"${l.turn ? ` transform="rotate(${l.turn} ${x} ${y})"` : ""}>${esc(l.nom)}</text>`;
+    return `<text class="ln" x="${x}" y="${y}"${l.turn ? ` transform="rotate(${l.turn} ${x} ${y})"` : ""}>${echappe(l.nom)}</text>`;
   }).join("");
   const islets = ISLETS.map((i) => {
     const [x, y] = xy(i.lon, i.lat);
-    return `<g class="islet"><circle cx="${x}" cy="${y}" r="7"/><text x="${x + i.dx}" y="${y + i.dy}"${i.end ? ' style="text-anchor:end"' : ""}>${esc(i.nom)}</text></g>`;
+    return `<g class="islet"><circle cx="${x}" cy="${y}" r="7"/><text x="${x + i.dx}" y="${y + i.dy}"${i.end ? ' style="text-anchor:end"' : ""}>${echappe(i.nom)}</text></g>`;
   }).join("");
   // Its name under it: Madagascar on its left, Maurice and Rodrigues on its right.
   const [hx, hy] = xy(REUNION.lon, REUNION.lat);
@@ -181,15 +182,15 @@ export function basinMap(traces = false, parcours: Parcours[] = []): string {
   // Each track a link to its page, kept from the keyboard: the same links follow the map, in its caption, numbered.
   const tracks = traces ? `<g class="trc">${TRACES.map((t, i) => {
     const [x, y] = TRACE_MARKS[t.slug];
-    return `<a href="/cyclones/${t.slug}" tabindex="-1"><title>${esc(t.nom_annee)}</title><path class="hit" d="${line(t.points)}"/><path d="${line(t.points)}"/>` +
+    return `<a href="/cyclones/${t.slug}" tabindex="-1"><title>${echappe(t.nom_annee)}</title><path class="hit" d="${line(t.points)}"/><path d="${line(t.points)}"/>` +
       `<g class="nb"><circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y}">${i + 1}</text></g></a>`;
   }).join("")}</g>` : "";
   // Its name by its number, shown while it is lit (the charter's « Dina (2002) »), over everything else on the map.
   const lit = traces ? `<g class="tns">${TRACES.map((t) => {
     const [x, y, side] = TRACE_MARKS[t.slug];
-    return side === "dessus" ? `<text x="${x}" y="${y - 46}" style="text-anchor:middle">${esc(t.nom_annee)}</text>`
-      : side === "gauche" ? `<text x="${x - 30}" y="${y}" style="text-anchor:end">${esc(t.nom_annee)}</text>`
-      : `<text x="${x + 30}" y="${y}">${esc(t.nom_annee)}</text>`;
+    return side === "dessus" ? `<text x="${x}" y="${y - 46}" style="text-anchor:middle">${echappe(t.nom_annee)}</text>`
+      : side === "gauche" ? `<text x="${x - 30}" y="${y}" style="text-anchor:end">${echappe(t.nom_annee)}</text>`
+      : `<text x="${x + 30}" y="${y}">${echappe(t.nom_annee)}</text>`;
   }).join("")}</g>` : "";
   // The path travelled: a line through the positions, a dot at each, the last larger and named, clear of the map's
   // names and of its own line, over everything else. Its stage and time are under the map (domains.ts): too long here.
@@ -205,10 +206,10 @@ export function basinMap(traces = false, parcours: Parcours[] = []): string {
     });
     const [tx, ty, anchor] = nameSpot(x, y, p.nom, [...taken, ...own, [x - 15, y - 15, x + 15, y + 15]]);
     return `<g class="cur">${at.length > 1 ? `<path d="${line(p.points)}"/>` : ""}${at.slice(0, -1).map(([px, py]) => `<circle cx="${px}" cy="${py}" r="9"/>`).join("")}` +
-      `<circle class="last" cx="${x}" cy="${y}" r="13"/><text class="cn" x="${tx}" y="${ty}"${anchor === "start" ? "" : ` style="text-anchor:${anchor}"`}>${esc(p.nom)}</text></g>`;
+      `<circle class="last" cx="${x}" cy="${y}" r="13"/><text class="cn" x="${tx}" y="${ty}"${anchor === "start" ? "" : ` style="text-anchor:${anchor}"`}>${echappe(p.nom)}</text></g>`;
   }).join("");
   // With the tracks, a group, not an image: each is a link to its cyclone (an image may hold none).
-  return `<svg class="map ocean" viewBox="0 0 ${W} ${H}" role="${tracks ? "group" : "img"}" aria-label="${esc(label(traces, parcours))}">` +
+  return `<svg class="map ocean" viewBox="0 0 ${W} ${H}" role="${tracks ? "group" : "img"}" aria-label="${echappe(label(traces, parcours))}">` +
     `<rect class="sea" width="${W}" height="${H}" rx="28"/>${grid}<path class="land" d="${land}"/><path class="shore" d="${land}"/>` +
     tracks + zone + zoneName + names + islets + home + lit + cur + `</svg>`;
 }

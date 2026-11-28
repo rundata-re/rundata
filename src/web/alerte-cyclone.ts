@@ -12,7 +12,7 @@ import { ecoles, ORSEC, withPrefecture } from "../tools/ecoles.js";
 import type { Alerte } from "./data.js";
 import { crumbBar, crumbs, webPage } from "./domains.js";
 import { citesHtml, copieLueHtml } from "./ecoles.js";
-import { esc } from "./map.js";
+import { brut, echappe, href as lienSur, html } from "./html.js";
 import { duAt, layout, officielHtml } from "./pages.js";
 
 export const TITLE = "Alerte cyclone orange, rouge · La Réunion (974)";
@@ -147,10 +147,10 @@ export const FAQ: { q: string; a: Line[] }[] = [
 ];
 
 const pagesHtml = (pages: number[]) =>
-  pages.length ? ` <span class="note">(<a href="${PDF}#page=${pages[0]}" rel="noopener">p. ${pages.join("-")}</a>)</span>` : "";
+  pages.length ? html` <span class="note">(<a href="${lienSur(PDF)}#page=${pages[0]}" rel="noopener">p. ${pages.join("-")}</a>)</span>` : "";
 export function lineHtml(l: Line): string {
-  const text = l.cite ? `« ${esc(l.texte)} »` : esc(l.texte);
-  return `<li>${l.sujet ? `<b>${esc(l.sujet)}</b> : ` : ""}${text}${pagesHtml(l.pages)}${l.lien ? ` <a href="${l.lien.href}">${esc(l.lien.label)}</a>` : ""}</li>`;
+  const text = l.cite ? `« ${l.texte} »` : l.texte;
+  return html`<li>${l.sujet ? html`<b>${l.sujet}</b> : ` : ""}${text}${pagesHtml(l.pages)}${l.lien ? html` <a href="${lienSur(l.lien.href)}">${l.lien.label}</a>` : ""}</li>`.texte;
 }
 
 /** `notes`: what the prefecture's releases add, a confirmation or a gap with the bulletin, as /ecoles-cyclone says them. */
@@ -183,28 +183,30 @@ export function alertePage(origin: string, data: Cached<mf.Vigilance> | null, no
   const path = "/alerte-cyclone";
   const s = stateOf(data?.value, now, decision);
   const state = s
-    ? `<div class="status"><p class="lead"><b>${citesHtml(esc(s.texte), s.cites)}</b>${s.ancre ? ` <a href="#${s.ancre}">${esc(s.label!)}</a>` : ""}${s.ancre === "pre-alerte" ? ` · <a href="/kit-cyclone">${esc(KIT)}</a>` : ""}</p>${(s.notes ?? []).map((x) => `<p class="lead">${citesHtml(esc(x), s.cites)}</p>`).join("")}${rubrique ? `<p class="lead">${esc(rubrique)}</p>` : ""}${copieLueHtml(data, now)}</div>`
-    : `<div class="status"><p class="lead">L'alerte en vigueur n'a pas pu être lue à l'instant : voir la préfecture (reunion.gouv.fr) et Météo-France.</p></div>`;
-  const band = `${crumbBar("Alerte cyclonique")}
+    // citesHtml(): the text escaped, with the releases' links; copieLueHtml(): HTML the site writes itself.
+    ? html`<div class="status"><p class="lead"><b>${brut(citesHtml(echappe(s.texte), s.cites))}</b>${s.ancre ? html` <a href="#${s.ancre}">${s.label!}</a>` : ""}${s.ancre === "pre-alerte" ? html` · <a href="/kit-cyclone">${KIT}</a>` : ""}</p>${(s.notes ?? []).map((x) => html`<p class="lead">${brut(citesHtml(echappe(x), s.cites))}</p>`)}${rubrique ? html`<p class="lead">${rubrique}</p>` : ""}${brut(copieLueHtml(data, now))}</div>`
+    : html`<div class="status"><p class="lead">L'alerte en vigueur n'a pas pu être lue à l'instant : voir la préfecture (reunion.gouv.fr) et Météo-France.</p></div>`;
+  // crumbBar(), officielHtml(), lienAlertes(), lineHtml(): HTML the site writes itself.
+  const band = html`${brut(crumbBar("Alerte cyclonique"))}
 <div class="wrap intro"><div class="pitch">
   <p class="pill">Plan ORSEC Cyclones</p>
-  <h1>${esc(H1)}</h1>
-  <p class="lead">${esc(LEAD)}</p>
+  <h1>${H1}</h1>
+  <p class="lead">${LEAD}</p>
   ${state}
-  <p class="lead">${officielHtml(mf.OFFICIEL_CYCLONE)}</p>
-  ${lienAlertes()}
+  <p class="lead">${brut(officielHtml(mf.OFFICIEL_CYCLONE))}</p>
+  ${brut(lienAlertes())}
 </div></div>`;
-  const steps = STEPS.map((st) => `<section id="${st.id}" aria-labelledby="h-${st.id}">
-  <div class="sec-h"><h2 id="h-${st.id}">${esc(st.titre)}</h2>${st.devise ? `<p>« ${esc(st.devise)} »</p>` : ""}</div>
-  <div class="card"><ul class="plain">${st.lignes.map(lineHtml).join("")}</ul></div>
-</section>`).join("\n");
-  const vital = `<section aria-labelledby="h-vital"><div class="card"><h2 id="h-vital">Personnes à haut risque vital</h2>
-  <p>Dialyse, respirateur : le plan prévoit des mesures à chaque niveau <span class="note">(p. 24-25)</span> <a href="${PDF}#page=24" rel="noopener">→ PDF</a></p></div></section>`;
-  const faq = `<section aria-labelledby="h-faq"><div class="sec-h"><h2 id="h-faq">Questions fréquentes</h2></div>
-${FAQ.map((f) => `<div class="card"><h3>${esc(f.q)}</h3><ul class="plain">${f.a.map(lineHtml).join("")}</ul></div>`).join("\n")}
+  const steps = STEPS.map((st, i) => html`${i ? "\n" : ""}<section id="${st.id}" aria-labelledby="h-${st.id}">
+  <div class="sec-h"><h2 id="h-${st.id}">${st.titre}</h2>${st.devise ? html`<p>« ${st.devise} »</p>` : ""}</div>
+  <div class="card"><ul class="plain">${st.lignes.map((l) => brut(lineHtml(l)))}</ul></div>
+</section>`);
+  const vital = html`<section aria-labelledby="h-vital"><div class="card"><h2 id="h-vital">Personnes à haut risque vital</h2>
+  <p>Dialyse, respirateur : le plan prévoit des mesures à chaque niveau <span class="note">(p. 24-25)</span> <a href="${lienSur(PDF)}#page=24" rel="noopener">→ PDF</a></p></div></section>`;
+  const faq = html`<section aria-labelledby="h-faq"><div class="sec-h"><h2 id="h-faq">Questions fréquentes</h2></div>
+${FAQ.map((f, i) => html`${i ? "\n" : ""}<div class="card"><h3>${f.q}</h3><ul class="plain">${f.a.map((l) => brut(lineHtml(l)))}</ul></div>`)}
 </section>`;
-  const foot = `<section><p class="note">Résumé du <a href="${ORSEC.lien}" rel="noopener">dispositif ORSEC Cyclones</a> (arrêté préfectoral 2026-182, document mis à jour le ${esc(ORSEC.mis_a_jour)}), avec le lien vers reunion.gouv.fr. rundata.re n'ajoute aucune consigne.</p>
+  const foot = html`<section><p class="note">Résumé du <a href="${lienSur(ORSEC.lien)}" rel="noopener">dispositif ORSEC Cyclones</a> (arrêté préfectoral 2026-182, document mis à jour le ${ORSEC.mis_a_jour}), avec le lien vers reunion.gouv.fr. rundata.re n'ajoute aucune consigne.</p>
 <p><a href="/ecoles-cyclone">Cyclone : les écoles sont-elles fermées ? →</a> · <a href="/cyclones">Les cyclones du bassin →</a> · <a href="/vigilance">La vigilance zone par zone →</a> · <a href="/crues">Les rivières, station par station →</a></p></section>`;
-  const body = `${steps}\n${vital}\n${faq}\n${foot}`;
-  return layout(origin, { title: TITLE, description: META, path, jsonld: [crumbs(origin, "Alerte cyclonique", path), webPage(origin, path, TITLE, META, data)], alerte }, band, body);
+  const body = html`${steps}\n${vital}\n${faq}\n${foot}`;
+  return layout(origin, { title: TITLE, description: META, path, jsonld: [crumbs(origin, "Alerte cyclonique", path), webPage(origin, path, TITLE, META, data)], alerte }, band.texte, body.texte);
 }

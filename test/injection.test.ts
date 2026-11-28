@@ -28,8 +28,11 @@ import { collectePage } from "../src/web/collecte.js";
 import { decheteriesPage } from "../src/web/decheteries.js";
 import { lienNom } from "../src/web/domains.js";
 import { sportPage } from "../src/web/sport.js";
+import { ecolesPage } from "../src/web/ecoles.js";
+import { enfantsCommunePage, enfantsPage } from "../src/web/enfants.js";
+import type { Cyclone } from "../src/providers/prefecture.js";
 import { type EmploiAnswer, emploiPage } from "../src/web/emploi.js";
-import type { SportAnswer } from "../src/web/data.js";
+import type { EnfantsAnswer, SportAnswer } from "../src/web/data.js";
 import { bases } from "./contexte.js";
 const donnerTransit = (d?: transit.TransitDb) => bases({ transit: d });
 
@@ -364,6 +367,37 @@ describe("on a commune's day, a text read elsewhere, trapped, never comes out as
   });
 });
 
+/** The cyclone's phase de sauvegarde, the prefecture's end of the alert and its release on the reopening, titled `t` and linked to `lien`. */
+function sauvegarde(t: string, lien: string) {
+  const at = (local: string) => new Date(`${local}+04:00`).toISOString().replace(".000", "");
+  const v = mf.parse({
+    update_time: at("2026-10-24T06:00:00"),
+    timelaps: { domain_ids: [{ domain_id: mf.ISLAND, phenomenon_items: [{ phenomenon_id: mf.CYCLONE, timelaps_items: [{ color_id: 6, begin_time: at("2026-10-24T06:00:00") }] }] }] },
+  });
+  const decision = { decision: { niveau: "levee", titre: t, lien, jour: "2026-10-24" }, reouverture: { titre: t, lien, jour: "2026-10-24" } } as unknown as Cyclone;
+  return { data: { value: v, fetchedAt: new Date("2026-10-24T10:00:00Z"), stale: false }, decision };
+}
+
+/** The children's activities, each text `t` and each link `lien`, in Saint-Paul this weekend and later. */
+function activitesEnfants(t: string, lien: string): EnfantsAnswer {
+  // An age the page reads as a range is shown as the source words it.
+  const row = { titre: t, date: "2026-10-24", quand: t, commune: "Saint-Paul", lieu: t, source: t, statut: t, lien, age: `de 3 à 6 ans ${t}` };
+  return { evenements: [row, { ...row, date: "2026-10-30", source: undefined, publie_par: t }], ce_week_end: [row] } as unknown as EnfantsAnswer;
+}
+
+describe("on /ecoles-cyclone and /enfants, a text read elsewhere, trapped, never comes out as a tag", () => {
+  const now = new Date("2026-10-24T10:00:00Z");
+  it("in the prefecture's releases cited on the schools' page, and the note on its section not read", () => {
+    const { data, decision } = sauvegarde(PIEGE, "https://example.org/a");
+    sansInjection(ecolesPage(O, data, now, undefined, decision, PIEGE));
+  });
+  it("in the children's activities, on the island's page and on a commune's", () => {
+    const value = activitesEnfants(PIEGE, "https://example.org/a");
+    sansInjection(enfantsPage(O, { value, fetchedAt: now, stale: false }, now));
+    sansInjection(enfantsCommunePage(O, pageOf("saint-paul")!, { value, fetchedAt: now, stale: false }, now));
+  });
+});
+
 describe("a link read elsewhere never runs a script", () => {
   // Escaped, « javascript:… » would still run on a tap: a link of another site goes through href() (web/html.ts), which
   // writes « # » for a scheme that is not the web's, a mail or a phone. Elsewhere (a filter's key in data-k) the link
@@ -410,6 +444,15 @@ describe("a link read elsewhere never runs a script", () => {
     expect(page).toContain(">Programme sportif<");
     expect(page).toContain(">Tournoi<");
     sansScript(page);
+  });
+
+  it("on /ecoles-cyclone and /enfants: the prefecture's releases and the children's activities", () => {
+    const now = new Date("2026-10-24T10:00:00Z");
+    const { data, decision } = sauvegarde("x", J);
+    sansScript(ecolesPage(O, data, now, undefined, decision));
+    const value = activitesEnfants("x", J);
+    sansScript(enfantsPage(O, { value, fetchedAt: now, stale: false }, now));
+    sansScript(enfantsCommunePage(O, pageOf("saint-paul")!, { value, fetchedAt: now, stale: false }, now));
   });
 
   it("on /sport and /emploi: matches, standings, the Grand Raid, the towns' programmes and the public jobs' offers", () => {

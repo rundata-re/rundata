@@ -8,7 +8,7 @@ import type { Cyclone } from "../providers/prefecture.js";
 import { ecoles, LIMITE, ORSEC, RECTORAT, REGLE, withPrefecture } from "../tools/ecoles.js";
 import { type Alerte, vigilanceLue } from "./data.js";
 import { connectorCta, crumbBar, crumbs, lienNom, webPage } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, echappe, href, html, type Html } from "./html.js";
 import { ask, layout, officielHtml } from "./pages.js";
 
 // The texts of the page, worded for the site.
@@ -20,25 +20,25 @@ const metaClosed = (step: string) => `🌀 ${step} à La Réunion (974) : crèch
 const UNREAD = "L'alerte en vigueur n'a pas pu être lue à l'instant : voir la préfecture (reunion.gouv.fr) et Météo-France.";
 
 /** The state's sentence with its link to the plan: « …, selon le <a>dispositif ORSEC Cyclones (arrêté 2026-182)</a>. » */
-function stateHtml(texte: string, linked: boolean): string {
-  if (!linked) return esc(texte);
+function stateHtml(texte: string, linked: boolean): Html {
+  if (!linked) return html`${texte}`;
   const at = texte.lastIndexOf(ORSEC.nom);
-  return `${esc(texte.slice(0, at))}<a href="${ORSEC.lien}" rel="noopener">${esc(ORSEC.nom)}</a>${esc(texte.slice(at + ORSEC.nom.length))}`;
+  return html`${texte.slice(0, at)}<a href="${href(ORSEC.lien)}" rel="noopener">${ORSEC.nom}</a>${texte.slice(at + ORSEC.nom.length)}`;
 }
 
 /** The date's sentence, what its brackets name linked: « (bulletin de Météo-France) », « (communiqué de la préfecture) ». */
-function bulletinHtml(depuis: string, href: string | undefined): string {
+function bulletinHtml(depuis: string, lien: string | undefined): Html {
   const m = /\(([^()]+)\)\.$/.exec(depuis);
-  if (!href || !m) return esc(depuis);
-  return `${esc(depuis.slice(0, m.index + 1))}<a href="${esc(href)}" rel="noopener">${esc(m[1])}</a>).`;
+  if (!lien || !m) return html`${depuis}`;
+  return html`${depuis.slice(0, m.index + 1)}<a href="${href(lien)}" rel="noopener">${m[1]}</a>).`;
 }
 
 /** The releases a sentence cites, « « title » → », each linked on its title. */
-export function citesHtml(html: string, cites: { titre: string; lien: string }[] | undefined): string {
-  let out = html;
+export function citesHtml(texte: string, cites: { titre: string; lien: string }[] | undefined): string {
+  let out = texte;
   for (const c of cites ?? []) {
-    const quoted = esc(`« ${c.titre} » →`);
-    out = out.replace(quoted, `<a href="${esc(c.lien)}" rel="noopener">${quoted}</a>`);
+    const quoted = echappe(`« ${c.titre} » →`);
+    out = out.replace(quoted, () => html`<a href="${href(c.lien)}" rel="noopener">${brut(quoted)}</a>`.texte);
   }
   return out;
 }
@@ -49,7 +49,7 @@ export function citesHtml(html: string, cites: { titre: string; lien: string }[]
  */
 export function copieLueHtml(data: Cached<mf.Vigilance> | null, now: Date): string {
   const when = data && vigilanceLue(data.fetchedAt, now);
-  return when ? `<p class="lead">${esc(`Vigilance de Météo-France ${when}.`)}</p>` : "";
+  return when ? html`<p class="lead">${`Vigilance de Météo-France ${when}.`}</p>`.texte : "";
 }
 
 /** `rubrique`: the cyclone's section of the prefecture not read (providers/prefecture.ts, rubriqueNonLue). */
@@ -59,25 +59,25 @@ export function ecolesPage(origin: string, data: Cached<mf.Vigilance> | null, no
   const step = e?.fermees ? (e.niveau === 6 ? "Phase de sauvegarde" : `Alerte ${mf.cycloneName(e.niveau)}`) : undefined;
   const description = step ? metaClosed(step) : META;
   const state = e
-    ? `<div class="status"><p class="lead"><b>${citesHtml(stateHtml(e.texte, Boolean(e.selon)), e.cites)}</b></p>${e.reouverture ? `<p class="lead">${citesHtml(esc(e.reouverture), e.cites)}</p>` : ""}${e.depuis ? `<p class="lead">${bulletinHtml(e.depuis, e.lien_depuis)}</p>` : ""}${[e.communique, e.ecart].filter(Boolean).map((x) => `<p class="lead">${citesHtml(esc(x!), e.cites)}</p>`).join("")}${rubrique ? `<p class="lead">${esc(rubrique)}</p>` : ""}${copieLueHtml(data, now)}</div>`
-    : `<div class="status"><p class="lead">${esc(UNREAD)}</p></div>`;
-  const band = `${crumbBar("Écoles et cyclone")}
+    ? html`<div class="status"><p class="lead"><b>${brut(citesHtml(stateHtml(e.texte, Boolean(e.selon)).texte, e.cites))}</b></p>${e.reouverture ? html`<p class="lead">${brut(citesHtml(echappe(e.reouverture), e.cites))}</p>` : ""}${e.depuis ? html`<p class="lead">${bulletinHtml(e.depuis, e.lien_depuis)}</p>` : ""}${[e.communique, e.ecart].filter(Boolean).map((x) => html`<p class="lead">${brut(citesHtml(echappe(x!), e.cites))}</p>`)}${rubrique ? html`<p class="lead">${rubrique}</p>` : ""}${brut(copieLueHtml(data, now))}</div>`
+    : html`<div class="status"><p class="lead">${UNREAD}</p></div>`;
+  const band = html`${brut(crumbBar("Écoles et cyclone"))}
 <div class="wrap intro"><div class="pitch">
   <p class="pill"><span class="dot"></span>Alerte cyclonique en direct</p>
-  <h1>${esc(H1)}</h1>
-  <p class="lead">${esc(LEAD)}</p>
+  <h1>${H1}</h1>
+  <p class="lead">${LEAD}</p>
   ${state}
-  <p class="lead">${officielHtml(mf.OFFICIEL_CYCLONE)}</p>
-  ${ask(`Na lékol domin ? Gèt si ${origin}${path} é di amwin sak la préfektir i di.`,
-    `${H1} Lis ${origin}${path} et dis-moi ce que dit la préfecture.`)}
+  <p class="lead">${brut(officielHtml(mf.OFFICIEL_CYCLONE))}</p>
+  ${brut(ask(`Na lékol domin ? Gèt si ${origin}${path} é di amwin sak la préfektir i di.`,
+    `${H1} Lis ${origin}${path} et dis-moi ce que dit la préfecture.`))}
 </div></div>`;
-  const body = `<section aria-labelledby="h-regle">
+  const body = html`<section aria-labelledby="h-regle">
   <div class="sec-h"><h2 id="h-regle">Ce que prévoit le plan ORSEC Cyclones</h2></div>
-  <div class="card"><ul class="plain">${REGLE.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
-  <p class="note">D'après le <a href="${ORSEC.lien}" rel="noopener">dispositif ORSEC Cyclones de la préfecture</a> (arrêté 2026-182, page mise à jour le ${esc(ORSEC.mis_a_jour)}). Les annonces du jour viennent de la préfecture et du rectorat (${lienNom(RECTORAT, "ac-reunion.fr", ' rel="noopener"')}).</p>
-  <p class="note">${esc(LIMITE)}</p></div>
+  <div class="card"><ul class="plain">${REGLE.map((r) => html`<li>${r}</li>`)}</ul>
+  <p class="note">D'après le <a href="${href(ORSEC.lien)}" rel="noopener">dispositif ORSEC Cyclones de la préfecture</a> (arrêté 2026-182, page mise à jour le ${ORSEC.mis_a_jour}). Les annonces du jour viennent de la préfecture et du rectorat (${brut(lienNom(RECTORAT, "ac-reunion.fr", ' rel="noopener"'))}).</p>
+  <p class="note">${LIMITE}</p></div>
 </section>
 <section><p><a href="/alerte-cyclone">Alerte cyclonique : ce qui ferme, ce qui continue →</a> · <a href="/cyclones">Les cyclones du bassin →</a> · <a href="/vigilance">La vigilance zone par zone →</a> · <a href="/crues">Les rivières, station par station →</a></p></section>
-${connectorCta("cyclones", "l'alerte cyclonique")}`;
-  return layout(origin, { title: TITLE, description, path, jsonld: [crumbs(origin, "Écoles et cyclone", path), webPage(origin, path, TITLE, description, data)], alerte }, band, body);
+${brut(connectorCta("cyclones", "l'alerte cyclonique"))}`;
+  return layout(origin, { title: TITLE, description, path, jsonld: [crumbs(origin, "Écoles et cyclone", path), webPage(origin, path, TITLE, description, data)], alerte }, band.texte, body.texte);
 }

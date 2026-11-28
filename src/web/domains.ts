@@ -1918,56 +1918,54 @@ export function daePage(origin: string, data: Cached<DaeAnswer> | null, now = ne
 
   // The first screen in the order of a rescue (the validated words, 06/11/2026): the call, the button, the map, then the count.
   // No « Domann out IA » here: in an emergency, every second counts (06/11/2026).
-  const consigne = `<p class="lead"><b>Arrêt cardiaque : appelez le <a href="tel:15">15</a> ou le <a href="tel:112">112</a>, massez, et envoyez quelqu'un chercher un défibrillateur.</b> ${esc(DAE_SANS_FORMATION)}</p>`;
+  const consigne = html`<p class="lead"><b>Arrêt cardiaque : appelez le <a href="tel:15">15</a> ou le <a href="tel:112">112</a>, massez, et envoyez quelqu'un chercher un défibrillateur.</b> ${DAE_SANS_FORMATION}</p>`;
   const compte = d
-    ? `<p class="dae-compte">${esc(`${nombre(d.total)} défibrillateurs déclarés à La Réunion.`)}</p>`
+    ? html`<p class="dae-compte">${`${nombre(d.total)} défibrillateurs déclarés à La Réunion.`}</p>`
     : "";
 
   const foldDae = !!d && d.communes.reduce((n, c) => n + c.liste.length, 0) > FOLD_ROWS && d.communes.length > 1;
   const list = d
-    ? `<ul class="zones">${d.communes.map((c) =>
-        `<li class="card tgt" id="${anchorId("c", c.commune)}">${folded(foldDae,
-          `<h3>${esc(c.commune)}${foldDae ? "\u00a0" : " "}<span class="note">${foldDae ? "· " : ""}${c.nombre}\u00a0défibrillateur${c.nombre > 1 ? "s" : ""}${c.toute_heure ? `, dont ${c.toute_heure}\u00a0accessible${c.toute_heure > 1 ? "s" : ""} à toute heure` : ""}</span></h3>`,
-          `<ul class="rows eau dae">` +
-        c.liste.map((x) => `<li><span>${soulignesCoupables(esc(x.lieu))} <small>${[x.adresse, x.emplacement, x.etage].filter(Boolean).map((v) => esc(v!)).join(" · ")}</small>` +
+    ? html`<ul class="zones">${d.communes.map((c) =>
+        // folded(), soulignesCoupables(), aller(): HTML the site writes itself, from texts escaped here.
+        html`<li class="card tgt" id="${anchorId("c", c.commune)}">${brut(folded(foldDae,
+          html`<h3>${c.commune}${foldDae ? "\u00a0" : " "}<span class="note">${foldDae ? "· " : ""}${c.nombre}\u00a0défibrillateur${c.nombre > 1 ? "s" : ""}${c.toute_heure ? `, dont ${c.toute_heure}\u00a0accessible${c.toute_heure > 1 ? "s" : ""} à toute heure` : ""}</span></h3>`.texte,
+          html`<ul class="rows eau dae">${c.liste.map((x) => html`<li><span>${brut(soulignesCoupables(echappe(x.lieu)))} <small>${[x.adresse, x.emplacement, x.etage].filter(Boolean).join(" · ")}</small>${
           // The normal route, not on foot as « Autour de moi »: a device of the commune may be kilometres away.
-          `${aller({ nom: x.lieu, lat: x.lat ?? NaN, lon: x.lon ?? NaN, adresse: x.adresse })}</span>` +
-          ` <span class="${x.acces.includes("toute heure") || x.acces.includes("24 h") ? "q-bonne" : "q-none"}">${esc(shortAccess(x.acces))}</span></li>`).join("") +
-        (c.nombre > c.liste.length ? `<li><span class="note">et ${c.nombre - c.liste.length} autres : demandez le plus proche à votre IA.</span> <span></span></li>` : "") +
-        `</ul>`)}</li>`).join("")}</ul>`
+          brut(aller({ nom: x.lieu, lat: x.lat ?? NaN, lon: x.lon ?? NaN, adresse: x.adresse }))}</span> <span class="${x.acces.includes("toute heure") || x.acces.includes("24 h") ? "q-bonne" : "q-none"}">${shortAccess(x.acces)}</span></li>`)}${c.nombre > c.liste.length ? html`<li><span class="note">et ${c.nombre - c.liste.length} autres : demandez le plus proche à votre IA.</span> <span></span></li>` : ""}</ul>`.texte))}</li>`)}</ul>`
     : "";
 
   const title = "Défibrillateurs : où trouver un DAE · La Réunion (974)";
   // The count of the bundled base, by the hundred below (« plus de 1 200 » for 1 277).
   const description = `Défibrillateurs (DAE) à La Réunion (974) : plus de ${fr(Math.floor(DAES.length / 100) * 100)} appareils dans les 24 communes, d'après Géo'DAE, et le plus proche d'un lieu avec votre IA.`;
 
-  const band = `${crumbBar("Défibrillateurs")}
+  // crumbBar(), loading(), islandMap(), legende(), connectorCta(), script(): HTML the site writes itself.
+  const band = html`${brut(crumbBar("Défibrillateurs"))}
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Base nationale Géo'DAE</p>
     <h1>Défibrillateurs <span class="n974">974</span></h1>
     ${consigne}
-    ${d ? "" : loading("La liste des défibrillateurs")}
+    ${d ? "" : brut(loading("La liste des défibrillateurs"))}
     <div class="autour" id="autour" hidden><button type="button" class="btn sun" id="autour-btn">Défibrillateurs autour de moi</button>
     <p class="note">Votre position ne quitte pas votre appareil.</p><p class="note" id="autour-msg" role="status" hidden></p>
     <div id="autour-res" hidden><h3>Les 10 plus proches, à vol d'oiseau</h3><ul class="rows eau dae" id="autour-list"></ul></div></div>
   </div>
-  <figure class="card mapcard">${islandMap({ markers, apart: true, listed: true, label: "Carte de La Réunion (974) : le nombre de défibrillateurs par commune" })}
-  <figcaption class="note" style="color:var(--on-night-muted)">${legende([{ forme: "rond", couleur: COUNT_COLOR, texte: "52", dit: "défibrillateurs de la commune" }], esc(`Liste nationale Géo'DAE, lue le ${dayMonth(DAE_BUILT)}.`))}</figcaption></figure>
+  <figure class="card mapcard">${brut(islandMap({ markers, apart: true, listed: true, label: "Carte de La Réunion (974) : le nombre de défibrillateurs par commune" }))}
+  <figcaption class="note" style="color:var(--on-night-muted)">${brut(legende([{ forme: "rond", couleur: COUNT_COLOR, texte: "52", dit: "défibrillateurs de la commune" }], echappe(`Liste nationale Géo'DAE, lue le ${dayMonth(DAE_BUILT)}.`)))}</figcaption></figure>
   <div class="dae-sous">${compte}</div>
 </div>`;
 
-  const body = `<section aria-labelledby="h-dae">
+  const body = html`<section aria-labelledby="h-dae">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-dae">Où sont les défibrillateurs</h2>
   <p>Ceux qu'on peut atteindre à toute heure d'abord (à l'extérieur ou ouverts 24 h/24), puis ceux en accès libre aux heures d'ouverture du lieu. La liste est déclarée par les exploitants : un appareil peut avoir été déplacé.</p></div>
   ${list}
-  <p>${esc(DAE_SE_FORMER.texte.split(" : ")[0])} : <a href="${esc(DAE_SE_FORMER.lien)}">${esc(DAE_SE_FORMER.texte.split(" : ")[1])}</a>.</p>
+  <p>${DAE_SE_FORMER.texte.split(" : ")[0]} : <a href="${lienSur(DAE_SE_FORMER.lien)}">${DAE_SE_FORMER.texte.split(" : ")[1]}</a>.</p>
   <p class="note">Source : Géo'DAE, base nationale des défibrillateurs (ministère chargé de la santé), Licence Ouverte 2.0.</p>
 </section>
-${connectorCta("defibrillateurs", "les défibrillateurs")}
-${script(AUTOUR_SCRIPT)}${ALLER}`;
+${brut(connectorCta("defibrillateurs", "les défibrillateurs"))}
+${brut(script(AUTOUR_SCRIPT))}${brut(ALLER)}`;
 
-  return layout(origin, { title, description, path: "/defibrillateurs", jsonld: [crumbs(origin, "Défibrillateurs", "/defibrillateurs"), webPage(origin, "/defibrillateurs", title, description, data)], alerte }, band, body);
+  return layout(origin, { title, description, path: "/defibrillateurs", jsonld: [crumbs(origin, "Défibrillateurs", "/defibrillateurs"), webPage(origin, "/defibrillateurs", title, description, data)], alerte }, band.texte, body.texte);
 }
 
 

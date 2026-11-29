@@ -14,10 +14,13 @@ export function agendaEnd(r: Pick<Row, "date" | "quand">): string | undefined {
   if (/^\d{4}-\d\d-\d\d$/.test(r.date) && !r.quand.startsWith("du ")) return r.date;
   const span = /de \d\d:\d\d à (\d\d:\d\d)$/.exec(r.quand);
   if (span && r.date.length > 10) return `${r.date.slice(0, 10)}T${span[1]}`;
-  const until = /^du .* au \S+ (\d\d)\/(\d\d)(?: à (\d\d:\d\d))?$/.exec(r.quand);
+  // A period over two years writes its years (tools/agenda.ts, when): « du mardi 01/12/2026 à 18:30 au mardi
+  // 06/04/2027 à 21:00 ». Without the year read, a season of four months had no end, and its page was over after its
+  // first evening (29/11/2026).
+  const until = /^du .* au \S+ (\d\d)\/(\d\d)(?:\/(20\d\d))?(?: à (\d\d:\d\d))?$/.exec(r.quand);
   if (!until) return undefined;
-  const [, dd, mm, time] = until;
-  const y = Number(r.date.slice(0, 4)) + (`${mm}-${dd}` < r.date.slice(5, 10) ? 1 : 0);
+  const [, dd, mm, yyyy, time] = until;
+  const y = yyyy ? Number(yyyy) : Number(r.date.slice(0, 4)) + (`${mm}-${dd}` < r.date.slice(5, 10) ? 1 : 0);
   return `${y}-${mm}-${dd}${time && r.date.length > 10 ? `T${time}` : ""}`;
 }
 

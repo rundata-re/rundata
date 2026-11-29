@@ -55,6 +55,28 @@ describe("actualités", () => {
     ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
   });
 
+  it("says « mobilisation » for the island's streets, not for a headline that opens on a place elsewhere, a hall's name nor a day put on (29/11/2026)", () => {
+    // Freedom, 29/11/2026 at 08:39: the home's tile said « mobilisation en cours » above it, the barrages being Mayotte's.
+    const mayotte = "Mayotte : les policiers réunionnais appelés en renfort confrontés à des violences";
+    expect(sujetsOf(`${mayotte} Jets de pierres, barrages enflammés et interpellations.`, mayotte)).toEqual(["securite"]);
+    // A hall's name (Freedom, 28/11/2026): its Christmas market.
+    const halle = "Halle des manifestations du Port : le marché de Noël met à l’honneur les savoirs faire, les producteurs péi et les achats responsables ( Photos – Vidéo )";
+    expect(sujetsOf(`${halle} À l’approche des fêtes de fin d’année, la Halle des Manifestations du Port accueille un marché de Noël placé sous le signe du savoir-faire réunionnais.`, halle)).not.toContain("mobilisation");
+    // « Une manifestation » in the lead alone, a day put on (Freedom, 29/11/2026), as « mobilisation » alone.
+    const famn = "Saint-Denis : « Famn Dobout », une journée pour redonner confiance et dignité aux femmes victimes de violences conjugales";
+    expect(sujetsOf(`${famn} Ce samedi 28 novembre 2026, le gymnase de Champ-Fleuri, à Saint-Denis, a accueilli une nouvelle édition de « Famn Dobout », une manifestation organisée par la direction du Pôle santé publique de la municipalité…`, famn)).not.toContain("mobilisation");
+    // Still said: the island's own, a protest in the headline, its marchers in the lead, a headline naming the island too.
+    for (const [titre, suite] of [
+      ["Saint-Denis : manifestation devant la préfecture", " Les syndicats appellent à se rassembler."],
+      ["Vie chère : la colère monte", " Des centaines de manifestants ont défilé ce matin à Saint-Pierre."],
+      ["La Réunion et Mayotte : barrages sur les routes ce lundi", ""],
+      // A quote at its head, the island's own place in the headline (test/fixtures/actualites).
+      ["« Il faut que Macron parte » : retour sur la mobilisation du 24 octobre à Saint-Denis", ""],
+      ["Paris : les Réunionnais manifestent à Saint-Denis aussi", ""],
+      ["« La France doit nous entendre » : les syndicats appellent à la grève", ""],
+    ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
+  });
+
   it("says « mobilisation » for a strike or a blockade, not for money or firms set to work", () => {
     // Freedom and Imaz Press, 20/11/2026: tagged « mobilisation », the home's tile said « mobilisation en cours » above them.
     const anru = "Saint-André : « 84% des financements ANRU engagé; Notre commune accélère sa transformation » C’est un communiqué de la ville de Saint-André : « […] Saint-André poursuit sa transformation urbaine avec des réalisations concrètes, une mobilisation financière remarquable et une…";

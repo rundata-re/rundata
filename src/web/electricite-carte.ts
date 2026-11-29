@@ -17,7 +17,8 @@ import { resolvePlace } from "../places/resolve.js";
 import { ESPACE_LU } from "./carte-legende.js";
 import { a, enumeration } from "../tools/format.js";
 import type { Journee } from "./data.js";
-import { esc, H, inScript, islandMap, project, W } from "./map.js";
+import { brut, href as lienSur, html, type Html } from "./html.js";
+import { H, inScript, islandMap, project, W } from "./map.js";
 import { slugify } from "./places.js";
 import { VITESSE_JS, vitesseBouton } from "./vitesse.js";
 import { script } from "./scripts-declares.js";
@@ -110,32 +111,33 @@ export function installationsMap(): string {
     const rounds = placer(xy, c.filieres);
     const reach = Math.max(66, ...rounds.map((p) => Math.hypot(p.x - xy[0], p.y - xy[1]) + p.r));
     const said = `${c.commune} : ${filieresText(c)}, registre d'EDF mis à jour le ${MIS_A_JOUR}`;
-    return `<a class="mk ip" href="#inst-${slugify(c.commune)}" aria-label="${esc(said)}" data-tp="${esc(c.commune)}" data-tv="${esc(filieresText(c))}" data-td="${esc(`registre d'EDF mis à jour le ${MIS_A_JOUR}`)}">` +
-      `<title>${esc(c.commune)}</title><circle class="hit" cx="${xy[0]}" cy="${xy[1]}" r="${Math.round(reach)}" style="fill:transparent;stroke:none"/>` +
-      rounds.map((p) => `<circle class="sh ${CLASSE[p.f.nom] ?? "f-sto"}" cx="${Math.round(p.x)}" cy="${Math.round(p.y)}" r="${Math.round(p.r)}"${p.f.nom in GROUPES ? ` data-g="${GROUPES[p.f.nom]}" data-mw="${p.f.mw}"` : ""}/>`).join("") + `</a>`;
-  }).join("");
+    return html`${[
+      html`<a class="mk ip" href="#inst-${slugify(c.commune)}" aria-label="${said}" data-tp="${c.commune}" data-tv="${filieresText(c)}" data-td="${`registre d'EDF mis à jour le ${MIS_A_JOUR}`}">`,
+      html`<title>${c.commune}</title><circle class="hit" cx="${xy[0]}" cy="${xy[1]}" r="${Math.round(reach)}" style="fill:transparent;stroke:none"/>`,
+      rounds.map((p) => html`<circle class="sh ${CLASSE[p.f.nom] ?? "f-sto"}" cx="${Math.round(p.x)}" cy="${Math.round(p.y)}" r="${Math.round(p.r)}"${p.f.nom in GROUPES ? html` data-g="${GROUPES[p.f.nom]}" data-mw="${p.f.mw}"` : ""}/>`),
+      html`</a>`,
+    ]}`;
+  });
   const label = `Carte de La Réunion : puissance installée par commune et par filière, d'après le registre d'EDF mis à jour le ${MIS_A_JOUR}`;
   // The names of the communes with the most power first: a big round's commune keeps its name, its neighbour gives way.
   const first = [...communes].sort((a, b) => total(b.c) - total(a.c)).map(({ c }) => c.commune);
-  const map = islandMap({ top: `<g class="ips">${groups}</g>`, label, first });
+  const map = islandMap({ top: html`<g class="ips">${groups}</g>`.texte, label, first });
   return map;
 }
 
 /** The legend under the map: the filières present, three reference rounds at the map's scale, then the source. */
 export function installationsLegend(): string {
   const present = new Set(INSTALLATIONS.communes.flatMap((c) => c.filieres.map((f) => f.nom)));
-  const keys = ORDRE.filter((n) => present.has(n)).map((n) =>
-    `<span><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle class="${CLASSE[n]}" r="15"/></svg>${esc(n)}${ESPACE_LU}</span>`).join(" ");
+  // ESPACE_LU is the site's.
+  const keys = ORDRE.filter((n) => present.has(n)).map((n, i) =>
+    html`${i ? " " : ""}<span><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle class="${CLASSE[n]}" r="15"/></svg>${n}${brut(ESPACE_LU)}</span>`);
   // The reference rounds at the map's scale: each in its own SVG, as wide against the legend as the round against the
   // map (the legend is as wide as the map); their words in HTML beside them, at the page's text size.
   const refs = [10, 50, 200].map((mw) => {
     const d = diametre(mw) + 8;
-    return `<svg viewBox="0 0 ${d.toFixed(1)} ${d.toFixed(1)}" style="width:${((d / W) * 100).toFixed(2)}%" aria-hidden="true">` +
-      `<circle cx="${(d / 2).toFixed(1)}" cy="${(d / 2).toFixed(1)}" r="${(diametre(mw) / 2).toFixed(1)}"/></svg><span>${mwText(mw)}</span>`;
-  }).join("");
-  return `<span class="mlg ipk">${keys}</span>` +
-    ` <span class="iprw">${refs}</span>` +
-    ` <span class="mls">Puissance installée par commune et par filière, d'après le registre national des installations, mis à jour par EDF SEI le ${MIS_A_JOUR}. EDF publie la production pour toute l'île, filière par filière, pas centrale par centrale\u00a0: la carte montre ce qui peut produire, pas ce qui produit en ce moment.</span>`;
+    return html`<svg viewBox="0 0 ${d.toFixed(1)} ${d.toFixed(1)}" style="width:${((d / W) * 100).toFixed(2)}%" aria-hidden="true"><circle cx="${(d / 2).toFixed(1)}" cy="${(d / 2).toFixed(1)}" r="${(diametre(mw) / 2).toFixed(1)}"/></svg><span>${mwText(mw)}</span>`;
+  });
+  return html`<span class="mlg ipk">${keys}</span> <span class="iprw">${refs}</span> <span class="mls">Puissance installée par commune et par filière, d'après le registre national des installations, mis à jour par EDF SEI le ${MIS_A_JOUR}. EDF publie la production pour toute l'île, filière par filière, pas centrale par centrale\u00a0: la carte montre ce qui peut produire, pas ce qui produit en ce moment.</span>`.texte;
 }
 
 /**
@@ -147,17 +149,21 @@ export function installationsLegend(): string {
 export function installationsReplay(j: Journee): string {
   if (!j.mix?.length) return "";
   const n = j.points.length;
-  return `<div class="ip-rj" hidden><div class="rj ech-rj"><button type="button" class="rj-b" aria-label="Lire les 24\u00a0dernières heures sur la carte">▶ Lire</button>${vitesseBouton("rj-v")}` +
-    `<input type="range" min="0" max="${n - 1}" step="1" value="${n - 1}" aria-label="Moment affiché sur la carte"></div>` +
-    `<p class="ip-est" hidden><b>Estimé\u00a0: chaque rond suit sa filière sur toute l'île, d'après la production publiée par EDF le <span class="ip-h"></span>.</b> ` +
-    `La taille d'un rond n'est pas la production de cette centrale\u00a0: EDF ne la publie pas. Bioénergies et thermique suivent ensemble toutes les centrales à combustion (bagasse, biomasse, charbon, fioul…)\u00a0: EDF ne les range pas dans les mêmes filières que le registre des installations. ` +
-    `<button type="button" class="ip-re">Revenir à la puissance installée</button></p></div>`;
+  // vitesseBouton writes the site's speed button.
+  return html`${[
+    html`<div class="ip-rj" hidden><div class="rj ech-rj"><button type="button" class="rj-b" aria-label="Lire les 24\u00a0dernières heures sur la carte">▶ Lire</button>${brut(vitesseBouton("rj-v"))}`,
+    html`<input type="range" min="0" max="${n - 1}" step="1" value="${n - 1}" aria-label="Moment affiché sur la carte"></div>`,
+    html`<p class="ip-est" hidden><b>Estimé\u00a0: chaque rond suit sa filière sur toute l'île, d'après la production publiée par EDF le <span class="ip-h"></span>.</b> `,
+    html`La taille d'un rond n'est pas la production de cette centrale\u00a0: EDF ne la publie pas. Bioénergies et thermique suivent ensemble toutes les centrales à combustion (bagasse, biomasse, charbon, fioul…)\u00a0: EDF ne les range pas dans les mêmes filières que le registre des installations. `,
+    html`<button type="button" class="ip-re">Revenir à la puissance installée</button></p></div>`,
+  ]}`.texte;
 }
 
 /** Each commune's line, where its zone on the map leads: its filières, the strongest first. */
 export function installationsList(): string {
-  return `<ul class="rows inst">${INSTALLATIONS.communes.map((c) =>
-    `<li id="inst-${slugify(c.commune)}" class="tgt"><b>${esc(c.commune)}</b> <span>${installationsCoupables(esc(filieresText(c)))}</span></li>`).join("")}</ul>`;
+  // installationsCoupables puts its <span> in the escaped words.
+  return html`<ul class="rows inst">${INSTALLATIONS.communes.map((c) =>
+    html`<li id="inst-${slugify(c.commune)}" class="tgt"><b>${c.commune}</b> <span>${brut(installationsCoupables(html`${filieresText(c)}`.texte))}</span></li>`)}</ul>`.texte;
 }
 
 // ---------------------------------------------------------------- the filières, one by one
@@ -193,16 +199,16 @@ const EDF_PAGE = "https://opendata-reunion.edf.fr/datasets/";
  * A filière's biggest installations, commune by commune, the biggest first, in GRANDES_COMMUNES places at most:
  * « quatre de 40 MW à La Possession ». An installation the register names is a place of its own.
  */
-function grandesText(gs: Grande[]): string {
+function grandesText(gs: Grande[]): Html {
   const groups: { at: string; mws: number[]; nom?: string }[] = [];
   for (const g of gs) {
     const same = !g.nom && groups.find((x) => x.at === g.commune && !x.nom);
     if (same) same.mws.push(g.mw);
     else groups.push({ at: g.commune, mws: [g.mw], ...(g.nom && { nom: g.nom }) });
   }
-  return groups.slice(0, GRANDES_COMMUNES).map(({ at, mws, nom }) =>
-    (mws.length > 1 && mws.every((v) => v === mws[0]) ? `${NOMBRES[mws.length] ?? mws.length} de ${mw1(mws[0])}\u00a0MW` : `${enumeration(mws.map(mw1))}\u00a0MW`) +
-    ` ${aCommune(at)}${nom ? ` (« ${esc(nom)} », le seul nom que donne le registre)` : ""}`).join(", ");
+  // aCommune: the register's commune, written as it always was (« à l'Entre-Deux »).
+  return html`${groups.slice(0, GRANDES_COMMUNES).map(({ at, mws, nom }, i) =>
+    html`${i ? ", " : ""}${mws.length > 1 && mws.every((v) => v === mws[0]) ? `${NOMBRES[mws.length] ?? mws.length} de ${mw1(mws[0])}\u00a0MW` : `${enumeration(mws.map(mw1))}\u00a0MW`} ${brut(aCommune(at))}${nom ? html` (« ${nom} », le seul nom que donne le registre)` : ""}`)}`;
 }
 
 /**
@@ -223,22 +229,22 @@ export function filieresSection(j?: Journee): string {
       ? `, dont ${INSTALLATIONS.moins_de_36_kw.installations.toLocaleString("fr-FR")} de moins de 36\u00a0kW, ${mw1(INSTALLATIONS.moins_de_36_kw.mw)}\u00a0MW` : "";
     const all = gs.length === n && new Set(gs.map((x) => x.nom ?? x.commune)).size <= GRANDES_COMMUNES;
     const figures = all
-      ? `${mwText(mw)} installés en ${installations(n)}\u00a0: ${grandesText(gs)}.`
-      : `${mwText(mw)} installés (${installations(n)}${petites})${gs.length ? `\u00a0; les plus grandes\u00a0: ${grandesText(gs)}` : ""}.`;
+      ? html`${mwText(mw)} installés en ${installations(n)}\u00a0: ${grandesText(gs)}.`
+      : html`${mwText(mw)} installés (${installations(n)}${petites})${gs.length ? html`\u00a0; les plus grandes\u00a0: ${grandesText(gs)}` : ""}.`;
     const g = FIL_MIX[nom];
     const part = g == null || !mix || !(produit > 0) ? "" :
-      `<p class="fil-p">Part de la production\u00a0: <b>${pctText((mix.reduce((t, f) => t + Math.max(0, f[g]), 0) / produit) * 100)}</b> sur les dernières 24\u00a0h` +
-      `<span class="fil-a" data-k="${FIL_ANNEE[nom].join(",")}" hidden></span>.</p>`;
-    return `<li><h3><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle class="${CLASSE[nom]}" r="15"/></svg>${esc(nom[0].toUpperCase() + nom.slice(1))}</h3>` +
-      `${FIL_TEXTE[nom] ? `<p class="fil-t">${FIL_TEXTE[nom]}</p>` : ""}<p>${installationsCoupables(figures)}</p>${part}</li>`;
-  }).join("");
-  return `<section aria-labelledby="h-filieres">
+      html`<p class="fil-p">Part de la production\u00a0: <b>${pctText((mix.reduce((t, f) => t + Math.max(0, f[g]), 0) / produit) * 100)}</b> sur les dernières 24\u00a0h<span class="fil-a" data-k="${FIL_ANNEE[nom].join(",")}" hidden></span>.</p>`;
+    // FIL_TEXTE: the site's words, written as they always were; installationsCoupables puts its <span> in the figures.
+    return html`${[
+      html`<li><h3><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle class="${CLASSE[nom]}" r="15"/></svg>${nom[0].toUpperCase() + nom.slice(1)}</h3>`,
+      html`${FIL_TEXTE[nom] ? html`<p class="fil-t">${brut(FIL_TEXTE[nom])}</p>` : ""}<p>${brut(installationsCoupables(figures.texte))}</p>${part}</li>`,
+    ]}`;
+  });
+  return html`<section aria-labelledby="h-filieres">
   <div class="sec-h"><p class="eyebrow">Les filières</p><h2 id="h-filieres">Les filières, une par une</h2></div>
   <div class="card fil"><ul class="fil-l">${items}</ul>
-  <p class="mls">Puissance installée\u00a0: <a href="${EDF_PAGE}registre-national-des-installations-de-production-et-de-stockage-d-electricite-reunion">registre national des installations</a> (RTE, EDF SEI), mis à jour par EDF SEI le ${MIS_A_JOUR}\u00a0; il tait le nom de presque toutes les installations («\u00a0Confidentiel\u00a0»). ` +
-    `Définitions et part sur l'année\u00a0: <a href="${EDF_PAGE}production-annuelle-delectricite-par-filiere-reunion">bilan annuel d'EDF SEI</a>. ` +
-    `Part sur 24\u00a0h\u00a0: <a href="${EDF_PAGE}njq-knwu0diqrdup6tya8qxi">production en direct d'EDF SEI</a>, ses colonnes Bioénergies, Biomasse et Bioliquide comptées en bioénergies, ses turbines à combustion en thermique non renouvelable, sans le stockage. Licence Ouverte.</p></div>
-</section>`;
+  <p class="mls">Puissance installée\u00a0: <a href="${lienSur(`${EDF_PAGE}registre-national-des-installations-de-production-et-de-stockage-d-electricite-reunion`)}">registre national des installations</a> (RTE, EDF SEI), mis à jour par EDF SEI le ${MIS_A_JOUR}\u00a0; il tait le nom de presque toutes les installations («\u00a0Confidentiel\u00a0»). Définitions et part sur l'année\u00a0: <a href="${lienSur(`${EDF_PAGE}production-annuelle-delectricite-par-filiere-reunion`)}">bilan annuel d'EDF SEI</a>. Part sur 24\u00a0h\u00a0: <a href="${lienSur(`${EDF_PAGE}njq-knwu0diqrdup6tya8qxi`)}">production en direct d'EDF SEI</a>, ses colonnes Bioénergies, Biomasse et Bioliquide comptées en bioénergies, ses turbines à combustion en thermique non renouvelable, sans le stockage. Licence Ouverte.</p></div>
+</section>`.texte;
 }
 
 // ---------------------------------------------------------------- the chart of the 24 hours
@@ -275,7 +281,7 @@ export function productionChart(j: Journee): string {
   const area = (f: (p: (typeof pts)[number]) => number) =>
     `M${Math.round(X(pts[0][0]))} ${CH}L${pts.map((p) => `${Math.round(X(p[0]))} ${Math.round(Y(f(p)))}`).join("L")}L${Math.round(X(last[0]))} ${CH}Z`;
   const levels = Array.from({ length: top / 100 + 1 }, (_, k) => k * 100);
-  const grid = levels.map((mw) => `<line x1="0" x2="${CW}" y1="${Y(mw)}" y2="${Y(mw)}"/>`).join("");
+  const grid = levels.map((mw) => html`<line x1="0" x2="${CW}" y1="${Y(mw)}" y2="${Y(mw)}"/>`);
   // The hours: every 6 hours, on the round hour.
   const first = Math.ceil((t0 + 4 * 3600_000) / (6 * 3600_000)) * 6 * 3600_000 - 4 * 3600_000;
   const hours: number[] = [];
@@ -284,37 +290,46 @@ export function productionChart(j: Journee): string {
   const lows = Math.min(...pts.map((p) => pct(p[1], p[2])));
   const highs = Math.max(...pts.map((p) => pct(p[1], p[2])));
   const label = `Production d'électricité de l'île sur 24\u00a0h, du ${dm(t0)} à ${hm(t0)} au ${dm(tl)} à ${hm(tl)}\u00a0: part renouvelable de ${lows}\u00a0% à ${highs}\u00a0%.`;
-  const svg = `<svg class="ech" viewBox="0 0 ${CW} ${CH}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">` +
-    `<g class="cg">${grid}</g><path class="ar ar-non" d="${area((p) => p[1] + p[2])}"/><path class="ar ar-ren" d="${area((p) => p[1])}"/>` +
-    `<line class="cur" x1="${X(last[0])}" x2="${X(last[0])}" y1="0" y2="${CH}" vector-effect="non-scaling-stroke"/></svg>`;
+  const svg = html`${[
+    html`<svg class="ech" viewBox="0 0 ${CW} ${CH}" preserveAspectRatio="none" role="img" aria-label="${label}">`,
+    html`<g class="cg">${grid}</g><path class="ar ar-non" d="${area((p) => p[1] + p[2])}"/><path class="ar ar-ren" d="${area((p) => p[1])}"/>`,
+    html`<line class="cur" x1="${X(last[0])}" x2="${X(last[0])}" y1="0" y2="${CH}" vector-effect="non-scaling-stroke"/></svg>`,
+  ]}`;
   // The graduations drawn by the style (`data-v`), not written in the page: one after the other, « 400 MW300200100 »
   // and the hours read as a phone number to iOS, which underlined them as a link (the user's iPhone, 31/10/2026).
-  const ys = levels.map((mw) => `<span class="cy" style="top:${at(Y(mw) / CH)}" data-v="${mw === top ? `${mw}\u00a0MW` : mw}"></span>`).join("");
-  const xs = hours.map((t) => `<span class="cx" style="left:${at(X((t - t0) / 60_000) / CW)}" data-v="${hm(t)}"></span>`).join("");
-  const keys = `<span class="mlg ech-kr"><span><svg viewBox="-20 -20 40 40" aria-hidden="true"><rect class="ar-ren" x="-15" y="-15" width="30" height="30" rx="4"/></svg>renouvelable${ESPACE_LU}</span>` +
-    `<span><svg viewBox="-20 -20 40 40" aria-hidden="true"><rect class="ar-non" x="-15" y="-15" width="30" height="30" rx="4"/></svg>non renouvelable${ESPACE_LU}</span></span>`;
-  const bar = `<div class="rj ech-rj" hidden><button type="button" class="rj-b" aria-label="Lire les 24\u00a0dernières heures">▶ Lire</button>${vitesseBouton("rj-v")}` +
-    `<input type="range" min="0" max="${pts.length - 1}" step="1" value="${pts.length - 1}" aria-label="Moment affiché sur le graphique"></div>`;
+  const ys = levels.map((mw) => html`<span class="cy" style="top:${at(Y(mw) / CH)}" data-v="${mw === top ? `${mw}\u00a0MW` : mw}"></span>`);
+  const xs = hours.map((t) => html`<span class="cx" style="left:${at(X((t - t0) / 60_000) / CW)}" data-v="${hm(t)}"></span>`);
+  // ESPACE_LU and vitesseBouton are the site's.
+  const keys = html`${[
+    html`<span class="mlg ech-kr"><span><svg viewBox="-20 -20 40 40" aria-hidden="true"><rect class="ar-ren" x="-15" y="-15" width="30" height="30" rx="4"/></svg>renouvelable${brut(ESPACE_LU)}</span>`,
+    html`<span><svg viewBox="-20 -20 40 40" aria-hidden="true"><rect class="ar-non" x="-15" y="-15" width="30" height="30" rx="4"/></svg>non renouvelable${brut(ESPACE_LU)}</span></span>`,
+  ]}`;
+  const bar = html`${[
+    html`<div class="rj ech-rj" hidden><button type="button" class="rj-b" aria-label="Lire les 24\u00a0dernières heures">▶ Lire</button>${brut(vitesseBouton("rj-v"))}`,
+    html`<input type="range" min="0" max="${pts.length - 1}" step="1" value="${pts.length - 1}" aria-label="Moment affiché sur le graphique"></div>`,
+  ]}`;
   // The durations: the archive's, shown by the script once it has them; « depuis le … » under them while one is not
   // full (in the buttons, two lines on a phone).
   const durees = `<div class="ech-d" role="group" aria-label="Durée du graphique" hidden><button type="button" aria-pressed="true" data-d="j1">24\u00a0h</button>` +
     `<button type="button" aria-pressed="false" data-d="j7" hidden>7\u00a0jours</button><button type="button" aria-pressed="false" data-d="j30" hidden>30\u00a0jours</button></div><p class="mls ech-dd" hidden></p>`;
   // The archive's first day, written by the server for a reader without the script (the script writes it again).
   const depuis = j.archive_depuis && !Number.isNaN(Date.parse(j.archive_depuis)) ? dm(Date.parse(j.archive_depuis)) : "";
-  const source = `Production d'électricité de l'île sur 24\u00a0h, toutes les 5\u00a0minutes, estimée par EDF${j.mis_a_jour ? ` (mise à jour le ${esc(j.mis_a_jour.replace(" ", " à "))})` : ""}. Part renouvelable selon les filières d'EDF, sans les batteries.`;
-  const archive = `Moyennes par heure (7\u00a0jours) ou par 3\u00a0heures (30\u00a0jours), calculées par rundata.re d'après la production qu'EDF publie toutes les 5\u00a0minutes. EDF ne garde que les 24\u00a0dernières heures<span class="ech-depuis"${depuis ? "" : " hidden"}>\u00a0: rundata.re les garde depuis le <span class="ech-dp">${depuis}</span></span>.`;
+  const source = html`Production d'électricité de l'île sur 24\u00a0h, toutes les 5\u00a0minutes, estimée par EDF${j.mis_a_jour ? html` (mise à jour le ${j.mis_a_jour.replace(" ", " à ")})` : ""}. Part renouvelable selon les filières d'EDF, sans les batteries.`;
+  const archive = html`Moyennes par heure (7\u00a0jours) ou par 3\u00a0heures (30\u00a0jours), calculées par rundata.re d'après la production qu'EDF publie toutes les 5\u00a0minutes. EDF ne garde que les 24\u00a0dernières heures<span class="ech-depuis"${depuis ? "" : brut(" hidden")}>\u00a0: rundata.re les garde depuis le <span class="ech-dp">${depuis}</span></span>.`;
   // The points for the script, in whole MW: what it says is rounded the same. With each filière's MW when the copy has
   // them (`m`), and each group's MW installed (`i`), for the map's rounds: none in a copy kept before them.
   const mix = j.mix?.length === pts.length ? j.mix : undefined;
   const fs = mix ? { m: mix.map((f) => f.map(Math.round)), i: INSTALLE.map((mw) => Math.round(mw * 10) / 10) } : {};
-  const data = esc(JSON.stringify({ t0, s: span, p: pts.map((p) => p.map(Math.round)), ...fs }));
+  const data = JSON.stringify({ t0, s: span, p: pts.map((p) => p.map(Math.round)), ...fs });
   // The view: the renewable part, or each filière in the map's colours, its legend under the chart.
-  const vue = mix ? `<div class="ech-d ech-v" role="group" aria-label="Vue du graphique" hidden><button type="button" aria-pressed="true" data-v="ren">Renouvelable</button>` +
-    `<button type="button" aria-pressed="false" data-v="fil">Par filière</button></div>` : "";
-  const fkeys = mix ? `<span class="mlg ech-kf" hidden>${LEGENDE.map((i) =>
-    `<span><svg viewBox="-20 -20 40 40" aria-hidden="true"><rect class="${MIX[i][1]}" x="-15" y="-15" width="30" height="30" rx="4"/></svg>${MIX[i][0]}${ESPACE_LU}</span>`).join(" ")}</span>` : "";
-  return `<figure class="card ecard" data-ech="${data}" data-h="${HISTORIQUE_PATH}">${durees}${vue}<div class="ech-g"><div class="ech-p">${svg}<span class="ech-ax" aria-hidden="true">${ys}${xs}</span></div>` +
-    `<figcaption class="note"><p class="ech-m" aria-live="polite">${esc(momentText(tl, Math.round(last[3]), Math.round(last[1]), Math.round(last[2])))}</p>${bar}${keys}${fkeys}<span class="mls ech-src">${source}</span> <span class="mls ech-n" hidden>${archive}</span></figcaption></div></figure>${script(CHART_SCRIPT)}`;
+  const vue = mix ? html`<div class="ech-d ech-v" role="group" aria-label="Vue du graphique" hidden><button type="button" aria-pressed="true" data-v="ren">Renouvelable</button><button type="button" aria-pressed="false" data-v="fil">Par filière</button></div>` : "";
+  const fkeys = mix ? html`<span class="mlg ech-kf" hidden>${LEGENDE.map((i, n) =>
+    html`${n ? " " : ""}<span><svg viewBox="-20 -20 40 40" aria-hidden="true"><rect class="${MIX[i][1]}" x="-15" y="-15" width="30" height="30" rx="4"/></svg>${MIX[i][0]}${brut(ESPACE_LU)}</span>`)}</span>` : "";
+  // The durations' buttons and the chart's script are the site's.
+  return html`${[
+    html`<figure class="card ecard" data-ech="${data}" data-h="${HISTORIQUE_PATH}">${brut(durees)}${vue}<div class="ech-g"><div class="ech-p">${svg}<span class="ech-ax" aria-hidden="true">${ys}${xs}</span></div>`,
+    html`<figcaption class="note"><p class="ech-m" aria-live="polite">${momentText(tl, Math.round(last[3]), Math.round(last[1]), Math.round(last[2]))}</p>${bar}${keys}${fkeys}<span class="mls ech-src">${source}</span> <span class="mls ech-n" hidden>${archive}</span></figcaption></div></figure>${brut(script(CHART_SCRIPT))}`,
+  ]}`.texte;
 }
 
 /**

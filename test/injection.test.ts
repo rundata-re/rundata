@@ -4,6 +4,8 @@ import * as transit from "../src/providers/transit.js";
 import { findStops, stopPageDepartures } from "../src/tools/transports.js";
 import { searchPage, stopPage } from "../src/web/arret.js";
 import { terrainPage } from "../src/web/terrain.js";
+import { accueilCarte } from "../src/web/accueil-carte.js";
+import { productionChart } from "../src/web/electricite-carte.js";
 import { legende } from "../src/web/carte-legende.js";
 import { communeNames } from "../src/web/carte-communes.js";
 import { antennesPage } from "../src/web/antennes.js";
@@ -1276,5 +1278,34 @@ describe("on the maps, a key's words and a commune's address, trapped, never com
       expect(out).toContain(`href="${ECHAPPE}"`);
       sansInjection(out);
     }
+  });
+});
+
+describe("on the home page's island and /electricite's chart, a text read elsewhere, trapped, never comes out as a tag", () => {
+  const t = PIEGE;
+
+  it("on the home page's island: the outings, the stations, the sea, the air, the trails and the roads", () => {
+    const now = new Date("2026-11-10T06:30:00Z");
+    const cached = <T>(value: T) => ({ value, fetchedAt: new Date("2026-11-10T06:00:00Z"), stale: false }) as never;
+    const station = (nom: string, temperature: number, lon: number, lat: number) => ({
+      id: nom, nom, source: "meteofrance", lon, lat, altitude_m: 10, time: "2026-11-10T06:00:00Z", stale: false, temperature,
+    });
+    const stations = [station(`${t} 1`, 24.4, 55.5281, -20.8919), station(`${t} 2`, 15.1, 55.4719, -21.1336), station(`${t} 3`, 10.2, 55.5719, -21.2061)];
+    const page = accueilCarte({
+      meteo: cached({ stations, toutes: stations, sources: [], indisponibles: [], mer: [{ nom: t, valeur: 26.2, jour: "2026-11-09" }] }),
+      air: cached({ communes: [{ commune: "Le Port", niveau: 2, polluants: [t] }], diffusion: t }),
+      sentiers: cached({ suivis: 300, points: [{ nom: t, lon: 55.533, lat: -21.06 }], fermes_par_commune: [{ commune: "Salazie", sentiers_fermes: [{ sentier: t }] }], routes_forestieres_fermees: [], routes_points: [] }),
+      agenda: cached({ lus_le: "2026-11-10T05:45:00Z", evenements: [{ titre: t, date: "2026-11-10T19:00", commune: "Le Port", source: t }] }),
+      volcan: cached({ etat: { niveau_orsec: `Alerte 1 ${t}`, eruption_en_cours: false } }),
+    }, now);
+    expect(page).not.toBeNull();
+    sansInjection(page!);
+  });
+
+  it("on /electricite's chart: EDF's time of update", () => {
+    const j = { debut: "2026-10-30T21:20:00.000Z", points: [[0, 200, 80, 280], [60, 210, 70, 280]] as [number, number, number, number][], mis_a_jour: `29/11 ${t}` };
+    const page = productionChart(j);
+    expect(page).toContain("(mise à jour le 29/11 à Fête &lt;script&gt;");
+    sansInjection(page);
   });
 });

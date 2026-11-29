@@ -3,7 +3,8 @@
  * scripts/build-collecte.py from the TCO's open data), in the East (src/vie/collecte-cirest.json, built by
  * scripts/build-collecte-cirest.py from the CIREST's site, read like a commune's: one request a minute, its source said)
  * in the North (src/vie/collecte-cinor.json, scripts/build-collecte-cinor.py, the CINOR's site read the same way) and in the
- * CASUD's four communes of the South (src/vie/collecte-casud.json, scripts/build-collecte-casud.py, the same way). Each street has a calendar; each calendar the days of each
+ * CASUD's four communes of the South (src/vie/collecte-casud.json, scripts/build-collecte-casud.py, the same way) and in the
+ * CIVIS's six of the South-West (src/vie/collecte-civis.json, scripts/build-collecte-civis.py, the same way). Each street has a calendar; each calendar the days of each
  * collection. The rhythm said is read from the coming days themselves, so a holiday or a day made up for it, as the
  * calendar gives them, comes before the rule: nothing is assumed that the calendar does not show.
  */
@@ -13,6 +14,7 @@ import data from "./collecte.json" with { type: "json" };
 import est from "./collecte-cirest.json" with { type: "json" };
 import nord from "./collecte-cinor.json" with { type: "json" };
 import sud from "./collecte-casud.json" with { type: "json" };
+import ouestSud from "./collecte-civis.json" with { type: "json" };
 
 const DAY_MS = 86400_000;
 
@@ -55,26 +57,37 @@ export const SOURCE_CASUD: SourceInfo = {
   url: "https://www.casud.re/au-quotidien/preserver-lenvironnement/collecte-et-traitement-des-dechets",
 };
 
+/** The CIVIS's calendars: its site « Calendrier de collecte », a calendar for each street (or range of numbers) and a PDF for each calendar. */
+export const SOURCE_CIVIS: SourceInfo = {
+  id: "civis_collecte",
+  nom: "Calendriers de collecte des déchets de la CIVIS",
+  organisme: "CIVIS (Communauté intercommunale des villes solidaires)",
+  licence: "Information publique de l'intercommunalité, reprise avec sa source et son lien",
+  attribution: "CIVIS",
+  url: "https://calendrier.collecte.civis.re/",
+};
+
 /** Who collects, as the sentences say it (« du TCO », « de la CIREST »), with where to ask. */
 export interface Epci {
-  id: "tco" | "cirest" | "cinor" | "casud";
+  id: "tco" | "cirest" | "cinor" | "casud" | "civis";
   /** « le TCO », « la CIREST ». */
   nom: string;
   /** « du TCO », « de la CIREST ». */
   du: string;
   contact: string;
   source: SourceInfo;
-  /** Its calendars' date: put online (TCO), or read (CIREST, CINOR, CASUD, whose pages give none), YYYY-MM-DD. */
+  /** Its calendars' date: put online (TCO), or read (CIREST, CINOR, CASUD, CIVIS, whose pages give none), YYYY-MM-DD. */
   date: string;
 }
 export const TCO: Epci = { id: "tco", nom: "le TCO", du: "du TCO", contact: "https://www.tco.re/contact", source: SOURCE, date: data.mis_a_jour };
 export const CIREST: Epci = { id: "cirest", nom: "la CIREST", du: "de la CIREST", contact: "https://www.cirest.fr/collecte-des-dechets/", source: SOURCE_CIREST, date: est.mis_a_jour };
 export const CINOR: Epci = { id: "cinor", nom: "la CINOR", du: "de la CINOR", contact: "https://www.cinor.re/calendrier-de-collecte/", source: SOURCE_CINOR, date: nord.mis_a_jour };
 export const CASUD: Epci = { id: "casud", nom: "la CASUD", du: "de la CASUD", contact: SOURCE_CASUD.url, source: SOURCE_CASUD, date: sud.mis_a_jour };
-export const EPCIS = [TCO, CIREST, CINOR, CASUD];
-/** All four, as the sentences of the whole island say them (/collecte, a street asked without its commune). */
-export const TOUS: Pick<Epci, "du"> = { du: "du TCO, de la CIREST, de la CINOR et de la CASUD" };
-/** Who collects in a commune whose calendars are read, else all four. */
+export const CIVIS: Epci = { id: "civis", nom: "la CIVIS", du: "de la CIVIS", contact: SOURCE_CIVIS.url, source: SOURCE_CIVIS, date: ouestSud.mis_a_jour };
+export const EPCIS = [TCO, CIREST, CINOR, CASUD, CIVIS];
+/** All five, as the sentences of the whole island say them (/collecte, a street asked without its commune). */
+export const TOUS: Pick<Epci, "du"> = { du: "du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS" };
+/** Who collects in a commune whose calendars are read, else all five. */
 export const epciDe = (commune?: string): Pick<Epci, "du"> => {
   const s = commune ? STREETS.find((x) => x.commune === commune) : undefined;
   return s ? epciOf(s) : TOUS;
@@ -100,8 +113,9 @@ export const CALENDARS: Calendar[] = [
   ...(est.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "cirest" as const })),
   ...(nord.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "cinor" as const })),
   ...(sud.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "casud" as const })),
+  ...(ouestSud.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "civis" as const })),
 ];
-// All four publish the same year's calendars (test/collecte.test.ts checks it).
+// All five publish the same year's calendars (test/collecte.test.ts checks it).
 export const YEAR = data.annee;
 export const UPDATED = data.mis_a_jour;
 /** The day the CIREST's calendars were read. */
@@ -110,6 +124,8 @@ export const UPDATED_CIREST = est.mis_a_jour;
 export const UPDATED_CINOR = nord.mis_a_jour;
 /** The day the CASUD's calendars were read. */
 export const UPDATED_CASUD = sud.mis_a_jour;
+/** The day the CIVIS's calendars were read. */
+export const UPDATED_CIVIS = ouestSud.mis_a_jour;
 export interface Street {
   nom: string;
   commune: string;
@@ -122,29 +138,29 @@ export const STREETS: Street[] = [
   ...(est.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length, epci: "cirest" as const })),
   ...(nord.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length + est.calendriers.length, epci: "cinor" as const })),
   ...(sud.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length + est.calendriers.length + nord.calendriers.length, epci: "casud" as const })),
+  ...(ouestSud.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length + est.calendriers.length + nord.calendriers.length + sud.calendriers.length, epci: "civis" as const })),
 ];
-export const epciOf = (x: { epci: Epci["id"] }) => ({ tco: TCO, cirest: CIREST, cinor: CINOR, casud: CASUD })[x.epci];
-export const COMMUNES = ["Saint-Paul", "La Possession", "Saint-Leu", "Le Port", "Les Trois-Bassins", "Saint-André", "Bras-Panon", "Saint-Benoît", "Salazie", "La Plaine-des-Palmistes", "Saint-Denis", "Sainte-Marie", "Sainte-Suzanne", "Le Tampon", "Saint-Joseph", "Saint-Philippe", "Entre-Deux"].filter((c) => STREETS.some((s) => s.commune === c));
+export const epciOf = (x: { epci: Epci["id"] }) => ({ tco: TCO, cirest: CIREST, cinor: CINOR, casud: CASUD, civis: CIVIS })[x.epci];
+export const COMMUNES = ["Saint-Paul", "La Possession", "Saint-Leu", "Le Port", "Les Trois-Bassins", "Saint-André", "Bras-Panon", "Saint-Benoît", "Salazie", "La Plaine-des-Palmistes", "Saint-Denis", "Sainte-Marie", "Sainte-Suzanne", "Le Tampon", "Saint-Joseph", "Saint-Philippe", "Entre-Deux", "Saint-Pierre", "Saint-Louis", "Petite-Île", "L'Étang-Salé", "Les Avirons", "Cilaos"].filter((c) => STREETS.some((s) => s.commune === c));
 /** « saint-paul », « trois-bassins »: the page of a commune. */
 export const communeSlug = (c: string) => normalize(c.replace(/^Les /, "")).replace(/ /g, "-");
 
 /**
  * The other communes, by the intercommunality that collects their waste (geo.api.gouv.fr, EPCI of each commune, read on
- * 04/11/2026), with its home page (200 that day, no deep link). Their calendars are not read; Sainte-Rose's, of the
- * CIREST, are not on its site (24/11/2026: its streets known to the form, given no zone).
+ * 04/11/2026), with its home page (200 that day, no deep link). Since the CIVIS (29/11/2026), only Sainte-Rose: its
+ * calendars, of the CIREST, are not on its site (24/11/2026: its streets known to the form, given no zone).
  */
 export const AILLEURS: { nom: string; site: string; communes: string[] }[] = [
   { nom: "la CIREST", site: "https://www.cirest.fr/collecte-des-dechets/", communes: ["Sainte-Rose"] },
-  { nom: "la CIVIS", site: "https://www.civis.re/", communes: ["Saint-Pierre", "Saint-Louis", "L'Étang-Salé", "Petite-Île", "Cilaos", "Les Avirons"] },
 ];
 // The validated words (04/11/2026), for a commune outside the TCO: never a street to spell again.
 export const ailleurs = (commune: string, epci: { nom: string }) =>
   commune === "Sainte-Rose"
-    ? `Sainte-Rose : le calendrier de collecte de ses rues n'est pas publié en ligne. rundata.re reprend ceux des autres communes de l'Est, ceux du TCO, ceux de la CINOR et ceux de la CASUD. Voir le site de la CIREST.`
-    : `${commune} : la collecte des déchets y est assurée par ${epci.nom}, dont les calendriers ne sont pas repris ici. rundata.re reprend ceux du TCO (Le Port, La Possession, Saint-Paul, Trois-Bassins, Saint-Leu), de la CIREST (Saint-André, Bras-Panon, Saint-Benoît, Salazie, La Plaine-des-Palmistes), de la CINOR (Saint-Denis, Sainte-Marie, Sainte-Suzanne) et de la CASUD (Le Tampon, Saint-Joseph, Saint-Philippe, L'Entre-Deux). Voir le site de ${epci.nom}.`;
+    ? `Sainte-Rose : le calendrier de collecte de ses rues n'est pas publié en ligne. rundata.re reprend ceux des autres communes de l'Est, ceux du TCO, ceux de la CINOR, ceux de la CASUD et ceux de la CIVIS. Voir le site de la CIREST.`
+    : `${commune} : la collecte des déchets y est assurée par ${epci.nom}, dont les calendriers ne sont pas repris ici. rundata.re reprend ceux du TCO (Le Port, La Possession, Saint-Paul, Trois-Bassins, Saint-Leu), de la CIREST (Saint-André, Bras-Panon, Saint-Benoît, Salazie, La Plaine-des-Palmistes), de la CINOR (Saint-Denis, Sainte-Marie, Sainte-Suzanne), de la CASUD (Le Tampon, Saint-Joseph, Saint-Philippe, L'Entre-Deux) et de la CIVIS (Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons, Cilaos). Voir le site de ${epci.nom}.`;
 
 // The validated words, said by the tool and the pages.
-export const NOT_FOUND = "Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR et de la CASUD. Vérifiez l'orthographe, ou essayez le nom du quartier.";
+export const NOT_FOUND = "Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS. Vérifiez l'orthographe, ou essayez le nom du quartier.";
 // A street the TCO lists without a calendar: nothing is inferred, its contact page is the link of the arrow.
 export const NO_CALENDAR = `les calendriers ${YEAR} du TCO ne donnent pas de jour de collecte pour cette voie, et rundata.re ne sait pas si elle est collectée au porte-à-porte. Renseignez-vous auprès du TCO →`;
 // The same above the list of such streets on a page.
@@ -164,7 +180,7 @@ export const pastYear = (today: number) => today > YEAR_DAYS;
 export const nearYearEnd = (today: number) => today + 56 > YEAR_DAYS;
 const jj = (d: string) => d.split("-").reverse().join("/");
 export const honesty = () =>
-  `Seulement les communes de l'Ouest (TCO), de l'Est (CIREST, sauf Sainte-Rose), du Nord (CINOR) et de la CASUD dans le Sud pour l'instant. Calendriers ${YEAR} publiés par le TCO (data.tco.re), mis à jour le ${jj(UPDATED)}, par la CIREST (cirest.fr), lus le ${jj(UPDATED_CIREST)}, par la CINOR (cinor.re), lus le ${jj(UPDATED_CINOR)}, et par la CASUD (casud.re), lus le ${jj(UPDATED_CASUD)}. En cas d'alerte cyclonique, la collecte peut être suspendue : suivez les annonces du TCO, de la CIREST, de la CINOR et de la CASUD.`;
+  `Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne. Calendriers ${YEAR} publiés par le TCO (data.tco.re), mis à jour le ${jj(UPDATED)}, par la CIREST (cirest.fr), lus le ${jj(UPDATED_CIREST)}, par la CINOR (cinor.re), lus le ${jj(UPDATED_CINOR)}, par la CASUD (casud.re), lus le ${jj(UPDATED_CASUD)}, et par la CIVIS (civis.re), lus le ${jj(UPDATED_CIVIS)}. En cas d'alerte cyclonique, la collecte peut être suspendue : suivez les annonces du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS.`;
 
 // In the validated order.
 const KINDS: [Kind, string][] = [["OM", "ordures ménagères"], ["BIO", "biodéchets (bac marron)"], ["CS", "tri"], ["DV", "déchets verts"], ["EN", "encombrants"]];

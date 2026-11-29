@@ -31,8 +31,9 @@ describe("the AI tools say what their pages say", () => {
   });
 
   it("does not credit the TCO for a commune whose waste is collected by another intercommunality", () => {
-    const r = body(collecteAnswer("Saint-Pierre"));
-    expect(r.resume).toMatch(/CIVIS/);
+    // Sainte-Rose, the CIREST's, its calendars not online (every other commune's read since 29/11/2026).
+    const r = body(collecteAnswer("Sainte-Rose"));
+    expect(r.resume).toMatch(/CIREST/);
     expect(r.sources).toEqual([]);
     expect(citerOf("annuaire_services_publics", r)).toBe("rundata.re");
     // A street of the West: the TCO's calendar, credited.

@@ -149,7 +149,7 @@ describe("long lists folded, the second pages", () => {
     // the streets without a calendar after them, each commune's a group.
     expect(count(page, /<div class="card groupe"[^>]*><details><summary><h[34]>/g)).toBe(groups);
     const communes = [...page.matchAll(/<details class="pli commune"><summary><h3>([^<]+) <small>· (\d+)\u00a0calendriers?, ([\d\u202f\u00a0]+)\u00a0rues?<\/small><\/h3><\/summary>/g)];
-    expect(communes.map((m) => m[1]).sort()).toEqual([...col.COMMUNES].sort());
+    expect(communes.map((m) => m[1].replaceAll("&#39;", "'")).sort()).toEqual([...col.COMMUNES].sort());
     expect(communes.reduce((n, m) => n + Number(m[2]), 0)).toBe(count(page, /<div class="card groupe"[^>]*><details><summary><h4>/g));
     expect(page).not.toMatch(/<details class="pli commune" open/);
     expect(page).toContain('d.hidden=!k;if(t.length>=3&&k)d.open=true');

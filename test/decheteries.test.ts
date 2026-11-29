@@ -177,7 +177,10 @@ describe("the déchèteries outside the TCO, from the ADEME's directory", () => 
     expect(page).toContain('Horaires\u00a0: voir le site de <a href="https://www.civis.re/" rel="noopener">la CIVIS</a>.');
     expect(page).toContain("Déchèteries selon l&#39;annuaire des déchèteries de l&#39;<abbr title=\"Agence de la transition écologique\">ADEME</abbr> (enquête 2026, mis à jour le ");
     const pierre = communePage("https://rundata.re", pageOf("saint-pierre")!, { place: null }, NOW);
-    expect(pierre).toContain('<h3><a href="/decheteries#saint-pierre">Déchèteries<span class="sr"> à Saint-Pierre</span></a></h3><p class="tv">4 <span class="mc">dé\u00adchè\u00adte\u00adries</span></p><p class="td">horaires\u00a0: voir le site de la <abbr title="Communauté intercommunale des villes solidaires">CIVIS</abbr></p>');
+    expect(pierre).toContain('<h3><a href="/decheteries#saint-pierre">Déchèteries<span class="sr"> à Saint-Pierre</span></a></h3><p class="tv">4 <span class="mc">dé\u00adchè\u00adte\u00adries</span></p><p class="td">horaires\u00a0: voir le site de la CIVIS</p>');
+    // The CIVIS spelled out once on the page, at its first occurrence: the waste collection's tile, before this one (29/11/2026).
+    expect(pierre).toContain('<abbr title="Communauté intercommunale des villes solidaires">CIVIS</abbr>');
+    expect(pierre.indexOf('<abbr title="Communauté intercommunale des villes solidaires">CIVIS</abbr>')).toBeLessThan(pierre.indexOf('href="/decheteries#saint-pierre"'));
     expect(communePage("https://rundata.re", pageOf("saint-philippe")!, { place: null }, NOW)).not.toMatch(/Déchèteries(<span class="sr">[^<]*<\/span>)?<\/a><\/h3>/);
   });
 });

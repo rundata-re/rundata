@@ -20,8 +20,18 @@ describe("the bins' calendars of the West", () => {
   it("holds every calendar of the TCO with its days, and every street with its calendar", () => {
     expect(col.CALENDARS.length).toBeGreaterThan(100);
     expect(col.STREETS.length).toBeGreaterThan(3000);
-    expect(col.CALENDARS.every((c) => c.OM && c.OM.length > 40 && c.pdf.startsWith({ tco: "https://www.tco.re/", cirest: "https://www.cirest.fr/", cinor: "https://www.cinor.re/", casud: "https://www.casud.re/" }[c.epci]))).toBe(true);
-    expect(col.COMMUNES).toEqual(["Saint-Paul", "La Possession", "Saint-Leu", "Le Port", "Les Trois-Bassins", "Saint-André", "Bras-Panon", "Saint-Benoît", "Salazie", "La Plaine-des-Palmistes", "Saint-Denis", "Sainte-Marie", "Sainte-Suzanne", "Le Tampon", "Saint-Joseph", "Saint-Philippe", "Entre-Deux"]);
+    expect(col.CALENDARS.every((c) => c.OM && c.OM.length > 40 && c.pdf.startsWith({ tco: "https://www.tco.re/", cirest: "https://www.cirest.fr/", cinor: "https://www.cinor.re/", casud: "https://www.casud.re/", civis: "https://calendrier.collecte.civis.re/" }[c.epci]))).toBe(true);
+    expect(col.COMMUNES).toEqual(["Saint-Paul", "La Possession", "Saint-Leu", "Le Port", "Les Trois-Bassins", "Saint-André", "Bras-Panon", "Saint-Benoît", "Salazie", "La Plaine-des-Palmistes", "Saint-Denis", "Sainte-Marie", "Sainte-Suzanne", "Le Tampon", "Saint-Joseph", "Saint-Philippe", "Entre-Deux", "Saint-Pierre", "Saint-Louis", "Petite-Île", "L'Étang-Salé", "Les Avirons", "Cilaos"]);
+    // The CIVIS's: 75 calendars of its six communes, each with its whole year (52 to 105 household waste, 26 or 27 sorted).
+    const civis = col.CALENDARS.filter((c) => c.epci === "civis");
+    expect(civis.length).toBe(75);
+    expect(civis.every((c) => c.OM!.length >= 52 && c.CS!.length >= 26 && c.DV!.length >= 18 && c.EN!.length >= 25)).toBe(true);
+    expect(new Set(col.STREETS.filter((s) => s.epci === "civis").map((s) => s.commune))).toEqual(new Set(["Saint-Pierre", "Saint-Louis", "Petite-Île", "L'Étang-Salé", "Les Avirons", "Cilaos"]));
+    // A street of two calendars without numbers is said with its sector, its places as the gazetteer writes them.
+    const secteurs = col.STREETS.filter((s) => s.epci === "civis" && s.nom.includes(", secteur ")).map((s) => s.nom);
+    expect(secteurs).toContain("Route Hubert Delisle (CD3), secteur rue de l'Ancienne Usine, Manapany-les-Hauts, Domaine du Relais");
+    for (const n of secteurs) expect(n.split(", secteur ")[1], n).not.toMatch(/\b(Charrie|Etang|Ile|Nefles|Riviere)\b|^[A-Z ]+$/);
+    expect(col.STREETS.filter((s) => s.epci === "civis" && /\b(Onesime|Etangs?)\b/.test(s.nom)).map((s) => s.nom)).toEqual([]);
     // The CINOR's: 66 calendars; at Saint-Denis the brown bin of the biowaste, always on the grey one's days.
     const nord = col.CALENDARS.filter((c) => c.epci === "cinor");
     expect(nord.length).toBe(66);
@@ -147,29 +157,35 @@ describe("the tool and the pages", () => {
     const r = body(collecteAnswer("12 rue Victoria, La Possession", NOW));
     expect(r.resume).toMatch(/^Rue Victoria, La Possession : ordures ménagères le lundi et le jeudi\u00a0; tri le mercredi, une semaine sur deux \(prochain : 28\/10\)/);
     expect(r.rues[0].calendrier_pdf).toMatch(/2026_POSS_01\.pdf$/);
-    expect(r.a_savoir).toBe(`Seulement les communes de l'Ouest (TCO), de l'Est (CIREST, sauf Sainte-Rose), du Nord (CINOR) et de la CASUD dans le Sud pour l'instant. Calendriers 2026 publiés par le TCO (data.tco.re), mis à jour le 06/08/2026, par la CIREST (cirest.fr), lus le ${col.UPDATED_CIREST.split("-").reverse().join("/")}, par la CINOR (cinor.re), lus le ${col.UPDATED_CINOR.split("-").reverse().join("/")}, et par la CASUD (casud.re), lus le ${col.UPDATED_CASUD.split("-").reverse().join("/")}. En cas d'alerte cyclonique, la collecte peut être suspendue : suivez les annonces du TCO, de la CIREST, de la CINOR et de la CASUD.`);
+    expect(r.a_savoir).toBe(`Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne. Calendriers 2026 publiés par le TCO (data.tco.re), mis à jour le 06/08/2026, par la CIREST (cirest.fr), lus le ${col.UPDATED_CIREST.split("-").reverse().join("/")}, par la CINOR (cinor.re), lus le ${col.UPDATED_CINOR.split("-").reverse().join("/")}, par la CASUD (casud.re), lus le ${col.UPDATED_CASUD.split("-").reverse().join("/")}, et par la CIVIS (civis.re), lus le ${col.UPDATED_CIVIS.split("-").reverse().join("/")}. En cas d'alerte cyclonique, la collecte peut être suspendue : suivez les annonces du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS.`);
     expect(r.mis_a_jour).toBe("06/08/2026");
-    expect(body(collecteAnswer("rue Inexistante du Test, Saint-Paul", NOW)).resume).toBe("Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR et de la CASUD. Vérifiez l'orthographe, ou essayez le nom du quartier.");
+    expect(body(collecteAnswer("rue Inexistante du Test, Saint-Paul", NOW)).resume).toBe("Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS. Vérifiez l'orthographe, ou essayez le nom du quartier.");
     expect(body(collecteAnswer("Saint-Paul", NOW)).resume).toBe("Collecte des déchets : le jour de votre rue sur rundata.re/collecte/saint-paul.");
   });
 
   it("says who collects in a commune whose calendars are not read, never a street to spell again", () => {
-    const sp = body(collecteAnswer("12 rue de la Paix, Saint-Pierre 97410", NOW));
-    expect(sp.resume).toBe("Saint-Pierre : la collecte des déchets y est assurée par la CIVIS, dont les calendriers ne sont pas repris ici. rundata.re reprend ceux du TCO (Le Port, La Possession, Saint-Paul, Trois-Bassins, Saint-Leu), de la CIREST (Saint-André, Bras-Panon, Saint-Benoît, Salazie, La Plaine-des-Palmistes), de la CINOR (Saint-Denis, Sainte-Marie, Sainte-Suzanne) et de la CASUD (Le Tampon, Saint-Joseph, Saint-Philippe, L'Entre-Deux). Voir le site de la CIVIS.");
-    expect(sp.intercommunalite).toEqual({ nom: "CIVIS", site: "https://www.civis.re/" });
+    // The South-West is read since the CIVIS's calendars (29/11/2026): Saint-Pierre's streets, never the sentence of who collects.
+    const sp = body(collecteAnswer("rue Marius et Ary Leblond, Saint-Pierre 97410", NOW));
+    expect(sp.intercommunalite).toBeUndefined();
+    expect(sp.resume).toMatch(/^Rue Marius et Ary Leblond, Saint-Pierre : ordures ménagères le lundi et le jeudi\u00a0; tri le vendredi/);
+    expect(sp.rues[0].calendrier_pdf).toMatch(/^https:\/\/calendrier\.collecte\.civis\.re\/calendriers2026\/A\d\d(_\d)?\.pdf$/);
+    expect(sp.sources.map((s: { attribution: string }) => s.attribution)).toEqual(["CIVIS"]);
+    expect(body(collecteAnswer("L'Étang-Salé", NOW)).resume).toBe("Collecte des déchets : le jour de votre rue sur rundata.re/collecte/l-etang-sale.");
+    // A few numbers of a street on the border, on the neighbouring commune's round, as the site gives them.
+    expect(body(collecteAnswer("Route du Zoo, L'Étang-Salé", NOW)).resume).toMatch(/^Route du Zoo, n° 1, L'Étang-Salé : /);
     // The North's streets are read since the CINOR's calendars (26/11/2026): Saint-Denis is one of them.
     const sd = body(collecteAnswer("12 rue de Paris, Saint-Denis", NOW));
     expect(sd.intercommunalite).toBeUndefined();
     expect(sd.resume).toMatch(/^Rue de Paris, Saint-Denis : ordures ménagères /);
     expect(sd.resume).toContain("biodéchets (bac marron)");
     expect(sd.rues[0].calendrier_pdf).toBe("https://www.cinor.re/wp-content/uploads/calendriers/2026/HYPERCENTRE1.pdf");
-    expect(body(collecteAnswer("L'Étang-Salé", NOW)).intercommunalite.nom).toBe("CIVIS");
     // Sainte-Rose: the CIREST's, without a calendar online; said so, with the CIREST's site, never a street to spell again.
     const sr = body(collecteAnswer("rue des Bambous, Sainte-Rose", NOW));
-    expect(sr.resume).toBe("Sainte-Rose : le calendrier de collecte de ses rues n'est pas publié en ligne. rundata.re reprend ceux des autres communes de l'Est, ceux du TCO, ceux de la CINOR et ceux de la CASUD. Voir le site de la CIREST.");
-    expect(sr.intercommunalite.nom).toBe("CIREST");
-    // Every commune of the island once: the TCO's, the CIREST's, the CINOR's and the CASUD's read, the others in one intercommunality each.
+    expect(sr.resume).toBe("Sainte-Rose : le calendrier de collecte de ses rues n'est pas publié en ligne. rundata.re reprend ceux des autres communes de l'Est, ceux du TCO, ceux de la CINOR, ceux de la CASUD et ceux de la CIVIS. Voir le site de la CIREST.");
+    expect(sr.intercommunalite).toEqual({ nom: "CIREST", site: "https://www.cirest.fr/collecte-des-dechets/" });
+    // Every commune of the island once: 23 read, Sainte-Rose apart.
     const others = col.AILLEURS.flatMap((e) => e.communes);
+    expect(others).toEqual(["Sainte-Rose"]);
     expect(new Set([...others, ...col.COMMUNES]).size).toBe(24);
     expect(others.length + col.COMMUNES.length).toBe(24);
     // A street of the West named after a town of the East is still a street of the West.
@@ -178,18 +194,20 @@ describe("the tool and the pages", () => {
 
   it("says on the page, for a commune whose calendars are not read typed in the search box, the tool's sentence and its link", () => {
     const page = collectePage("https://rundata.re", NOW);
-    const sp = horsTco("12 rue de la Paix, Saint-Pierre", ELSEWHERE)!;
+    const sr = horsTco("rue des Bambous, Sainte-Rose", ELSEWHERE)!;
     // The tool's sentence, the site of who collects there a link on its last words.
-    expect(sp.avant + sp.lien + sp.apres).toBe(insecables(body(collecteAnswer("Saint-Pierre", NOW)).resume));
-    expect([sp.lien, sp.url, sp.apres]).toEqual(["le site de la CIVIS", "https://www.civis.re/", "."]);
-    expect(sp.avant).toMatch(/^Saint-Pierre\u00a0: la collecte/);
+    expect(sr.avant + sr.lien + sr.apres).toBe(insecables(body(collecteAnswer("rue des Bambous, Sainte-Rose", NOW)).resume));
+    expect([sr.lien, sr.url, sr.apres]).toEqual(["le site de la CIREST", "https://www.cirest.fr/collecte-des-dechets/", "."]);
+    expect(sr.avant).toMatch(/^Sainte-Rose\u00a0: le calendrier/);
     // As people type it: alone, accents or capitals left out, a postcode after it; the East's towns never in a street of the West.
-    expect(horsTco("saint pierre", ELSEWHERE)?.c).toBe("Saint-Pierre");
+    expect(horsTco("sainte rose", ELSEWHERE)?.c).toBe("Sainte-Rose");
+    expect(horsTco("SAINTE-ROSE 97439", ELSEWHERE)?.c).toBe("Sainte-Rose");
     // Saint-Denis is read now: its streets, never the sentence of who collects elsewhere.
     expect(horsTco("12 rue de Paris, Saint-Denis", ELSEWHERE)).toBeUndefined();
     expect(horsTco("chemin Bœuf Mort, LE TAMPON 97430", ELSEWHERE)).toBeUndefined();
-    expect(horsTco("rue de la Paix, SAINT-PIERRE 97410", ELSEWHERE)?.c).toBe("Saint-Pierre");
-    expect(horsTco("L'Etang-Salé", ELSEWHERE)?.c).toBe("L'Étang-Salé");
+    // The South-West is read now too.
+    expect(horsTco("rue de la Paix, SAINT-PIERRE 97410", ELSEWHERE)).toBeUndefined();
+    expect(horsTco("L'Etang-Salé", ELSEWHERE)).toBeUndefined();
     expect(horsTco("Saint-Paul", ELSEWHERE)).toBeUndefined();
     expect(horsTco("rue de Saint-Denis, Le Port", ELSEWHERE)).toBeUndefined();
     expect(ELSEWHERE.map((x) => x.c).sort()).toEqual(col.AILLEURS.flatMap((e) => e.communes).sort());
@@ -197,10 +215,10 @@ describe("the tool and the pages", () => {
     // West is read, in the tool's words (its a_savoir).
     expect(page).toContain(`hors=${horsTco}`);
     expect(page).toContain(JSON.stringify(ELSEWHERE[0]).slice(0, 40));
-    expect(page).toContain("Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR et de la CASUD. Vérifiez l'orthographe, essayez le nom du quartier, ou cherchez dans la liste ci-dessous. Seulement les communes de l'Ouest (TCO), de l'Est (CIREST, sauf Sainte-Rose), du Nord (CINOR) et de la CASUD dans le Sud pour l'instant.".replace(/'/g, "&#39;"));
+    expect(page).toContain("Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS. Vérifiez l'orthographe, essayez le nom du quartier, ou cherchez dans la liste ci-dessous. Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne.".replace(/'/g, "&#39;"));
     // Said under the field too, before anything is typed.
-    expect(page).toContain(`aria-describedby="ouest"></label>\n  <p class="note" id="ouest">Seulement les communes de l&#39;Ouest (TCO), de l&#39;Est (CIREST, sauf Sainte-Rose), du Nord (CINOR) et de la CASUD dans le Sud pour l&#39;instant.</p>`);
-    expect(body(collecteAnswer("rue Inexistante du Test, Saint-Paul", NOW)).a_savoir).toMatch(/^Seulement les communes de l'Ouest \(TCO\), de l'Est \(CIREST, sauf Sainte-Rose\), du Nord \(CINOR\) et de la CASUD dans le Sud pour l'instant\. /);
+    expect(page).toContain(`aria-describedby="ouest"></label>\n  <p class="note" id="ouest">Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne.</p>`);
+    expect(body(collecteAnswer("rue Inexistante du Test, Saint-Paul", NOW)).a_savoir).toMatch(/^Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne\. /);
   });
 
   it("is what annuaire_services_publics answers about the bins, not the déchèteries", async () => {
@@ -211,7 +229,13 @@ describe("the tool and the pages", () => {
 
   it("gives /collecte and a page per commune, every street of it, grouped by calendar", () => {
     const all = collectePage("https://rundata.re", NOW);
-    expect(all).toContain(`<title>Collecte TCO, CIREST, CINOR, CASUD ${col.YEAR} : jours par rue</title>`);
+    expect(all).toContain(`<title>Collecte des déchets ${col.YEAR} à La Réunion : jours par rue</title>`);
+    expect(all).toContain(`<h2 id="h-voies">Toutes les rues de l'île, sauf Sainte-Rose</h2>`);
+    // A commune of the South-West: the CIVIS named, its calendars' PDFs.
+    const pierre = collectePage("https://rundata.re", NOW, "Saint-Pierre");
+    expect(pierre).toContain(`<p class="pill">Calendriers de la <abbr title="Communauté intercommunale des villes solidaires">CIVIS</abbr> · ${col.YEAR}</p>`);
+    expect(pierre).toContain("<li>Rue Marius et Ary Leblond</li>");
+    expect(pierre).toContain("de la CIVIS (PDF)</a>");
     expect(all).toContain("<h1>Quel jour passent les poubelles ?</h1>");
     expect(communeOf("trois-bassins")).toBe("Les Trois-Bassins");
     const sp = collectePage("https://rundata.re", NOW, "Saint-Paul");
@@ -313,14 +337,15 @@ describe("the tool and the pages", () => {
       expect(page).toContain('class="card groupe"');
     }
     expect(col.untilYearEnd()).toBe("Jours de collecte valables jusqu'au 31 décembre 2026 : les calendriers 2027 du TCO ne sont pas encore publiés.");
-    // On /collecte, which lists the East's, the North's and the South's streets too, all four named; on a commune's page, who collects there.
-    expect(collectePage("https://rundata.re", now)).toContain("les calendriers 2027 du TCO, de la CIREST, de la CINOR et de la CASUD ne sont pas encore publiés.");
+    // On /collecte, which lists the East's, the North's and the South's streets too, all five named; on a commune's page, who collects there.
+    expect(collectePage("https://rundata.re", now)).toContain("les calendriers 2027 du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS ne sont pas encore publiés.");
+    expect(collectePage("https://rundata.re", now, "Cilaos")).toContain("les calendriers 2027 de la CIVIS ne sont pas encore publiés.");
     expect(collectePage("https://rundata.re", now, "Sainte-Marie")).toContain("les calendriers 2027 de la CINOR ne sont pas encore publiés.");
     expect(collectePage("https://rundata.re", now, "Salazie")).toContain("les calendriers 2027 de la CIREST ne sont pas encore publiés.");
     const jan = new Date("2027-01-01T08:00:00Z");
-    expect(collectePage("https://rundata.re", jan)).toContain("Les calendriers 2027 du TCO, de la CIREST, de la CINOR et de la CASUD ne sont pas encore publiés");
+    expect(collectePage("https://rundata.re", jan)).toContain("Les calendriers 2027 du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS ne sont pas encore publiés");
     expect(collectePage("https://rundata.re", jan, "Saint-Benoît")).toContain("Les calendriers 2027 de la CIREST ne sont pas encore publiés");
-    expect(body(collecteAnswer("rue Victoria", jan)).resume).toMatch(/^Les calendriers 2027 du TCO, de la CIREST, de la CINOR et de la CASUD /);
+    expect(body(collecteAnswer("rue Victoria", jan)).resume).toMatch(/^Les calendriers 2027 du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS /);
     expect(body(collecteAnswer("rue Victoria, La Possession", jan)).resume).toMatch(/^Les calendriers 2027 du TCO ne /);
     const r = body(collecteAnswer("rue Victoria, La Possession", now));
     expect(JSON.stringify(r)).toContain(col.untilYearEnd());
@@ -359,7 +384,8 @@ describe("the tool and the pages", () => {
     expect(sp.resume).toContain("collecte des déchets : le jour de votre rue sur rundata.re/collecte/saint-paul");
     expect(resume(pageOf("saint-denis")!, {} as never, NOW).collecte_dechets?.texte).toBe("Collecte des déchets : le jour de votre rue sur rundata.re/collecte/saint-denis.");
     expect(resume(pageOf("le-tampon")!, {} as never, NOW).collecte_dechets?.texte).toBe("Collecte des déchets : le jour de votre rue sur rundata.re/collecte/le-tampon.");
-    expect(resume(pageOf("saint-pierre")!, {} as never, NOW).collecte_dechets).toBeUndefined();
+    expect(resume(pageOf("saint-pierre")!, {} as never, NOW).collecte_dechets?.texte).toBe("Collecte des déchets : le jour de votre rue sur rundata.re/collecte/saint-pierre.");
+    expect(resume(pageOf("sainte-rose")!, {} as never, NOW).collecte_dechets).toBeUndefined();
   });
 });
 

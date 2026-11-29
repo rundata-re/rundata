@@ -58,7 +58,8 @@ function closures(data: Cached<DechetsAnswer> | null, now: Date): Html | Html[] 
 
 function elsewhereCard(s: dech.Elsewhere, g: Porte): Html {
   const go = g.aller({ nom: s.nom, lat: s.lat, lon: s.lon, adresse: s.adresse ? `${s.adresse}, ${s.commune}` : undefined, ou: s.commune });
-  const hours = dech.hoursOf(s).replace(s.epci.nom, html`<a href="${lienSur(s.epci.site)}" rel="noopener">${s.epci.nom}</a>`.texte);
+  // The link put in by a function: a « $ » in the name or the address is never read as a pattern.
+  const hours = dech.hoursOf(s).replace(s.epci.nom, () => html`<a href="${lienSur(s.epci.site)}" rel="noopener">${s.epci.nom}</a>`.texte);
   // icon(), go, hours: HTML the site writes itself, from the ADEME's directory bundled with the site, as on main.
   return html`<div class="card">${brut(icon("pin"))}<h3>${s.nom}</h3>${s.adresse ? html`<p>${s.adresse}</p>` : ""}${go ? html`<p>${brut(go)}</p>` : ""}<p class="note">${brut(hours.charAt(0).toUpperCase() + hours.slice(1))}.</p></div>`;
 }

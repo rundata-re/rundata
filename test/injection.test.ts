@@ -67,7 +67,9 @@ import { enfantsCommunePage, enfantsPage } from "../src/web/enfants.js";
 import type { Cyclone } from "../src/providers/prefecture.js";
 import { type EmploiAnswer, emploiPage } from "../src/web/emploi.js";
 import type { EnfantsAnswer, SportAnswer } from "../src/web/data.js";
-import { bases } from "./contexte.js";
+import { bases, cles } from "./contexte.js";
+import { calendrierPage } from "../src/web/calendrier.js";
+import { feuxPage } from "../src/web/feux.js";
 const donnerTransit = (d?: transit.TransitDb) => bases({ transit: d });
 
 /**
@@ -1220,5 +1222,37 @@ describe("on /sites-sans-reponse, /marches-publics, /chiffres and the feedback f
   it("on the feedback form given back: what was typed, its kind and its page", () => {
     sansInjection(avisPage(O, `/meteo${t}`, { message: t, type: t, refus: { issue: "erreur", gardee: true } }));
     sansInjection(avisForm(t, { message: t, type: "manque", refus: { issue: "limite", gardee: true } }));
+  });
+});
+
+describe("on /calendrier and /feux, a text read elsewhere, trapped, never comes out as a tag", () => {
+  const t = PIEGE;
+  const now = new Date("2026-10-24T04:00:00Z");
+
+  it("on /calendrier: the holidays, the school breaks and the sun", () => {
+    const lu = JSON.parse(readFileSync(new URL("./fixtures/pages/calendrier.json", import.meta.url), "utf8"));
+    const value = piege(lu, new Set(["date", "nom", "note", "lieu", "lever", "coucher", "duree_du_jour"]));
+    const pause = { nom: t, debut: t, reprise_des_cours: t };
+    // A holiday's name and its date trapped one at a time, each first in turn: the next one is said apart.
+    const nomPiege = { nom: t, date: "dimanche 1er novembre 2026", dans_jours: 9 }, datePiegee = { nom: "Toussaint", date: t, dans_jours: 19 };
+    for (const prochains of [[nomPiege, datePiegee], [datePiegee, nomPiege]]) {
+      const page = calendrierPage(O, { value: { ...value, jours_feries: { ...value.jours_feries, aujourd_hui: t, prochains }, vacances_scolaires: { ...value.vacances_scolaires, en_cours: pause, a_venir: [pause], note: t },
+        annees_scolaires: [{ annee: t, vacances: [{ nom: t, debut: "2026-10-17", reprise: "2026-11-02" }, { nom: t, debut: "2026-12-19" }] }] }, fetchedAt: now } as never, now);
+      expect(page).toContain("Vacances scolaires en cours");
+      sansInjection(page);
+    }
+  });
+
+  it("on /feux: the hot spots' places, satellites and communes, and the closed trails", () => {
+    cles({ firms: "key" });
+    try {
+      const fires = { satellites: [t], muets: [{ nom: t, dernier_jour: "2026-10-20" }], detections: [{ lat: -21.07, lon: 55.38, t: "2026-10-24T02:30:00Z", satellite: t, confiance: "forte", frp_mw: 12, lieu: t, commune: t }], fetchedAt: now };
+      const sentiers = { value: { resume: "", fermes_par_commune: [{ commune: t, sentiers_fermes: [{ sentier: t }] }], routes_forestieres_fermees: [], a_savoir: [], sources: [], points: [], suivis: 351, randonnees: [], carte_mise_a_jour: t }, fetchedAt: now, stale: false };
+      const page = feuxPage(O, { fires, sentiers } as never, now);
+      expect(page).toContain("point chaud détecté");
+      sansInjection(page);
+    } finally {
+      cles({ firms: undefined });
+    }
   });
 });

@@ -9,7 +9,7 @@ import { ferieDit, longDate, moonOf, ordinaux, UNPUBLISHED } from "../tools/cale
 import { a } from "../tools/format.js";
 import { type Alerte, type CalendrierAnswer } from "./data.js";
 import { daysApart, localTime } from "../geo.js";
-import { esc } from "./map.js";
+import { brut, echappe as esc, html } from "./html.js";
 import { ask, empty, icon, layout, type Live } from "./pages.js";
 import { connectorCta, crumbBar, crumbs, describe, loading, sourcesNote, webPage } from "./domains.js";
 // ---------------------------------------------------------------- calendrier
@@ -34,26 +34,26 @@ export function calendrierPage(origin: string, data: Cached<CalendrierAnswer> | 
   const url = `${origin}/calendrier`;
   const today = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Indian/Reunion" });
 
+  // loading writes the site's notice while the copy is being made.
   const status = !d
-    ? loading("Le calendrier")
-    : `<div class="status"><p class="big">${esc(today)}</p>` +
-      (f?.aujourd_hui ? `<p class="lead">Aujourd'hui est férié : <b>${esc(f.aujourd_hui)}</b>.</p>` : "") +
-      (v?.en_cours ? `<p class="lead">Vacances scolaires en cours, reprise des cours le <b>${esc(v.en_cours.reprise_des_cours)}</b>.</p>` : "") +
-      (next ? `<p class="lead">Prochain jour férié : ${ferieDit(next.nom, next.date) === next.date ? `<b>${esc(next.date)}</b>` : `<b>${esc(next.nom)}</b>, ${esc(next.date)}`} (dans ${next.dans_jours} jour${next.dans_jours > 1 ? "s" : ""}).</p>` : "") +
-      (d.soleil ? `<p class="lead">À ${esc(d.soleil.lieu)}, lever du soleil à <b>${esc(d.soleil.lever)}</b>, coucher à <b>${esc(d.soleil.coucher)}</b>.</p>` : "") +
-      `</div>`;
+    ? brut(loading("Le calendrier"))
+    : html`<div class="status"><p class="big">${today}</p>${
+      f?.aujourd_hui ? html`<p class="lead">Aujourd'hui est férié : <b>${f.aujourd_hui}</b>.</p>` : ""}${
+      v?.en_cours ? html`<p class="lead">Vacances scolaires en cours, reprise des cours le <b>${v.en_cours.reprise_des_cours}</b>.</p>` : ""}${
+      next ? html`<p class="lead">Prochain jour férié : ${ferieDit(next.nom, next.date) === next.date ? html`<b>${next.date}</b>` : html`<b>${next.nom}</b>, ${next.date}`} (dans ${next.dans_jours} jour${next.dans_jours > 1 ? "s" : ""}).</p>` : ""}${
+      d.soleil ? html`<p class="lead">À ${d.soleil.lieu}, lever du soleil à <b>${d.soleil.lever}</b>, coucher à <b>${d.soleil.coucher}</b>.</p>` : ""}</div>`;
 
+  // icon writes the site's pictograms.
   const holidays = f
-    ? `<div class="card">${icon("calendar")}<h3>Jours fériés</h3><ul class="plain">${f.prochains.map((h) => `<li>${ferieDit(h.nom, h.date) === h.date ? `<b>${esc(h.date)}</b>` : `<b>${esc(h.nom)}</b> : ${esc(h.date)}`} <span class="note">(dans ${h.dans_jours} j)</span></li>`).join("")}</ul><p class="note">${esc(f.note)}</p></div>`
+    ? html`<div class="card">${brut(icon("calendar"))}<h3>Jours fériés</h3><ul class="plain">${f.prochains.map((h) => html`<li>${ferieDit(h.nom, h.date) === h.date ? html`<b>${h.date}</b>` : html`<b>${h.nom}</b> : ${h.date}`} <span class="note">(dans ${h.dans_jours} j)</span></li>`)}</ul><p class="note">${f.note}</p></div>`
     : "";
   const school = v
-    ? `<div class="card">${icon("book")}<h3>Vacances scolaires</h3><ul class="plain">` +
+    ? html`<div class="card">${brut(icon("book"))}<h3>Vacances scolaires</h3><ul class="plain">${
       [...(v.en_cours ? [{ ...v.en_cours, now: true }] : []), ...v.a_venir.map((x) => ({ ...x, now: false }))]
-        .map((x) => `<li><b>${esc(x.nom)}</b>${x.now ? " (en cours)" : ""} : du ${esc(x.debut)}, ${x.reprise_des_cours === UNPUBLISHED ? "date de reprise pas encore publiée" : `reprise le ${esc(x.reprise_des_cours)}`}</li>`).join("") +
-      `</ul><p class="note">${esc(v.note)}</p></div>`
+        .map((x) => html`<li><b>${x.nom}</b>${x.now ? " (en cours)" : ""} : du ${x.debut}, ${x.reprise_des_cours === UNPUBLISHED ? "date de reprise pas encore publiée" : html`reprise le ${x.reprise_des_cours}`}</li>`)}</ul><p class="note">${v.note}</p></div>`
     : "";
   const sun = d?.soleil
-    ? `<div class="card">${icon("mountain")}<h3>Soleil ${esc(a(d.soleil.lieu))}</h3><p>Lever ${esc(d.soleil.lever)}, coucher ${esc(d.soleil.coucher)} : ${esc(d.soleil.duree_du_jour)} de jour.</p><p class="note">${esc(d.soleil.note)}</p></div>`
+    ? html`<div class="card">${brut(icon("mountain"))}<h3>Soleil ${a(d.soleil.lieu)}</h3><p>Lever ${d.soleil.lever}, coucher ${d.soleil.coucher} : ${d.soleil.duree_du_jour} de jour.</p><p class="note">${d.soleil.note}</p></div>`
     : "";
 
   // The Moon where the sun is said, computed at each view (a pure calculation, no source): its phase and how much is lit
@@ -68,10 +68,8 @@ export function calendrierPage(origin: string, data: Cached<CalendrierAnswer> | 
         .map((x) => (/^\d/.test(x.t) ? x.texte : x.t))
     : [];
   const moon = lune
-    ? `<div class="card">${icon("moon")}<h3>Lune ${esc(a(moonAt!.nom))}</h3><p>${esc(upper(lune.phase))}, éclairée à ${lune.eclairee_pct}\u00a0%.</p>` +
-      `<p>${esc(upper(moonTimes.join(", ")))}.</p>` +
-      (lune.prochaines_phases.length ? `<ul class="plain">${lune.prochaines_phases.map((x) => `<li><b>${esc(upper(x.phase))}</b> : ${esc(x.date)} à ${esc(x.heure)}</li>`).join("")}</ul>` : "") +
-      `<p class="note">${esc(lune.note)}</p></div>`
+    ? html`<div class="card">${brut(icon("moon"))}<h3>Lune ${a(moonAt!.nom)}</h3><p>${upper(lune.phase)}, éclairée à ${lune.eclairee_pct}\u00a0%.</p><p>${upper(moonTimes.join(", "))}.</p>${
+      lune.prochaines_phases.length ? html`<ul class="plain">${lune.prochaines_phases.map((x) => html`<li><b>${upper(x.phase)}</b> : ${x.date} à ${x.heure}</li>`)}</ul>` : ""}<p class="note">${lune.note}</p></div>`
     : "";
 
   // The school year people look up: from July, the one that starts in August.
@@ -93,36 +91,37 @@ export function calendrierPage(origin: string, data: Cached<CalendrierAnswer> | 
       : `Vacances scolaires ${year} à La Réunion (974), calendrier austral : jours fériés dont le 20 décembre, lever et coucher du soleil.`;
 
   // Every break of the school year, and of the next once the rectorat has published it.
-  const years = (d?.annees_scolaires ?? []).map((a, i) => `<section aria-labelledby="h-vac-${i}">
-  <div class="sec-h">${i ? "" : `<p class="eyebrow">Calendrier austral</p>`}<h2 id="h-vac-${i}">Vacances scolaires ${esc(a.annee)} (académie de La Réunion)</h2></div>
-  <div class="card table-wrap"><table class="drought"><caption class="sr">Vacances scolaires ${esc(a.annee)} (académie de La Réunion)</caption><thead><tr><th>Vacances</th><th>Début</th><th>Reprise des cours</th></tr></thead><tbody>${a.vacances.map((b) => {
+  const years = (d?.annees_scolaires ?? []).map((a, i) => html`${i ? "\n" : ""}<section aria-labelledby="h-vac-${i}">
+  <div class="sec-h">${i ? "" : html`<p class="eyebrow">Calendrier austral</p>`}<h2 id="h-vac-${i}">Vacances scolaires ${a.annee} (académie de La Réunion)</h2></div>
+  <div class="card table-wrap"><table class="drought"><caption class="sr">Vacances scolaires ${a.annee} (académie de La Réunion)</caption><thead><tr><th>Vacances</th><th>Début</th><th>Reprise des cours</th></tr></thead><tbody>${a.vacances.map((b) => {
     const now_ = b.debut <= day && !!b.reprise && day < b.reprise;
     const past = !!b.reprise && b.reprise <= day;
-    return `<tr${past ? ` class="past"` : ""}><th scope="row">${esc(ordinaux(b.nom).replace(/^\p{L}/u, (c) => c.toUpperCase()))}${now_ ? ` <span class="badge m">en cours</span>` : ""}</th><td>${esc(longDate(b.debut))}</td><td>${b.reprise ? esc(longDate(b.reprise)) : "pas encore publiée"}</td></tr>`;
-  }).join("")}</tbody></table></div>
-  ${i ? "" : `<p class="note">Dates de l'académie de La Réunion, publiées par le ministère de l'Éducation nationale.</p>`}
-</section>`).join("\n");
+    return html`<tr${past ? brut(` class="past"`) : ""}><th scope="row">${ordinaux(b.nom).replace(/^\p{L}/u, (c) => c.toUpperCase())}${now_ ? html` <span class="badge m">en cours</span>` : ""}</th><td>${longDate(b.debut)}</td><td>${b.reprise ? longDate(b.reprise) : "pas encore publiée"}</td></tr>`;
+  })}</tbody></table></div>
+  ${i ? "" : html`<p class="note">Dates de l'académie de La Réunion, publiées par le ministère de l'Éducation nationale.</p>`}
+</section>`);
 
-  const band = `${crumbBar("Calendrier")}
+  // crumbBar, ask, sourcesNote and connectorCta write the site's navigation, questions, sources and call to the assistants.
+  const band = html`${brut(crumbBar("Calendrier"))}
 <div class="wrap intro solo">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Aujourd'hui à La Réunion</p>
     <h1>Vacances scolaires et jours fériés à La Réunion</h1>
     ${status}
-    ${ask(`Kansa lé lo prochin vakans lékol é lo prochin zour férié La Rényon ? Gèt si ${url} é di amwin.`,
-      `Quand sont les prochaines vacances scolaires et le prochain jour férié à La Réunion ? Lis ${url} et dis-le-moi.`)}
+    ${brut(ask(`Kansa lé lo prochin vakans lékol é lo prochin zour férié La Rényon ? Gèt si ${url} é di amwin.`,
+      `Quand sont les prochaines vacances scolaires et le prochain jour férié à La Réunion ? Lis ${url} et dis-le-moi.`))}
   </div>
 </div>`;
 
-  const body = `${years}
+  const body = html`${years}
 <section aria-labelledby="h-cal">
   <div class="sec-h"><p class="eyebrow">L'année à La Réunion</p><h2 id="h-cal">Vacances, jours fériés, soleil</h2>
   <p>L'académie de La Réunion suit un calendrier austral : les grandes vacances tombent en décembre et janvier, pendant l'été de l'hémisphère sud.</p></div>
-  ${d ? `<div class="three">${school}${holidays}<div class="pile">${sun}${moon}</div></div>${data ? sourcesNote(d.sources, data) : ""}` : `<p class="card">Le calendrier se charge : rechargez la page dans quelques secondes.</p>`}
+  ${d ? html`<div class="three">${school}${holidays}<div class="pile">${sun}${moon}</div></div>${data ? brut(sourcesNote(d.sources, data)) : ""}` : html`<p class="card">Le calendrier se charge : rechargez la page dans quelques secondes.</p>`}
 </section>
-${connectorCta("calendrier", "le calendrier de l'île")}`;
+${brut(connectorCta("calendrier", "le calendrier de l'île"))}`;
 
-  return layout(origin, { title, description, path: "/calendrier", jsonld: [crumbs(origin, "Calendrier", "/calendrier"), webPage(origin, "/calendrier", title, description, data)], alerte }, band, body);
+  return layout(origin, { title, description, path: "/calendrier", jsonld: [crumbs(origin, "Calendrier", "/calendrier"), webPage(origin, "/calendrier", title, description, data)], alerte }, band.texte, body.texte);
 }
 
 export function calendrierLive(data: Cached<CalendrierAnswer> | null, now = new Date()): Live | undefined {

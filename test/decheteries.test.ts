@@ -127,6 +127,20 @@ describe("the TCO's state of the déchèteries", () => {
 });
 
 describe("the déchèteries outside the TCO, from the ADEME's directory", () => {
+  it("say their intercommunality's name as it is, once, in its link, even with « $& », « $1 » or « $$ » in it", () => {
+    const s = ELSEWHERE[0];
+    const avant = s.epci;
+    s.epci = { nom: "Communauté $& $1 $$ $'", site: avant.site };
+    try {
+      const page = decheteriesPage("https://rundata.re", copy, NOW);
+      const lien = `rel="noopener">Communauté $&amp; $1 $$ $&#39;</a>`;
+      expect(page.split(lien).length - 1).toBe(1);
+      expect(page).toContain(`voir le site de <a href=`);
+    } finally {
+      s.epci = avant;
+    }
+  });
+
   const calls: string[] = [];
   beforeEach(() => {
     calls.length = 0;

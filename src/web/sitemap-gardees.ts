@@ -37,11 +37,12 @@ const COUPURES_EAU = [
   "saint-louis", "saint-paul", "saint-philippe", "saint-pierre", "sainte-marie", "sainte-rose", "sainte-suzanne", "salazie",
 ].map((x) => `/coupures-eau/${x}`);
 
-/** The waste collection of a commune: the TCO's five, the CIREST's five with calendars since 24/11/2026, the CINOR's three, the CASUD's four. */
+/** The waste collection of a commune: the TCO's five, the CIREST's five with calendars since 24/11/2026, the CINOR's three, the CASUD's four, the CIVIS's six. */
 const COLLECTE = [
-  "bras-panon", "entre-deux", "la-plaine-des-palmistes", "la-possession", "le-port", "le-tampon", "saint-andre",
-  "saint-benoit", "saint-denis", "saint-joseph", "saint-leu", "saint-paul", "saint-philippe", "sainte-marie",
-  "sainte-suzanne", "salazie", "trois-bassins",
+  "avirons", "bras-panon", "cilaos", "entre-deux", "l-etang-sale", "la-plaine-des-palmistes", "la-possession",
+  "le-port", "le-tampon", "petite-ile", "saint-andre", "saint-benoit", "saint-denis", "saint-joseph", "saint-leu",
+  "saint-louis", "saint-paul", "saint-philippe", "saint-pierre", "sainte-marie", "sainte-suzanne", "salazie",
+  "trois-bassins",
 ].map((x) => `/collecte/${x}`);
 
 /** The children's places of a commune. */

@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Dimanche 29 novembre 2026
+
+- Collecte des déchets : le jour de passage rue par rue à Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons et Cilaos.
+
 ## Samedi 28 novembre 2026
 
 - Mer : la dernière mesure des deux bouées, Sainte-Marie et Saint-Pierre, en haut de la page, avec son heure.

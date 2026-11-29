@@ -169,6 +169,7 @@ export const FICHES: Record<string, Fiche> = {
   cirest_collecte: { famille: "information_publique", producteurs: ["CIREST"] },
   cinor_collecte: { famille: "information_publique", producteurs: ["CINOR"] },
   casud_collecte: { famille: "information_publique", producteurs: ["CASUD"] },
+  civis_collecte: { famille: "information_publique", producteurs: ["CIVIS"] },
   osm_enfants: { famille: "odbl", producteurs: [OSM] },
   osm_marches: { famille: "odbl", producteurs: [OSM] },
   // The markets of the town halls, from their own pages (vie/marches-mairies.json).

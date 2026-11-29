@@ -355,13 +355,17 @@ const RASSEMBLEMENT = String.raw`rassemblement\w*(?! (?:national|reunionnais|pou
 // The words that say people in the streets or roads blocked wherever they are in the lead; « mobilisation » alone says
 // it in the headline only: « Cette mobilisation s'inscrivait dans le cadre du 37e anniversaire de la Convention
 // internationale des droits de l'enfant » (Freedom, 22/11/2026, 700 children at a day on their rights in Bras-Panon).
-const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|manifest\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|emeute\w*|affrontement\w*`;
+// « Manifestation » the noun is also a day put on (« une manifestation organisée par la direction du Pôle santé publique de
+// la municipalité », Freedom, 29/11/2026) and a hall's name (« la Halle des manifestations du Port »): the noun says it
+// in the headline only, as « mobilisation »; its marchers (« manifestants ») and « manifester » wherever they are.
+const MANIFESTATION = String.raw`(?<!halle des )manifestations?`;
+const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|(?<!halle des )manifest(?!ations?\b)\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|emeute\w*|affrontement\w*`;
 const MOBILISES_RE = new RegExp(String.raw`\b(?:${MOBILISES})\b`);
-const MOBILISATION_RE = new RegExp(String.raw`\b(?:${MOBILISATION})\b`);
+const MOBILISATION_RE = new RegExp(String.raw`\b(?:${MANIFESTATION}|${MOBILISATION})\b`);
 
 /** The subjects, for the questions people ask on a day like this. */
 export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
-  { id: "mobilisation", nom: "manifestations et blocages", re: new RegExp(String.raw`\b(?:${MOBILISES}|${MOBILISATION})\b`) },
+  { id: "mobilisation", nom: "manifestations et blocages", re: new RegExp(String.raw`\b(?:${MOBILISES}|${MANIFESTATION}|${MOBILISATION})\b`) },
   { id: "route", nom: "routes et circulation", re: new RegExp(String.raw`\b(?:routes?|circulation|${TRAFIC}|bouchons?|embouteillage\w*|${ACCIDENT}|rn ?\d+|quatre voies|littoral|basculement|radiers?|deviation|chaussee|inforoutes?)\b`) },
   // « Vigilance » with its colour or a word of the weather only: « le CROS prône la vigilance » is no weather (24/10/2026).
   { id: "meteo", nom: "météo et cyclones", re: new RegExp(`\\b(?:${WEATHER}|vigilance (?:jaune|orange|rouge|violette|meteo\\w*|cyclon\\w*|fortes?)|alerte cyclonique)\\b`) },
@@ -381,7 +385,14 @@ export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
 export function sujetsOf(text: string, titre?: string): string[] {
   const t = normalize(text);
   const seule = titre !== undefined && !MOBILISES_RE.test(t) && !MOBILISATION_RE.test(normalize(titre));
-  const ids = SUJETS.filter((s) => s.re.test(t) && !(seule && s.id === "mobilisation")).map((s) => s.id);
+  // A headline that opens on a place off the island (« Mayotte : les policiers réunionnais appelés en renfort
+  // confrontés à des violences », its lead « barrages enflammés », Freedom, 29/11/2026) is local news, but its barrages
+  // are not the island's: no « mobilisation », which the home's tile says « en cours ». Not a quote at its head
+  // (« « Il faut que Macron parte » : retour sur la mobilisation du 24 octobre à Saint-Denis »), nor a headline that
+  // names a place of the island too.
+  const tete = titre && /^([^:«"“]{2,40}?)\s*:/.exec(titre)?.[1];
+  const ailleurs = !!tete && ELSEWHERE.test(normalize(tete)) && !HERE.test(tete) && hits(titre!).size === 0;
+  const ids = SUJETS.filter((s) => s.re.test(t) && !((seule || ailleurs) && s.id === "mobilisation")).map((s) => s.id);
   // « Retour en phase de vigilance » of the volcano: not the weather, unless a word of the weather says it too.
   return ids.includes("volcan") && ids.includes("meteo") && !WEATHER_WORD.test(t) ? ids.filter((id) => id !== "meteo") : ids;
 }

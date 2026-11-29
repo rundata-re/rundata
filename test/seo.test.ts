@@ -10,6 +10,7 @@ import { traficPage } from "../src/web/trafic.js";
 import { cyclonesPage } from "../src/web/cyclones.js";
 import { historiquePage } from "../src/web/historique.js";
 import { agendaEvents, eventSummary, agendaPage } from "../src/web/agenda.js";
+import { agendaEnd, dernierJour } from "../src/web/fiches.js";
 import { feuxPage } from "../src/web/feux.js";
 import { homePage } from "../src/web/home.js";
 import og from "../src/web/og.json" with { type: "json" };
@@ -146,6 +147,17 @@ describe("events as schema.org Events", () => {
     expect(long.endsWith("très…")).toBe(true);
     // Across the new year; and no end before the start.
     expect(agendaEvents([row({ quand: "du jeudi 31/12 au vendredi 01/01", date: "2026-12-31", commune: "Saint-Paul" })])[0]).toMatchObject({ endDate: "2027-01-01" });
+  });
+
+  it("reads the end of a season that runs into the next year, its year written, as its last day", () => {
+    // The Nocturnes of the Saint-Paul seafront pool, 29/11/2026: « Début : 1 décembre @ 18h30, Fin : 6 avril 2027 @ 21h00 ».
+    const saison = row({ quand: "du mardi 01/12/2026 à 18:30 au mardi 06/04/2027 à 21:00", date: "2026-12-01T18:30", commune: "Saint-Paul" });
+    expect(agendaEnd(saison)).toBe("2027-04-06T21:00");
+    expect(agendaEvents([saison])[0]).toMatchObject({ startDate: "2026-12-01T18:30:00+04:00", endDate: "2027-04-06T21:00:00+04:00" });
+    // Its page stays one of an event to come until that day (the register's `fin`), not over after its first evening.
+    expect(dernierJour(saison)).toBe("2027-04-06");
+    // Without hours, and a period over two years from the year before (when() writes both years).
+    expect(agendaEnd(row({ quand: "du samedi 23/05/2026 au samedi 22/05/2027", date: "2026-05-23" }))).toBe("2027-05-22");
   });
 
   it("name the organizer only when the event comes from the venue's own programme, never the town hall relaying it", () => {

@@ -4,6 +4,8 @@ import * as transit from "../src/providers/transit.js";
 import { findStops, stopPageDepartures } from "../src/tools/transports.js";
 import { searchPage, stopPage } from "../src/web/arret.js";
 import { terrainPage } from "../src/web/terrain.js";
+import { legende } from "../src/web/carte-legende.js";
+import { communeNames } from "../src/web/carte-communes.js";
 import { antennesPage } from "../src/web/antennes.js";
 import { tripGonePage, tripPage } from "../src/web/trajet.js";
 import { linePage } from "../src/web/ligne-page.js";
@@ -1253,6 +1255,26 @@ describe("on /calendrier and /feux, a text read elsewhere, trapped, never comes 
       sansInjection(page);
     } finally {
       cles({ firms: undefined });
+    }
+  });
+});
+
+describe("on the maps, a key's words and a commune's address, trapped, never come out as a tag", () => {
+  const t = PIEGE;
+
+  it("in a map's key: each mark's words, its figure and its colours", () => {
+    const formes = ["rond", "pastille", "anneau", "triangle", "point", "aplat"] as const;
+    const cles = [...formes.map((forme) => ({ forme, couleur: t, texte: t, encre: t, dit: t })), { forme: "rond" as const, couleur: t, texte: t, grand: true, dit: t }];
+    const out = legende(cles);
+    expect(out.split(ECHAPPE).length - 1).toBeGreaterThanOrEqual(cles.length * 2);
+    sansInjection(out);
+  });
+
+  it("in the communes' names: the address of each one's page", () => {
+    for (const listed of [false, true]) {
+      const out = communeNames(() => t, listed);
+      expect(out).toContain(`href="${ECHAPPE}"`);
+      sansInjection(out);
     }
   });
 });

@@ -3,7 +3,7 @@
  * drawn as on the map then what it means, in the secondary text's colour, never a coloured word; then on a line of its
  * own the nature, source and time of what the map shows (« Mesure de …, la plus récente à HH:MM »).
  */
-import { esc } from "./map.js";
+import { brut, html, type Html } from "./html.js";
 
 /** A count, which is neither good nor bad: the night's colour, on every map that counts (/enfants, /defibrillateurs). */
 export const COUNT_COLOR = "#14202b";
@@ -32,26 +32,26 @@ export interface Cle {
   dit: string;
 }
 
-const svg = (box: string, shape: string, texte?: string, grand = false, encre?: string) =>
-  `<svg viewBox="${box}"${grand ? ' class="gr"' : ""} aria-hidden="true">${shape}${texte ? grand ? `<text y="15" style="font-size:42px">${esc(texte)}</text>` : `<text y="11"${encre ? ` style="fill:${encre}"` : ""}>${esc(texte)}</text>` : ""}</svg>`;
+const svg = (box: string, shape: Html, texte?: string, grand = false, encre?: string) =>
+  html`<svg viewBox="${box}"${grand ? brut(' class="gr"') : ""} aria-hidden="true">${shape}${texte ? grand ? html`<text y="15" style="font-size:42px">${texte}</text>` : html`<text y="11"${encre ? html` style="fill:${encre}"` : ""}>${texte}</text>` : ""}</svg>`;
 
-function mark(c: Cle): string {
+function mark(c: Cle): Html {
   switch (c.forme) {
     case "pastille":
-      return svg("-68 -30 136 60", `<rect x="-64" y="-24" width="128" height="48" rx="24" fill="${c.couleur}"/>`, c.texte, false, c.encre);
+      return svg("-68 -30 136 60", html`<rect x="-64" y="-24" width="128" height="48" rx="24" fill="${c.couleur}"/>`, c.texte, false, c.encre);
     case "anneau":
-      return svg("-37 -37 74 74", `<circle r="22" fill="none" stroke="${c.couleur}" stroke-width="6"/>`);
+      return svg("-37 -37 74 74", html`<circle r="22" fill="none" stroke="${c.couleur}" stroke-width="6"/>`);
     case "point":
-      return svg("-37 -37 74 74", `<circle r="17" fill="${c.couleur}" style="paint-order:stroke"/>`);
+      return svg("-37 -37 74 74", html`<circle r="17" fill="${c.couleur}" style="paint-order:stroke"/>`);
     case "aplat":
       // In a style, so that a colour of the theme (var(--zone-on), var(--land)) reads as on the map.
-      return svg("-37 -37 74 74", `<rect x="-30" y="-30" width="60" height="60" rx="8" style="fill:${c.couleur}"/>`);
+      return svg("-37 -37 74 74", html`<rect x="-30" y="-30" width="60" height="60" rx="8" style="fill:${c.couleur}"/>`);
     case "triangle":
-      return svg("-40 -42 80 80", `<path d="M0 -36L35 28H-35Z" fill="${c.couleur}"/>`);
+      return svg("-40 -42 80 80", html`<path d="M0 -36L35 28H-35Z" fill="${c.couleur}"/>`);
     default:
       return c.grand
-        ? svg("-53 -53 106 106", `<circle r="48" fill="${c.couleur}" stroke="#fff" stroke-width="9"/>`, c.texte, true)
-        : svg("-37 -37 74 74", `<circle r="34" fill="${c.couleur}"/>`, c.texte);
+        ? svg("-53 -53 106 106", html`<circle r="48" fill="${c.couleur}" stroke="#fff" stroke-width="9"/>`, c.texte, true)
+        : svg("-37 -37 74 74", html`<circle r="34" fill="${c.couleur}"/>`, c.texte);
   }
 }
 
@@ -60,11 +60,12 @@ function mark(c: Cle): string {
  * A space for screen readers at the end of a key's words: the keys are boxes of a flex, where the space between them in
  * the HTML is dropped (TalkBack read « bonnemoyennemauvaise », 24/11/2026). Out of the flow, so the gap stays the same.
  */
-export const ESPACE_LU = `<span class="sr">\u00a0</span>`;
+export const ESPACE_LU = html`<span class="sr">\u00a0</span>`.texte;
 
+// `ligne` is HTML already escaped by the page that gives it; ESPACE_LU is the site's.
 export const legende = (cles: Cle[], ligne?: string): string =>
-  (cles.length ? `<span class="mlg">${cles.map((c) => `<span>${mark(c)}${esc(c.dit)}${ESPACE_LU}</span>`).join(" ")}</span>` : "") +
-  (ligne ? `${cles.length ? " " : ""}<span class="mls">${ligne}</span>` : "");
+  html`${cles.length ? html`<span class="mlg">${cles.map((c, i) => html`${i ? " " : ""}<span>${mark(c)}${c.dit}${brut(ESPACE_LU)}</span>`)}</span>` : ""}${
+    ligne ? html`${cles.length ? " " : ""}<span class="mls">${brut(ligne)}</span>` : ""}`.texte;
 
 /** Its style, in the page's sheet. At 1.6 rem, a disc's figures are 11 px high, a pill's 13 px. */
 export const LEGENDE_CSS = `.mlg{display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-bottom:.35rem}.mlg>span{display:inline-flex;align-items:center;gap:.4rem}` +

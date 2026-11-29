@@ -28,7 +28,8 @@ import { MAX_ZOOM } from "./carte-zoom.js";
 import { COUCHE_PATH, COUCHES, type Couche, type Nature, type Precision, RESUME_PATH, type Theme } from "./couches.js";
 import type { Alerte } from "./data.js";
 import { ACCES, crumbBar, crumbs, webPage } from "./domains.js";
-import { esc, FOND_ZOOM, H, islandMap, project, W, zoomIsland } from "./map.js";
+import { brut, html, type Html } from "./html.js";
+import { FOND_ZOOM, H, islandMap, project, W, zoomIsland } from "./map.js";
 import { RAIN_WASH, VENT_DE, ventDe } from "./meteo-carte.js";
 import { anchorId, layout } from "./pages.js";
 import { CLASSES } from "./pluie-radar.js";
@@ -273,31 +274,38 @@ function conf() {
 const jm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** A box of the list: the layer's short name, its nature and its time (the script's, once read). */
-function caseOf(c: Couche): string {
-  const sous = SOUS[c.id] ? ` · ${esc(SOUS[c.id])}` : "";
-  return `<li><label class="kc-${esc(c.id)}"><input type="checkbox" name="c" value="${esc(c.id)}"><i class="km" aria-hidden="true"></i>` +
-    `<span><b>${esc(c.nom)}</b> <small><span class="nat n-${c.nature}">${MOTS.natures[c.nature]}</span>${sous}<span class="kh" data-c="${esc(c.id)}">${c.donnees ? ` · ${MOTS.datesDonnees[c.id] ?? `lue le ${jm(c.donnees().heure)}`}` : ""}</span></small></span></label></li>`;
+// MOTS.natures, MOTS.themes and MOTS.datesDonnees: the site's words, written as they always were.
+function caseOf(c: Couche): Html {
+  const sous = SOUS[c.id] ? html` · ${SOUS[c.id]}` : "";
+  const quand = c.donnees ? brut(` · ${MOTS.datesDonnees[c.id] ?? `lue le ${jm(c.donnees().heure)}`}`) : "";
+  return html`${[
+    html`<li><label class="kc-${c.id}"><input type="checkbox" name="c" value="${c.id}"><i class="km" aria-hidden="true"></i>`,
+    html`<span><b>${c.nom}</b> <small><span class="nat n-${c.nature}">${brut(MOTS.natures[c.nature])}</span>${sous}<span class="kh" data-c="${c.id}">${quand}</span></small></span></label></li>`,
+  ]}`;
 }
 
 /** The list of layers, by theme; the children's three under « Avec les enfants ». */
-function choix(): string {
+function choix(): Html {
   const themes = Object.keys(MOTS.themes) as Theme[];
-  return themes.map((t) => {
+  return html`${themes.map((t) => {
     const list = COUCHES.filter((c) => c.theme === t);
     const enfants = list.filter((c) => c.id.startsWith("enfants-"));
     const rest = list.filter((c) => !c.id.startsWith("enfants-"));
-    return `<fieldset><legend>${MOTS.themes[t]}</legend><ul>${rest.map(caseOf).join("")}</ul>` +
-      (enfants.length ? `<p class="ksg">${esc(MOTS.enfants)}</p><ul>${enfants.map(caseOf).join("")}</ul>` : "") + `</fieldset>`;
-  }).join("");
+    return html`<fieldset><legend>${brut(MOTS.themes[t])}</legend><ul>${rest.map(caseOf)}</ul>${
+      enfants.length ? html`<p class="ksg">${MOTS.enfants}</p><ul>${enfants.map(caseOf)}</ul>` : ""}</fieldset>`;
+  })}`;
 }
 
 /** A layer's block of « Couches affichées », shown once ticked: its lines in the validated order, the script's left empty. */
-function bloc(c: Couche): string {
+function bloc(c: Couche): Html {
   const d = DIT[c.id];
-  const src = `Source : ${esc(c.source.attribution)}, ${esc(c.source.licence)}${c.id === "rivieres" ? '<span class="kmaj"></span>' : ""}.`;
-  return `<article class="kp" data-c="${esc(c.id)}" hidden><h3><i class="km kc-${esc(c.id)}" aria-hidden="true"></i>${esc(c.nom)} <span class="nat n-${c.nature}">${MOTS.natures[c.nature]}</span></h3>` +
-    `<p class="kmo">${esc(d.montre)}</p><p class="kt"></p><p>${esc(MOTS.precisions[c.precision])}</p><p>${src}</p><p class="kn"></p><p class="ks" role="status"></p>` +
-    `<p class="kl2"><a href="${esc(c.page)}">${esc(MOTS.voir(d.rubrique))}</a>${(d.liens ?? []).map(([href, t]) => `<a href="${esc(href)}">${esc(t)}</a>`).join("")}<a href="${esc(fichierOf(c))}" download>${esc(MOTS.telecharger(c.source.licence))}</a></p></article>`;
+  const src = html`Source : ${c.source.attribution}, ${c.source.licence}${c.id === "rivieres" ? html`<span class="kmaj"></span>` : ""}.`;
+  // The layers' pages, links and files are the site's own addresses.
+  return html`${[
+    html`<article class="kp" data-c="${c.id}" hidden><h3><i class="km kc-${c.id}" aria-hidden="true"></i>${c.nom} <span class="nat n-${c.nature}">${brut(MOTS.natures[c.nature])}</span></h3>`,
+    html`<p class="kmo">${d.montre}</p><p class="kt"></p><p>${MOTS.precisions[c.precision]}</p><p>${src}</p><p class="kn"></p><p class="ks" role="status"></p>`,
+    html`<p class="kl2"><a href="${c.page}">${MOTS.voir(d.rubrique)}</a>${(d.liens ?? []).map(([href, t]) => html`<a href="${href}">${t}</a>`)}<a href="${fichierOf(c)}" download>${MOTS.telecharger(c.source.licence)}</a></p></article>`,
+  ]}`;
 }
 
 /**
@@ -305,15 +313,14 @@ function bloc(c: Couche): string {
  * it frames, its name, and its line, a fixed list's words or, for a live figure, left empty for the script.
  */
 export function carteVue(v: Vue): string {
-  let cadre = "";
+  let cadre: Html | "" = "";
   if (v.cadre) {
     const [x0, y0] = project(v.cadre[0], v.cadre[3]), [x1, y1] = project(v.cadre[2], v.cadre[1]);
-    cadre = `<rect x="${Math.round(x0)}" y="${Math.round(y0)}" width="${Math.round(x1 - x0)}" height="${Math.round(y1 - y0)}" rx="14"/>`;
+    cadre = html`<rect x="${Math.round(x0)}" y="${Math.round(y0)}" width="${Math.round(x1 - x0)}" height="${Math.round(y1 - y0)}" rx="14"/>`;
   }
   const l = LIGNE_VUE[v.id];
-  const ligne = "fixe" in l ? `<small>${esc(l.fixe)}</small>` : `<small data-k="${l.direct}"></small>`;
-  return `<li><a href="#${esc(v.id)}" data-v="${esc(v.id)}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><use href="#isl"/>${cadre}</svg>` +
-    `<span><strong>${esc(v.nom)}</strong>${ligne}</span></a></li>`;
+  const ligne = "fixe" in l ? html`<small>${l.fixe}</small>` : html`<small data-k="${l.direct}"></small>`;
+  return html`<li><a href="#${v.id}" data-v="${v.id}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false"><use href="#isl"/>${cadre}</svg><span><strong>${v.nom}</strong>${ligne}</span></a></li>`.texte;
 }
 
 /** The page: built once per isolate, its layers' data asked by the script. */
@@ -322,36 +329,38 @@ let built: string | undefined;
 function corps(): string {
   // The rain's canvas under the roads, a group per layer in ORDRE's order over the communes' names: a measure is read
   // before a name of the background, which no longer covers a station's figure.
-  const under = `<foreignObject class="kpluie" x="0" y="0" width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" class="kpw"><canvas width="1" height="1"></canvas></div></foreignObject>`;
-  const overlay = `<g class="kcs">${ORDRE.map((id) => `<g class="kl kc-${id}" data-c="${id}"></g>`).join("")}</g>`;
+  const under = html`<foreignObject class="kpluie" x="0" y="0" width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" class="kpw"><canvas width="1" height="1"></canvas></div></foreignObject>`.texte;
+  const overlay = html`<g class="kcs">${ORDRE.map((id) => html`<g class="kl kc-${id}" data-c="${id}"></g>`)}</g>`.texte;
   const svg = islandMap({ under, above: overlay, peaks: true, fond: "k", label: "Carte de La Réunion (974) : les couches cochées dans la liste sous la carte" });
   // A group, not an image: the script draws its points as links (an image may hold none).
   const map = zoomIsland(svg, "k", { id: "kmap", mostFd: (MAX_ZOOM * FOND_ZOOM) / 2 }).replace('<svg id="kmap" class="map terrain', '<svg id="kmap" data-kc="" class="map terrain').replace('role="img"', 'role="group"');
-  const pages = [...new Map(COUCHES.map((c) => [c.page, DIT[c.id].rubrique])).entries()].map(([p, r]) => `<a href="${esc(p)}">${esc(r)}</a>`).join(", ");
-  const vues = VUES.map((v) => `<li><a href="#${esc(v.id)}" data-v="${esc(v.id)}">${esc(v.nom)}</a></li>`).join("");
-  return `<section aria-labelledby="h-carte" class="kcarte"><h2 id="h-carte" class="sr">${esc(MOTS.h1)}</h2>
-  <p class="kdir" hidden><span class="kdl"><i aria-hidden="true"></i>${esc(MOTS.direct)} · <time></time></span></p>
-  <ul class="kac" aria-label="${esc(MOTS.vues)}">${VUES.map(carteVue).join("")}</ul><noscript><style>.kac{display:none}</style></noscript>
-  <figure class="card mapcard kmapc"><nav class="kvues" aria-labelledby="h-vues" hidden><h3 id="h-vues">${esc(MOTS.vues)}</h3><ul>${vues}</ul><p class="kvd" aria-live="polite"></p></nav>${map}${curseurBar()}<figcaption class="note"><ul class="klg" aria-live="polite"></ul><p class="kcr"></p></figcaption></figure>
-  <noscript><p class="note">${esc(MOTS.sansScript)} ${pages}.</p></noscript>
-  <details class="kch" open hidden><summary>${esc(MOTS.couches)} (<span class="kcn">0</span>)</summary><div class="kths">${choix()}</div></details>
+  const pages = [...new Map(COUCHES.map((c) => [c.page, DIT[c.id].rubrique])).entries()].map(([p, r], i) => html`${i ? ", " : ""}<a href="${p}">${r}</a>`);
+  const vues = VUES.map((v) => html`<li><a href="#${v.id}" data-v="${v.id}">${v.nom}</a></li>`);
+  // carteVue, the map, the cursor, the settings (inScript), the script and the full screen are written by the site.
+  return html`<section aria-labelledby="h-carte" class="kcarte"><h2 id="h-carte" class="sr">${MOTS.h1}</h2>
+  <p class="kdir" hidden><span class="kdl"><i aria-hidden="true"></i>${MOTS.direct} · <time></time></span></p>
+  <ul class="kac" aria-label="${MOTS.vues}">${VUES.map((v) => brut(carteVue(v)))}</ul><noscript><style>.kac{display:none}</style></noscript>
+  <figure class="card mapcard kmapc"><nav class="kvues" aria-labelledby="h-vues" hidden><h3 id="h-vues">${MOTS.vues}</h3><ul>${vues}</ul><p class="kvd" aria-live="polite"></p></nav>${brut(map)}${brut(curseurBar())}<figcaption class="note"><ul class="klg" aria-live="polite"></ul><p class="kcr"></p></figcaption></figure>
+  <noscript><p class="note">${MOTS.sansScript} ${pages}.</p></noscript>
+  <details class="kch" open hidden><summary>${MOTS.couches} (<span class="kcn">0</span>)</summary><div class="kths">${choix()}</div></details>
 </section>
-<section aria-labelledby="h-aff" class="kaff" hidden><h2 id="h-aff">${esc(MOTS.affichees)}</h2><p class="note kvide">${esc(MOTS.aucune)}</p>${COUCHES.map(bloc).join("")}</section>
-<script type="application/json" id="k-conf">${inScript(conf())}</script>${script(CARTE_SCRIPT)}
-${pleinEcran({ boite: ".kcarte", carte: ".kmapc", barre: '.kzoom[data-fd="k"]', panneau: [".kcur", ".kvues", '.fonds[data-fd="k"]', ".kch"], legende: ".kmapc>figcaption" })}`;
+<section aria-labelledby="h-aff" class="kaff" hidden><h2 id="h-aff">${MOTS.affichees}</h2><p class="note kvide">${MOTS.aucune}</p>${COUCHES.map(bloc)}</section>
+<script type="application/json" id="k-conf">${brut(inScript(conf()))}</script>${brut(script(CARTE_SCRIPT))}
+${brut(pleinEcran({ boite: ".kcarte", carte: ".kmapc", barre: '.kzoom[data-fd="k"]', panneau: [".kcur", ".kvues", '.fonds[data-fd="k"]', ".kch"], legende: ".kmapc>figcaption" }))}`.texte;
 }
 
 export function cartePage(origin: string, alerte?: Alerte): string {
   built ??= corps();
-  const band = `${crumbBar("Carte")}
+  // crumbBar writes the site's navigation.
+  const band = html`${brut(crumbBar("Carte"))}
 <div class="wrap intro"><div class="pitch">
-  <h1>${esc(MOTS.h1)} <span class="n974">974</span></h1>
-  <p class="lead">${esc(MOTS.accroche)}</p>
-  <p class="note">${esc(MOTS.vite)}</p>
+  <h1>${MOTS.h1} <span class="n974">974</span></h1>
+  <p class="lead">${MOTS.accroche}</p>
+  <p class="note">${MOTS.vite}</p>
 </div></div>`;
-  const sources = [...new Map(COUCHES.map((c) => [c.source.attribution, c.source.licence])).entries()].map(([a, l]) => `${esc(a)} (${esc(l)})`).join(" ; ");
-  return layout(origin, { title: MOTS.title, description: MOTS.description, path: PATH, jsonld: [crumbs(origin, "Carte", PATH), webPage(origin, PATH, MOTS.title, MOTS.description, null)], alerte }, band,
-    `${built}\n<p class="sources">Sources : ${sources}.</p>`);
+  const sources = html`${[...new Map(COUCHES.map((c) => [c.source.attribution, c.source.licence])).entries()].map(([a, l], i) => html`${i ? " ; " : ""}${a} (${l})`)}`;
+  return layout(origin, { title: MOTS.title, description: MOTS.description, path: PATH, jsonld: [crumbs(origin, "Carte", PATH), webPage(origin, PATH, MOTS.title, MOTS.description, null)], alerte }, band.texte,
+    html`${brut(built)}\n<p class="sources">Sources : ${sources}.</p>`.texte);
 }
 
 /**

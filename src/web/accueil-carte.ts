@@ -21,7 +21,8 @@ import { resolvePlace } from "../places/resolve.js";
 import { fourchette, fr } from "../tools/format.js";
 import { alerteVolcan } from "./volcan-alerte.js";
 import { closedTrails } from "./domains.js";
-import { esc, islandMap, type Marker, project, reliefDefs } from "./map.js";
+import { brut, href as lienSur, html, type Html } from "./html.js";
+import { islandMap, type Marker, project, reliefDefs } from "./map.js";
 import { chip, deg, hm, leAt, metres, shortName, stationId, thin, withTemp } from "./pages.js";
 
 // ---------------------------------------------------------------- geometry, in map units
@@ -911,8 +912,8 @@ export function reprendreCarte(v: unknown, cle: string): boolean {
 function layoutSvg(L: Layout, list: Sujet[], temps: Marker[]): { svg: string; problems: string[] } {
   const d = drawn(L, list, temps.map((t) => project(t.lon, t.lat) as P));
   const by = Object.fromEntries(list.map((s) => [s.id, s])) as Record<Id, Sujet>;
-  const tracks: string[] = [];
-  const hubs: string[] = [];
+  const tracks: Html[] = [];
+  const hubs: Html[] = [];
   for (const s of list) {
     const c = s.color;
     const lead = d.leaders[s.id];
@@ -923,8 +924,7 @@ function layoutSvg(L: Layout, list: Sujet[], temps: Marker[]): { svg: string; pr
     const ps = lead ? trimmed(points(lead).reverse(), discs, r) : [];
     if (ps.length) {
       const l = lengthOf(ps);
-      tracks.push(`<path d="${soft(ps)}" class="tr cx" data-k="${s.id}" style="stroke:${c}"/>` +
-        `<path d="${soft(ps)}" class="pu cx" data-k="${s.id}" style="stroke:${c};--l:${l}"/>`);
+      tracks.push(html`<path d="${soft(ps)}" class="tr cx" data-k="${s.id}" style="stroke:${c}"/><path d="${soft(ps)}" class="pu cx" data-k="${s.id}" style="stroke:${c};--l:${l}"/>`);
     }
     // Its places joined: drawn at rest, or grown by the pulse (pousse), each piece once the pulse reaches its start.
     const start = lead ? lengthOf(points(lead)) : 0;
@@ -933,21 +933,25 @@ function layoutSvg(L: Layout, list: Sujet[], temps: Marker[]): { svg: string; pr
       if (!qs.length) continue;
       const l = lengthOf(qs);
       tracks.push(s.pousse
-        ? `<path d="${soft(qs)}" class="gr cx" data-k="${s.id}" style="stroke:${c};--l:${l};--a:${Math.round(start + e.from)}"/>` +
-          `<path d="${soft(qs)}" class="gp cx" data-k="${s.id}" style="stroke:${c};--l:${l};--a:${Math.round(start + e.from)}"/>`
-        : `<path d="${soft(qs)}" class="tr nt cx" data-k="${s.id}" style="stroke:${c}"/>`);
+        ? html`${[
+          html`<path d="${soft(qs)}" class="gr cx" data-k="${s.id}" style="stroke:${c};--l:${l};--a:${Math.round(start + e.from)}"/>`,
+          html`<path d="${soft(qs)}" class="gp cx" data-k="${s.id}" style="stroke:${c};--l:${l};--a:${Math.round(start + e.from)}"/>`,
+        ]}`
+        : html`<path d="${soft(qs)}" class="tr nt cx" data-k="${s.id}" style="stroke:${c}"/>`);
     }
     // The hubs: a dashed ring round each place; the volcano's two round its summit; a temperature's round its disc.
     const many = (d.places[s.id] ?? []).length > 1;
     for (const [x, y] of d.places[s.id] ?? []) {
       if (s.summit) {
-        hubs.push(`<g class="hub cx" data-k="${s.id}"><circle cx="${x}" cy="${y}" r="38" class="rg" style="stroke:${c}"/><circle cx="${x}" cy="${y}" r="52" class="rg r2" style="stroke:${c}"/></g>`);
+        hubs.push(html`<g class="hub cx" data-k="${s.id}"><circle cx="${x}" cy="${y}" r="38" class="rg" style="stroke:${c}"/><circle cx="${x}" cy="${y}" r="52" class="rg r2" style="stroke:${c}"/></g>`);
       } else if (s.temp) {
-        if (s.pousse || many) hubs.push(`<circle cx="${x}" cy="${y}" r="44" class="rg cx" data-k="${s.id}" style="stroke:${c}"/>`);
+        if (s.pousse || many) hubs.push(html`<circle cx="${x}" cy="${y}" r="44" class="rg cx" data-k="${s.id}" style="stroke:${c}"/>`);
       } else {
-        hubs.push(`<g class="hub cx" data-k="${s.id}"><circle cx="${x}" cy="${y}" r="${many ? 16 : 22}" class="rg" style="stroke:${c}"/>` +
-          `<rect x="${x - (many ? 7 : 10)}" y="${y - (many ? 7 : 10)}" width="${many ? 14 : 20}" height="${many ? 14 : 20}" rx="5" class="pd" style="stroke:${c}"/>` +
-          `<circle cx="${x}" cy="${y}" r="${many ? 3.5 : 5}" style="fill:${c}"/></g>`);
+        hubs.push(html`${[
+          html`<g class="hub cx" data-k="${s.id}"><circle cx="${x}" cy="${y}" r="${many ? 16 : 22}" class="rg" style="stroke:${c}"/>`,
+          html`<rect x="${x - (many ? 7 : 10)}" y="${y - (many ? 7 : 10)}" width="${many ? 14 : 20}" height="${many ? 14 : 20}" rx="5" class="pd" style="stroke:${c}"/>`,
+          html`<circle cx="${x}" cy="${y}" r="${many ? 3.5 : 5}" style="fill:${c}"/></g>`,
+        ]}`);
       }
     }
   }
@@ -957,25 +961,28 @@ function layoutSvg(L: Layout, list: Sujet[], temps: Marker[]): { svg: string; pr
     const [x, y, x2, y2] = d.labels[id]!;
     const lead = d.leaders[id];
     const end = lead?.[lead.length - 1];
-    const port = end ? `<circle cx="${end[2]}" cy="${end[3]}" r="6" class="po" style="fill:${s.color}"/>` : "";
+    const port = end ? html`<circle cx="${end[2]}" cy="${end[3]}" r="6" class="po" style="fill:${s.color}"/>` : "";
     const tip = d.tips[id] ?? s.tip;
     const { t1, t2, t3 } = d.texts[id]!;
     // The side its bubble opens on, away from the island so that it hides no track (pages.ts): above the top band,
     // below the bottom one, and beside the flanks on a wide screen.
     const [cx, cy] = [(x + x2) / 2, (y + y2) / 2];
     const cote = L.name === "tel" ? (cy < 448 ? "t" : "b") : cy < 0 ? "t" : cy > 896 ? "b" : cx < 500 ? "l" : "r";
-    return `<a class="mk lb cx" href="${s.href}" data-k="${id}" data-h="${id}" aria-label="${esc(said(s, tip))}" data-cote="${cote}" data-tp="${esc(tip.place)}" data-tv="${esc(tip.value)}" data-td="${esc(tip.detail)}">` +
-      `<rect x="${x}" y="${y}" width="${x2 - x}" height="${y2 - y}" rx="12" class="sh bx" style="stroke:${s.color}"/>` +
-      `<rect x="${x}" y="${y}" width="9" height="${y2 - y}" rx="4" style="fill:${s.color}"/>` +
-      `<text x="${x + 24}" y="${y + L.F1 + 13}" class="t1" style="fill:${s.color};font-size:${L.F1}px">${esc(t1)}</text>` +
-      `<text x="${x + 24}" y="${y + L.F1 + L.F2 + 22}" class="t2" style="font-size:${L.F2}px">` +
+    return html`${[
+      html`<a class="mk lb cx" href="${lienSur(s.href)}" data-k="${id}" data-h="${id}" aria-label="${said(s, tip)}" data-cote="${cote}" data-tp="${tip.place}" data-tv="${tip.value}" data-td="${tip.detail}">`,
+      html`<rect x="${x}" y="${y}" width="${x2 - x}" height="${y2 - y}" rx="12" class="sh bx" style="stroke:${s.color}"/>`,
+      html`<rect x="${x}" y="${y}" width="9" height="${y2 - y}" rx="4" style="fill:${s.color}"/>`,
+      html`<text x="${x + 24}" y="${y + L.F1 + 13}" class="t1" style="fill:${s.color};font-size:${L.F1}px">${t1}</text>`,
+      html`<text x="${x + 24}" y="${y + L.F1 + L.F2 + 22}" class="t2" style="font-size:${L.F2}px">`,
       // A value on two lines stays one text, read whole: « pas d'éruption annoncée ».
-      (t3 ? `<tspan>${esc(t2)} </tspan><tspan x="${x + 24}" dy="${L.F2 + 8}">${esc(t3)}</tspan>` : esc(t2)) + `</text>${port}</a>`;
-  }).join("");
+      t3 ? html`<tspan>${t2} </tspan><tspan x="${x + 24}" dy="${L.F2 + 8}">${t3}</tspan>` : t2,
+      html`</text>${port}</a>`,
+    ]}`;
+  });
   const svg = islandMap({
     markers: temps, relief: true, frame: L.frame, cls: `hm hm-${L.name}`, peakNames: false, defs: false,
     label: "Carte de La Réunion (974)\u00a0: l'île en ce moment",
-    top: `<g class="circuit">${tracks.join("")}${hubs.join("")}</g>${boxes}`,
+    top: html`<g class="circuit">${tracks}${hubs}</g>${boxes}`.texte,
   });
   return { svg, problems: d.problems };
 }
@@ -1012,10 +1019,13 @@ export function accueilCarte(h: HomeLive, now: Date): string | null {
   const times = list.map((s) => s.lu).sort();
   const sources = [...new Set(list.flatMap((s) => SOURCES[s.id].split(", ")))].join(", ");
   // The bubble of the label or temperature hovered, tapped or focused, filled and placed by the page's script.
-  const bubble = `<a class="mtip" data-mtip hidden aria-hidden="true" tabindex="-1" href="/meteo"><span class="mt-p"></span><b class="mt-v"></b><span class="mt-d"></span><span class="mt-go">Voir le détail →</span></a>`;
-  return `<figure class="hero-map ile">${reliefDefs(GLOW)}${tel.svg}${large.svg}${bubble}` +
-    `<figcaption><span class="cap"><span class="dot"></span>Lu ${times[0] === times[times.length - 1] || leAt(times[0]) === leAt(times[times.length - 1]) ? when(times[0], now) : `entre ${when(times[0], now).startsWith("le") ? `${leAt(times[0])} et ${leAt(times[times.length - 1])}` : `${hm(times[0])} et ${hm(times[times.length - 1])}`}`}\u00a0· <a href="#en-ce-moment">tout voir par thème\u00a0→</a></span>` +
-    ` <small>Sources\u00a0: ${esc(sources)}. Chaque point dit son heure de lecture.</small></figcaption></figure>`;
+  const bubble = html`<a class="mtip" data-mtip hidden aria-hidden="true" tabindex="-1" href="/meteo"><span class="mt-p"></span><b class="mt-v"></b><span class="mt-d"></span><span class="mt-go">Voir le détail →</span></a>`;
+  // The island's definitions and both maps are written by the site.
+  return html`${[
+    html`<figure class="hero-map ile">${brut(reliefDefs(GLOW))}${brut(tel.svg)}${brut(large.svg)}${bubble}`,
+    html`<figcaption><span class="cap"><span class="dot"></span>Lu ${times[0] === times[times.length - 1] || leAt(times[0]) === leAt(times[times.length - 1]) ? when(times[0], now) : `entre ${when(times[0], now).startsWith("le") ? `${leAt(times[0])} et ${leAt(times[times.length - 1])}` : `${hm(times[0])} et ${hm(times[times.length - 1])}`}`}\u00a0· <a href="#en-ce-moment">tout voir par thème\u00a0→</a></span>`,
+    html` <small>Sources\u00a0: ${sources}. Chaque point dit son heure de lecture.</small></figcaption></figure>`,
+  ]}`.texte;
 }
 
 /** The problems of both layouts: none on a good day (the tests, and a check in the browser). */

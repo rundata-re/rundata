@@ -13,6 +13,7 @@
  * A map that zooms in its full screen only (`data-zpe`, /meteo's: on the page, a finger scrolls the page and a click
  * opens at once) stays whole out of it, and is whole again when it leaves it.
  */
+import { brut, html } from "./html.js";
 import { script } from "./scripts-declares.js";
 export const MOTS = {
   zoomIn: "Rapprocher",
@@ -92,9 +93,9 @@ export function zoomControls(key: string, frame: keyof typeof MOTS.recadrerAria)
 
 /** The buttons alone, for a page that puts them elsewhere than under the map: ZOOM_SCRIPT after the map. */
 export function zoomButtons(key: string, frame: keyof typeof MOTS.recadrerAria): string {
-  // The words hold no character to escape in an attribute.
-  const button = (z: string, aria: string, text: string) => `<button type="button" data-z="${z}" aria-label="${aria}">${text}</button>`;
-  return `<div class="kzoom" data-fd="${key}" hidden>${button("+", MOTS.zoomIn, "+")}${button("-", MOTS.zoomOut, "−")}${button("0", MOTS.recadrerAria[frame], MOTS.recadrer)}</div>`;
+  // The site's own words, written as they are: « l'île » keeps its apostrophe.
+  const button = (z: string, aria: string, text: string) => html`<button type="button" data-z="${z}" aria-label="${brut(aria)}">${text}</button>`;
+  return html`<div class="kzoom" data-fd="${key}" hidden>${button("+", MOTS.zoomIn, "+")}${button("-", MOTS.zoomOut, "−")}${button("0", MOTS.recadrerAria[frame], MOTS.recadrer)}</div>`.texte;
 }
 
 /** The zoom's script, after the map (and its buttons, wherever they are). */

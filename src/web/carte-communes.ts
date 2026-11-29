@@ -13,7 +13,7 @@
  */
 import island from "../places/island.json" with { type: "json" };
 import routes from "./routes.json" with { type: "json" };
-import { esc } from "./map.js";
+import { brut, html, type Html } from "./html.js";
 
 /** The names' size in the map's units: 12 px on a phone's map (343 px wide, its card's margin narrowed: `.mapcard.noms`), 15.8 px on a computer's (450 px). */
 export const NAME_UNITS = 35;
@@ -69,7 +69,7 @@ const nearest = (b: [number, number, number, number], t: [number, number]): [num
  * communes, each with its link, so the names are out of the Tab order (`tabindex="-1"`), still links for the mouse.
  */
 export function communeNames(href: (nom: string) => string, listed = false): string {
-  const ties: string[] = [];
+  const ties: Html[] = [];
   const names = ORDER.map((nom) => {
     const p = PLACES[nom];
     const lines = p.lignes ?? [nom];
@@ -77,15 +77,15 @@ export function communeNames(href: (nom: string) => string, listed = false): str
     if (p.tie) {
       const t = TOWNS.get(nom)!;
       const [x, y] = nearest(b, t);
-      ties.push(`<path d="M${Math.round(x)} ${Math.round(y)}L${t[0]} ${t[1]}"/><circle cx="${t[0]}" cy="${t[1]}" r="7"/>`);
+      ties.push(html`<path d="M${Math.round(x)} ${Math.round(y)}L${t[0]} ${t[1]}"/><circle cx="${t[0]}" cy="${t[1]}" r="7"/>`);
     }
     const first = p.y - ((lines.length - 1) * NAME_UNITS * 1.05) / 2;
-    const text = lines.map((l, i) => `<tspan x="${p.x}" y="${Math.round(first + i * NAME_UNITS * 1.05)}">${esc(l)}</tspan>`).join("");
+    const text = lines.map((l, i) => html`<tspan x="${p.x}" y="${Math.round(first + i * NAME_UNITS * 1.05)}">${l}</tspan>`);
     // The box, invisible, takes the finger and the mouse between the letters; carte-points.ts reads its middle.
-    return `<a class="sp" href="${esc(href(nom))}" aria-label="${esc(nom)}, voir sa page" data-pn="${esc(nom)}" data-pv="commune"${listed ? ' tabindex="-1"' : ""}>` +
-      `<rect class="hit" x="${Math.round(b[0])}" y="${Math.round(b[1])}" width="${Math.round(b[2] - b[0])}" height="${Math.round(b[3] - b[1])}"/><text>${text}</text></a>`;
+    // `href` gives the site's own address of a commune's page.
+    return html`<a class="sp" href="${href(nom)}" aria-label="${nom}, voir sa page" data-pn="${nom}" data-pv="commune"${listed ? brut(' tabindex="-1"') : ""}><rect class="hit" x="${Math.round(b[0])}" y="${Math.round(b[1])}" width="${Math.round(b[2] - b[0])}" height="${Math.round(b[3] - b[1])}"/><text>${text}</text></a>`;
   });
-  return `<g class="cn" font-size="${NAME_UNITS}"><g class="tie" aria-hidden="true">${ties.join("")}</g>${names.join("")}</g>`;
+  return html`<g class="cn" font-size="${NAME_UNITS}"><g class="tie" aria-hidden="true">${ties}</g>${names}</g>`.texte;
 }
 
 /**

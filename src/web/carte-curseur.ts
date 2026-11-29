@@ -12,6 +12,7 @@
 import { daysOf, PLAY_MS, REVOIR } from "./meteo-carte.js";
 import { hash } from "./pwa.js";
 import { PATHS } from "./rejeu.js";
+import { brut, html } from "./html.js";
 import { VITESSE_JS, vitesseBouton } from "./vitesse.js";
 
 /** The lengths the cursor replays: /meteo's two first. */
@@ -26,12 +27,15 @@ export const curseurConf = () => ({
 
 /** The bar, under the map's buttons; hidden without a script. Its lengths are a radiogroup, as /meteo's (replayBar). */
 export function curseurBar(): string {
-  const radios = LONGUEURS.map((d) => `<input type="radio" name="kcd" id="kcd-${d}" value="${d}"><label for="kcd-${d}">${REVOIR[d][0]}</label>`).join("");
-  return `<div class="kcur" data-cur="${curseurScriptPath()}" hidden><div class="tabs" role="radiogroup" aria-labelledby="kcur-n"><span class="tabs-n" id="kcur-n">Revoir :</span>${radios}</div>` +
-    `<button type="button" class="kcur-b" aria-label="${REVOIR["6h"][1]}">▶ Lire</button>${vitesseBouton("kcur-v")}` +
-    `<input type="range" min="0" max="1" step="1" value="1" aria-label="Moment affiché sur la carte" hidden>` +
-    `<span class="kcur-ko" hidden>L'historique n'a pas pu être chargé : la carte reste sur la dernière mesure. <button type="button">Réessayer</button></span>` +
-    `<span class="sr" aria-live="polite"></span></div><p class="kcur-m" aria-hidden="true" hidden><span></span><b></b></p>`;
+  const radios = LONGUEURS.map((d) => html`<input type="radio" name="kcd" id="kcd-${d}" value="${d}"><label for="kcd-${d}">${REVOIR[d][0]}</label>`);
+  // vitesseBouton writes the site's speed button.
+  return html`${[
+    html`<div class="kcur" data-cur="${curseurScriptPath()}" hidden><div class="tabs" role="radiogroup" aria-labelledby="kcur-n"><span class="tabs-n" id="kcur-n">Revoir :</span>${radios}</div>`,
+    html`<button type="button" class="kcur-b" aria-label="${REVOIR["6h"][1]}">▶ Lire</button>${brut(vitesseBouton("kcur-v"))}`,
+    html`<input type="range" min="0" max="1" step="1" value="1" aria-label="Moment affiché sur la carte" hidden>`,
+    html`<span class="kcur-ko" hidden>L'historique n'a pas pu être chargé : la carte reste sur la dernière mesure. <button type="button">Réessayer</button></span>`,
+    html`<span class="sr" aria-live="polite"></span></div><p class="kcur-m" aria-hidden="true" hidden><span></span><b></b></p>`,
+  ]}`.texte;
 }
 
 /**

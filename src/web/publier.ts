@@ -6,7 +6,7 @@
 import { adresseCoupable, adressesDuTexte } from "./adresse.js";
 import type { Alerte } from "./data.js";
 import { crumbBar, crumbs, lienNom, nomsCoupables, soulignesCoupables, webPage } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, echappe as esc, html } from "./html.js";
 import { layout } from "./pages.js";
 import brand from "./brand.json" with { type: "json" };
 import { enLigne } from "./associations-drapeau.js";
@@ -192,13 +192,14 @@ function list(lines: string[], start: number, done: (next: number) => void): str
 }
 
 export function publierPage(origin: string, alerte?: Alerte): string {
-  const band = `${crumbBar("Publier ses données")}
+  // crumbBar writes the site's navigation; inline the guide's own Markdown, its text escaped first.
+  const band = html`${brut(crumbBar("Publier ses données"))}
 <div class="wrap intro solo"><div class="pitch">
   <p class="pill">Guide gratuit</p>
-  <h1>${esc(H1)}</h1>
-  <p class="slogan" lang="${brand.slogan_lang}">${esc(KREOL)}</p>
-  <p class="lead">${inline(INTRO[0])}</p>
-  <p>${inline(INTRO[1])}</p>
+  <h1>${H1}</h1>
+  <p class="slogan" lang="${brand.slogan_lang}">${KREOL}</p>
+  <p class="lead">${brut(inline(INTRO[0]))}</p>
+  <p>${brut(inline(INTRO[1]))}</p>
 </div></div>`;
   // Once the clubs' space is out: its box first, and « Référencer votre flux » with the form, the e-mail second.
   const open = enLigne();
@@ -206,9 +207,9 @@ export function publierPage(origin: string, alerte?: Alerte): string {
   if (open && guide === GUIDE) throw new Error("publier : « Référencer votre flux » introuvable");
   // The address to write to opens the mail, with its subject.
   // Its addresses in the text may go to the next line after a « . », never hyphenated (adressesDuTexte).
-  let body = adressesDuTexte(render(guide).replaceAll("<strong>contact@rundata.re</strong>", `<strong>${lienNom(MAILTO, "contact@rundata.re")}</strong>`));
+  let body = adressesDuTexte(render(guide).replaceAll("<strong>contact@rundata.re</strong>", () => `<strong>${lienNom(MAILTO, "contact@rundata.re")}</strong>`));
   if (open) {
-    body = `<aside class="card callout"><p>Petit club, peu de temps\u00a0? Commencez par l'<a href="/associations">Espace clubs et associations</a>\u00a0: quelques clics suffisent.</p></aside>\n${body.replace(`<section id="exemples" class="guide">`, `${lienForm(PATH)}\n<section id="exemples" class="guide">`)}${TURNSTILE_SCRIPT}`;
+    body = `<aside class="card callout"><p>Petit club, peu de temps\u00a0? Commencez par l'<a href="/associations">Espace clubs et associations</a>\u00a0: quelques clics suffisent.</p></aside>\n${body.replace(`<section id="exemples" class="guide">`, () => `${lienForm(PATH)}\n<section id="exemples" class="guide">`)}${TURNSTILE_SCRIPT}`;
   }
-  return layout(origin, { title: TITLE, description: META, path: PATH, jsonld: [crumbs(origin, "Publier ses données", PATH), webPage(origin, PATH, TITLE, META, null)], alerte }, band, body);
+  return layout(origin, { title: TITLE, description: META, path: PATH, jsonld: [crumbs(origin, "Publier ses données", PATH), webPage(origin, PATH, TITLE, META, null)], alerte }, band.texte, body);
 }

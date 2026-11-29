@@ -10,7 +10,7 @@ import { a as aCommune } from "../tools/format.js";
 import { communeOf, COUVERTURE, type MarchesAnswer, ouvertsA } from "../tools/marches-publics.js";
 import { crumbBar, crumbs, lienNom, sourcesNote, warnings, webPage } from "./domains.js";
 import type { Alerte } from "./data.js";
-import { esc } from "./map.js";
+import { brut, echappe as esc, html, type Html } from "./html.js";
 import { folded, hm, layout, type Live, readAt, leAt } from "./pages.js";
 import { PAGES, slugify } from "./places.js";
 import { script } from "./scripts-declares.js";
@@ -35,11 +35,11 @@ function jour(d: string, now: Date): string {
   return `${d.slice(8, 10)}/${d.slice(5, 7)}${d.slice(0, 4) === year ? "" : `/${d.slice(0, 4)}`}`;
 }
 
-function row(a: Avis, now: Date): string {
+function row(a: Avis, now: Date): Html {
   const place = a.commune ? aCommune(a.commune) : a.communeAcheteur ? `acheteur ${aCommune(a.communeAcheteur)}` : undefined;
-  const small = [acheteur(a.acheteur), a.types.join(", "), place].filter(Boolean).map((x) => esc(x!)).join(" · ");
-  return `<li data-c="${esc(a.commune ?? a.communeAcheteur ?? "")}"><span>${lienNom(a.lien, objet(a.objet), ' rel="noopener"')} <small>${small}</small></span>` +
-    ` <span class="q-none">${esc(`jusqu'au ${jour(a.limite, now)}`)}</span></li>`;
+  const small = [acheteur(a.acheteur), a.types.join(", "), place].filter(Boolean).map((x, i) => html`${i ? " · " : ""}${x!}`);
+  // lienNom writes the notice's link and its object escaped, its address checked.
+  return html`<li data-c="${a.commune ?? a.communeAcheteur ?? ""}"><span>${brut(lienNom(a.lien, objet(a.objet), ' rel="noopener"'))} <small>${small}</small></span> <span class="q-none">${`jusqu'au ${jour(a.limite, now)}`}</span></li>`;
 }
 
 /**
@@ -47,16 +47,17 @@ function row(a: Avis, now: Date): string {
  * commune last, each folded under its name and its number of notices: 103 notices in one list made a page of 22 000 px
  * on a phone. Each line keeps its place, which tells the work's from the buyer's. The filter opens the groups it finds.
  */
-function groups(avis: Avis[], now: Date): string {
+function groups(avis: Avis[], now: Date): Html {
   const by = new Map<string, Avis[]>();
   for (const a of avis) {
     const c = a.commune ?? a.communeAcheteur ?? "";
     by.set(c, [...(by.get(c) ?? []), a]);
   }
-  return [...by]
+  // folded writes the site's fold around a head and a body already escaped.
+  return html`${[...by]
     .sort(([a, x], [b, y]) => +!a - +!b || y.length - x.length || a.localeCompare(b, "fr"))
-    .map(([c, l]) => `<div class="card groupe">${folded(true, `<h3>${esc(c || "Commune non précisée")}\u00a0<span class="note">· ${l.length}\u00a0avis</span></h3>`,
-      `<ul class="rows eau">${l.map((a) => row(a, now)).join("")}</ul>`)}</div>`).join("");
+    .map(([c, l]) => html`<div class="card groupe">${brut(folded(true, html`<h3>${c || "Commune non précisée"}\u00a0<span class="note">· ${l.length}\u00a0avis</span></h3>`.texte,
+      html`<ul class="rows eau">${l.map((a) => row(a, now))}</ul>`.texte))}</div>`)}`;
 }
 
 const FILTER = `<form id="of" class="card filter" hidden role="search" aria-label="Filtrer les avis">
@@ -102,40 +103,42 @@ export function marchesPage(origin: string, data: Cached<MarchesAnswer> | null, 
 
   const triage = !!d && !d.avis.length && !!d.enLecture;
   const status = d && data && !d.prochaine && !triage
-    ? `<p>${plural(d.nombre, "avis de marché ouvert", "avis de marché ouverts")} aux réponses sur le BOAMP, dernière lecture ${readAt(d.lu ? new Date(d.lu) : data.fetchedAt, now).a}.</p>`
+    ? html`<p>${plural(d.nombre, "avis de marché ouvert", "avis de marché ouverts")} aux réponses sur le BOAMP, dernière lecture ${readAt(d.lu ? new Date(d.lu) : data.fetchedAt, now).a}.</p>`
     : "";
   const list = !d || !data
-    ? `<p class="card">Les avis se chargent : rechargez la page dans quelques secondes.</p>`
+    ? html`<p class="card">Les avis se chargent : rechargez la page dans quelques secondes.</p>`
     : d.prochaine
-      ? `<p class="card">Les avis ne sont pas encore lus : prochaine lecture prévue à ${hm(d.prochaine)}.</p>`
+      ? html`<p class="card">Les avis ne sont pas encore lus : prochaine lecture prévue à ${hm(d.prochaine)}.</p>`
       : triage
-      ? `<p class="card">${plural(d.enLecture!, "avis lu", "avis lus")} au BOAMP ${leAt(d.lu ?? data.fetchedAt)} ${d.enLecture! > 1 ? "sont" : "est"} en cours de tri, pour ne garder que ceux de l'île.</p>`
+      ? html`<p class="card">${plural(d.enLecture!, "avis lu", "avis lus")} au BOAMP ${leAt(d.lu ?? data.fetchedAt)} ${d.enLecture! > 1 ? "sont" : "est"} en cours de tri, pour ne garder que ceux de l'île.</p>`
       : d.avis.length
-      ? `${FILTER.replace("COMMUNES", communes.map((c) => `<option data-s="${slugify(c)}">${esc(c)}</option>`).join(""))
-        .replace('role="search"', `role="search" data-communes="${esc(COMMUNE_NAMES)}"`)
-        .replace("HEURE_LUE", esc(readAt(d.lu ? new Date(d.lu) : data.fetchedAt, now).a))}<div id="marches" class="plis">${groups(d.avis, now)}</div>`
-      : `<p class="card">Aucun avis de marché ouvert pour La Réunion sur le BOAMP ${leAt(data.fetchedAt)}.</p>`;
+      // The site's filter, its options, the communes and the hour put in escaped, each by a function (never a « $ » read).
+      ? html`${brut(FILTER.replace("COMMUNES", () => html`${communes.map((c) => html`<option data-s="${slugify(c)}">${c}</option>`)}`.texte)
+        .replace('role="search"', () => html`role="search" data-communes="${COMMUNE_NAMES}"`.texte)
+        .replace("HEURE_LUE", () => esc(readAt(d.lu ? new Date(d.lu) : data.fetchedAt, now).a)))}<div id="marches" class="plis">${groups(d.avis, now)}</div>`
+      : html`<p class="card">Aucun avis de marché ouvert pour La Réunion sur le BOAMP ${leAt(data.fetchedAt)}.</p>`;
 
   const title = "Marchés publics, appels d'offres en cours · La Réunion (974)";
   const description = "Avis de marché BOAMP à La Réunion (974) : travaux, services et fournitures des collectivités, de l'État et des hôpitaux, avec date limite et lien vers l'avis.";
 
-  const band = `${crumbBar(NOM)}
+  // crumbBar, warnings, sourcesNote and script write the site's navigation, notices, sources and script.
+  const band = html`${brut(crumbBar(NOM))}
 <div class="wrap intro solo"><div class="pitch">
   <h1>Marchés publics à La Réunion <span class="n974">974</span></h1>
   <p class="lead">Les avis de marché des collectivités, de l'État et des établissements publics de l'île, publiés au BOAMP, avec la date limite de réponse et le lien vers l'avis.</p>
   ${status}
 </div></div>`;
 
-  const body = `<section aria-labelledby="h-marches">
+  const body = html`<section aria-labelledby="h-marches">
   <h2 id="h-marches" class="sr">Les avis</h2>
-  ${d?.injoignable ? warnings([d.injoignable]) : ""}
+  ${d?.injoignable ? brut(warnings([d.injoignable])) : ""}
   ${list}
 </section>
 <section aria-labelledby="h-couv">
-  <div class="sec-h"><h2 id="h-couv">Ce qui est couvert</h2><p>${esc(COUVERTURE)}</p></div>
-  ${d && data && !d.prochaine ? sourcesNote(d.sources, data) : ""}
+  <div class="sec-h"><h2 id="h-couv">Ce qui est couvert</h2><p>${COUVERTURE}</p></div>
+  ${d && data && !d.prochaine ? brut(sourcesNote(d.sources, data)) : ""}
 </section>
-${script(SCRIPT)}`;
+${brut(script(SCRIPT))}`;
 
-  return layout(origin, { title, description, path: PATH, jsonld: [crumbs(origin, NOM, PATH), webPage(origin, PATH, title, description, data)], alerte }, band, body);
+  return layout(origin, { title, description, path: PATH, jsonld: [crumbs(origin, NOM, PATH), webPage(origin, PATH, title, description, data)], alerte }, band.texte, body.texte);
 }

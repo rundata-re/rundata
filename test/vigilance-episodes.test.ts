@@ -48,6 +48,8 @@ class Kv {
 }
 
 describe("the bulletins above green kept for replaying them", () => {
+  // The store given to the modules, taken back for the next files (test/sans-reseau.ts).
+  afterAll(() => cartes(undefined));
   it("keeps the zip of a bulletin above green once, under its time of issue, a year and more", async () => {
     const kv = new Kv();
     cartes(kv);

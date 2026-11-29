@@ -9,11 +9,11 @@ import * as meteofrance from "../src/providers/meteofrance.js";
 import { type Token, type TokenStore } from "../src/providers/mf-auth.js";
 import { checks, REGISTRY } from "../src/registre.js";
 import { SHARED } from "../src/web/partagees.js";
-import { brutEnPlace, horsWorker, meteoFrance, stockageBrut } from "./contexte.js";
+import { horsWorker, meteoFrance, stockageBrut } from "./contexte.js";
 
 /** The token shared through the Worker's store (contexte.ts `brut`), as `s` holds it; without `s`, outside the Worker. */
 function share(s?: TokenStore) {
-  if (!s) return brutEnPlace();
+  if (!s) return horsWorker();
   stockageBrut({ get: async () => s.get(), put: async (_cle: string, v: string, o?: { expirationTtl?: number }) => s.put(JSON.parse(v), o!.expirationTtl!) } as never);
 }
 

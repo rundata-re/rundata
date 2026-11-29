@@ -12,7 +12,7 @@ import { secteur } from "../tools/sentiers.js";
 import { de, nombre } from "../tools/format.js";
 import { secteurNamed } from "../traces/secteurs.js";
 import type { AgendaAnswer, RandonneesAnswer, TrailItem } from "./data.js";
-import { esc } from "./map.js";
+import { echappe as esc, href as lienSur, html, type Html } from "./html.js";
 import type { Live } from "./pages.js";
 import { PAGES, type PlacePage } from "./places.js";
 import { gardee } from "./sitemap-gardees.js";
@@ -47,19 +47,19 @@ export function hikesAround(p: PlacePage, hikes: Cached<RandonneesAnswer> | null
   const sector = secteurNamed(secteur(p.place.lon, p.place.lat).secteur);
   if (!near.length && !sector) return "";
   const cards = new Map((hikes?.value.randonnees ?? []).map((h) => [h.slug, h]));
-  const state = (slug: string) => {
+  const state = (slug: string): Html | "" => {
     const h = cards.get(slug);
     if (!h) return "";
-    return h.fermes.length ? `<span class="q-mauvaise">${h.fermes.length} tronçon${h.fermes.length > 1 ? "s" : ""} fermé${h.fermes.length > 1 ? "s" : ""}</span>` : h.onf > h.inconnus.length ? `<span class="q-bonne">ouvert</span>` : `<span class="q-none">état non suivi</span>`;
+    return h.fermes.length ? html`<span class="q-mauvaise">${h.fermes.length} tronçon${h.fermes.length > 1 ? "s" : ""} fermé${h.fermes.length > 1 ? "s" : ""}</span>` : h.onf > h.inconnus.length ? html`<span class="q-bonne">ouvert</span>` : html`<span class="q-none">état non suivi</span>`;
   };
   const list = near.length
-    ? `<ul class="rows eau">${near.map(({ r, km }) => `<li><span><a href="/randonnees/${esc(r.slug)}">${esc(r.nom)}</a> <small>${kmFr(r.km)} km · +${nombre(r.dplus)}\u00a0m · passe à ${kmFr(km)} km</small></span>${state(r.slug)}</li>`).join("")}</ul>`
+    ? html`<ul class="rows eau">${near.map(({ r, km }) => html`<li><span><a href="/randonnees/${r.slug}">${r.nom}</a> <small>${kmFr(r.km)} km · +${nombre(r.dplus)}\u00a0m · passe à ${kmFr(km)} km</small></span>${state(r.slug)}</li>`)}</ul>`
     : "";
-  return `<section aria-labelledby="h-rando">
-  <h2 id="h-rando">Randonner autour ${esc(de(p.nom))}</h2>
-  ${list ? `<div class="card">${list}</div>` : ""}
-  ${sector ? `<p class="note"><a href="/randonnees/${sector.slug}">Randonnée ${esc(sector.dans)} : tous les sentiers, ceux qui sont fermés, les accès →</a></p>` : ""}
-</section>`;
+  return html`<section aria-labelledby="h-rando">
+  <h2 id="h-rando">Randonner autour ${de(p.nom)}</h2>
+  ${list ? html`<div class="card">${list}</div>` : ""}
+  ${sector ? html`<p class="note"><a href="/randonnees/${sector.slug}">Randonnée ${sector.dans} : tous les sentiers, ceux qui sont fermés, les accès →</a></p>` : ""}
+</section>`.texte;
 }
 
 /** « Météo Cilaos » on a trail's or a hike's page, from the middle of its line, and the vigilance. */
@@ -67,7 +67,7 @@ export function weatherForTrace(points: [number, number][]): string {
   if (!points.length) return "";
   const [lon, lat] = points[Math.floor(points.length / 2)];
   const p = weatherNear(lon, lat);
-  return `<p class="note">Avant de partir : <a href="/meteo/${p.slug}">météo ${esc(p.nom)}</a>, mesurée et prévue, et <a href="/vigilance">la vigilance de Météo-France</a>.</p>`;
+  return html`<p class="note">Avant de partir : <a href="/meteo/${p.slug}">météo ${p.nom}</a>, mesurée et prévue, et <a href="/vigilance">la vigilance de Météo-France</a>.</p>`.texte;
 }
 
 // The summits whose cloud sea of the morning is told (tools/nuages.ts): on a place's page, or on /randonnees for the
@@ -109,13 +109,13 @@ export function cloudSeaTold(s: Summit, copy: Cached<{ prevision?: { mer_de_nuag
 
 /** On a summit's trail's or hike's page, the link to the morning's cloud sea there. */
 export function cloudSeaLink(s: Summit | undefined): string {
-  return s ? `<p class="note">Au-dessus ou dans les nuages ? <a href="${s.href}">Mer de nuages ${esc(s.lieu)} : la prévision</a> du modèle AROME de Météo-France, pas une mesure.${s.apres ? ` ${esc(s.apres)}` : ""}</p>` : "";
+  return s ? html`<p class="note">Au-dessus ou dans les nuages ? <a href="${lienSur(s.href)}">Mer de nuages ${s.lieu} : la prévision</a> du modèle AROME de Météo-France, pas une mesure.${s.apres ? ` ${s.apres}` : ""}</p>`.texte : "";
 }
 
 /** The weather pages of the communes where something happens on a day: « Prévision : Saint-Paul, Le Port ». */
 export function forecastLinks(communes: (string | undefined)[]): string {
   const pages = [...new Set(communes.filter((c): c is string => !!c))].map((c) => PAGES.find((p) => p.commune && p.nom === c)).filter((p): p is PlacePage => !!p);
-  return pages.length ? `<p class="note">Prévision météo : ${pages.map((p) => `<a href="/meteo/${p.slug}">${esc(p.nom)}</a>`).join(", ")}.</p>` : "";
+  return pages.length ? html`<p class="note">Prévision météo : ${pages.map((p, i) => html`${i ? ", " : ""}<a href="/meteo/${p.slug}">${p.nom}</a>`)}.</p>`.texte : "";
 }
 
 /** How many of the commune's trails its hiking tile names. */
@@ -135,9 +135,8 @@ export function communeTrails(trails: TrailItem[]): TrailItem[] {
 }
 
 const trailRow = (t: TrailItem) =>
-  `<li><span><a href="/sentiers/${esc(t.slug!)}">${esc(t.nom)}</a> <small>${kmFr(t.km)} km${t.dplus != null ? ` · +${nombre(t.dplus)}\u00a0m` : ""}</small></span>` +
-  (t.etat === "fermé" ? ` <span class="q-mauvaise">${t.partiel ? "fermé en partie" : "fermé"}</span>` : t.etat === "ouvert" ? ` <span class="q-bonne">ouvert</span>` : "") +
-  "</li>";
+  html`<li><span><a href="/sentiers/${t.slug!}">${t.nom}</a> <small>${kmFr(t.km)} km${t.dplus != null ? ` · +${nombre(t.dplus)}\u00a0m` : ""}</small></span>${
+  t.etat === "fermé" ? html` <span class="q-mauvaise">${t.partiel ? "fermé en partie" : "fermé"}</span>` : t.etat === "ouvert" ? html` <span class="q-bonne">ouvert</span>` : ""}</li>`.texte;
 
 /**
  * The commune's page's hiking tile: its ONF trails, those closed, a few of them by name, and its sector's page, which

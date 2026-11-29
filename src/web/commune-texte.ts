@@ -10,7 +10,7 @@ import { a, de } from "../tools/format.js";
 import { zoneShort } from "../tools/vigilance.js";
 import * as ecoles from "../vie/ecoles.js";
 import * as elections from "../vie/elections.js";
-import { esc } from "./map.js";
+import { html } from "./html.js";
 import type { Faq } from "./texte-stable.js";
 
 /** A cable car is not a bus network: after them, in lower case (« et le téléphérique Papang », wording validated on 22/11/2026). */
@@ -32,11 +32,11 @@ export function communeFaq(commune: string, slug: string, desservis: { nom: stri
     faq.push({
       q: `Qui distribue l'eau ${a(commune)} ?`,
       // Shared between distributors: each with its networks, then where the notices read are (only ever read).
-      a: d.partage
-        ? `${esc(phrasePartage(commune, d.partage))} Les avis de coupure de ${esc(d.nom)} sont sur <a href="/coupures-eau/${esc(slug)}">la page Coupures d'eau ${esc(de(commune))}</a>.`
-        : `${esc(d.nom)}, d'après le contrôle sanitaire de l'ARS. ${d.avis
-        ? `Les avis de coupure sont sur <a href="/coupures-eau/${esc(slug)}">la page Coupures d'eau ${esc(de(commune))}</a>.`
-        : "Ses avis ne sont pas encore lus par rundata.re : adressez-vous à la mairie ou au distributeur."}`,
+      a: (d.partage
+        ? html`${phrasePartage(commune, d.partage)} Les avis de coupure de ${d.nom} sont sur <a href="/coupures-eau/${slug}">la page Coupures d'eau ${de(commune)}</a>.`
+        : html`${d.nom}, d'après le contrôle sanitaire de l'ARS. ${d.avis
+        ? html`Les avis de coupure sont sur <a href="/coupures-eau/${slug}">la page Coupures d'eau ${de(commune)}</a>.`
+        : "Ses avis ne sont pas encore lus par rundata.re : adressez-vous à la mairie ou au distributeur."}`).texte,
     });
   }
   const reseaux = reseauxDe(commune);
@@ -51,25 +51,26 @@ export function communeFaq(commune: string, slug: string, desservis: { nom: stri
     const bus = !own ? (jaune ? "Le Car Jaune" : "") : `${locaux.length > 1 ? "Les réseaux" : "Le réseau"} ${liste(dits)}`;
     faq.push({
       q: `Quels bus desservent ${commune} ?`,
-      a: esc(bus ? `${bus}${cables.length ? `, et ${liste(cables)}` : ""}.` : `${liste(cables).replace(/^l/, "L")}.`) +
-        (desservis.length ? ` Les arrêts les plus desservis\u00a0: ${desservis.map((s) => `<a href="/bus/arret/${esc(s.page)}">${esc(s.nom)}</a>`).join(", ")}.` : ""),
+      a: html`${bus ? `${bus}${cables.length ? `, et ${liste(cables)}` : ""}.` : `${liste(cables).replace(/^l/, "L")}.`}${
+        desservis.length ? html` Les arrêts les plus desservis\u00a0: ${desservis.map((s, i) => html`${i ? ", " : ""}<a href="/bus/arret/${s.page}">${s.nom}</a>`)}.` : ""}`.texte,
     });
   }
   const zone = zoneShort(mf.ZONE_OF_COMMUNE[commune]);
   if (zone) {
-    faq.push({ q: `Dans quelle zone de vigilance est ${commune} ?`, a: esc(`La zone ${zone} de Météo-France. Seul le site de Météo-France fait foi.`) });
+    faq.push({ q: `Dans quelle zone de vigilance est ${commune} ?`, a: html`La zone ${zone} de Météo-France. Seul le site de Météo-France fait foi.`.texte });
   }
+  // These two sentences go in whole as text: their apostrophes are escaped, as the page always wrote them.
   const list = ecoles.inCommune(commune);
   if (list.length) {
     const n = ecoles.KINDS.map((k) => [k.type, list.filter((e) => e.type === k.type).length] as const).filter(([, x]) => x).map(([t, x]) => ecoles.counted(t, x));
-    faq.push({ q: `Combien d'écoles, de collèges et de lycées ${a(commune)} ?`, a: esc(`${liste(n)}, publics et privés, d'après l'annuaire de l'Éducation nationale.`) });
+    faq.push({ q: `Combien d'écoles, de collèges et de lycées ${a(commune)} ?`, a: html`${`${liste(n)}, publics et privés, d'après l'annuaire de l'Éducation nationale.`}`.texte });
   }
   const muni = elections.participation(commune).find((x) => x.type === "muni");
   const dernier = muni?.tours.reduce((b, t) => (t.annee > b.annee ? t : b));
   if (dernier) {
     faq.push({
       q: `Quelle était la participation aux dernières municipales ${a(commune)} ?`,
-      a: esc(`${elections.pourcent(dernier.votants, dernier.inscrits)} des inscrits ont voté au 1er tour en ${dernier.annee}, d'après le ministère de l'Intérieur.`),
+      a: html`${`${elections.pourcent(dernier.votants, dernier.inscrits)} des inscrits ont voté au 1er tour en ${dernier.annee}, d'après le ministère de l'Intérieur.`}`.texte,
     });
   }
   return faq;

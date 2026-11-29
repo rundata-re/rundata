@@ -6,7 +6,7 @@ import { NOUVEAUTES, parJour } from "../nouveautes.js";
 import type { Alerte } from "./data.js";
 import { cheminsTexte } from "./adresse.js";
 import { connectorCta, crumbBar, jourMois, webPage } from "./domains.js";
-import { esc } from "./map.js";
+import { brut, echappe as esc, href as lienSur, html } from "./html.js";
 import { FOLD_ROWS, folded, GITHUB, layout, SITE } from "./pages.js";
 
 export const TITLE = "Nouveautés de rundata.re, La Réunion en direct";
@@ -29,7 +29,9 @@ export function nouveautesPage(origin: string, alerte?: Alerte): string {
   };
   const page = { ...webPage(origin, path, TITLE, DESCRIPTION, null), ...(NOUVEAUTES.length ? { dateModified: new Date(NOUVEAUTES[0].date).toISOString() } : {}) };
 
-  const band = `${crumbBar("Nouveautés")}
+  // crumbBar, connectorCta and folded write the site's navigation and blocks; jourMois, cheminsTexte and chiffreMot
+  // write their text escaped, with the site's own spans and break points.
+  const band = html`${brut(crumbBar("Nouveautés"))}
 <div class="wrap intro"><div class="pitch">
   <h1>Les nouveautés de rundata.re</h1>
   <p class="lead">Ce qui arrive sur le site et dans votre IA, jour après jour. Une idée, une donnée qui manque ? Dites-le à rundata.re en bas de page.</p>
@@ -41,14 +43,14 @@ export function nouveautesPage(origin: string, alerte?: Alerte): string {
   // track took its width, so with the text at 150 % the page scrolled sideways (356 px on a 320 px screen). Under 12.5 rem
   // every .plain already has this column. A path of the site in the text (« rundata.re/associations ») goes to the next
   // line after its « / » rather than at a letter (cheminsTexte).
-  const list = (d: (typeof days)[number]) => `<ul class="plain nouv">${d.textes.map((t) => `<li>${cheminsTexte(chiffreMot(t))}</li>`).join("")}</ul>`;
-  const body = days.map((d, i) => `<section aria-labelledby="h-${d.jour}">
+  const list = (d: (typeof days)[number]) => html`<ul class="plain nouv">${d.textes.map((t) => html`<li>${brut(cheminsTexte(chiffreMot(t)))}</li>`)}</ul>`;
+  const body = html`${days.map((d, i) => html`${i ? "\n" : ""}<section aria-labelledby="h-${d.jour}">
   ${fold && i > 0
-    ? `<div class="card">${folded(true, `<h2 id="h-${d.jour}"><time datetime="${d.jour}">${jourMois(d.titre)}</time>\u00a0<span class="note">· ${d.textes.length}\u00a0nouveauté${d.textes.length > 1 ? "s" : ""}</span></h2>`, list(d))}</div>`
-    : `<div class="sec-h"><h2 id="h-${d.jour}"><time datetime="${d.jour}">${jourMois(d.titre)}</time></h2></div>
+    ? html`<div class="card">${brut(folded(true, html`<h2 id="h-${d.jour}"><time datetime="${d.jour}">${brut(jourMois(d.titre))}</time>\u00a0<span class="note">· ${d.textes.length}\u00a0nouveauté${d.textes.length > 1 ? "s" : ""}</span></h2>`.texte, list(d).texte))}</div>`
+    : html`<div class="sec-h"><h2 id="h-${d.jour}"><time datetime="${d.jour}">${brut(jourMois(d.titre))}</time></h2></div>
   <div class="card">${list(d)}</div>`}
-</section>`).join("\n") + `
-<p class="note">La même liste est dans le dépôt du code : <a href="${GITHUB}/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
-${connectorCta("sources_donnees", "toutes ces données")}`;
-  return layout(origin, { title: TITLE, description: DESCRIPTION, path, jsonld: [trail, page], alerte }, band, body);
+</section>`)}
+<p class="note">La même liste est dans le dépôt du code : <a href="${lienSur(`${GITHUB}/blob/main/CHANGELOG.md`)}">CHANGELOG.md</a>.</p>
+${brut(connectorCta("sources_donnees", "toutes ces données"))}`;
+  return layout(origin, { title: TITLE, description: DESCRIPTION, path, jsonld: [trail, page], alerte }, band.texte, body.texte);
 }

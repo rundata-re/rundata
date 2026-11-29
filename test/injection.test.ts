@@ -45,6 +45,13 @@ import { volcanPage } from "../src/web/volcan.js";
 import { aujourdhuiPage } from "../src/web/aujourdhui.js";
 import { collectePage } from "../src/web/collecte.js";
 import { decheteriesPage } from "../src/web/decheteries.js";
+import { sansReponsePage } from "../src/web/sans-reponse.js";
+import { marchesPage } from "../src/web/marches-publics.js";
+import { chiffresPage } from "../src/web/chiffres.js";
+import { chiffres, inventaire } from "../src/chiffres.js";
+import { toutesLesSources } from "../src/server.js";
+import { avisForm } from "../src/web/avis.js";
+import { avisPage } from "../src/web/avis-envoi.js";
 import { SITES as DECHETERIES } from "../src/vie/decheteries.js";
 import { lienNom } from "../src/web/domains.js";
 import { meteoPage } from "../src/web/meteo-page.js";
@@ -1170,5 +1177,48 @@ describe("on /decheteries and /collecte, a text read from the TCO's or the CASUD
       expect(page).not.toContain("javascript:alert(3)");
       sansInjection(page);
     }
+  });
+});
+
+describe("on /sites-sans-reponse, /marches-publics, /chiffres and the feedback form, a text read elsewhere or typed by the visitor, trapped, never comes out as a tag", () => {
+  const t = PIEGE;
+  const ailleurs = "javascript:alert(3)";
+  const now = new Date("2026-11-29T06:00:00Z");
+  const T = Math.floor(now.getTime() / 1000);
+
+  it("on /sites-sans-reponse: the site's name, its theme, what is missing and its page", () => {
+    const row = (statut: "injoignable" | "bloque" | "revenu", hote: string, extra = {}) => ({
+      hote, url: `https://${hote}/`, nom: t, theme: t, manque: t, page: ailleurs, sources: [], statut,
+      premier_echec: T - 86_400, dernier_essai: T - 3_600, constat: "delai", revenu_le: null, n403: 0, verifier: null, ...extra,
+    });
+    const page = sansReponsePage(O, [row("injoignable", "a.re"), row("bloque", "b.re"), row("revenu", "c.re", { revenu_le: T }), row("injoignable", "d.re", { page: null })], T);
+    expect(page).toContain("Répondent de nouveau");
+    expect(page).not.toContain(`href="${ailleurs}`);
+    sansInjection(page);
+  });
+
+  it("on /marches-publics: the notice's object, buyer, kinds, commune and link", () => {
+    const a = { id: "1", objet: t, acheteur: t, types: [t], parution: "2026-11-20", limite: "2026-12-10", lien: ailleurs, commune: "Saint-Paul" };
+    const page = marchesPage(O, { value: { nombre: 2, avis: [a, { ...a, id: "2", commune: undefined, communeAcheteur: t }], sources: [] }, fetchedAt: now, stale: false } as never, now);
+    expect(page).toContain("Saint-Paul");
+    expect(page).not.toContain(`href="${ailleurs}`);
+    sansInjection(page);
+  });
+
+  it("on /chiffres: the sources, their producers, licences and domains, and the words of the counts", () => {
+    const sources = toutesLesSources();
+    const cles = new Set(["nom", "licence", "domaine", "cadence", "la_plus_lue", "compte_le", "incomplet"]);
+    const c = piege(chiffres(sources, undefined, now, 31), cles);
+    const inv = piege(inventaire(sources), cles).map((d) => ({ ...d, sources: d.sources.map((x) => ({ ...x, producteurs: [t], url: ailleurs })) }));
+    const moment = { ...c.en_ce_moment, evenements_deux_semaines: { nombre: 3, compte_le: c.compte_le, incomplet: t } };
+    const par_domaine = c.par_domaine.map((d, i) => ({ ...d, producteurs: [t], page: i ? ailleurs : undefined }));
+    const page = chiffresPage(O, { ...c, en_ce_moment: moment, licences: { [t]: 1 }, licences_ouvertes: [t], par_domaine } as never, inv);
+    expect(page).not.toContain(`href="${ailleurs}`);
+    sansInjection(page);
+  });
+
+  it("on the feedback form given back: what was typed, its kind and its page", () => {
+    sansInjection(avisPage(O, `/meteo${t}`, { message: t, type: t, refus: { issue: "erreur", gardee: true } }));
+    sansInjection(avisForm(t, { message: t, type: "manque", refus: { issue: "limite", gardee: true } }));
   });
 });

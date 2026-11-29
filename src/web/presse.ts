@@ -14,7 +14,7 @@ import { createServer } from "../server.js";
 import { COMMUNES } from "./commune.js";
 import type { AgendaAnswer, Alerte, HomeData, RandonneesAnswer } from "./data.js";
 import { enLigne } from "./associations-drapeau.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html, type Html } from "./html.js";
 import icons from "./icons.json" with { type: "json" };
 import og from "./og.json" with { type: "json" };
 import { follow, icon, layout, lienAdresse, SITE, webPageLd } from "./pages.js";
@@ -112,12 +112,12 @@ const RELEASE = `<p class="eyebrow">Communiqué de presse · La Réunion, le 24 
 
 const kb = (octets: number) => `${n(Math.round(octets / 1024))} Ko`;
 
-function visual(id: keyof typeof visuals): string {
+function visual(id: keyof typeof visuals): Html {
   const v = visuals[id];
   const phone = v.hauteur > v.largeur;
-  return `<figure class="card vis${phone ? " phone" : ""}">
-  <a href="${v.hd}"><img src="${v.vignette}" width="${v.vignette_largeur}" height="${v.vignette_hauteur}" loading="lazy" decoding="async" alt="${esc(CAPTIONS[id])}"></a>
-  <figcaption>${esc(CAPTIONS[id])}<a class="dl" href="${v.hd}" download="rundata-${id}.jpg">Télécharger (HD)</a><span class="note">JPEG ${n(v.largeur)} × ${n(v.hauteur)}, ${kb(v.octets)}</span></figcaption>
+  return html`<figure class="card vis${phone ? " phone" : ""}">
+  <a href="${lienSur(v.hd)}"><img src="${lienSur(v.vignette)}" width="${v.vignette_largeur}" height="${v.vignette_hauteur}" loading="lazy" decoding="async" alt="${CAPTIONS[id]}"></a>
+  <figcaption>${CAPTIONS[id]}<a class="dl" href="${lienSur(v.hd)}" download="rundata-${id}.jpg">Télécharger (HD)</a><span class="note">JPEG ${n(v.largeur)} × ${n(v.hauteur)}, ${kb(v.octets)}</span></figcaption>
 </figure>`;
 }
 
@@ -127,40 +127,41 @@ export function pressePage(origin: string, figures: Figure[], alerte?: Alerte): 
   const phones = ids.filter((id) => visuals[id].largeur < visuals[id].hauteur);
   const lead = visuals["randonnees-ordi"];
 
-  const band = `<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Presse</li></ol></nav></div>
+  // lienAdresse, icon, follow and the release write the site's links, icons and text.
+  const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Presse</li></ol></nav></div>
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Espace presse</p>
     <h1>rundata.re, pour la presse</h1>
-    <p class="lead">Le communiqué, les chiffres clés comptés en direct et des visuels à télécharger, libres d'utilisation avec la mention rundata.re. Une question, une interview : ${lienAdresse(`mailto:${CONTACT}`, CONTACT)}.</p>
-    <p class="hero-cta"><a class="btn sun" href="#visuels">${icon("map")}Les visuels</a><a class="btn glass" href="mailto:${CONTACT}">Contact presse</a></p>
-    ${follow()}
+    <p class="lead">Le communiqué, les chiffres clés comptés en direct et des visuels à télécharger, libres d'utilisation avec la mention rundata.re. Une question, une interview : ${brut(lienAdresse(`mailto:${CONTACT}`, CONTACT))}.</p>
+    <p class="hero-cta"><a class="btn sun" href="#visuels">${brut(icon("map"))}Les visuels</a><a class="btn glass" href="${lienSur(`mailto:${CONTACT}`)}">Contact presse</a></p>
+    ${brut(follow())}
   </div>
-  <figure class="card mapcard shot"><a href="${lead.hd}"><img src="${lead.vignette}" width="${lead.vignette_largeur}" height="${lead.vignette_hauteur}" alt="${esc(CAPTIONS["randonnees-ordi"])}"></a></figure>
+  <figure class="card mapcard shot"><a href="${lienSur(lead.hd)}"><img src="${lienSur(lead.vignette)}" width="${lead.vignette_largeur}" height="${lead.vignette_hauteur}" alt="${CAPTIONS["randonnees-ordi"]}"></a></figure>
 </div>`;
 
-  const keyFigures = `<section aria-labelledby="h-chiffres">
+  const keyFigures = html`<section aria-labelledby="h-chiffres">
   <div class="sec-h"><p class="eyebrow">En direct</p><h2 id="h-chiffres">Chiffres clés</h2>
   <p>Comptés au moment où cette page s'affiche, dans les données que le site sert. Tous les chiffres, avec les sources, leurs producteurs et leurs licences : <a href="/chiffres">rundata.re en chiffres</a>.</p></div>
-  <ul class="figs">${figures.map((f) => `<li class="card"><span class="fig">${n(f.valeur)}</span> <span>${esc(f.label)}${f.detail ? `<small>${esc(f.detail)}</small>` : ""}</span></li>`).join("")}</ul>
+  <ul class="figs">${figures.map((f) => html`<li class="card"><span class="fig">${n(f.valeur)}</span> <span>${f.label}${f.detail ? html`<small>${f.detail}</small>` : ""}</span></li>`)}</ul>
 </section>`;
 
   // After the dated release, never in it: the clubs' space came out after it.
-  const clubs = enLigne() ? `<p>Clubs et associations\u00a0: comment ils publient leurs événements sur rundata.re, gratuitement et en données ouvertes, ${link("https://rundata.re/associations")}</p>` : "";
-  const release = `<section aria-labelledby="h-communique"><article class="card release">${RELEASE}</article>${clubs}</section>`;
+  const clubs = enLigne() ? html`<p>Clubs et associations\u00a0: comment ils publient leurs événements sur rundata.re, gratuitement et en données ouvertes, ${brut(link("https://rundata.re/associations"))}</p>` : "";
+  const release = html`<section aria-labelledby="h-communique"><article class="card release">${brut(RELEASE)}</article>${clubs}</section>`;
 
-  const gallery = `<section id="visuels" aria-labelledby="h-visuels">
+  const gallery = html`<section id="visuels" aria-labelledby="h-visuels">
   <div class="sec-h"><p class="eyebrow">Captures du <span class="jm">10 novembre</span> 2026.</p><h2 id="h-visuels">Visuels</h2>
   <p><b>Utilisation libre des visuels avec la mention rundata.re.</b> Cliquez sur une image pour l'ouvrir en grand.</p></div>
-  <div class="vis-grid">${wide.map(visual).join("")}</div>
-  <div class="vis-grid phones">${phones.map(visual).join("")}</div>
+  <div class="vis-grid">${wide.map(visual)}</div>
+  <div class="vis-grid phones">${phones.map(visual)}</div>
   <div class="vis-grid">
-    <figure class="card vis"><a href="${icons["symbole-svg"]}"><img class="logo" src="${icons["symbole-svg"]}" width="160" height="160" loading="lazy" decoding="async" alt="Le symbole de rundata.re, le Point chaud"></a>
-    <figcaption>Le symbole de rundata.re, le Point chaud.<a class="dl" href="${icons["symbole-svg"]}" download="rundata-symbole.svg">Télécharger (SVG)</a><a class="dl" href="${icons["symbole-1024"]}" download="rundata-symbole-1024.png">Télécharger (PNG)</a><span class="note">SVG, à toute taille · PNG 1 024 × 1 024</span></figcaption></figure>
-    <figure class="card vis"><a href="${icons["lockup-nuit"]}"><img class="lockup nuit" src="${icons["lockup-nuit"]}" width="1421" height="230" loading="lazy" decoding="async" alt="Le logo de rundata.re sur fond sombre"></a>
-    <figcaption>Le logo, sur fond sombre.<a class="dl" href="${icons["lockup-nuit"]}" download="rundata-logo-fond-sombre.svg">Télécharger (SVG)</a><span class="note">SVG, à toute taille</span></figcaption></figure>
-    <figure class="card vis"><a href="${icons["lockup-sable"]}"><img class="lockup sable" src="${icons["lockup-sable"]}" width="1421" height="230" loading="lazy" decoding="async" alt="Le logo de rundata.re sur fond clair"></a>
-    <figcaption>Le logo, sur fond clair.<a class="dl" href="${icons["lockup-sable"]}" download="rundata-logo-fond-clair.svg">Télécharger (SVG)</a><span class="note">SVG, à toute taille</span></figcaption></figure>
+    <figure class="card vis"><a href="${lienSur(icons["symbole-svg"])}"><img class="logo" src="${lienSur(icons["symbole-svg"])}" width="160" height="160" loading="lazy" decoding="async" alt="Le symbole de rundata.re, le Point chaud"></a>
+    <figcaption>Le symbole de rundata.re, le Point chaud.<a class="dl" href="${lienSur(icons["symbole-svg"])}" download="rundata-symbole.svg">Télécharger (SVG)</a><a class="dl" href="${lienSur(icons["symbole-1024"])}" download="rundata-symbole-1024.png">Télécharger (PNG)</a><span class="note">SVG, à toute taille · PNG 1 024 × 1 024</span></figcaption></figure>
+    <figure class="card vis"><a href="${lienSur(icons["lockup-nuit"])}"><img class="lockup nuit" src="${lienSur(icons["lockup-nuit"])}" width="1421" height="230" loading="lazy" decoding="async" alt="Le logo de rundata.re sur fond sombre"></a>
+    <figcaption>Le logo, sur fond sombre.<a class="dl" href="${lienSur(icons["lockup-nuit"])}" download="rundata-logo-fond-sombre.svg">Télécharger (SVG)</a><span class="note">SVG, à toute taille</span></figcaption></figure>
+    <figure class="card vis"><a href="${lienSur(icons["lockup-sable"])}"><img class="lockup sable" src="${lienSur(icons["lockup-sable"])}" width="1421" height="230" loading="lazy" decoding="async" alt="Le logo de rundata.re sur fond clair"></a>
+    <figcaption>Le logo, sur fond clair.<a class="dl" href="${lienSur(icons["lockup-sable"])}" download="rundata-logo-fond-clair.svg">Télécharger (SVG)</a><span class="note">SVG, à toute taille</span></figcaption></figure>
     <figure class="card vis"><a href="/og.png?v=${og.v}"><img src="/og.png?v=${og.v}" width="1200" height="630" loading="lazy" decoding="async" alt="L'image de partage de rundata.re : le logo, La Réunion 974 en direct et les courbes de niveau de l'île (altitudes IGN RGE ALTI)"></a>
     <figcaption>L'image de partage des liens.<a class="dl" href="/og.png?v=${og.v}" download="rundata-partage.png">Télécharger (PNG)</a><span class="note">PNG 1 200 × 630</span></figcaption></figure>
   </div>
@@ -176,5 +177,5 @@ export function pressePage(origin: string, figures: Figure[], alerte?: Alerte): 
       { "@type": "ListItem", position: 2, name: "Presse", item: `${origin}/presse` },
     ],
   };
-  return layout(origin, { title, description, path: "/presse", jsonld: [crumbs, webPageLd(origin, "/presse", title, description)], alerte }, band, `${keyFigures}\n${release}\n${gallery}`);
+  return layout(origin, { title, description, path: "/presse", jsonld: [crumbs, webPageLd(origin, "/presse", title, description)], alerte }, band.texte, html`${keyFigures}\n${release}\n${gallery}`.texte);
 }

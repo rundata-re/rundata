@@ -6,7 +6,7 @@
 import * as avis from "../avis.js";
 import { bodyText } from "../http.js";
 import { type AvisRefus, avisForm } from "./avis.js";
-import { esc } from "./map.js";
+import { brut, href as lienSur, html } from "./html.js";
 import { layout } from "./pages.js";
 
 const BODY_MAX = 8192;
@@ -21,9 +21,10 @@ function pageOf(s: string | null): string {
 /** The feedback form given back, filled, on a page of its own. */
 export function avisPage(origin: string, page: string, kept: { message: string; type: string; refus: AvisRefus }): string {
   const band = `<div class="wrap intro solo"><div class="pitch"><h1 id="h-avis">Un avis, une donnée qui manque ?</h1></div></div>`;
-  const body = `${avisForm(page, kept)}
-<p class="wrap"><a href="${esc(page)}">Retour à la page précédente</a></p>`;
-  return layout(origin, { title: TITLE, description: META, path: "/avis", jsonld: [], noindex: true, hook: "", sansAvis: true, sansPartage: true }, band, body);
+  // avisForm writes the form, what was typed escaped in it.
+  const body = html`${brut(avisForm(page, kept))}
+<p class="wrap"><a href="${lienSur(page)}">Retour à la page précédente</a></p>`;
+  return layout(origin, { title: TITLE, description: META, path: "/avis", jsonld: [], noindex: true, hook: "", sansAvis: true, sansPartage: true }, band, body.texte);
 }
 
 /** POST /avis: writes the form's feedback and sends the browser back to its page; or gives the form back, filled. */

@@ -8,7 +8,7 @@
  */
 import * as avis from "../avis.js";
 import { adresseTexte } from "./adresse.js";
-import { esc } from "./map.js";
+import { brut, html, type Html } from "./html.js";
 
 const OPTIONS: [avis.TypeAvis, string][] = [["manque", "Une donnée qui manque"], ["erreur", "Une erreur"], ["suggestion", "Une idée"], ["bravo", "Bravo"]];
 
@@ -32,10 +32,11 @@ export interface AvisRefus {
   gardee: boolean;
 }
 const GARDEE = "Votre saisie est gardée ci-dessous.";
-const refusOf = (r: AvisRefus) =>
+// adresseTexte writes the address with its break points, by the site.
+const refusOf = (r: AvisRefus): Html =>
   r.issue === "limite"
-    ? `Beaucoup d'avis sont partis d'ici dans l'heure : réessayez un peu plus tard.${r.gardee ? ` ${GARDEE}` : ""}`
-    : `L'avis n'a pas pu être enregistré (vide ou trop long ?).${r.gardee ? ` ${GARDEE}` : ""} Réessayez, ou écrivez à ${adresseTexte("contact@rundata.re")}.`;
+    ? html`Beaucoup d'avis sont partis d'ici dans l'heure : réessayez un peu plus tard.${r.gardee ? ` ${GARDEE}` : ""}`
+    : html`L'avis n'a pas pu être enregistré (vide ou trop long ?).${r.gardee ? ` ${GARDEE}` : ""} Réessayez, ou écrivez à ${brut(adresseTexte("contact@rundata.re"))}.`;
 
 /**
  * The form, with the page it is on; with `kept`, given back on its own page (web/avis-envoi.ts) with what was typed and
@@ -43,21 +44,21 @@ const refusOf = (r: AvisRefus) =>
  */
 export function avisForm(path: string, kept?: { message: string; type: string; refus: AvisRefus }): string {
   const said = kept
-    ? `<p class="msg vu" id="avis-${kept.refus.issue}" role="alert">${refusOf(kept.refus)}</p>`
-    : `<h2 id="h-avis">Un avis, une donnée qui manque ?</h2>
+    ? html`<p class="msg vu" id="avis-${kept.refus.issue}" role="alert">${refusOf(kept.refus)}</p>`
+    : html`<h2 id="h-avis">Un avis, une donnée qui manque ?</h2>
   <p class="msg ok" id="avis-merci" role="status">Merci ! Votre avis est bien arrivé à rundata.re : il sera lu.</p>`;
-  return `<aside class="avis wrap" id="avis" aria-labelledby="h-avis">
+  return html`<aside class="avis wrap" id="avis" aria-labelledby="h-avis">
 <form class="card" method="post" action="/avis">
   ${said}
   <label for="avis-m">Une donnée fausse ou absente, un lieu oublié, une idée : dites-le.</label>
-  <textarea id="avis-m" name="message" rows="3" minlength="3" maxlength="${avis.MESSAGE_MAX}" required>${esc(kept?.message ?? "")}</textarea>
+  <textarea id="avis-m" name="message" rows="3" minlength="3" maxlength="${avis.MESSAGE_MAX}" required>${kept?.message ?? ""}</textarea>
   <div class="row">
-    <label>C'est plutôt <select name="type"><option value="">au choix</option>${OPTIONS.map(([v, t]) => `<option value="${v}"${kept?.type === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+    <label>C'est plutôt <select name="type"><option value="">au choix</option>${OPTIONS.map(([v, t]) => html`<option value="${v}"${kept?.type === v ? brut(" selected") : ""}>${t}</option>`)}</select></label>
     <button type="submit">Envoyer</button>
   </div>
-  <input type="hidden" name="page" value="${esc(path)}">
+  <input type="hidden" name="page" value="${path}">
   <div class="hp" aria-hidden="true"><label>Ne pas remplir <input name="site_web" tabindex="-1" autocomplete="off"></label></div>
   <p class="note">Sans compte, sans adresse IP gardée ; n'y mettez rien de personnel. <a href="/confidentialite#avis-donnees">Ce qui est gardé</a>.</p>
 </form>
-</aside>`;
+</aside>`.texte;
 }

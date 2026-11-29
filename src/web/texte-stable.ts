@@ -6,7 +6,7 @@
  * The figures in it (how many distributors, networks, trails) come from the data at render: a sentence whose figure is
  * missing is left out whole, never written with a gap.
  */
-import { esc } from "./map.js";
+import { brut, html } from "./html.js";
 
 /** A question and its answer, the answer in HTML (a link to another page); the JSON-LD gets its text. */
 export interface Faq { q: string; a: string; /** The heading's id, where a link leads to it. */ id?: string; /** A note under the answer (when it was checked), not in the JSON-LD. */ note?: string }
@@ -40,14 +40,15 @@ const texte = (html: string) =>
 
 /** The two sections: `lire`, the HTML of « Comment lire cette page », then the questions, each an <h3> and its answer. */
 export function texteStable(lire: string, faq: Faq[]): string {
-  return `<section aria-labelledby="h-lire">
+  // `lire`, each answer and each note are HTML the site writes, their texts escaped where they are built.
+  return html`<section aria-labelledby="h-lire">
   <div class="sec-h"><h2 id="h-lire">Comment lire cette page</h2></div>
-  <div class="card lire">${lire}</div>
+  <div class="card lire">${brut(lire)}</div>
 </section>
 <section aria-labelledby="h-faq">
   <div class="sec-h"><h2 id="h-faq">Questions fréquentes</h2></div>
-  <div class="card faq">${faq.map((f) => `<h3${f.id ? ` id="${f.id}"` : ""}>${esc(f.q)}</h3><p>${f.a}</p>${f.note ? `<p class="note">${f.note}</p>` : ""}`).join("")}</div>
-</section>`;
+  <div class="card faq">${faq.map((f) => html`<h3${f.id ? html` id="${f.id}"` : ""}>${f.q}</h3><p>${brut(f.a)}</p>${f.note ? html`<p class="note">${brut(f.note)}</p>` : ""}`)}</div>
+</section>`.texte;
 }
 
 /** The FAQPage of schema.org for the same questions, saying only what the page says. */

@@ -10,6 +10,7 @@ import * as antennes from "../vie/antennes.js";
 import fiches from "../vie/antennes-fiches.json" with { type: "json" };
 import island from "../places/island.json" with { type: "json" };
 import { lienNom } from "./domains.js";
+import { html } from "./html.js";
 import { H, W } from "./map.js";
 import { hash } from "./pwa.js";
 
@@ -60,9 +61,9 @@ export const MOTS = {
 
 /** The sheet's box, and the button that counts the antennas around the visitor (hidden until the script runs). */
 export const ficheBloc = () =>
-  `<div class="autour" id="ant-moi-bloc" hidden><button type="button" class="btn sun" id="ant-moi">${MOTS.moi}</button>
+  html`<div class="autour" id="ant-moi-bloc" hidden><button type="button" class="btn sun" id="ant-moi">${MOTS.moi}</button>
 <p class="note">${MOTS.position}</p><p class="note" id="ant-moi-msg" role="status" hidden></p></div>
-<div class="card antfiche" id="antfiche" aria-live="polite" hidden></div>`;
+<div class="card antfiche" id="antfiche" aria-live="polite" hidden></div>`.texte;
 
 /**
  * The sheet's script: the dot nearest the click (24 px at most, hidden ones left out) is chosen and ringed, the file is

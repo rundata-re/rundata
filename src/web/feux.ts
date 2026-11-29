@@ -14,7 +14,8 @@ import type { Alerte, SentiersAnswer } from "./data.js";
 import { closedTrails, connectorCta, crumbBar, crumbs, sourcesNote, webPage } from "./domains.js";
 import { CLE_FERME, CLE_FEU, closedMarkers, fireId, fireMarkers, onfMap } from "./sentiers.js";
 import { legende } from "./carte-legende.js";
-import { esc, islandMap } from "./map.js";
+import { brut, echappe as esc, html, type Html } from "./html.js";
+import { islandMap } from "./map.js";
 import { credits, DESCRIPTION_MAX, layout, officielHtml, leAt } from "./pages.js";
 
 export const FEUX_PATH = "/feux";
@@ -67,27 +68,28 @@ export function feuxDescription(fires: (feux.Feux & { fetchedAt?: Date }) | null
   return full.length <= DESCRIPTION_MAX ? full : make("");
 }
 
-function firesList(fires: feux.Feux | null, now: Date): string {
-  if (!feux.enabled()) return `<p>${esc(OFF)}</p>`;
-  if (!fires) return `<p>${esc(DOWN)}</p>`;
-  if (!fires.detections.length) return `<p>${esc(QUIET)}</p>`;
-  return `<ul class="rows eau">${fires.detections.map((d, i) => `<li class="tgt" id="${fireId(i)}"><span>${esc(listLine(d, now))} <small>${esc(d.commune)} · satellite ${esc(d.satellite)}</small></span> <span class="q-mauvaise">point chaud</span></li>`).join("")}</ul>`;
+function firesList(fires: feux.Feux | null, now: Date): Html {
+  if (!feux.enabled()) return html`<p>${OFF}</p>`;
+  if (!fires) return html`<p>${DOWN}</p>`;
+  if (!fires.detections.length) return html`<p>${QUIET}</p>`;
+  return html`<ul class="rows eau">${fires.detections.map((d, i) => html`<li class="tgt" id="${fireId(i)}"><span>${listLine(d, now)} <small>${d.commune} · satellite ${d.satellite}</small></span> <span class="q-mauvaise">point chaud</span></li>`)}</ul>`;
 }
 
-function trails(s: Cached<SentiersAnswer> | null | undefined): string {
+function trails(s: Cached<SentiersAnswer> | null | undefined): Html {
   const d = s?.value;
-  if (!d) return `<p>L'état des sentiers se charge : <a href="/sentiers">voir les sentiers fermés</a>.</p>`;
+  if (!d) return html`<p>L'état des sentiers se charge : <a href="/sentiers">voir les sentiers fermés</a>.</p>`;
   const closed = closedTrails(d);
-  return `<p><b>${closed}</b> sentier${closed > 1 ? "s" : ""} fermé${closed > 1 ? "s" : ""} sur ${d.suivis} suivis par l'ONF${d.carte_mise_a_jour ? `, d'après sa carte mise à jour le ${esc(d.carte_mise_a_jour.replace(" (ONF)", ""))}` : ""}.</p>` +
-    (d.fermes_par_commune.length ? `<ul class="chips">${d.fermes_par_commune.map((c) => `<li>${esc(c.commune)} (${c.sentiers_fermes.length})</li>`).join("")}</ul>` : "");
+  return html`<p><b>${closed}</b> sentier${closed > 1 ? "s" : ""} fermé${closed > 1 ? "s" : ""} sur ${d.suivis} suivis par l'ONF${d.carte_mise_a_jour ? html`, d'après sa carte mise à jour le ${d.carte_mise_a_jour.replace(" (ONF)", "")}` : ""}.</p>${
+    d.fermes_par_commune.length ? html`<ul class="chips">${d.fermes_par_commune.map((c) => html`<li>${c.commune} (${c.sentiers_fermes.length})</li>`)}</ul>` : ""}`;
 }
 
-function vigilance(v: Cached<mf.Vigilance> | null | undefined, now: Date): string {
-  if (!v) return `<p><a href="/vigilance">La vigilance de Météo-France</a> se charge.</p>`;
+function vigilance(v: Cached<mf.Vigilance> | null | undefined, now: Date): Html {
+  if (!v) return html`<p><a href="/vigilance">La vigilance de Météo-France</a> se charge.</p>`;
   const r = raised(v.value);
   const c = cyclone(v.value, now);
-  const up = r.length ? `<ul class="plain">${r.map((x) => `<li>${esc(`${x.couleur_max} ${x.phenomene.toLowerCase()} : ${x.zone.split(" :")[0]}`)}</li>`).join("")}</ul>` : islandGreen(v.value, now) ? `<p>Pas de vigilance particulière à La Réunion (tout est vert).</p>` : `<p>${NONE_ISSUED_SAID}.</p>`;
-  return `${c.startsWith("Pas d'") ? "" : `<p><b>${esc(c)}</b></p>`}${up}<p>${officielHtml(mf.OFFICIEL_VIGILANCE)}</p><p class="note"><a href="/vigilance">La vigilance zone par zone →</a></p>`;
+  const up = r.length ? html`<ul class="plain">${r.map((x) => html`<li>${`${x.couleur_max} ${x.phenomene.toLowerCase()} : ${x.zone.split(" :")[0]}`}</li>`)}</ul>` : islandGreen(v.value, now) ? html`<p>Pas de vigilance particulière à La Réunion (tout est vert).</p>` : html`<p>${NONE_ISSUED_SAID}.</p>`;
+  // officielHtml writes the link to Météo-France's official page, by the site.
+  return html`${c.startsWith("Pas d'") ? "" : html`<p><b>${c}</b></p>`}${up}<p>${brut(officielHtml(mf.OFFICIEL_VIGILANCE))}</p><p class="note"><a href="/vigilance">La vigilance zone par zone →</a></p>`;
 }
 
 /** The map's line of sources: the satellites read and when, a quiet day said as such, then the ONF's map. */
@@ -100,14 +102,14 @@ function firesLine(l: FeuxLive): string {
 }
 
 /** The hero, as on /cyclones, then what a satellite sees; without the satellites' data, the page's lead as before. */
-function heroLines(l: FeuxLive, on: boolean): string {
-  if (!on || !l.fires) return `<p class="lead">${esc(LEAD)}</p>`;
+function heroLines(l: FeuxLive, on: boolean): Html {
+  if (!on || !l.fires) return html`<p class="lead">${LEAD}</p>`;
   const { big, then } = heroFeux(l.fires);
   const hero = l.fires.detections.length
-    ? `<div class="now"><span class="big">${esc(big)}</span><p>${esc(then)}</p></div>`
-    : `<div class="status"><p class="big">${esc(big)}</p><p class="lead">${esc(then)}</p></div>`;
-  return `${hero}
-    <p>${esc(SEES)}</p>`;
+    ? html`<div class="now"><span class="big">${big}</span><p>${then}</p></div>`
+    : html`<div class="status"><p class="big">${big}</p><p class="lead">${then}</p></div>`;
+  return html`${hero}
+    <p>${SEES}</p>`;
 }
 
 export function feuxPage(origin: string, l: FeuxLive, now = new Date(), alerte?: Alerte): string {
@@ -118,34 +120,36 @@ export function feuxPage(origin: string, l: FeuxLive, now = new Date(), alerte?:
     ...fireMarkers(l.fires ?? undefined, now),
   ];
 
-  const band = `${crumbBar("Feux")}
+  // crumbBar, islandMap, legende, credits, sourcesNote and connectorCta write the site's navigation, map, key, sources
+  // and call to the assistants; the key's line is escaped as it was.
+  const band = html`${brut(crumbBar("Feux"))}
 <div class="wrap intro">
   <div class="pitch">
-    <p class="pill"><span class="dot"></span>${esc(PILL)}</p>
-    <h1>${esc(H1)} <span class="n974">974</span></h1>
+    <p class="pill"><span class="dot"></span>${PILL}</p>
+    <h1>${H1} <span class="n974">974</span></h1>
     ${heroLines(l, on)}
-    <p class="lead"><b>${esc(URGENCE)}</b></p>
+    <p class="lead"><b>${URGENCE}</b></p>
     <p class="note"><a href="/sentiers">Tous les sentiers fermés, commune par commune →</a></p>
   </div>
-  <figure class="card mapcard">${islandMap({ markers, listed: true, label: "Carte de La Réunion (974) : les feux détectés par satellite et les sentiers fermés" })}
-  <figcaption class="note" style="color:var(--on-night-muted)">${legende([...(l.fires?.detections.length ? [CLE_FEU] : []), CLE_FERME], esc(`${CROIX} ${firesLine(l)}`.trim()))}</figcaption></figure>
+  <figure class="card mapcard">${brut(islandMap({ markers, listed: true, label: "Carte de La Réunion (974) : les feux détectés par satellite et les sentiers fermés" }))}
+  <figcaption class="note" style="color:var(--on-night-muted)">${brut(legende([...(l.fires?.detections.length ? [CLE_FEU] : []), CLE_FERME], esc(`${CROIX} ${firesLine(l)}`.trim())))}</figcaption></figure>
 </div>`;
 
-  const body = `<section aria-labelledby="h-feux">
+  const body = html`<section aria-labelledby="h-feux">
   <h2 id="h-feux">Les feux des dernières 24 h</h2>
   <div class="card">${firesList(l.fires, now)}</div>
-  ${l.fires ? `<p class="note">Satellites lus : ${esc(l.fires.satellites.join(", "))}, ${leAt(l.fires.fetchedAt)}.${muets(l.fires) ? ` ${esc(muets(l.fires)!)}` : ""}</p><p class="sources">Sources : ${credits(creditOf([feux.SOURCE]))}.</p>` : ""}
+  ${l.fires ? html`<p class="note">Satellites lus : ${l.fires.satellites.join(", ")}, ${leAt(l.fires.fetchedAt)}.${muets(l.fires) ? ` ${muets(l.fires)!}` : ""}</p><p class="sources">Sources : ${brut(credits(creditOf([feux.SOURCE])))}.</p>` : ""}
 </section>
 <section aria-labelledby="h-sentiers">
   <h2 id="h-sentiers">Les sentiers fermés par l'ONF</h2>
   <div class="card">${trails(l.sentiers)}</div>
-  ${l.sentiers ? sourcesNote(l.sentiers.value.sources, l.sentiers) : ""}
+  ${l.sentiers ? brut(sourcesNote(l.sentiers.value.sources, l.sentiers)) : ""}
 </section>
 <section aria-labelledby="h-vigilance">
   <h2 id="h-vigilance">La vigilance Météo-France</h2>
   <div class="card">${vigilance(l.vigilance, now)}</div>
 </section>
-${connectorCta("sentiers_randonnee", "les feux")}`;
+${brut(connectorCta("sentiers_randonnee", "les feux"))}`;
 
-  return layout(origin, { title: TITLE, description, path: FEUX_PATH, jsonld: [crumbs(origin, "Feux", FEUX_PATH), webPage(origin, FEUX_PATH, TITLE, description, l.sentiers ?? null)], alerte, noindex: !on }, band, body);
+  return layout(origin, { title: TITLE, description, path: FEUX_PATH, jsonld: [crumbs(origin, "Feux", FEUX_PATH), webPage(origin, FEUX_PATH, TITLE, description, l.sentiers ?? null)], alerte, noindex: !on }, band.texte, body.texte);
 }

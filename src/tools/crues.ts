@@ -120,10 +120,18 @@ export function vigilanceText(v: vc.Vigilance): string {
     (v.observations ? ` Observations : ${v.observations}` : "") + (v.anticipation ? ` À venir : ${v.anticipation}` : "");
 }
 
-/** The vigilance as the answer gives it: out of an episode, the last bulletin said for what it is. */
-function vigilanceBlock(v: vc.Vigilance) {
+/**
+ * The vigilance as the answer gives it: out of an episode, the last bulletin said for what it is. The tool names the
+ * rivers green at both bulletins in one list: their 25 colours, all « vert », weighed 1 300 bytes of a 12 Ko answer
+ * (30/11/2026); a river of another colour, or one that changed, keeps its row. The page keeps every row.
+ */
+function vigilanceBlock(v: vc.Vigilance, outil = false) {
   if (v.active) return v;
-  return { active: false, ...(v.date ? { aucun_bulletin_depuis: dm(v.date), pourquoi: `${ONLY_IN_VIGILANCE}.` } : {}), rivieres: v.rivieres };
+  const head = { active: false, ...(v.date ? { aucun_bulletin_depuis: dm(v.date), pourquoi: `${ONLY_IN_VIGILANCE}.` } : {}) };
+  if (!outil) return { ...head, rivieres: v.rivieres };
+  const green = (r: vc.River) => r.couleur === "vert" && r.precedente === "vert";
+  const others = v.rivieres.filter((r) => !green(r));
+  return { ...head, rivieres_au_vert: v.rivieres.filter(green).map((r) => r.nom), ...(others.length ? { rivieres: others } : {}) };
 }
 
 /**
@@ -234,7 +242,7 @@ export async function crues(cache: Cache, lieu: string | undefined, now = new Da
     const levels = vc.STATIONS.map((s) => level(s, h, q));
     return text({
       resume: say(islandLevels(levels, now, readAt)),
-      ...(v ? { vigilance_crues: vigilanceBlock(v) } : {}),
+      ...(v ? { vigilance_crues: vigilanceBlock(v, outil) } : {}),
       stations: levels.map((l) => {
         const row = levelRow(l, now);
         if (!outil || v?.active || l.hauteur?.tendance === "en hausse") return row;
@@ -255,7 +263,7 @@ export async function crues(cache: Cache, lieu: string | undefined, now = new Da
     const at = measuredAt(mine, now);
     return text({
       resume: say(`${mine.map((l) => sentence(l, now)).join("\u00a0; ")}${at ? ` (${at})` : ""}.${ref ? ` Pour repère, la plus petite crue de référence ${a(river[0].nom)} : ${ref}.` : ""}`),
-      ...(v ? { vigilance_crues: vigilanceBlock(v) } : {}),
+      ...(v ? { vigilance_crues: vigilanceBlock(v, outil) } : {}),
       stations: mine.map((l) => levelRow(l, now)),
       ...common,
     });
@@ -279,7 +287,7 @@ export async function crues(cache: Cache, lieu: string | undefined, now = new Da
       `Rivières suivies près ${de(p.nom)}${at ? `, ${at}` : ""} : ${shown.map((x, i) => `${sentence(levels[i], now)} (à ${fr(Math.round(x.km))} km)`).join("\u00a0; ")}.` +
         (ref ? ` Pour repère, la plus petite crue de référence ${a(shown[0].s.nom)} : ${ref}.` : ""),
     ),
-    ...(v ? { vigilance_crues: vigilanceBlock(v) } : {}),
+    ...(v ? { vigilance_crues: vigilanceBlock(v, outil) } : {}),
     stations: shown.map((x, i) => levelRow(levels[i], now, x.km)),
     ...(near.length ? {} : { note: `Aucune station de mesure à moins de ${NEAR_KM} km : voici les plus proches, qui ne sont peut-être pas sur le même cours d'eau.` }),
     ...common,

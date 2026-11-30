@@ -31,7 +31,7 @@ import { byUse, FIRST, type Urgent, urgentKeys, WITH_PAGE } from "./categories.j
 import { COMMUNES, CYCLONE, type Entree, GROUPES } from "./menu.js";
 import { FLAG_INNER } from "./flag.js";
 import { logo } from "./logo.js";
-import { esc, mapCredit, NOMS_SCRIPT, ownIds, RELIEF_SCRIPT } from "./map.js";
+import { mapCredit, NOMS_SCRIPT, ownIds, RELIEF_SCRIPT } from "./map.js";
 import { typo } from "./typo.js";
 import { brut, html } from "./html.js";
 import { mentionLinks } from "../mentions.js";
@@ -55,7 +55,7 @@ import { script } from "./scripts-declares.js";
 
 export const SITE = "rundata.re";
 // The tagline, in Réunion Creole (« l'île en direct »); also on the og:image (scripts/build-og.py).
-export const SLOGAN = `<p class="slogan" lang="${brand.slogan_lang}">${esc(brand.slogan)}</p>`;
+export const SLOGAN = html`<p class="slogan" lang="${brut(brand.slogan_lang)}">${brand.slogan}</p>`.texte;
 
 export function chip(t: number): string {
   let i = 0;
@@ -213,7 +213,7 @@ export function accountSymbols(): string {
 const accountLinks = (list = SOCIAL, logoOnly = false) =>
   followed(list).map((s) => {
     const logo = ownLogo(s) ? `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${symbolId(s)}"/></svg>` : s.svg;
-    return `<a href="${esc(fromSite(s))}" rel="noopener" aria-label="rundata.re sur ${esc(s.nom)}">${logo}${logoOnly ? "" : esc(s.nom)}</a>`;
+    return html`<a href="${fromSite(s)}" rel="noopener" aria-label="rundata.re sur ${s.nom}">${brut(logo)}${brut(logoOnly ? "" : html`${s.nom}`.texte)}</a>`.texte;
   });
 
 /** The links two by two, each group kept on one line, the last one by three when they are odd: never one left alone. */
@@ -524,7 +524,7 @@ function share(origin: string, head: Head): string {
   const text = `${head.title.replace(/ · (?:La Réunion \(974\)|974)$/, "")} : ${origin}${head.path}?ref=wa`;
   // A name of one letter (X) is read « X majuscule »: the link says whose account it is, in words.
   const link = (s: Social, label = s.nom) =>
-    `<a href="${esc(fromSite(s))}" rel="noopener"${/^\p{L}$/u.test(label) ? ` aria-label="rundata.re sur ${esc(label)}"` : ""}>${esc(label)}</a>`;
+    html`<a href="${fromSite(s)}" rel="noopener"${brut(/^\p{L}$/u.test(label) ? html` aria-label="rundata.re sur ${label}"`.texte : "")}>${label}</a>`.texte;
   // The two promises first, Facebook's fact every morning and the WhatsApp channel's outings on Friday; then the
   // other networks, a plain list of where rundata.re is, with no rhythm promised (wording validated on 22/11/2026): « Suivez
   // rundata.re : une info utile chaque matin sur Facebook, les sorties du week-end le vendredi sur notre chaîne
@@ -559,7 +559,7 @@ const sourcesLues = () => (lues ??= compte(toutesLesSources()).sources);
 
 const withHook = (band: string, path: string, volcan?: boolean, own?: string, texte?: string) => {
   const h = volcan && path === "/volcan" ? undefined : own ?? hook(path);
-  const under = `${texte ? `\n    ${texte}` : ""}${h ? `\n    <p class="hook">${esc(h)}</p>` : ""}`;
+  const under = `${texte ? `\n    ${texte}` : ""}${h ? html`\n    <p class="hook">${h}</p>`.texte : ""}`;
   return under ? band.replace("</h1>", `</h1>${under}`) : band;
 };
 
@@ -584,13 +584,13 @@ function header(path: string, origin: string, u: Urgent, avis = true): string {
   const current = (p: string) => (inCategory(path, p.split("?")[0]) ? ' aria-current="page"' : "");
   const menu = byUse(MENU.filter((m) => m.key !== "associations" || enLigne()), u);
   const quick = [...urgentKeys(u), ...FIRST, "communes"].map((k) => menu.find((m) => m.key === k)!)
-    .map((m) => `<a class="k-${m.key}" href="${m.path}"${current(m.path)}>${icon(m.icon)}${esc(m.nom)}</a>`).join("");
+    .map((m) => html`<a class="k-${brut(m.key)}" href="${brut(m.path)}"${brut(current(m.path))}>${brut(icon(m.icon))}${m.nom}</a>`.texte).join("");
   // The menu in five groups, « Communes » above them (menu.ts); the cyclone's three pages under « Sécurité ».
-  const link = (m: Entree, cls = `k-${m.key}`) => `<a class="${cls}" href="${m.path}"${current(m.path)}><span class="kb">${icon(m.icon)}</span> <span class="gn">${esc(m.nom)}</span></a>`;
+  const link = (m: Entree, cls = `k-${m.key}`) => html`<a class="${brut(cls)}" href="${brut(m.path)}"${brut(current(m.path))}><span class="kb">${brut(icon(m.icon))}</span> <span class="gn">${m.nom}</span></a>`.texte;
   const groups = GROUPES.map((g) => {
     const list = g.entrees.filter((m) => m.key !== "associations" || enLigne());
-    const cyc = g.nom === "Sécurité" ? `\n      <p class="cyc">Cyclone\u00a0: ${CYCLONE.map((c) => `<a href="${c.path}"${current(c.path)}>${esc(c.nom)}</a>`).join(" · ")}</p>` : "";
-    return `<p class="sheet-h">${esc(g.nom)}</p>\n      <ul class="grid groupe">${list.map((m) => `<li>${link(m)}</li>`).join("")}</ul>${cyc}`;
+    const cyc = g.nom === "Sécurité" ? `\n      <p class="cyc">Cyclone\u00a0: ${CYCLONE.map((c) => html`<a href="${brut(c.path)}"${brut(current(c.path))}>${c.nom}</a>`.texte).join(" · ")}</p>` : "";
+    return html`<p class="sheet-h">${g.nom}</p>\n      <ul class="grid groupe">${brut(list.map((m) => `<li>${link(m)}</li>`).join(""))}</ul>${brut(cyc)}`.texte;
   }).join("\n      ");
   // The accounts in the bar on wide screens; on a phone, in the menu, so that the bar keeps to the brand and two buttons.
   // In the bar, the networks to follow only: the WhatsApp channel and the code are in the menu and the footer (eight
@@ -771,7 +771,7 @@ export function layout(origin: string, head: Head, written: string, body: string
   const url = `${origin}${head.path}`;
   // The descriptions in French typography like the page's text, with the no-break space itself, never « &nbsp; »: their
   // length is unchanged. Not the titles, nor the JSON-LD's other values (wording validated on 25/10).
-  const d = typo(esc(head.description));
+  const d = typo(html`${head.description}`.texte);
   const image = ogImage(origin, head.path, head.image);
   // Each acronym spelled out at its first occurrence, from the title's band to the end of the main text (web/sigles.ts).
   // Each map with its own ids, when a page has two (ownIds()).
@@ -783,74 +783,74 @@ export function layout(origin: string, head: Head, written: string, body: string
   const fr = head.en ? ' lang="fr"' : "";
   // The page in English (web/en.ts) is linked from the footer of every other page, in one word (wording
   // validated on 24/11/2026): no page led to it.
-  return `<!doctype html>
-<html lang="${head.en ? "en" : "fr"}">
+  return html`<!doctype html>
+<html lang="${brut(head.en ? "en" : "fr")}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(head.title)}</title>
-<meta name="description" content="${d}">
-${head.noindex ? `<meta name="robots" content="noindex">\n` : ""}${head.referrer ? `<meta name="referrer" content="${esc(head.referrer)}">\n` : ""}<link rel="canonical" href="${esc(url)}">
+<title>${head.title}</title>
+<meta name="description" content="${brut(d)}">
+${brut(head.noindex ? `<meta name="robots" content="noindex">\n` : "")}${brut(head.referrer ? html`<meta name="referrer" content="${head.referrer}">\n`.texte : "")}<link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="${icons["192"]}" type="image/png" sizes="192x192">
+<link rel="icon" href="${brut(icons["192"])}" type="image/png" sizes="192x192">
 <link rel="manifest" href="/manifest.webmanifest">
-${head.rss ? `<link rel="alternate" type="application/rss+xml" title="${esc(head.rss.title)}" href="${esc(head.rss.href)}">\n` : ""}<link rel="apple-touch-icon" href="${icons["180"]}">
+${brut(head.rss ? html`<link rel="alternate" type="application/rss+xml" title="${head.rss.title}" href="${head.rss.href}">\n`.texte : "")}<link rel="apple-touch-icon" href="${brut(icons["180"])}">
 <meta name="apple-mobile-web-app-title" content="rundata.re">
-<link rel="preload" href="${FONT_PATH}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${brut(FONT_PATH)}" as="font" type="font/woff2" crossorigin>
 <meta name="theme-color" content="#0b1f36">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="${head.en ? "en_GB" : "fr_FR"}">
-<meta property="og:site_name" content="${SITE}">
-<meta property="og:title" content="${esc(head.title)}">
-<meta property="og:description" content="${d}">
-<meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${esc(image.src)}">
+<meta property="og:locale" content="${brut(head.en ? "en_GB" : "fr_FR")}">
+<meta property="og:site_name" content="${brut(SITE)}">
+<meta property="og:title" content="${head.title}">
+<meta property="og:description" content="${brut(d)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${image.src}">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${esc(image.alt)}">
+<meta property="og:image:alt" content="${image.alt}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${esc(head.title)}">
-<meta name="twitter:description" content="${d}">
-<meta name="twitter:image" content="${esc(image.src)}">
-<meta name="twitter:image:alt" content="${esc(image.alt)}">
-${head.jsonld.length ? `<script type="application/ld+json">${JSON.stringify(head.jsonld.length === 1 ? head.jsonld[0] : head.jsonld, frenchDescriptions).replace(/</g, "\\u003c")}</script>\n` : ""}<link rel="stylesheet" href="${STYLE_PATH}">
+<meta name="twitter:title" content="${head.title}">
+<meta name="twitter:description" content="${brut(d)}">
+<meta name="twitter:image" content="${image.src}">
+<meta name="twitter:image:alt" content="${image.alt}">
+${brut(head.jsonld.length ? `<script type="application/ld+json">${JSON.stringify(head.jsonld.length === 1 ? head.jsonld[0] : head.jsonld, frenchDescriptions).replace(/</g, "\\u003c")}</script>\n` : "")}<link rel="stylesheet" href="${brut(STYLE_PATH)}">
 </head>
 <body>
-<a class="evite" href="#contenu">${head.en ? "Skip to content" : "Aller au contenu"}</a>
-${head.en ? header(head.path, origin, urgent(head), !head.shell && !head.sansAvis).replace("<header ", '<header lang="fr" ') : header(head.path, origin, urgent(head), !head.shell && !head.sansAvis)}
+<a class="evite" href="#contenu">${brut(head.en ? "Skip to content" : "Aller au contenu")}</a>
+${brut(head.en ? header(head.path, origin, urgent(head), !head.shell && !head.sansAvis).replace("<header ", '<header lang="fr" ') : header(head.path, origin, urgent(head), !head.shell && !head.sansAvis))}
 <main id="contenu">
-${head.shell ? "" : `${head.en ? '<div lang="fr" style="display:contents">' : ""}${banner(head.alerte, head.path)}
-${head.volcan ? "" : bannerHtml(volcanBanner(), head.path)}${head.en ? "</div>" : ""}`}
-<div class="band${decor && (head.motif || MOTIF_PAGES.has(head.path)) ? " motif" : ""}">${head.shell || head.noindex ? "" : fond(head.path, head.alerte, !!urgent(head).volcan, head.vert)}${top}</div>
+${brut(head.shell ? "" : `${head.en ? '<div lang="fr" style="display:contents">' : ""}${banner(head.alerte, head.path)}
+${head.volcan ? "" : bannerHtml(volcanBanner(), head.path)}${head.en ? "</div>" : ""}`)}
+<div class="band${brut(decor && (head.motif || MOTIF_PAGES.has(head.path)) ? " motif" : "")}">${brut(head.shell || head.noindex ? "" : fond(head.path, head.alerte, !!urgent(head).volcan, head.vert))}${brut(top)}</div>
 <div class="wrap corps">
-${text}
+${brut(text)}
 </div>
 </main>
-${aside ? `${aside}\n` : ""}${head.shell ? "" : `${head.en ? '<div lang="fr" style="display:contents">' : ""}${head.sansPartage ? "" : share(origin, head)}
+${brut(aside ? `${aside}\n` : "")}${brut(head.shell ? "" : `${head.en ? '<div lang="fr" style="display:contents">' : ""}${head.sansPartage ? "" : share(origin, head)}
 ${head.sansAvis ? "" : `${aide()}
-${avisForm(head.path)}`}${head.en ? "</div>" : ""}`}
-${sources.length ? `<div class="wrap fin-sources" role="region" aria-label="Sources">${sources.join("\n")}</div>\n` : ""}<footer class="foot${decor ? " motif" : ""}"${fr}><div class="wrap">
+${avisForm(head.path)}`}${head.en ? "</div>" : ""}`)}
+${brut(sources.length ? `<div class="wrap fin-sources" role="region" aria-label="Sources">${sources.join("\n")}</div>\n` : "")}<footer class="foot${brut(decor ? " motif" : "")}"${brut(fr)}><div class="wrap">
   <div>
-    <a class="brand" href="/">${logo()}<span>rundata.re</span></a>
-    ${SLOGAN}
+    <a class="brand" href="/">${brut(logo())}<span>rundata.re</span></a>
+    ${brut(SLOGAN)}
     <p>La Réunion 974 en direct, pour vous et votre assistant IA.</p>
-    ${head.rss ? `<p><a href="${esc(head.rss.href)}" title="${esc(head.rss.hint)}">${esc(head.rss.link)}</a></p>` : ""}
-    <p>rundata.re, version <a href="/nouveautes">${VERSION}</a> · <a href="${GITHUB}">code libre (MIT)</a> · <a href="/valeurs">valeurs</a> · <a href="/chiffres">${sourcesLues()} sources publiques</a> · <a href="/application">sur votre écran d'accueil</a> · <a href="/ouvrir-ses-donnees">ouvrir ses données</a> · <a href="/sites-sans-reponse">sites sans réponse</a> · aucun cookie, statistiques de visite anonymes · <a href="/confidentialite">confidentialité</a> · <a href="/conditions">conditions et mentions légales</a> · <a href="/a-propos">qui fait rundata.re ?</a> · <a href="/chiffres">rundata.re en chiffres</a> · <a href="/presse">presse</a> · <a href="/nouveautes">nouveautés</a> · <a href="/publier">publier vos données</a>${head.en ? "" : ` · <a href="/en" lang="en" hreflang="en">English</a>`} · ${adresseTexte("contact@rundata.re")}</p>
-    <p>Référencé sur ${lienNom(DATAGOUV_REUSE, "data.gouv.fr")}, la plateforme des données publiques françaises, et sur <a href="${GLAMA}">Glama</a>, l'annuaire des serveurs MCP.</p>
-    ${follow()}
+    ${brut(head.rss ? html`<p><a href="${head.rss.href}" title="${head.rss.hint}">${head.rss.link}</a></p>`.texte : "")}
+    <p>rundata.re, version <a href="/nouveautes">${brut(VERSION)}</a> · <a href="${brut(GITHUB)}">code libre (MIT)</a> · <a href="/valeurs">valeurs</a> · <a href="/chiffres">${sourcesLues()} sources publiques</a> · <a href="/application">sur votre écran d'accueil</a> · <a href="/ouvrir-ses-donnees">ouvrir ses données</a> · <a href="/sites-sans-reponse">sites sans réponse</a> · aucun cookie, statistiques de visite anonymes · <a href="/confidentialite">confidentialité</a> · <a href="/conditions">conditions et mentions légales</a> · <a href="/a-propos">qui fait rundata.re ?</a> · <a href="/chiffres">rundata.re en chiffres</a> · <a href="/presse">presse</a> · <a href="/nouveautes">nouveautés</a> · <a href="/publier">publier vos données</a>${brut(head.en ? "" : ` · <a href="/en" lang="en" hreflang="en">English</a>`)} · ${brut(adresseTexte("contact@rundata.re"))}</p>
+    <p>Référencé sur ${brut(lienNom(DATAGOUV_REUSE, "data.gouv.fr"))}, la plateforme des données publiques françaises, et sur <a href="${brut(GLAMA)}">Glama</a>, l'annuaire des serveurs MCP.</p>
+    ${brut(follow())}
   </div>
   <div>
-    ${sources.length ? `<p><a href="/chiffres">Toutes les sources →</a></p>${decor ? `
+    ${brut(sources.length ? `<p><a href="/chiffres">Toutes les sources →</a></p>${decor ? `
     <p>${MOTIF_CREDIT}</p>` : ""}` : `<h3>Sources</h3>
-    <p>Mesures : stations Météo-France de La Réunion (Licence Ouverte Etalab 2.0), aéroports Roland-Garros et Pierrefonds (METAR), balises de vent de la FFVL (Licence Ouverte 2.0), température de la mer par satellite NOAA CoastWatch et NASA MODIS (domaine public). Prévisions : AROME outre-mer de Météo-France (Licence Ouverte), modèle IFS et ensemble ENS de l'ECMWF, ${lienNom("https://open-meteo.com/", "Weather data by Open-Meteo.com")} (CC BY 4.0). Vigilance et radar : Météo-France. Cyclones : CMRS de La Réunion (Météo-France), via GDACS ; côtes Natural Earth (domaine public). Historique : données climatologiques quotidiennes de Météo-France depuis 1900. Volcan : préfecture de La Réunion, OVPF-IPGP (CC BY 4.0), et en dernier recours ${lienNom("https://pitonlive.com", "pitonlive.com")} (site non officiel). Électricité : EDF SEI. Air : Atmo Réunion (ODbL). Services publics : ${adresseTexte("service-public.fr")}. Bus : horaires publiés par les réseaux sur ${adresseTexte("transport.data.gouv.fr")}. Vélos : Altervélo (CIVIS, Ecovélo). Terrain et risques : IGN, DGFiP, Géoportail de l'urbanisme, DEAL Réunion, Géorisques (BRGM), DVF du Cerema. Toutes sous Licence Ouverte sauf mention. Randonnée : ONF La Réunion ; itinéraires et traces © contributeurs OpenStreetMap (ODbL). Lieux : © contributeurs OpenStreetMap (ODbL), IGN, ${adresseTexte("geo.api.gouv.fr")}. Relief, photographies aériennes, routes et noms des cartes : IGN, RGE ALTI, couche Photographies aériennes de la Géoplateforme, BD ORTHO et BD TOPO${choix}.${decor ? ` ${MOTIF_CREDIT}` : ""} Police des titres : Bricolage Grotesque (SIL OFL).</p>`}
+    <p>Mesures : stations Météo-France de La Réunion (Licence Ouverte Etalab 2.0), aéroports Roland-Garros et Pierrefonds (METAR), balises de vent de la FFVL (Licence Ouverte 2.0), température de la mer par satellite NOAA CoastWatch et NASA MODIS (domaine public). Prévisions : AROME outre-mer de Météo-France (Licence Ouverte), modèle IFS et ensemble ENS de l'ECMWF, ${lienNom("https://open-meteo.com/", "Weather data by Open-Meteo.com")} (CC BY 4.0). Vigilance et radar : Météo-France. Cyclones : CMRS de La Réunion (Météo-France), via GDACS ; côtes Natural Earth (domaine public). Historique : données climatologiques quotidiennes de Météo-France depuis 1900. Volcan : préfecture de La Réunion, OVPF-IPGP (CC BY 4.0), et en dernier recours ${lienNom("https://pitonlive.com", "pitonlive.com")} (site non officiel). Électricité : EDF SEI. Air : Atmo Réunion (ODbL). Services publics : ${adresseTexte("service-public.fr")}. Bus : horaires publiés par les réseaux sur ${adresseTexte("transport.data.gouv.fr")}. Vélos : Altervélo (CIVIS, Ecovélo). Terrain et risques : IGN, DGFiP, Géoportail de l'urbanisme, DEAL Réunion, Géorisques (BRGM), DVF du Cerema. Toutes sous Licence Ouverte sauf mention. Randonnée : ONF La Réunion ; itinéraires et traces © contributeurs OpenStreetMap (ODbL). Lieux : © contributeurs OpenStreetMap (ODbL), IGN, ${adresseTexte("geo.api.gouv.fr")}. Relief, photographies aériennes, routes et noms des cartes : IGN, RGE ALTI, couche Photographies aériennes de la Géoplateforme, BD ORTHO et BD TOPO${choix}.${decor ? ` ${MOTIF_CREDIT}` : ""} Police des titres : Bricolage Grotesque (SIL OFL).</p>`)}
     <p>Ces données sont fournies telles quelles, sans garantie. Pour un cyclone ou de fortes pluies, seules comptent la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a> et les consignes de la préfecture.</p>
     <p><a href="/publier">Votre organisation publie un agenda ou des données ? Le guide pour les publier en flux ouvert →</a></p>
   </div>
 </div></footer>
-${script(SCRIPT + (hasZones(text) ? `\n${ZONES_SCRIPT}` : ""))}
+${brut(script(SCRIPT + (hasZones(text) ? `\n${ZONES_SCRIPT}` : "")))}
 </body>
-</html>`;
+</html>`.texte;
 }
 
 /**
@@ -948,8 +948,8 @@ export function stationItem(s: StationNow, now: Date): string {
     : `<span class="t na">${s.vent != null ? thin(`${s.vent} km/h`) : "—"}</span>`;
   const details = [s.humidite != null ? `humidité ${s.humidite} %` : undefined, windText(s), rainText(s)].filter(Boolean).join(" · ");
   const old = ageMinutes(new Date(s.time), now) > 90 ? " (mesure ancienne)" : "";
-  return `<li class="st tgt" id="${stationId(s.nom)}">${t}<h4>${esc(s.nom)} <small>${metres(s.altitude_m)}</small></h4>` +
-    `<p>${esc(thin(details || "température seulement"))} · <span class="when">mesuré ${age(s.time, now)}${old}</span></p>${meteorNote(s)}</li>`;
+  return html`<li class="st tgt" id="${brut(stationId(s.nom))}">${brut(t)}<h4>${s.nom} <small>${brut(metres(s.altitude_m))}</small></h4>`.texte +
+    html`<p>${thin(details || "température seulement")} · <span class="when">mesuré ${brut(age(s.time, now))}${brut(old)}</span></p>${brut(meteorNote(s))}</li>`.texte;
 }
 
 export const EXTERNAL = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>`;
@@ -972,7 +972,7 @@ const FLAG_FR = `<svg viewBox="0 0 3 2" aria-hidden="true"><path fill="#002654" 
 export function adressesCoupables(text: string, domaines = false): string {
   return text
     .split(/((?:https?:\/\/|www\.)[^\s«»"<>]+)/)
-    .map((x, i) => (i % 2 ? coupeAdresse(x, domaines ? '<wbr class="adr">' : "<wbr>") : domaines ? adresseTexte(x) : esc(x)))
+    .map((x, i) => (i % 2 ? coupeAdresse(x, domaines ? '<wbr class="adr">' : "<wbr>") : domaines ? adresseTexte(x) : html`${x}`.texte))
     .join("");
 }
 
@@ -986,7 +986,7 @@ export function adressesCoupables(text: string, domaines = false): string {
 function coupeAdresse(address: string, point = "<wbr>"): string {
   const parts = address.split(/(?<=[/.@])(?=[^/.@])/);
   const apres = (p: string) => (/^https?:\/\/$/.test(p) || p.endsWith(".") ? point : "<wbr>");
-  return `<span class="adrweb">${parts.map((p, i) => esc(p) + (i < parts.length - 1 ? apres(p) : "")).join("")}</span>`;
+  return html`<span class="adrweb">${brut(parts.map((p, i) => html`${p}`.texte + (i < parts.length - 1 ? apres(p) : "")).join(""))}</span>`.texte;
 }
 
 /**
@@ -996,7 +996,7 @@ function coupeAdresse(address: string, point = "<wbr>"): string {
  * `attrs`: more attributes, each with its leading space.
  */
 export function lienAdresse(href: string, text: string, attrs = ""): string {
-  return `<a href="${esc(href)}"${attrs} aria-label="${esc(text)}">${coupeAdresse(text)}</a>`;
+  return html`<a href="${href}"${brut(attrs)} aria-label="${text}">${brut(coupeAdresse(text))}</a>`.texte;
 }
 
 /**
@@ -1015,7 +1015,7 @@ export function lienAdresse(href: string, text: string, attrs = ""): string {
  */
 export function ask(kreol: string, francais: string): string {
   const a = (href: string, name: string, page?: string) =>
-    `<a href="${href}" target="_blank" rel="nofollow noopener"${page ? ` data-maj="${esc(page)}"` : ""}` +
+    `<a href="${href}" target="_blank" rel="nofollow noopener"${page ? html` data-maj="${page}"`.texte : ""}` +
     `${name === "ChatGPT" ? copies("", "Question copiée : collez-la dans ChatGPT si elle n'y est pas.", "Si la question n'est pas dans ChatGPT, recopiez-la ci-dessous.") : ""}>${name} ${EXTERNAL}</a>`;
   // The language not shown in a <template> (its words are not the page's text for the search engines), copied into the
   // page by the script when chosen (SCRIPT, askl).
@@ -1045,7 +1045,7 @@ export function ask(kreol: string, francais: string): string {
  * nothing more than the link.
  */
 export const copies = (text: string, ok: string, non: string) =>
-  ` data-copie="${esc(text)}" data-ok="${esc(ok)}" data-non="${esc(non)}"`;
+  html` data-copie="${text}" data-ok="${ok}" data-non="${non}"`.texte;
 // In French, as the words of the site around it, even under a question in Creole.
 export const COPIED = `<p class="copie" role="status" lang="fr" hidden></p>`;
 
@@ -1085,18 +1085,18 @@ export function stationsList(every: StationNow[], now: Date): string {
     // pushes it under the temperature on 9 cards of 12 at 390 px. The day seen too when it is not today's.
     const [day, time] = localTime(new Date(s.time)).split(" ");
     const when = day === localTime(now).split(" ")[0] ? `<span class="sr">mesurée le ${day} à\u00a0</span>${time}` : `<span class="sr">mesurée le\u00a0</span>${day} <span class="sr">à\u00a0</span>${time}`;
-    return `<li class="st tgt" id="${stationId(s.nom)}" data-c="${esc(c)}" data-z="${s.altitude_m}" data-t="${s.temperature ?? ""}" data-n="${esc(s.nom)}">` +
-      `<p class="th">${t}<span class="when">${when}${old}</span></p><h3>${s.source === "meteofrance" && s.id && stationOf(s.id) ? `<a href="${stationPath(s.id)}">${esc(s.nom)}</a>` : esc(s.nom)}</h3><p class="ou">${esc(c)} · ${metres(s.altitude_m)}</p>` +
-      `${pills ? `<p class="pls">${pills}</p>` : ""}${s.amateur ? `<p class="cr">${esc(ditAmateur(s.source) ?? "")}</p>` : ""}${meteorNote(s)}</li>`;
+    return html`<li class="st tgt" id="${brut(stationId(s.nom))}" data-c="${c}" data-z="${s.altitude_m}" data-t="${s.temperature ?? ""}" data-n="${s.nom}">`.texte +
+      html`<p class="th">${brut(t)}<span class="when">${brut(when)}${brut(old)}</span></p><h3>${brut(s.source === "meteofrance" && s.id && stationOf(s.id) ? html`<a href="${brut(stationPath(s.id))}">${s.nom}</a>`.texte : html`${s.nom}`.texte)}</h3><p class="ou">${c} · ${brut(metres(s.altitude_m))}</p>`.texte +
+      `${pills ? `<p class="pls">${pills}</p>` : ""}${s.amateur ? html`<p class="cr">${ditAmateur(s.source) ?? ""}</p>`.texte : ""}${meteorNote(s)}</li>`;
   };
   const rows = [...all].sort((a, b) => a.altitude_m - b.altitude_m).map(row).join("");
   const communes = [...new Set(all.map((s) => communeOf(s, all)).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "fr"));
-  const tools = `<div class="sttools" data-js hidden><label>Commune <select id="stc"><option value="">Toutes</option>${communes.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>` +
+  const tools = `<div class="sttools" data-js hidden><label>Commune <select id="stc"><option value="">Toutes</option>${communes.map((c) => html`<option>${c}</option>`.texte).join("")}</select></label>` +
     `<div class="sttri"><span id="sttri">Trier par</span> <span class="tabs" role="group" aria-labelledby="sttri"><button type="button" data-s="z" aria-pressed="true">Altitude</button><button type="button" data-s="t" aria-pressed="false">Température</button><button type="button" data-s="n" aria-pressed="false">Nom</button></span></div></div>`;
   const more = all.length > 12 ? `<p data-js hidden><button type="button" class="stmore" id="stm" aria-controls="stl" aria-expanded="false">Voir les ${all.length} stations</button></p>` : "";
   const net = [...new Set(am.map((s) => reseauAmateur(s.source)))].join(", ");
   const amateurs = am.length
-    ? `<details class="pli amdet" id="sta"><summary><h3>${esc(am.length > 1 ? `Les ${am.length} stations amateur de ${net}\u00a0: fiabilité non vérifiée` : `La station amateur de ${net}\u00a0: fiabilité non vérifiée`)}</h3></summary>` +
+    ? html`<details class="pli amdet" id="sta"><summary><h3>${am.length > 1 ? `Les ${am.length} stations amateur de ${net}\u00a0: fiabilité non vérifiée` : `La station amateur de ${net}\u00a0: fiabilité non vérifiée`}</h3></summary>`.texte +
       `<ul class="stations">${[...am].sort((a, b) => a.altitude_m - b.altitude_m).map(row).join("")}</ul></details>`
     : "";
   return `${tools}<ul class="stations${more ? " plie" : ""}" id="stl">${rows}</ul>${more}${amateurs}`;
@@ -1111,7 +1111,7 @@ export function placeLinks(except?: string, hubs = false): string {
   // the next chip (the site's watch, 21/11/2026). Its name stays on the principal's chip for the filter (`data-aussi`).
   const aussi = (p: PlacePage) => PAGES.filter((o) => PRINCIPAL[o.slug] === p.slug).map((o) => o.nom).join(" ");
   const li = (p: PlacePage) =>
-    `<li${aussi(p) ? ` data-aussi="${esc(aussi(p))}"` : ""}><a href="/${hubs && p.commune ? "communes" : "meteo"}/${p.slug}">${esc(p.nom)}</a></li>`;
+    html`<li${brut(aussi(p) ? html` data-aussi="${aussi(p)}"`.texte : "")}><a href="/${brut(hubs && p.commune ? "communes" : "meteo")}/${brut(p.slug)}">${p.nom}</a></li>`.texte;
   const others = PAGES.filter((p) => p.slug !== except && !PRINCIPAL[p.slug]);
   // The weather's field (wording validated on 06/11/2026): its label above it, what was typed in the answer when no page has it.
   const field = hubs
@@ -1189,7 +1189,7 @@ export interface Live {
 }
 
 /** A tile's line for a copy read with nothing to show (`vide`), in plain text. */
-export const empty = (line: string): Live => ({ valeur: "", detail: esc(line), vide: true });
+export const empty = (line: string): Live => ({ valeur: "", detail: html`${line}`.texte, vide: true });
 
 const range = (lo: number, hi: number) => thin(`${fourchette(fr(Math.round(lo)), fr(Math.round(hi)))} °C`);
 
@@ -1205,7 +1205,7 @@ export function meteoLive(data: Cached<HomeData> | null, now = new Date()): Live
   const when = hm(t1) === hm(t2) ? leAt(t2) : jourDe(t1) === jourDe(t2) ? `${leAt(t1)} et ${hm(t2)}` : `${leAt(t1)} et ${leAt(t2)}`;
   return {
     valeur: range(lo.temperature!, hi.temperature!),
-    detail: `${esc(shortName(lo.nom))} (${metres(lo.altitude_m)}) ${esc(a(shortName(hi.nom)))}, mesuré ${when}`,
+    detail: html`${shortName(lo.nom)} (${brut(metres(lo.altitude_m))}) ${a(shortName(hi.nom))}, mesuré ${brut(when)}`.texte,
   };
 }
 
@@ -1216,7 +1216,7 @@ export function merLive(data: Cached<HomeData> | null, now = new Date()): Live |
   const v = mer.map((m) => m.valeur);
   return {
     valeur: Math.round(Math.min(...v)) === Math.round(Math.max(...v)) ? thin(deg(Math.round(v[0]))) : range(Math.min(...v), Math.max(...v)),
-    detail: `au large des plages, par satellite ${esc(lesJours(mer.map((m) => m.jour)))}`,
+    detail: html`au large des plages, par satellite ${lesJours(mer.map((m) => m.jour))}`.texte,
   };
 }
 
@@ -1226,19 +1226,19 @@ export function vigilanceLive(data: Cached<mf.Vigilance> | null, now: Date): Liv
   const cyc = v.zones[mf.ISLAND]?.[mf.CYCLONE] ?? [];
   if (cycloneOn(cyc, now)) {
     const c = Math.max(2, cycloneLevel(cyc, now));
-    return officielLive(lue({ valeur: `<span class="vg ${cycloneVg(c)}">Cyclone : ${esc(mf.cycloneName(c))}</span>`, detail: esc(cyclone(v, now)) }, data!, now), mf.OFFICIEL_CYCLONE);
+    return officielLive(lue({ valeur: html`<span class="vg ${brut(cycloneVg(c))}">Cyclone : ${mf.cycloneName(c)}</span>`.texte, detail: html`${cyclone(v, now)}`.texte }, data!, now), mf.OFFICIEL_CYCLONE);
   }
   const r = raised(v);
   if (!r.length) {
     // Green only when Météo-France issued it for the whole island, never in place of a bulletin without it.
     const l = islandGreen(v, now)
       ? { valeur: vg(1), detail: "Pas d'alerte cyclonique ni de vigilance particulière" }
-      : { valeur: esc(NONE_ISSUED_SAID), detail: esc(cyclone(v, now).replace(/\.$/, "")) };
+      : { valeur: html`${NONE_ISSUED_SAID}`.texte, detail: html`${cyclone(v, now).replace(/\.$/, "")}`.texte };
     return officielLive(lue(l, data!, now), mf.OFFICIEL_VIGILANCE);
   }
   return officielLive(lue({
     valeur: vg(r[0].max),
-    detail: esc(r.slice(0, 2).map((x) => `${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})`).join(", ") + (r.length > 2 ? "…" : "")),
+    detail: html`${r.slice(0, 2).map((x) => `${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})`).join(", ") + (r.length > 2 ? "…" : "")}`.texte,
   }, data!, now), mf.OFFICIEL_VIGILANCE);
 }
 
@@ -1250,7 +1250,7 @@ export function officielLive(l: Live, href: string): Live {
 /** A vigilance tile's line, with when it was read once more than 15 min ago (`vigilanceLue`), said in full at its end. */
 export function lue(l: Live, data: Cached<unknown>, now: Date): Live {
   const when = vigilanceLue(data.fetchedAt, now);
-  return when ? { ...l, detail: `${l.detail} · ${esc(when)}`, entier: true } : l;
+  return when ? { ...l, detail: html`${brut(l.detail)} · ${when}`.texte, entier: true } : l;
 }
 
 export function notFoundPage(origin: string, path: string, alerte?: Alerte): string {
@@ -1262,7 +1262,7 @@ export function notFoundPage(origin: string, path: string, alerte?: Alerte): str
     motif: true,
     alerte,
   }, `<div class="wrap intro"><div class="pitch"><h1>Page introuvable</h1><p class="lead">Cette adresse n'existe pas sur rundata.re. Repartez de <a href="/">l'accueil</a>, des <a href="/evenements">sorties</a>, des <a href="/randonnees">randos</a> ou de <a href="/communes">votre commune</a>, ou découvrez <a href="/a-propos">qui fait rundata.re</a>.</p></div></div>`,
-  `<section aria-labelledby="h-cat"><h2 id="h-cat">Les catégories</h2><ul class="chips">${WITH_PAGE.map((c) => `<li><a href="${c.path}">${esc(c.nom)}</a></li>`).join("")}</ul></section>
+  `<section aria-labelledby="h-cat"><h2 id="h-cat">Les catégories</h2><ul class="chips">${WITH_PAGE.map((c) => html`<li><a href="${brut(c.path)}">${c.nom}</a></li>`.texte).join("")}</ul></section>
 <section aria-labelledby="h-communes"><h2 id="h-communes">Météo par commune et par lieu</h2>${placeLinks()}</section>`);
 }
 

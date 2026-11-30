@@ -9,8 +9,8 @@ Also the compact list that the « Autour de moi » button of /defibrillateurs lo
 src/dae/liste.json): served by Cloudflare before the Worker runs, its name changes with its content.
 The dataset gives the base as a CSV and as a GeoJSON. The CSV comes first: only it has the hours (c_dispo_horaires).
 A resource that does not answer is passed over for the next one (30/11/2026: the CSV of 05:00 answered 404, the GeoJSON
-of 14:01 answered). Read from the GeoJSON, each device keeps the hours of the bundled list (same name, same place), and
-the script says so.
+of 14:01 answered). Read from the GeoJSON, each device keeps the hours of the bundled list (same name, place and address,
+when no other device shares them), and the script says so.
 Licence Ouverte 2.0. Usage: python3 -I scripts/build-dae.py [--csv geodae.csv | --json geodae.json | --from-bundle]
 """
 import argparse
@@ -139,8 +139,8 @@ def commune_at(lon, lat):
 
 
 def name(r):
-    """Without the serial number some operators append (« ADECCO - St Pierre - X25L969856 »)."""
-    n = re.sub(r"\s+-\s+[A-Z]{1,3}\d?-\d{5,}\s*$", "", tidy(r["c_nom"]))
+    """Without the serial number some operators append (« ADECCO - St Pierre - X25L969856 », « Hôtel de Ville - AF3-5A068723 »)."""
+    n = re.sub(r"\s+-\s+[A-Z]{1,3}\d?-[A-Z0-9]*\d{5,}[A-Z0-9]*\s*$", "", tidy(r["c_nom"]))
     n = re.sub(r"\s+-\s+[A-Za-z0-9]*\d{5,}[A-Za-z0-9-]*\s*$", "", n)
     return n or tidy(r["c_expt_rais"])
 
@@ -172,7 +172,8 @@ def main():
 
 def devices(rows, bundled=None):
     """The devices of the island from the base's rows, sorted. A row without the hours' column (the GeoJSON) keeps the
-    hours of the bundled list's device of the same name and place."""
+    hours of the bundled list's device of the same name, place and address, when that key names one device only in each
+    list: four devices of one operator side by side would otherwise take each other's hours."""
     out, without = [], 0
     for r in rows:
         try:
@@ -212,13 +213,19 @@ def devices(rows, bundled=None):
     if without:
         if bundled is None:
             bundled = json.loads((ROOT / "src/dae/dae.json").read_text())
-        kept = {key(b): b["horaires"] for b in bundled["defibrillateurs"] if b.get("horaires")}
-        carried = 0
+        old = Counter(same(b) for b in bundled["defibrillateurs"])
+        new = Counter(same(d) for d in out)
+        kept = {same(b): b["horaires"] for b in bundled["defibrillateurs"] if b.get("horaires")}
+        carried = shared = 0
         for d in out:
-            if d.pop("_horaires", False) and key(d) in kept:
-                d["horaires"] = kept[key(d)]
-                carried += 1
-        print(f"Géo'DAE sans les horaires : ceux de la liste du {bundled['construit']} repris pour {carried} défibrillateurs")
+            if d.pop("_horaires", False) and same(d) in kept:
+                if old[same(d)] == 1 and new[same(d)] == 1:
+                    d["horaires"] = kept[same(d)]
+                    carried += 1
+                else:
+                    shared += 1
+        print(f"Géo'DAE sans les horaires : ceux de la liste du {bundled['construit']} repris pour {carried} défibrillateurs"
+              + (f", pas pour {shared} qui partagent nom, lieu et adresse avec un autre" if shared else ""))
     out.sort(key=lambda d: (d["commune"], d["nom"]))
     return out
 
@@ -226,6 +233,11 @@ def devices(rows, bundled=None):
 def key(d):
     """A device by its name and place, to about 10 m."""
     return d["nom"], round(d["lon"], 4), round(d["lat"], 4)
+
+
+def same(d):
+    """A device by its name, place and address: the key under which the GeoJSON takes back the bundled list's hours."""
+    return *key(d), d["adresse"]
 
 
 def write(out):

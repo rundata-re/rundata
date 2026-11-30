@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 /**
  * scripts/build-dae.py reads Géo'DAE from the first resource of the dataset that answers: the CSV, which alone has the
  * hours, then the GeoJSON. On 30/11/2026 the CSV of 05:00 answered 404 and the weekly rebuild stopped; the GeoJSON of
- * 14:01 answered. Read from the GeoJSON, a device keeps the hours of the bundled list (same name, same place).
+ * 14:01 answered. Read from the GeoJSON, a device keeps the hours of the bundled list (same name, place and address), only
+ * when no other device of either list shares them.
  */
 const SCRIPT = "scripts/build-dae.py";
 
@@ -34,8 +35,8 @@ const GEOJSON = `json.dumps({'type': 'FeatureCollection', 'name': 'sql_statement
   {'type': 'Feature', 'properties': ${props("Gymnase", 55.4512, -20.8801, "97411")}, 'geometry': None},
   {'type': 'Feature', 'properties': ${props("Lorient", -3.36392, 47.755199, "56121")}, 'geometry': None}]})`;
 const BUNDLED = `{'construit': '2026-11-25', 'defibrillateurs': [
-  {'nom': 'Mairie', 'lon': 55.4481, 'lat': -20.8789, 'horaires': '24 h/24, 7 j/7'},
-  {'nom': 'Gymnase', 'lon': 55.47, 'lat': -20.8801, 'horaires': 'lundi au vendredi : 08:00 – 17:00'}]}`;
+  {'nom': 'Mairie', 'adresse': 'Rue de Paris', 'lon': 55.4481, 'lat': -20.8789, 'horaires': '24 h/24, 7 j/7'},
+  {'nom': 'Gymnase', 'adresse': 'Rue de Paris', 'lon': 55.47, 'lat': -20.8801, 'horaires': 'lundi au vendredi : 08:00 – 17:00'}]}`;
 
 describe("the weekly rebuild of the defibrillators reads the resource of Géo'DAE that answers", () => {
   it("takes the CSV first, and passes over a resource that answers 404 for the next one", () => {
@@ -92,5 +93,35 @@ print(out[0]['horaires'])`);
     expect(r.status).toBe(0);
     expect(r.out).toContain("lundi au vendredi : 08:00 – 17:00");
     expect(r.out).not.toContain("sans les horaires");
+  });
+
+  it("gives no device the hours of a neighbour with the same name and place but another address, nor of a twin", () => {
+    // Four devices of one operator side by side: the hours of the one in « Zone Industrielle N°2 » are its own.
+    const fromagerie = (voie: string, lon: number, lat: number) =>
+      `dict(${props("DAE-FROMAGERIE", lon, lat, "97416")}, c_adr_voie='${voie}')`;
+    const r = python(`
+rows = [{k: m.as_csv(v) for k, v in f.items()} for f in [
+    ${fromagerie("Zone Industrielle N°2", 55.47581, -21.31771)},
+    ${fromagerie("2 Zone Industrielle N 2", 55.47582, -21.31772)},
+    ${fromagerie("Chemin Village Expo", 55.4771, -21.3167)},
+    ${fromagerie("Chemin Village Expo", 55.4771, -21.3167)}]]
+bundled = {'construit': '2026-11-25', 'defibrillateurs': [
+    {'nom': 'DAE-FROMAGERIE', 'adresse': 'Zone Industrielle N°2', 'lon': 55.4758, 'lat': -21.3177, 'horaires': '24 h/24, 7 j/7'},
+    {'nom': 'DAE-FROMAGERIE', 'adresse': 'Chemin Village Expo', 'lon': 55.4771, 'lat': -21.3167, 'horaires': '24 h/24, 7 j/7'}]}
+for d in m.devices(rows, bundled):
+    print(d['adresse'], '|', d.get('horaires'))`);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("Zone Industrielle N°2 | 24 h/24, 7 j/7");
+    expect(r.out).toContain("2 Zone Industrielle N 2 | None");
+    expect(r.out.match(/Chemin Village Expo \| None/g)).toHaveLength(2);
+    expect(r.out).toContain("repris pour 1 défibrillateurs, pas pour 2 qui partagent nom, lieu et adresse avec un autre");
+  });
+
+  it("drops the serial number an operator appends to the name, letters and digits after its dash", () => {
+    const r = python(`
+for n in ['Hôtel de Ville - AF3-5A068723', 'ADECCO - St Pierre - X25L969856', 'Pharmacie - AF-123456', 'Salle - RN2']:
+    print(m.name({'c_nom': n, 'c_expt_rais': 'Commune'}))`);
+    expect(r.status).toBe(0);
+    expect(r.out.trim().split("\n")).toEqual(["Hôtel de Ville", "ADECCO - St Pierre", "Pharmacie", "Salle - RN2"]);
   });
 });

@@ -179,7 +179,8 @@ export interface StationAnswer {
   heure_mesure: string;
   age_min: number;
   mesures: Record<string, string>;
-  avertissements: string[];
+  /** Absent when there is nothing to say (since 30/11/2026: the answer's size). */
+  avertissements?: string[];
   distance_km?: number;
   direction?: string;
   pertinence?: string;

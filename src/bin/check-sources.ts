@@ -209,6 +209,8 @@ export const MAX_BYTES: Record<string, number> = {
   // without repeating the period, the gauges with the same rain named together, and the gap said once.
   // 7 8xx on 20 and 21/11/2026; 7 249 on 23/11 at 08:14, about 6 715 once a place's `couverture` says the networks only
   // (713 bytes down to 239) and the rain's `convention` is shorter (153 to 93): the cap kept, now with room again.
+  // 7 575 on 30/11/2026 at 14:40, about 7 330 once each station no longer repeats the time zone nor says an empty list
+  // of warnings; its rain follows the day's (SUIT_LES_DONNEES).
   "meteo_actuelle (Saint-Denis)": 7_500, // 5 822
   // 13,7 Ko on 24/11/2026 at 17:32 with the UV index measured at Moufia (1.0.913: its block 918 bytes, its source, its
   // sentence in `resume`, and a 535-byte copy of its error and citation in `avertissements`, now gone): about 13,2 Ko at
@@ -273,6 +275,9 @@ export const SUIT_LES_DONNEES = new Set([
   "resume_du_jour (Saint-Denis)",
   "qualite_eau (Saint-Paul)",
   "sentiers_randonnee (île)",
+  // 8,2 Ko on 30/11/2026 at 07:15 after a night of rain: the rain hour by hour at the nearest gauge (pluie_recente,
+  // 1 034) and each gauge of the commune in the summary follow the rain that fell.
+  "meteo_actuelle (Saint-Denis)",
 ]);
 export const MARGE_DONNEES = 1.5;
 

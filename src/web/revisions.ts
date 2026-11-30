@@ -182,7 +182,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The buoy off Sainte-Marie in the sea's answer, its coverage and its figures near it (28/11/2026).
   // The sea's 30 days by satellite alone linked to their own block of /mer (#h-satellite-courbes, 28/11/2026).
   // The buoys' figures up to their last measurement, and their highest since their first when they measure for less than 7 days (28/11/2026).
-  lieu: 39,
+  // Each station of the weather's answer without the time zone (said once) and without an empty list of warnings (30/11/2026).
+  lieu: 40,
   "marches-publics": 5,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.
   // The satellite's last pass first, its time and distance (« passage de cette nuit à 01:39 »), else « moyenne du 06/11 ».
@@ -201,7 +202,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The home page's sea (SeaNow) with each beach's pass time and the nearest corals' level.
   // Each station's kind in words, official or amateur, in the answer (`nature`) and its summary (20/11/2026).
   // The commune of a station off Météo-France, from its outline, no longer the nearest place's (24/11/2026).
-  meteo: 14,
+  // Each station of the island's tour without the time zone (said once) and without an empty list of warnings (30/11/2026).
+  meteo: 15,
   // The communes of the hikes' trails, from their outlines (24/11/2026).
   randonnees: 16,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.

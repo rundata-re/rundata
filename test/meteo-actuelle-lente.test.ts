@@ -49,7 +49,7 @@ describe("meteo_actuelle with a slow station", () => {
     const pierrefonds = a.stations.find((s: { station: string }) => /Pierrefonds/.test(s.station));
     expect(pierrefonds).toBeDefined();
     // Too slow for the answer, not silent: never « injoignable » (the FFVL's beacon, whose read fails at once, is).
-    expect(pierrefonds.avertissements.join(" ")).not.toContain("injoignable");
+    expect((pierrefonds.avertissements ?? []).join(" ")).not.toContain("injoignable");
     expect(lectures.find((l) => l.key === "metar")).toMatchObject({ stale: true, tardive: true });
   }, 10_000);
 

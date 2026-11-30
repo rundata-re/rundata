@@ -277,7 +277,7 @@ function weather(d: PlaceData, fetchedAt: Date, now: Date) {
   if (!s && !jours.length) return undefined;
   return {
     mesure: s
-      ? { station: s.station, commune: s.commune, altitude_m: s.altitude_m, distance_km: s.distance_km, heure_mesure: s.heure_mesure, mesures: s.mesures, avertissements: s.avertissements.length ? s.avertissements : undefined }
+      ? { station: s.station, commune: s.commune, altitude_m: s.altitude_m, distance_km: s.distance_km, heure_mesure: s.heure_mesure, mesures: s.mesures, avertissements: s.avertissements?.length ? s.avertissements : undefined }
       : undefined,
     prevision: jours.length
       ? { avertissement: "PRÉVISION de modèle, pas une mesure.", aujourd_hui: jours[0], demain: evening ? jours[1] : undefined, modele: d.prevision?.modele?.nom }

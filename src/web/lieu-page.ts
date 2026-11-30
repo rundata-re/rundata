@@ -79,7 +79,7 @@ function stationCard(s: StationAnswer): Html {
   return html`<div class="card stcard"><h3>${s.station}</h3><p class="note">${thin(meta)}</p>${
     main ? html`<p><span class="t" style="background:${Number.isFinite(t) ? chip(t) : "#44555a"}">${thin(main)}</span></p>` : ""}${
     rows.length ? html`<ul>${rows}</ul>` : ""}<p class="note">Mesuré ${leJour(s.heure_mesure)}, heure de La Réunion.</p>${
-    s.avertissements.length ? html`<p class="note">⚠ ${s.avertissements.join(" ")}</p>` : ""}</div>`;
+    s.avertissements?.length ? html`<p class="note">⚠ ${s.avertissements.join(" ")}</p>` : ""}</div>`;
 }
 
 /**

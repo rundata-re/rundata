@@ -7,7 +7,11 @@ with where each one is, whether it is outside or freely reachable, its floor and
 Most devices carry « Mo-Su off » as hours, the form's default: read as « not said », not as « never ».
 Also the compact list that the « Autour de moi » button of /defibrillateurs loads on the phone (public/dae/,
 src/dae/liste.json): served by Cloudflare before the Worker runs, its name changes with its content.
-Licence Ouverte 2.0. Usage: python3 -I scripts/build-dae.py [--csv geodae.csv | --from-bundle]
+The dataset gives the base as a CSV and as a GeoJSON. The CSV comes first: only it has the hours (c_dispo_horaires).
+A resource that does not answer is passed over for the next one (30/11/2026: the CSV of 05:00 answered 404, the GeoJSON
+of 14:01 answered). Read from the GeoJSON, each device keeps the hours of the bundled list (same name, same place), and
+the script says so.
+Licence Ouverte 2.0. Usage: python3 -I scripts/build-dae.py [--csv geodae.csv | --json geodae.json | --from-bundle]
 """
 import argparse
 import csv
@@ -21,6 +25,7 @@ from datetime import date
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -35,9 +40,69 @@ def opened(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=600)
 
 
-def csv_url():
-    meta = json.load(opened(DATASET))
-    return next(r["url"] for r in meta["resources"] if r["format"] == "csv")
+ORDER = {"csv": 0, "json": 1, "geojson": 1}
+
+
+def resources(meta):
+    """The dataset's files that the script reads, the CSV first: [(format, url)]."""
+    return sorted(((r["format"], r["url"]) for r in meta["resources"] if r["format"] in ORDER), key=lambda r: ORDER[r[0]])
+
+
+def national(meta, open_url=None):
+    """(format, url, stream) of the first resource that answers; the others said on stderr."""
+    open_url = open_url or opened
+    for fmt, url in resources(meta):
+        try:
+            return fmt, url, open_url(url)
+        except urllib.error.HTTPError as e:
+            print(f"Géo'DAE : {url} répond {e.code}, ressource suivante", file=sys.stderr)
+        except urllib.error.URLError as e:
+            print(f"Géo'DAE : {url} injoignable ({e.reason}), ressource suivante", file=sys.stderr)
+    raise SystemExit("Géo'DAE : aucune ressource du jeu ne répond")
+
+
+def csv_rows(src):
+    """Each row of the CSV, a dict of strings."""
+    head = src.readline()
+    delim = ";" if head.count(";") > head.count(",") else ","
+    yield from csv.DictReader(src, fieldnames=next(csv.reader([head], delimiter=delim)), delimiter=delim)
+
+
+def as_csv(value):
+    """A GeoJSON value as the CSV writes it: « t »/« f » for a boolean, "" for nothing."""
+    return "t" if value is True else "f" if value is False else "" if value is None else str(value)
+
+
+SKIP = re.compile(r"[\s,]*")
+
+
+def json_rows(src, chunk=1 << 20):
+    """Each feature's properties of the GeoJSON, as the CSV gives them, read in pieces: the file is over 200 MB."""
+    dec = json.JSONDecoder()
+    buf, start = "", None
+    while start is None:
+        piece = src.read(chunk)
+        if not piece:
+            return
+        buf += piece
+        i = buf.find('"features"')
+        if i >= 0 and "[" in buf[i:]:
+            start = buf.index("[", i) + 1
+    pos = start
+    while True:
+        pos = SKIP.match(buf, pos).end()
+        if buf.startswith("]", pos):
+            return
+        try:
+            feature, end = dec.raw_decode(buf, pos)
+        except json.JSONDecodeError:
+            piece = src.read(chunk)
+            if not piece:
+                raise
+            buf, pos = buf[pos:] + piece, 0
+            continue
+        yield {k: as_csv(v) for k, v in feature["properties"].items()}
+        pos = end
 
 
 def hours(text):
@@ -83,18 +148,33 @@ def name(r):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", help="the national file, already downloaded")
+    ap.add_argument("--json", help="the national file as GeoJSON, already downloaded")
     ap.add_argument("--from-bundle", action="store_true", help="only the compact list, from src/dae/dae.json as it is")
     ap.add_argument("--verifier", type=int, metavar="ECART", help="write nothing: compare with src/dae/dae.json, fail past ECART devices added or gone")
     args = ap.parse_args()
     if args.from_bundle:
         compact(json.loads((ROOT / "src/dae/dae.json").read_text())["defibrillateurs"])
         return
-    src = open(args.csv, encoding="utf-8", newline="") if args.csv else io.TextIOWrapper(opened(csv_url()), encoding="utf-8", newline="")
-    head = src.readline()
-    delim = ";" if head.count(";") > head.count(",") else ","
-    reader = csv.DictReader(src, fieldnames=next(csv.reader([head], delimiter=delim)), delimiter=delim)
-    out = []
-    for r in reader:
+    if args.csv:
+        rows = csv_rows(open(args.csv, encoding="utf-8", newline=""))
+    elif args.json:
+        rows = json_rows(open(args.json, encoding="utf-8"))
+    else:
+        fmt, url, raw = national(json.load(opened(DATASET)))
+        text = io.TextIOWrapper(raw, encoding="utf-8", newline="")
+        rows = csv_rows(text) if fmt == "csv" else json_rows(text)
+        print(f"Géo'DAE lu : {url}")
+    out = devices(rows)
+    if args.verifier is not None:
+        sys.exit(verifier(out, args.verifier))
+    write(out)
+
+
+def devices(rows, bundled=None):
+    """The devices of the island from the base's rows, sorted. A row without the hours' column (the GeoJSON) keeps the
+    hours of the bundled list's device of the same name and place."""
+    out, without = [], 0
+    for r in rows:
         try:
             lon, lat = float(r["c_long_coor1"]), float(r["c_lat_coor1"])
         except (ValueError, TypeError):
@@ -121,14 +201,34 @@ def main():
             d["emplacement"] = tidy(r["c_acc_complt"])[:160]
         if floor and floor not in ("0", "RDC"):
             d["etage"] = floor
-        if hours(r["c_dispo_horaires"]):
+        if "c_dispo_horaires" not in r:
+            without += 1
+            d["_horaires"] = True
+        elif hours(r["c_dispo_horaires"]):
             d["horaires"] = hours(r["c_dispo_horaires"])
         if tidy(r["c_expt_rais"]) and tidy(r["c_expt_rais"]).lower() != d["nom"].lower():
             d["exploitant"] = tidy(r["c_expt_rais"])
         out.append(d)
+    if without:
+        if bundled is None:
+            bundled = json.loads((ROOT / "src/dae/dae.json").read_text())
+        kept = {key(b): b["horaires"] for b in bundled["defibrillateurs"] if b.get("horaires")}
+        carried = 0
+        for d in out:
+            if d.pop("_horaires", False) and key(d) in kept:
+                d["horaires"] = kept[key(d)]
+                carried += 1
+        print(f"Géo'DAE sans les horaires : ceux de la liste du {bundled['construit']} repris pour {carried} défibrillateurs")
     out.sort(key=lambda d: (d["commune"], d["nom"]))
-    if args.verifier is not None:
-        sys.exit(verifier(out, args.verifier))
+    return out
+
+
+def key(d):
+    """A device by its name and place, to about 10 m."""
+    return d["nom"], round(d["lon"], 4), round(d["lat"], 4)
+
+
+def write(out):
     target = ROOT / "src/dae/dae.json"
     target.parent.mkdir(exist_ok=True)
     target.write_text(json.dumps({
@@ -151,7 +251,6 @@ def _commun():
 def verifier(out, ecart):
     """The bundled list against the national base of today, without writing: each device by its name and place. 1 (an aged list:
     a warning, the job stays green) when more than `ecart` were added or are gone."""
-    key = lambda d: (d["nom"], round(d["lon"], 4), round(d["lat"], 4))
     bundled = json.loads((ROOT / "src/dae/dae.json").read_text())
     before, now = Counter(map(key, bundled["defibrillateurs"])), Counter(map(key, out))
     added, gone = now - before, before - now

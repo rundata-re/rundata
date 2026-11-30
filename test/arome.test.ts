@@ -146,7 +146,7 @@ describe("prevision_meteo with AROME", () => {
     expect(r.sources.map((s: { source: string }) => s.source)).toEqual([arome.SOURCE.nom, openmeteo.SOURCE.nom, uv.SOURCE.nom]);
     // AROME's maxima run low: said beside the days, measured, not among the warnings, and the figures not corrected.
     expect(r.maximales_arome).toBe(MAXIMALES_AROME);
-    expect(MAXIMALES_AROME).toMatch(/^Les maximales prévues par AROME sont en général plus basses que les mesures : 1,8 °C de moins/);
+    expect(MAXIMALES_AROME).toMatch(/^Les maximales prévues par AROME sont en général plus basses que les mesures : environ 1,5 °C de moins en moyenne, 2 à 3,5 °C sur les côtes ouest et sud, 4 à 5,5 °C à Cilaos et à Palmiste-Rouge \(48 stations Météo-France, du 10\/11 au 29\/11\/2026\)\. Les minimales étaient justes à 1 °C près du 29\/10 au 04\/11\/2026\.$/);
     expect(r.avertissements).not.toContain(MAXIMALES_AROME);
     // A day past AROME's 48 hours: its figures are ECMWF's, nothing said of AROME's maxima.
     const sunday = body(await previsionMeteo(await offlineCache(), "Cilaos", "dimanche", NOW));

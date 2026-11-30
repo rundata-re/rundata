@@ -15,8 +15,9 @@ import { LIST } from "../src/vie/ecoles.js";
 import { LIEUX } from "../src/vie/enfants.js";
 import { ACCROCHES, VOIES } from "../src/vie/velo.js";
 
-// Every name the rule changes in the six lists, as its source writes it and as it is shown: the 67 little words
-// (« De », « Du », « Des », « D' »), the 3 « Et » and « En », and the four common words' accents.
+// Every name the rule changes in five of the lists, as its source writes it and as it is shown: the little words
+// (« De », « Du », « Des », « D' »), « Et » and « En », and the four common words' accents. The defibrillators' list is
+// read again each week, and its names with it: they are held to the rule itself, further down.
 const CHANGED: Record<string, [string, string][]> = {
   ecoles: [
     ["École élémentaire publique Leconte De Lisle", "École élémentaire publique Leconte de Lisle"],
@@ -40,48 +41,6 @@ const CHANGED: Record<string, [string, string][]> = {
     ["Médiathèque Du Sud Sauvage", "Médiathèque du Sud Sauvage"],
     ["Parc Des Palmiers", "Parc des Palmiers"],
     ["Parc Vert - Clinique De Saint-Joseph", "Parc Vert - Clinique de Saint-Joseph"],
-  ],
-  dae: [
-    ["Aksin - Association Khodja Shia Isnashri Du Nord", "Aksin - Association Khodja Shia Isnashri du Nord"],
-    ["CA Plaine Des Cafres", "CA Plaine des Cafres"],
-    ["CA Ravine Des Cabris", "CA Ravine des Cabris"],
-    ["Casse De La Source", "Casse de La Source"],
-    ["Centre De Tir Saint Leu", "Centre de Tir Saint Leu"],
-    ["Cfa Territoire Et Metiers St André", "Cfa Territoire et Metiers St André"],
-    ["Cfa Territoire Et Metiers St Pierre", "Cfa Territoire et Metiers St Pierre"],
-    ["Chantier Ecole d’architecture-SPLAR", "Chantier École d’architecture-SPLAR"],
-    ["College Bourbon", "Collège Bourbon"],
-    ["College Des 2 Canons", "Collège des 2 Canons"],
-    ["College Michel Debre", "Collège Michel Debre"],
-    ["Ecole Notre Dame De La Salette", "École Notre Dame de La Salette"],
-    ["Ecole notre dame des enfants OGEC", "École notre dame des enfants OGEC"],
-    ["Ecole Notre Dame Des Graces", "École Notre Dame des Graces"],
-    ["Ecole privée CITE du SAVOIR", "École privée CITE du SAVOIR"],
-    ["Ecole Saint Gabriel La Montagne", "École Saint Gabriel La Montagne"],
-    ["Ecole Sainte Vivienne OGEC", "École Sainte Vivienne OGEC"],
-    ["Eglise BDN St PAUL", "Église BDN St PAUL"],
-    ["Eglise de Bellemene", "Église de Bellemene"],
-    ["Eglise la Plaine St PAUL", "Église la Plaine St PAUL"],
-    ["Eglise La Voie du Salut", "Église La Voie du Salut"],
-    ["Irsam Fao - Fam Les Pailles En Queue", "Irsam Fao - Fam Les Pailles en Queue"],
-    ["L'Eden Du Randonneur", "L'Eden du Randonneur"],
-    ["La Petite Ile Des Calinous", "La Petite Ile des Calinous"],
-    ["Le Domaine Du Grand Etang", "Le Domaine du Grand Etang"],
-    ["Maison d'Arrêt De St Pierre", "Maison d'Arrêt de St Pierre"],
-    ["Office De L'Eau De La Reunion", "Office de L'Eau de La Reunion"],
-    ["OGEC - Ecole Ste Genevieve de Cluny", "OGEC - École Ste Genevieve de Cluny"],
-    ["OLA Ravine Des Cabris", "OLA Ravine des Cabris"],
-    ["Paroisse de Trois Mares Eglise St Esprit", "Paroisse de Trois Mares Église St Esprit"],
-    ["Paroisse de Trois Mares Eglise Ste Famille", "Paroisse de Trois Mares Église Ste Famille"],
-    ["PAROISSE DES AVIRONS - Eglise De La Ravine Sèche", "PAROISSE DES AVIRONS - Église de La Ravine Sèche"],
-    ["Paroisse Sainte Thérèse D'Avila La Saline", "Paroisse Sainte Thérèse d'Avila La Saline"],
-    ["Pharmacie Bras De Pontho", "Pharmacie Bras de Pontho"],
-    ["Pharmacie De La Trinite", "Pharmacie de La Trinite"],
-    ["Pharmacie Des Jacarandas", "Pharmacie des Jacarandas"],
-    ["Regal Des Iles", "Regal des Iles"],
-    ["Station Total Ravine Des Cabris", "Station Total Ravine des Cabris"],
-    ["Sucrerie De Bois Rouge", "Sucrerie de Bois Rouge"],
-    ["Tennis Club De Champ Fleuri", "Tennis Club de Champ Fleuri"],
   ],
   velo: [
     ["Cabane Des Pécheurs", "Cabane des Pécheurs"],
@@ -134,15 +93,21 @@ function changed(raw: Named[], loaded: Named[]): [string, string][] {
 }
 
 describe("names as French writes them (noms.ts)", () => {
-  it("changes these names of the six lists, and only these, as each is loaded", () => {
+  it("shows each defibrillator's name as the rule writes it, and changes nothing else of the list", () => {
+    const names = changed(rawDae.defibrillateurs, DAES);
+    expect(names.length).toBeGreaterThan(0);
+    for (const [r, d] of rawDae.defibrillateurs.map((r, i) => [r, DAES[i]] as const)) expect(d.nom).toBe(particules(r.nom));
+    for (const [, to] of names) expect(particules(to)).toBe(to);
+  });
+
+  it("changes these names of five lists, and only these, as each is loaded", () => {
     expect(changed(rawEcoles.etablissements, LIST)).toEqual(CHANGED.ecoles);
     expect(changed(rawEnfants.lieux, LIEUX)).toEqual(CHANGED.enfants);
-    expect(changed(rawDae.defibrillateurs, DAES)).toEqual(CHANGED.dae);
     expect(changed([...rawVelo.voies, ...rawVelo.accroches], [...VOIES, ...ACCROCHES])).toEqual(CHANGED.velo);
     const clubs = [...rawClubs.volley.map((c) => clubOf("volley", c.sigle ?? c.nom)), ...rawClubs.handball.map((c) => clubOf("handball", c.nom))];
     expect(changed([...rawClubs.volley, ...rawClubs.handball], clubs as Named[])).toEqual(CHANGED.clubs);
     expect(changed([...rawGazetteer.places, ...rawGazetteer.places_ign], [...gazetteer.places, ...gazetteer.places_ign])).toEqual(CHANGED.gazetteer);
-    expect(Object.values(CHANGED).flat()).toHaveLength(89);
+    expect(Object.values(CHANGED).flat()).toHaveLength(49);
     // The rule gives each one, and gives it once: shown again, a name stays as it is.
     for (const [from, to] of Object.values(CHANGED).flat()) {
       expect(particules(from)).toBe(to);

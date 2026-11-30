@@ -223,7 +223,9 @@ export const MAX_BYTES: Record<string, number> = {
   // to 500.
   qualite_air: 9_500, // 7 589
   electricite: 5_500, // 4 933
-  crues_rivieres: 12_000, // 10 651
+  // 12 5xx on 30/11/2026 at 07:15 (the stations 7 878 bytes, the vigilance 1 732, its 23 rivers all green),
+  // about 11 500 once the rivers green at both bulletins are named in one list (705 bytes): the cap kept.
+  crues_rivieres: 12_000,
   "maree (Saint-Pierre)": 3_000, // 2 579
   // 7 231 on 14/11/2026 at 07:59, 7 016 once info_trafic no longer repeats the titles the summary says: 12 departures at
   // the morning peak, 10 with their bus's live position and where it is, and 3 notices of Car Jaune (stops not served

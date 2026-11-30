@@ -57,6 +57,27 @@ describe("Vigicrues Réunion", () => {
     expect(r.stations).toHaveLength(STATIONS.length);
   });
 
+  it("names the tool's green rivers in one list out of a vigilance; a river that changed keeps its row, the page keeps all", async () => {
+    const page = body(await crues(cache(), undefined, NOW));
+    const tool = body(await crues(cache(), undefined, NOW, true));
+    const all = parseVigilance(JSON.parse(fixture("vigicrues_vigilance.json"))).rivieres;
+    expect(page.vigilance_crues.rivieres).toEqual(all);
+    expect(tool.vigilance_crues).toEqual({ active: false, aucun_bulletin_depuis: "07/08 à 06:22", pourquoi: page.vigilance_crues.pourquoi, rivieres_au_vert: all.map((r) => r.nom) });
+    expect(JSON.stringify(tool.vigilance_crues).length).toBeLessThan(JSON.stringify(page.vigilance_crues).length / 2);
+
+    // The last bulletin's end: the rivière des Galets back to green from yellow.
+    const raw = JSON.parse(fixture("vigicrues_vigilance.json")) as unknown[][];
+    const galets = raw.findIndex((r) => r[0] === "rivière des Galets");
+    expect(galets).toBeGreaterThan(0);
+    raw[galets] = [raw[galets][0], 1, 2, raw[galets][3]];
+    vi.stubGlobal("fetch", async (url: string, init?: { body?: URLSearchParams }) =>
+      new Response(url.endsWith("vigilance.php") ? JSON.stringify(raw) : fixture(`vigicrues_${init?.body?.get("mesure")}.json`), { headers: { "content-type": "application/json" } }));
+    const changed = body(await crues(cache(), undefined, NOW, true)).vigilance_crues;
+    expect(changed.rivieres).toEqual([{ nom: raw[galets][0], couleur: "vert", precedente: "jaune" }]);
+    expect(changed.rivieres_au_vert).toHaveLength(all.length - 1);
+    expect(changed.rivieres_au_vert).not.toContain(raw[galets][0]);
+  });
+
   it("gives the tool the reference floods of the rising gauges only, out of a vigilance; the page keeps them all", async () => {
     const page = body(await crues(cache(), undefined, NOW));
     const tool = body(await crues(cache(), undefined, NOW, true));

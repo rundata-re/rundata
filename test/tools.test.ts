@@ -54,6 +54,19 @@ describe("meteo_actuelle", () => {
     expect(r.resume).toMatch(/Attention/);
   });
 
+  // The time zone is said once for the whole answer, in the `fraicheur` the server adds (serveur.test.ts).
+  it("says no time zone in each station, and a station's warnings only when there are some", async () => {
+    for (const lieu of ["Saint-Denis", "Cilaos", undefined]) {
+      const r = body(await meteoActuelle(await offlineCache(), lieu, NOW));
+      for (const s of r.stations) {
+        expect(s, lieu).not.toHaveProperty("fuseau");
+        if ("avertissements" in s) expect(s.avertissements.length, lieu).toBeGreaterThan(0);
+      }
+    }
+    // Cilaos is far from its stations: their warnings are still said.
+    expect(body(await meteoActuelle(await offlineCache(), "Cilaos", NOW)).stations[0].avertissements[0]).toMatch(/^La station est/);
+  });
+
   it("tours the island without a place", async () => {
     const r = body(await meteoActuelle(await offlineCache(), undefined, NOW));
     // The 2 airports and the FFVL's beacons that read.

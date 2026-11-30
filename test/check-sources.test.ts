@@ -158,7 +158,7 @@ describe("the daily check of the sources", () => {
     expect(TOOLS.find((c) => c.point === "qualite_eau (Saint-Paul)")?.args).toEqual({ lieu: "Saint-Paul" });
     expect(TOOLS.find((c) => c.point === "sentiers_randonnee (île)")?.args).toEqual({});
     expect(TOOLS.find((c) => c.point === "resume_du_jour (Saint-Denis)")?.args).toEqual({ lieu: "Saint-Denis" });
-    for (const k of ["qualite_eau (Saint-Paul)", "sentiers_randonnee (île)", "resume_du_jour (Saint-Denis)"]) expect(SUIT_LES_DONNEES.has(k), k).toBe(true);
+    for (const k of ["qualite_eau (Saint-Paul)", "sentiers_randonnee (île)", "resume_du_jour (Saint-Denis)", "meteo_actuelle (Saint-Denis)"]) expect(SUIT_LES_DONNEES.has(k), k).toBe(true);
     const big = { resume: "x".repeat(40_000) };
     expect(motifs("volcan_seismes", big)).toContain("réponse de 40\u00a0Ko, au-delà de 11\u00a0Ko");
     expect(motifs("volcan_seismes", { resume: "x".repeat(10_000) }).some((m) => m.startsWith("réponse de"))).toBe(false);

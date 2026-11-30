@@ -169,7 +169,8 @@ export function stationLien(s: Station): string | undefined {
 function stationBlock(o: Observation, stale: boolean, now: Date) {
   const mesures: Record<string, string> = {};
   for (const r of o.readings) mesures[r.variable] = show(r);
-  const t = when(o.time, now);
+  // The time zone is said once for the answer, in `fraicheur` (30 bytes a station, over the size of the answer: 30/11/2026).
+  const { fuseau: _fuseau, ...t } = when(o.time, now);
   const avertissements: string[] = [];
   if (t.age_min > OLD_MINUTES) avertissements.push(`Mesure ancienne (${t.age_texte}).`);
   if (stale) avertissements.push("Source momentanément injoignable : dernière valeur connue.");
@@ -187,7 +188,8 @@ function stationBlock(o: Observation, stale: boolean, now: Date) {
     altitude_m: o.station.altitude_m,
     ...t,
     mesures,
-    avertissements,
+    // Only when there is something to say: an empty list in each station took 20 bytes of the answer.
+    ...(avertissements.length ? { avertissements } : {}),
     brut: o.brut,
   };
 }
@@ -366,7 +368,8 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     stations: chosen.map(({ o, stale, f }) => {
       const { avertissements, score: _score, ...rest } = f;
       const block = stationBlock(o, stale, now);
-      return { ...block, ...rest, avertissements: [...avertissements, ...block.avertissements] };
+      const all = [...avertissements, ...(block.avertissements ?? [])];
+      return { ...block, ...rest, ...(all.length ? { avertissements: all } : {}) };
     }),
     temperature_depuis_minuit: jour && (({ resume: _, ...block }) => block)(jour),
     radar: rain?.bloc,

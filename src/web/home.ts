@@ -31,6 +31,7 @@ import { pecheLive } from "./peche.js";
 import { enLigne } from "./associations-drapeau.js";
 import { CHAMP, champScript } from "./menu.js";
 import { esc, fenetre, islandMap, type Marker } from "./map.js";
+import { brut, href as lienSur, html, type Html } from "./html.js";
 import { accueilCarte } from "./accueil-carte.js";
 import { casse } from "../tools/casse.js";
 import {
@@ -160,10 +161,13 @@ export function demos(h: HomeLive | null, now: Date): Demo[] {
     const where = shortName(s.nom);
     const by = s.source === "meteofrance" ? "la station Météo-France" : s.source === "metar" ? "la station de l'aéroport" : "la station";
     out.push({
-      question: `Il fait combien ${esc(a(where))} en ce moment ?`,
-      call: `meteo_actuelle(lieu: "${esc(where)}")`,
-      answer: `${thin(deg(s.temperature!))}, mesurés ${leAt(s.time)} (${since(s.time, now)}) par ${by} ${esc(s.nom)}, ` +
-        `à ${metres(s.altitude_m)} d'altitude.${windText(s) ? ` ${esc(thin(windText(s)!.replace(/^vent/, "Vent")))}.` : ""}`,
+      question: html`Il fait combien ${a(where)} en ce moment ?`.texte,
+      call: html`meteo_actuelle(lieu: "${where}")`.texte,
+      // The site's own words, written as they are: « l'aéroport » keeps its apostrophe.
+      answer: html`${[
+        html`${thin(deg(s.temperature!))}, mesurés ${leAt(s.time)} (${brut(since(s.time, now))}) par ${brut(by)} ${s.nom}, `,
+        html`à ${metres(s.altitude_m)} d'altitude.${windText(s) ? html` ${thin(windText(s)!.replace(/^vent/, "Vent"))}.` : ""}`,
+      ]}`.texte,
     });
   }
   const e = h?.volcan?.value.etat;
@@ -174,13 +178,15 @@ export function demos(h: HomeLive | null, now: Date): Demo[] {
       question: "Le volcan est en éruption ?",
       call: "volcan_seismes()",
       // In alert, never « pas encore » on our word: what the texts read say, then the level in the plan's words.
-      answer: (!e.eruption_en_cours && /^Alerte/.test(e.niveau_orsec)
-        ? `${esc(NON_ANNONCEE)}${e.image_ovpf_plus_recente && p0?.lien ? ` ${esc((p0.texte_lu_dans_l_image ? enImagesLuesAilleurs : enImagesApres)(...(p0.date.split(" ") as [string, string])))} : ${imageLinks(p0.lien)}.` : ""} Le volcan est en ${esc(e.niveau_orsec.toLowerCase())}${libelle(e.niveau_orsec) ? ` : « ${esc(libelle(e.niveau_orsec)!)} » (dispositif ORSEC Volcan)` : ""}.`
-        : e.eruption_en_cours
-        ? `Oui, le Piton de la Fournaise est en éruption (niveau ORSEC : ${esc(e.niveau_orsec)}).`
-        // What the texts read say, with when, never « Non » on our word nor pitonlive's.
-        : `Pas d'éruption annoncée par l'OVPF ni par la préfecture dans les textes lus par rundata.re (${leAt(h!.volcan!.fetchedAt)}).${e.niveau_inconnu ? "" : ` Niveau ORSEC : ${esc(e.niveau_orsec)}.`}`) +
-        (q ? ` L'observatoire a localisé ${q.sous_le_volcan["7_jours"]} séisme${q.sous_le_volcan["7_jours"] > 1 ? "s" : ""} sous le volcan en 7 jours${q.lus_jusqu_au ? `, ${esc(jusquALecture(q.lus_jusqu_au))}` : ""}.` : ""),
+      answer: html`${[
+        !e.eruption_en_cours && /^Alerte/.test(e.niveau_orsec)
+          ? html`${NON_ANNONCEE}${e.image_ovpf_plus_recente && p0?.lien ? html` ${(p0.texte_lu_dans_l_image ? enImagesLuesAilleurs : enImagesApres)(...(p0.date.split(" ") as [string, string]))} : ${brut(imageLinks(p0.lien))}.` : ""} Le volcan est en ${e.niveau_orsec.toLowerCase()}${libelle(e.niveau_orsec) ? html` : « ${libelle(e.niveau_orsec)!} » (dispositif ORSEC Volcan)` : ""}.`
+          : e.eruption_en_cours
+          ? html`Oui, le Piton de la Fournaise est en éruption (niveau ORSEC : ${e.niveau_orsec}).`
+          // What the texts read say, with when, never « Non » on our word nor pitonlive's.
+          : html`Pas d'éruption annoncée par l'OVPF ni par la préfecture dans les textes lus par rundata.re (${leAt(h!.volcan!.fetchedAt)}).${e.niveau_inconnu ? "" : html` Niveau ORSEC : ${e.niveau_orsec}.`}`,
+        q ? html` L'observatoire a localisé ${q.sous_le_volcan["7_jours"]} séisme${q.sous_le_volcan["7_jours"] > 1 ? "s" : ""} sous le volcan en 7 jours${q.lus_jusqu_au ? html`, ${jusquALecture(q.lus_jusqu_au)}` : ""}.` : "",
+      ]}`.texte,
     });
   }
   const bus = h?.bus;
@@ -189,9 +195,9 @@ export function demos(h: HomeLive | null, now: Date): Demo[] {
     const { g } = next;
     const [a, b] = next.left.map(({ x, at }) => ({ ...x, heure: atDay(saidNow(x.heure, at, now)) }));
     out.push({
-      question: `Le prochain bus à la gare ${esc(de(g.commune))} ?`,
-      call: `transports(arret: "gare routière ${esc(g.commune)}")`,
-      answer: `Ligne ${esc(a.ligne)} vers ${esc(casse(a.direction))} ${esc(a.heure)}, puis ligne ${esc(b.ligne)} vers ${esc(casse(b.direction))} ${esc(b.heure)} (${esc(a.reseau)}${b.reseau !== a.reseau ? `, ${esc(b.reseau)}` : ""}), d'après les horaires publiés.`,
+      question: html`Le prochain bus à la gare ${de(g.commune)} ?`.texte,
+      call: html`transports(arret: "gare routière ${g.commune}")`.texte,
+      answer: html`Ligne ${a.ligne} vers ${casse(a.direction)} ${a.heure}, puis ligne ${b.ligne} vers ${casse(b.direction)} ${b.heure} (${a.reseau}${b.reseau !== a.reseau ? html`, ${b.reseau}` : ""}), d'après les horaires publiés.`.texte,
     });
   }
   const p = h?.electricite?.value.production;
@@ -200,24 +206,27 @@ export function demos(h: HomeLive | null, now: Date): Demo[] {
     out.push({
       question: "L'électricité vient d'où en ce moment ?",
       call: "electricite()",
-      answer: `${Math.round(p.renouvelable_pct)}\u202f% de sources renouvelables, sur ${Math.round(p.total_mw)} MW produits ${esc(leJour(p.heure_mesure))}. ` +
-        `En tête : ${top.map((x) => `${esc(x.filiere.split(" (")[0])} (${Math.round(x.part_pct)}\u202f%)`).join(" et ")}, d'après EDF.`,
+      answer: html`${[
+        html`${Math.round(p.renouvelable_pct)}\u202f% de sources renouvelables, sur ${Math.round(p.total_mw)} MW produits ${leJour(p.heure_mesure)}. `,
+        html`En tête : ${top.map((x, i) => html`${i ? " et " : ""}${x.filiere.split(" (")[0]} (${Math.round(x.part_pct)}\u202f%)`)}, d'après EDF.`,
+      ]}`.texte,
     });
   }
   return out;
 }
 
 /** One exchange, a different one every five minutes. */
-function chatDemo(h: HomeLive | null, now: Date): string {
+function chatDemo(h: HomeLive | null, now: Date): Html {
   const all = demos(h, now);
   const d = all.length
     ? all[Math.floor(now.getTime() / 300_000) % all.length]
     : { question: "Le prochain bus à la gare de Saint-Pierre ?", call: `transports(arret: "gare routière Saint-Pierre")`, answer: "Il va chercher la donnée publique du moment, avec son heure et sa source, au lieu de répondre de mémoire." };
-  return `<figure class="chat" aria-label="Exemple de conversation avec le connecteur">
+  // The exchange is written as HTML already, escaped by `demos`.
+  return html`<figure class="chat" aria-label="Exemple de conversation avec le connecteur">
     <p class="who"><span class="dot"></span>Exemple, avec les données de maintenant</p>
-    <p class="bubble me">${d.question}</p>
-    <p class="call">↳ ${soulignesCoupables(d.call)}</p>
-    <p class="bubble ai">${d.answer}</p>
+    <p class="bubble me">${brut(d.question)}</p>
+    <p class="call">↳ ${brut(soulignesCoupables(d.call))}</p>
+    <p class="bubble ai">${brut(d.answer)}</p>
   </figure>`;
 }
 
@@ -232,19 +241,21 @@ export function sky(now: Date): "nuit" | "aube" | "jour" | "soir" {
  * by the user on 04/11/2026): it leads to a page, from the names alone, in the browser (menu.ts). Shown with the script
  * only: without it, the field would do nothing.
  */
-function champ(): string {
-  return `<section class="champ" data-js hidden><label for="aller-q">${esc(CHAMP.libelle)}</label>` +
-    `<span class="search">${icon("search")}<input id="aller-q" type="search" placeholder="${esc(CHAMP.exemple)}" autocomplete="off" enterkeyhint="go"></span>` +
-    `<ul class="chips" id="aller-r" hidden></ul>` +
-    `<p class="note" id="aller-rien" hidden>${esc(CHAMP.rienAvant)}<span id="aller-s"></span>${esc(CHAMP.rienApres)}<a href="/mcp">${esc(CHAMP.rienLien)}</a>${esc(CHAMP.rienFin)}</p>` +
-    `</section>${script(champScript(enLigne()))}`;
+function champ(): Html {
+  return html`${[
+    html`<section class="champ" data-js hidden><label for="aller-q">${CHAMP.libelle}</label>`,
+    html`<span class="search">${brut(icon("search"))}<input id="aller-q" type="search" placeholder="${CHAMP.exemple}" autocomplete="off" enterkeyhint="go"></span>`,
+    html`<ul class="chips" id="aller-r" hidden></ul>`,
+    html`<p class="note" id="aller-rien" hidden>${CHAMP.rienAvant}<span id="aller-s"></span>${CHAMP.rienApres}<a href="/mcp">${CHAMP.rienLien}</a>${CHAMP.rienFin}</p>`,
+    html`</section>${brut(script(champScript(enLigne())))}`,
+  ]}`;
 }
 
 /**
  * The island with the temperatures measured now, as on the weather page: the home page's map when none of its subjects
  * has a value (accueil-carte.ts).
  */
-function heroMap(h: HomeLive | null): string {
+function heroMap(h: HomeLive | null): Html {
   const l = homeStations(h);
   // The times of the temperatures shown, not the latest of every station read (a beacon at 14:05 for temperatures of
   // 13:48 to 14:00, 04/11/2026), with their day: « le 05/11 à 14:00 », or « le 05/11 de 13:48 à 14:00 ».
@@ -260,9 +271,11 @@ function heroMap(h: HomeLive | null): string {
     tip: { place: `${shortName(s.nom)} · ${metres(s.altitude_m)}`, value: thin(deg(s.temperature!)), detail: `mesurée ${leAt(s.time)}${by(s)}` },
   }));
   // The bubble of the marker hovered, tapped or focused, filled and placed by the page's script; hidden without it.
-  const bubble = `<a class="mtip" data-mtip hidden aria-hidden="true" tabindex="-1" href="/meteo"><span class="mt-p"></span><b class="mt-v"></b><span class="mt-d"></span><span class="mt-go">Voir le détail →</span></a>`;
-  return `<figure class="hero-map">${islandMap({ markers, relief: true, label: `Carte de La Réunion (974)${when ? ` avec les températures mesurées ${when}` : ""}` })}${bubble}` +
-    `<figcaption>${when ? `<span class="dot"></span>Températures mesurées ${when} · <a href="/meteo">toutes les stations →</a>` : "Les stations publient toutes les 6 minutes."}</figcaption></figure>`;
+  const bubble = html`<a class="mtip" data-mtip hidden aria-hidden="true" tabindex="-1" href="/meteo"><span class="mt-p"></span><b class="mt-v"></b><span class="mt-d"></span><span class="mt-go">Voir le détail →</span></a>`;
+  return html`${[
+    html`<figure class="hero-map">${brut(islandMap({ markers, relief: true, label: `Carte de La Réunion (974)${when ? ` avec les températures mesurées ${when}` : ""}` }))}${bubble}`,
+    html`<figcaption>${when ? html`<span class="dot"></span>Températures mesurées ${when} · <a href="/meteo">toutes les stations →</a>` : "Les stations publient toutes les 6 minutes."}</figcaption></figure>`,
+  ]}`;
 }
 
 function tile(c: Category, l: Live | undefined, odd = false): string {
@@ -297,7 +310,7 @@ const newest = (x: { publie: string }, y: { publie: string }) => (x.publie < y.p
  * One story told by several media is one headline already (providers/actualites.ts `merge`). In the colours of an
  * alert on a day of mobilisation or of a live blog only (`chaud`).
  */
-function happening(h: HomeLive | null, now: Date): string {
+function happening(h: HomeLive | null, now: Date): Html | "" {
   const d = h?.actualites?.value;
   if (!d) return "";
   const since = new Date(now.getTime() - NOW_HOURS * 3600_000).toISOString();
@@ -310,36 +323,39 @@ function happening(h: HomeLive | null, now: Date): string {
   const shown = more ? live.slice(0, NOW_LIVE - 1) : live;
   const news = recent(d.infos).slice(0, NOW_MAX - (more ? NOW_LIVE : shown.length));
   if (!shown.length && !news.length) return "";
-  const link = (r: InfoRow, text: string) => `<a href="${esc(r.lien)}" rel="noopener"${fenetre(r.lien)}>${text}</a>`;
+  const link = (r: InfoRow, text: string) => html`<a href="${lienSur(r.lien)}" rel="noopener"${brut(fenetre(r.lien))}>${text}</a>`;
   const line = (r: InfoRow) =>
-    `<li><b>${leAt(r.publie)}</b> ${link(r, esc(r.titre))} <span class="note">${esc(r.media)}${r.communes?.length ? ` · ${esc(r.communes.join(", "))}` : ""}</span></li>`;
+    html`<li><b>${leAt(r.publie)}</b> ${link(r, r.titre)} <span class="note">${r.media}${r.communes?.length ? html` · ${r.communes.join(", ")}` : ""}</span></li>`;
   // Not how many are left: the copy keeps twelve entries of the day only (data.ts `buildActualites`).
-  const follow = more ? `<li><b>${leAt(more.publie)}</b> ${link(more, "Toutes les entrées du direct")} <span class="note">${esc(more.media)}</span></li>` : "";
-  return `<div class="card${d.chaud ? " warn" : ""} now-news"><h3>${icon("news")} En ce moment sur l'île</h3><ul class="plain">${shown.map(line).join("")}${follow}${news.map(line).join("")}</ul>` +
-    `<p class="note"><a href="/actualites">Toute l'actualité, commune par commune →</a></p></div>`;
+  const follow = more ? html`<li><b>${leAt(more.publie)}</b> ${link(more, "Toutes les entrées du direct")} <span class="note">${more.media}</span></li>` : "";
+  return html`${[
+    html`<div class="card${d.chaud ? " warn" : ""} now-news"><h3>${brut(icon("news"))} En ce moment sur l'île</h3><ul class="plain">${shown.map(line)}${follow}${news.map(line)}</ul>`,
+    html`<p class="note"><a href="/actualites">Toute l'actualité, commune par commune →</a></p></div>`,
+  ]}`;
 }
 
-function tiles(live: Record<string, Live | undefined>, u: Urgent, news = ""): string {
+function tiles(live: Record<string, Live | undefined>, u: Urgent, news: Html | "" = ""): Html {
   // In the order of the menu, but the traffic, a quiet vigilance and a quiet volcano at the end, before the sea and the
-  // buses; those without a page after them all, but one that is there only for /chiffres (`horsAccueil`).
+  // buses; those without a page after them all, but one that is there only for /chiffres (`horsAccueil`). The tiles stay
+  // written as strings, escaped by `tile`.
   const all = [...byUse(CATEGORIES.filter((c) => c.path), u, true), ...CATEGORIES.filter((c) => !c.path && !c.horsAccueil)];
-  return `<section id="en-ce-moment" aria-labelledby="h-ile">
+  return html`<section id="en-ce-moment" aria-labelledby="h-ile">
   <div class="sec-h"><p class="eyebrow">En direct</p>
     <h2 id="h-ile">L'île en ce moment</h2>
     <p>Une page par sujet, mise à jour en continu. Chaque donnée vient d'un organisme public ou d'un projet ouvert, avec son heure et sa source.</p></div>
   ${news}
-  <ul class="tiles" aria-label="Catégories">${all.map((c, i) => tile(c, live[c.key], i === PAGED - 1 && PAGED % 2 === 1)).join("")}</ul>
+  <ul class="tiles" aria-label="Catégories">${all.map((c, i) => brut(tile(c, live[c.key], i === PAGED - 1 && PAGED % 2 === 1)))}</ul>
 </section>`;
 }
 
-function assistant(origin: string, h: HomeLive | null, now: Date): string {
-  return `<section id="assistant" aria-labelledby="h-assistant">
+function assistant(origin: string, h: HomeLive | null, now: Date): Html {
+  return html`<section id="assistant" aria-labelledby="h-assistant">
   <div class="sec-h"><p class="eyebrow">Comment ça marche</p>
     <h2 id="h-assistant">Branché en 2 minutes, gratuit, sans compte</h2>
     <p>Le connecteur suit le protocole ouvert MCP (Model Context Protocol), compris par la plupart des assistants IA. Il ne reçoit que la question posée à l'outil, par exemple «\u00a0Saint-Paul\u00a0», jamais votre conversation.</p></div>
-  <div class="duo"><div class="card easy">${askHome(origin)}</div>${chatDemo(h, now)}</div>
+  <div class="duo"><div class="card easy">${brut(askHome(origin))}</div>${chatDemo(h, now)}</div>
   <p class="or">Ou branchez le connecteur une fois pour toutes, pour que votre IA aille chercher les données toute seule :</p>
-  ${connectSteps(origin)}
+  ${brut(connectSteps(origin))}
 </section>`;
 }
 
@@ -348,8 +364,8 @@ function assistant(origin: string, h: HomeLive | null, now: Date): string {
  * its directory's card first; /mcp adds the other way, with the address (`custom`), as its Claude card does.
  */
 export function connectSteps(origin: string, custom = false): string {
-  return `<ol class="steps">
-    <li class="card step"><span class="num">1</span><h3>Copiez l'adresse</h3>${connector(origin, "mcp-url")}</li>
+  return html`<ol class="steps">
+    <li class="card step"><span class="num">1</span><h3>Copiez l'adresse</h3>${brut(connector(origin, "mcp-url"))}</li>
     <li class="card step"><span class="num">2</span><h3>Ajoutez-la à votre assistant</h3>
       <div class="tabs">
         <input type="radio" name="app" id="app-chatgpt" checked><label for="app-chatgpt">ChatGPT</label>
@@ -358,11 +374,11 @@ export function connectSteps(origin: string, custom = false): string {
         <input type="radio" name="app" id="app-meta"><label for="app-meta">Meta AI</label>
         <input type="radio" name="app" id="app-lechat"><label for="app-lechat">Le Chat</label>
         <input type="radio" name="app" id="app-local"><label for="app-local">Autres</label>
-        <div class="tab t-chatgpt"><p><b>Sur un ordinateur</b>, sur chatgpt.com (le menu n'est pas dans l'appli) : ouvrez <b>Plugins</b> dans le menu de gauche (ou ${lienAdresse("https://chatgpt.com/plugins", "chatgpt.com/plugins", copies(`${origin}/mcp`, "Adresse du connecteur copiée : collez-la dans le champ URL du serveur.", "Copiez l'adresse avec le bouton de l'étape 1."))}), cliquez sur <b>Ajouter</b> en haut à droite, puis <b>Ajouter un serveur MCP personnalisé</b>.</p>${COPIED}
+        <div class="tab t-chatgpt"><p><b>Sur un ordinateur</b>, sur chatgpt.com (le menu n'est pas dans l'appli) : ouvrez <b>Plugins</b> dans le menu de gauche (ou ${brut(lienAdresse("https://chatgpt.com/plugins", "chatgpt.com/plugins", copies(`${origin}/mcp`, "Adresse du connecteur copiée : collez-la dans le champ URL du serveur.", "Copiez l'adresse avec le bouton de l'étape 1.")))}), cliquez sur <b>Ajouter</b> en haut à droite, puis <b>Ajouter un serveur MCP personnalisé</b>.</p>${brut(COPIED)}
         <p>Nom : <b>rundata.re</b>. Connexion : <b>URL du serveur</b>, collez l'adresse. Authentification : remplacez <b>OAuth</b>, proposé par défaut, par <b>aucune authentification</b>. Cochez <b>Je comprends et souhaite continuer</b>, créez le plugin, puis installez-le. Un message rouge sur OAuth peut rester affiché : il n'empêche pas de continuer.</p>
         <p>Ensuite, dans une conversation (appli comprise), nommez rundata.re dans la question, par exemple <b>« Avec rundata.re : il fait combien à Cilaos en ce moment ? »</b>, ou tapez <b>@</b> et choisissez rundata.re. Sinon, ChatGPT peut répondre avec sa propre météo, sans station ni heure de mesure. Testé avec l'offre ChatGPT Go. Si le menu Plugins n'apparaît pas sur votre compte, utilisez les boutons « Domann out IA » plus haut.</p>
         <p><b>Des outils manquent ?</b> ChatGPT garde la liste d'outils du jour où vous avez ajouté le connecteur. Sur chatgpt.com (pas dans l'appli), ouvrez <b>Paramètres → Intégrations → Plugins</b>, cliquez sur rundata.re, puis, en bas, dans <b>Gérer l'application</b>, sur <b>Actualiser les outils</b>, et commencez une nouvelle conversation. Pas de bouton ? Sur la même page, <b>Supprimer l'application</b> (ou <b>Désinstaller</b> en haut), puis ajoutez-la de nouveau. Dans un espace Business ou Enterprise, c'est l'administrateur qui actualise dans les réglages de l'espace, puis coche les nouveaux outils.</p></div>
-        <div class="tab t-claude"><p><b>Toutes les offres, y compris la gratuite.</b> rundata.re est disponible dans l'annuaire des connecteurs de Claude : ouvrez <a href="https://claude.ai/directory/rundata-re">sa fiche</a>, puis <b>Connecter</b>. Il marche ensuite aussi dans l'appli iPhone et Android.</p>${custom ? `<p><b>Autre façon :</b> <b>Personnaliser → Connecteurs → + → Ajouter un connecteur personnalisé</b>, avec l'adresse ci-dessus (sur l'offre gratuite, un seul connecteur personnalisé).</p>` : ""}</div>
+        <div class="tab t-claude"><p><b>Toutes les offres, y compris la gratuite.</b> rundata.re est disponible dans l'annuaire des connecteurs de Claude : ouvrez <a href="https://claude.ai/directory/rundata-re">sa fiche</a>, puis <b>Connecter</b>. Il marche ensuite aussi dans l'appli iPhone et Android.</p>${custom ? html`<p><b>Autre façon :</b> <b>Personnaliser → Connecteurs → + → Ajouter un connecteur personnalisé</b>, avec l'adresse ci-dessus (sur l'offre gratuite, un seul connecteur personnalisé).</p>` : ""}</div>
         <p class="tab t-gemini">Pour l'instant, Google réserve les connecteurs personnalisés de Gemini à certains abonnés Google AI Pro ou Ultra aux États-Unis. Si votre compte y a droit : dans Gemini sur le web, ajoutez une application personnalisée et collez l'adresse du serveur MCP.</p>
         <p class="tab t-meta">Meta AI (WhatsApp, Messenger, Instagram) ne permet pas encore d'ajouter un connecteur. En attendant, envoyez-lui le lien de la page de votre commune, par exemple <b>rundata.re/meteo/saint-denis</b>, ou ouvrez-la directement : elle se met à jour en continu, chaque donnée avec son heure et sa source.</p>
         <p class="tab t-lechat">Dans <a href="https://chat.mistral.ai/">Le Chat</a> de Mistral : <b>Connecteurs → Ajouter un connecteur → MCP personnalisé</b>, puis collez l'adresse.</p>
@@ -371,15 +387,15 @@ export function connectSteps(origin: string, custom = false): string {
     <li class="card step"><span class="num">3</span><h3>Posez votre question</h3>
       <ul class="qs"><li>Le prochain bus à la gare de Saint-Pierre ?</li><li>Il fait quelle température à l'Hermitage ?</li>
       <li>Le volcan est en éruption ?</li><li>La mairie de Saint-Paul est ouverte ?</li></ul></li>
-  </ol>`;
+  </ol>`.texte;
 }
 
-const PRINCIPLES = `<section aria-labelledby="h-lire">
+const PRINCIPLES = html`<section aria-labelledby="h-lire">
   <div class="sec-h"><p class="eyebrow">Bon à savoir</p><h2 id="h-lire">D'où viennent ces données</h2></div>
   <div class="three">
-    <div class="card">${icon("gauge")}<h3>Datées et sourcées</h3><p>Chaque valeur vient avec son heure et sa source. Une mesure vient d'un capteur, un horaire est celui que publie le réseau, une prévision vient d'un modèle et porte toujours l'étiquette <span class="badge">Prévision</span>.</p></div>
-    <div class="card">${icon("book")}<h3>Des données publiques</h3><p>Météo-France, l'observatoire du Piton de la Fournaise, EDF, Atmo Réunion, les réseaux de bus, l'IGN, service-public.fr : rundata.re ne fait que réunir ce qu'ils publient, sous licence ouverte. L'outil <code>${coupable("sources_donnees")}</code> les cite toutes.</p></div>
-    <div class="card warn">${icon("alert")}<h3>En cas d'alerte, les autorités d'abord</h3><p>Cyclone, fortes pluies, éruption : seules comptent la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a> et les consignes de la préfecture. La vigilance en cours, zone par zone : <a href="/vigilance">page vigilance</a>.</p></div>
+    <div class="card">${brut(icon("gauge"))}<h3>Datées et sourcées</h3><p>Chaque valeur vient avec son heure et sa source. Une mesure vient d'un capteur, un horaire est celui que publie le réseau, une prévision vient d'un modèle et porte toujours l'étiquette <span class="badge">Prévision</span>.</p></div>
+    <div class="card">${brut(icon("book"))}<h3>Des données publiques</h3><p>Météo-France, l'observatoire du Piton de la Fournaise, EDF, Atmo Réunion, les réseaux de bus, l'IGN, service-public.fr : rundata.re ne fait que réunir ce qu'ils publient, sous licence ouverte. L'outil <code>${brut(coupable("sources_donnees"))}</code> les cite toutes.</p></div>
+    <div class="card warn">${brut(icon("alert"))}<h3>En cas d'alerte, les autorités d'abord</h3><p>Cyclone, fortes pluies, éruption : seules comptent la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a> et les consignes de la préfecture. La vigilance en cours, zone par zone : <a href="/vigilance">page vigilance</a>.</p></div>
   </div>
 </section>`;
 
@@ -422,22 +438,23 @@ export function homePage(origin: string, h: HomeLive | null, now = new Date(), a
   // read when the home page's copy of /volcan is missing.
   const fire = alerteVolcan(h?.volcan?.value) ?? volcanBanner();
   const u = { vigilance: !!alerte, crues: floodRaised(h?.crues?.value).length > 0, volcan: !!fire };
-  const band = `${fire ? homeCard(fire) : ""}<div class="hero sky-${sky(now)}"><div class="wrap hero-in">
+  const carte = h ? accueilCarte(h, now) : null;
+  const band = html`${fire ? brut(homeCard(fire)) : ""}<div class="hero sky-${sky(now)}"><div class="wrap hero-in">
   <div class="hero-txt">
     <h1>La Réunion <span class="n974">974</span> en direct</h1>
-    <p class="hero-cta"><a class="btn sun" href="#en-ce-moment">Voir l'île</a><a class="btn glass" href="/mcp">${icon("spark")}Brancher mon IA</a></p>
+    <p class="hero-cta"><a class="btn sun" href="#en-ce-moment">Voir l'île</a><a class="btn glass" href="/mcp">${brut(icon("spark"))}Brancher mon IA</a></p>
   </div>
-  ${(h && accueilCarte(h, now)) ?? heroMap(h)}
-</div></div>`;
-  const body = `${champ()}
+  ${carte != null ? brut(carte) : heroMap(h)}
+</div></div>`.texte;
+  const body = html`${champ()}
 ${tiles(live, u, happening(h, now))}
 ${assistant(origin, h, now)}
 <section id="communes" aria-labelledby="h-communes">
   <div class="sec-h"><p class="eyebrow">Partout sur l'île</p><h2 id="h-communes">Votre commune en direct</h2>
   <p>Pour chaque commune : ses prochaines sorties, ses sentiers, la météo de sa station et sa mairie ouverte ou non ; la mer, les bus et le reste sont sur sa page. Les cirques, le volcan et les plages ont leur page météo. <a href="/communes">Toutes les communes →</a></p></div>
-  ${placeLinks(undefined, true)}
+  ${brut(placeLinks(undefined, true))}
 </section>
-${PRINCIPLES}`;
+${PRINCIPLES}`.texte;
   return layout(origin, {
     title: "La Réunion (974) en direct : météo, routes, rando, sorties",
     description:

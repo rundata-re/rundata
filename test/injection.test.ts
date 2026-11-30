@@ -74,6 +74,7 @@ import type { EnfantsAnswer, SportAnswer } from "../src/web/data.js";
 import { bases, cles } from "./contexte.js";
 import { calendrierPage } from "../src/web/calendrier.js";
 import { feuxPage } from "../src/web/feux.js";
+import { demos, homePage } from "../src/web/home.js";
 const donnerTransit = (d?: transit.TransitDb) => bases({ transit: d });
 
 /**
@@ -1307,5 +1308,49 @@ describe("on the home page's island and /electricite's chart, a text read elsewh
     const page = productionChart(j);
     expect(page).toContain("(mise à jour le 29/11 à Fête &lt;script&gt;");
     sansInjection(page);
+  });
+});
+
+describe("on the home page, the news and the sample exchanges, trapped, never come out as a tag", () => {
+  const t = PIEGE;
+  const now = new Date("2026-11-10T06:30:00Z");
+  const cached = <T>(value: T) => ({ value, fetchedAt: new Date("2026-11-10T06:20:00Z"), stale: false }) as never;
+
+  it("in « En ce moment sur l'île »: each headline's title, medium, communes and address", () => {
+    const row = (min: number) => ({ titre: t, media: t, lien: "javascript:alert(3)", publie: new Date(now.getTime() - min * 60_000).toISOString(), il_y_a: `${min} min`, communes: [t] });
+    const actualites = cached({ infos: [row(5), row(6)], total: 2, en_direct: [row(1), row(2), row(3), row(4)], prefecture: [], chaud: false, indisponible: [], couverture: "", a_savoir: "", sources: [] });
+    const page = homePage("https://rundata.re", { meteo: null, actualites }, now);
+    expect(page).toContain("En ce moment sur l'île");
+    expect(page).not.toContain('href="javascript:');
+    expect(page.split(`${ECHAPPE} · ${ECHAPPE}`).length - 1).toBeGreaterThanOrEqual(3);
+    sansInjection(page);
+  });
+
+  it("in the sample exchanges: a station, a bus line, an energy source and the volcano's level", () => {
+    const station = { id: "x", nom: t, source: "meteofrance", lon: 55.5, lat: -21.1, altitude_m: 10, time: "2026-11-10T06:00:00Z", stale: false, temperature: 12.3, vent_kmh: 10, vent_dir_deg: 90 };
+    const depart = { heure: "11:00", dans_min: 30, ligne: t, direction: t, reseau: t, arret: t };
+    const live = {
+      meteo: cached({ stations: [station], toutes: [station], sources: [], indisponibles: [], mer: [] }),
+      bus: cached({ gares: [{ commune: t, arrets: [], departs: [depart, { ...depart, heure: "11:30", dans_min: 60 }] }], reseaux: [], sources: [] }),
+      electricite: cached({ production: { heure_mesure: "10/11 10:15", age_min: 15, total_mw: 300, renouvelable_pct: 50, statut: "", parts: [{ filiere: t, mw: 200, part_pct: 66 }, { filiere: t, mw: 100, part_pct: 33 }] } }),
+      volcan: cached({ etat: { niveau_orsec: `Alerte 1 ${t}`, eruption_en_cours: false }, seismes: { sous_le_volcan: { "7_jours": 3 }, lus_jusqu_au: t } }),
+    };
+    const all = demos(live as never, now);
+    expect(all.length).toBe(4);
+    for (const d of all) {
+      const out = `${d.question} ${d.call} ${d.answer}`;
+      // The volcano's level is said in small letters (« en alerte 1 »).
+      expect(out.toLowerCase(), d.call).toContain(ECHAPPE.toLowerCase());
+      expect(out).not.toContain("<script>alert(1)");
+      expect(out).not.toContain("<img src=x");
+      expect(out).not.toContain(`"du"`);
+    }
+  });
+
+  it("in the sample exchange on the volcano, during an eruption", () => {
+    const live = { volcan: cached({ etat: { niveau_orsec: `Alerte 2 ${t}`, eruption_en_cours: true }, seismes: { sous_le_volcan: { "7_jours": 3 }, lus_jusqu_au: t } }) };
+    const volcan = demos(live as never, now).find((d) => d.call.startsWith("volcan"));
+    expect(volcan?.answer).toContain(`(niveau ORSEC : Alerte 2 ${ECHAPPE})`);
+    expect(volcan?.answer).not.toContain("<script>alert(1)");
   });
 });

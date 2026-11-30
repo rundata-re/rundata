@@ -23,7 +23,7 @@ import { actualitesPage, bornesPage, busPage, coupuresPage, courantItem, daePage
 import { concertsPage, weekendPage } from "../src/web/evenements.js";
 import { pointsSvg } from "../src/web/evenements-carte.js";
 import { type Fiche, fichePage, fichePassee } from "../src/web/fiche-evenement.js";
-import { layout } from "../src/web/pages.js";
+import { copies, layout, lienAdresse, meteoLive, stationItem, stationsList, vigilanceLive } from "../src/web/pages.js";
 import { vigilancePage } from "../src/web/vigilance-page.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coupuresCommunePage } from "../src/web/coupures.js";
@@ -59,7 +59,7 @@ import { avisPage } from "../src/web/avis-envoi.js";
 import { SITES as DECHETERIES } from "../src/vie/decheteries.js";
 import { lienNom } from "../src/web/domains.js";
 import { meteoPage } from "../src/web/meteo-page.js";
-import { stationPage } from "../src/web/station.js";
+import { STATIONS, stationPage } from "../src/web/station.js";
 import { historiquePage } from "../src/web/historique.js";
 import { secteurPage } from "../src/web/randonnees.js";
 import { sentiersPage } from "../src/web/sentiers.js";
@@ -1352,5 +1352,61 @@ describe("on the home page, the news and the sample exchanges, trapped, never co
     const volcan = demos(live as never, now).find((d) => d.call.startsWith("volcan"));
     expect(volcan?.answer).toContain(`(niveau ORSEC : Alerte 2 ${ECHAPPE})`);
     expect(volcan?.answer).not.toContain("<script>alert(1)");
+  });
+});
+
+describe("in the frame of every page and its shared pieces, a text read elsewhere, trapped, never comes out as a tag", () => {
+  const t = PIEGE;
+  const now = new Date("2026-11-30T10:00:00Z");
+  const station = { nom: t, source: "meteofrance", lon: 55.45, lat: -20.9, altitude_m: 120, time: "2026-11-30T09:54:00Z", stale: false, temperature: 25.5 };
+
+  it("in the page's head and footer: its title, description, referrer and feed", () => {
+    const head = { title: t, description: t, path: "/x", jsonld: [], referrer: t, rss: { title: t, href: t, hint: t, link: t } };
+    const page = layout("https://rundata.re", head as unknown as Parameters<typeof layout>[1], "", "<p>x</p>");
+    sansInjection(page);
+    // The title, its two copies for the networks, the feed's three words and its link: each escaped where it stands.
+    expect(page).toContain(`<title>${ECHAPPE}</title>`);
+    expect(page).toContain(`<meta property="og:title" content="${ECHAPPE}">`);
+    expect(page).toContain(`<meta name="referrer" content="${ECHAPPE}">`);
+    expect(page).toContain(`title="${ECHAPPE}" href="${ECHAPPE}">`);
+    expect(page).toContain(`>${ECHAPPE}</a></p>`);
+  });
+
+  it("in the list of the stations and a station's line: its name and its commune", () => {
+    const amateur = { ...station, source: "meteor_oi", amateur: true as const };
+    const list = stationsList([station, amateur] as never, now);
+    sansInjection(list);
+    expect(list).toContain(`data-n="${ECHAPPE}"`);
+    // A Météo-France station whose page the site has: its name, written as its link.
+    const lie = stationsList([{ ...station, id: STATIONS[0].id }] as never, now);
+    sansInjection(lie);
+    expect(lie).toContain(`">${ECHAPPE}</a></h3>`);
+    const item = stationItem(station as never, now);
+    sansInjection(item);
+    expect(item).toContain(`<h4>${ECHAPPE} <small>`);
+  });
+
+  it("in the weather's tile: the names of the coldest and the warmest stations", () => {
+    const data = { value: { stations: [station, { ...station, temperature: 30, altitude_m: 10 }], toutes: undefined, mer: [] }, fetchedAt: now, stale: false };
+    const tile = meteoLive(data as never, now)!;
+    expect(tile.detail).toContain(ECHAPPE);
+    expect(tile.detail).not.toContain("<script>alert(1)");
+  });
+
+  it("in the vigilance's tile: the zone a bulletin names", () => {
+    const v = { emise: "2026-11-30T09:00:00Z", zones: { [t]: { 4: [{ couleur: 3, debut: "2026-11-30T08:00:00Z", fin: "2026-11-30T20:00:00Z" }] } }, suivi: [] };
+    const tile = vigilanceLive({ value: v, fetchedAt: now, stale: false } as never, now)!;
+    expect(tile.detail).toContain("Fête &lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt; &quot;du&quot; l&#39;île &amp; co)");
+    expect(tile.detail).not.toContain("<script>alert(1)");
+  });
+
+  it("in an address written out and a button that copies a text", () => {
+    const lien = lienAdresse("https://rundata.re/x", t);
+    expect(lien).toContain(`aria-label="${ECHAPPE}"`);
+    // The address itself too: a quote in it never closes the attribute.
+    expect(lienAdresse(`https://rundata.re/x?q=${t}`, "rundata.re")).toContain(`href="https://rundata.re/x?q=${ECHAPPE}"`);
+    expect(lien).not.toContain("<script>alert(1)");
+    const bouton = copies(t, t, t);
+    expect(bouton).toBe(` data-copie="${ECHAPPE}" data-ok="${ECHAPPE}" data-non="${ECHAPPE}"`);
   });
 });

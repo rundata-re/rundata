@@ -1346,4 +1346,11 @@ describe("on the home page, the news and the sample exchanges, trapped, never co
       expect(out).not.toContain(`"du"`);
     }
   });
+
+  it("in the sample exchange on the volcano, during an eruption", () => {
+    const live = { volcan: cached({ etat: { niveau_orsec: `Alerte 2 ${t}`, eruption_en_cours: true }, seismes: { sous_le_volcan: { "7_jours": 3 }, lus_jusqu_au: t } }) };
+    const volcan = demos(live as never, now).find((d) => d.call.startsWith("volcan"));
+    expect(volcan?.answer).toContain(`(niveau ORSEC : Alerte 2 ${ECHAPPE})`);
+    expect(volcan?.answer).not.toContain("<script>alert(1)");
+  });
 });

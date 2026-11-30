@@ -39,6 +39,9 @@ const ELSEWHERE_MAX = 6;
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
 const localDay = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
+/** Whether a copy holds an event of today or later in La Réunion (its last day, or its first when it has no end). */
+const aVenir = (events: src.Evenement[] | undefined, now: Date) =>
+  !!events?.some((e) => e.seances.some((s) => (s.fin ?? s.debut).slice(0, 10) >= localDay(now)));
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 /** Days an occurrence spans: 0 for a single day. */
@@ -461,7 +464,10 @@ export async function refreshPlanned(cache: Cache, now = new Date()): Promise<{ 
     try {
       // As long as a slow site takes (Le Séchoir), within PLANNED_WINDOW_MS for the next ones.
       const { value } = await patiently(PATIENT_MS, () => agenda.load(direct, now));
-      if (!value.length && !agenda.videLu && (old?.value as src.Evenement[] | undefined)?.length) {
+      // A reading that finds nothing keeps the copy only while it still has an event to come: one whose events are all past
+      // is what the site says, nothing to come, read at this hour (30/11/2026, the TCO's agenda dated « 28/11 à 21:00 »
+      // for 42 hours by a copy of one event of that day).
+      if (!value.length && !agenda.videLu && aVenir(old?.value as src.Evenement[] | undefined, now)) {
         console.error(`source ${agenda.source.id} (${agenda.id}) : aucun événement, la copie est gardée`);
         out.gardes.push(agenda.id);
         bundle.set(echec(agenda), src.ECHEC_VIDE);

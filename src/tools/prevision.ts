@@ -456,13 +456,15 @@ function steps(f: Forecast, keep: (h: ForecastHour) => boolean, now: Date) {
 const km = (m: { maille_km: number }) => fr(m.maille_km);
 
 /**
- * AROME's daily maximum against the measures, beside the days when their figures come from it: measured from 29/10 to
- * 04/11/2026 at the 49 Météo-France stations, the run of the day before as the tool serves it (interpolated, brought to
- * the station's altitude, the highest of its 3-hour steps). The figures are not corrected: said, with their bias.
+ * AROME's daily maximum against the measures, beside the days when their figures come from it: measured from 10/11 to
+ * 29/11/2026 at 48 Météo-France stations, the run of the day before as the tool serves it since 1.0.505 (interpolated,
+ * brought to the station's altitude, the highest of its 3-hour steps). The minimums were measured from 29/10 to
+ * 04/11/2026 only. The figures are not corrected: said, with their bias.
  */
 export const MAXIMALES_AROME =
-  "Les maximales prévues par AROME sont en général plus basses que les mesures : 1,8 °C de moins en moyenne, 3 à 4,5 °C " +
-  "sur la côte ouest et à Cilaos (49 stations Météo-France, du 29/10 au 04/11/2026). Les minimales sont justes à 1 °C près.";
+  "Les maximales prévues par AROME sont en général plus basses que les mesures : environ 1,5 °C de moins en moyenne, " +
+  "2 à 3,5 °C sur les côtes ouest et sud, 4 à 5,5 °C à Cilaos et à Palmiste-Rouge (48 stations Météo-France, " +
+  "du 10/11 au 29/11/2026). Les minimales étaient justes à 1 °C près du 29/10 au 04/11/2026.";
 
 /** MAXIMALES_AROME when one of `dates` has hours of AROME, not only those of the model that relays it. */
 export function maximalesArome(f: Forecast, dates: string[]): string | undefined {

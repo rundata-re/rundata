@@ -439,6 +439,35 @@ describe("agenda", () => {
       expect(await entry(store)).toEqual(second);
     });
 
+    // 30/11/2026: the TCO's agenda, read on 28/11 at 21:00 with one event that day, found nothing to come from the next
+    // reading on, rightly. Its copy, every event past, was kept as if the site had gone blank, and dated the answers
+    // « lus le 28/11 à 21:00 » for 42 hours, said in neither non_lus nor the page's notes.
+    it("replaces a copy whose events are all past by a reading that finds nothing, and keeps one with an event to come", async () => {
+      const DAY = new Date("2026-12-06T04:00:00Z"); // 08:00 in La Réunion, the day of the league's last tournament
+      const DUO = "King Saison 6 Duo étape 2";
+      let t = DAY.getTime();
+      const store = new MemoryStore();
+      const at = () => new Cache(store, () => t);
+      expect((await refreshPlanned(at(), new Date(t))).lus).toContain("lrvb");
+      const first = await entry(store);
+      expect((first?.value as { titre: string }[]).map((e) => e.titre)).toContain(DUO);
+      // The same day, a reading that finds nothing: the tournament is still to come, the copy is kept, and served.
+      t += 2 * 3600_000;
+      league = () => new Response(JSON.stringify({ events: [] }));
+      expect((await refreshPlanned(at(), new Date(t))).gardes).toEqual(["lrvb"]);
+      expect(await entry(store)).toEqual(first);
+      expect(titles(body(await agenda(at(), undefined, undefined, "King", new Date(t))))).toContain(DUO);
+      // The next day, the tournament past: nothing to come is what the site says. The copy is replaced, read at that hour.
+      t = new Date("2026-12-07T06:00:00Z").getTime();
+      const out = await refreshPlanned(at(), new Date(t));
+      expect(out.lus).toContain("lrvb");
+      expect(out.gardes).not.toContain("lrvb");
+      const second = await entry(store);
+      expect(second?.value).toEqual([]);
+      expect(second?.fetchedAt).toBe(t);
+      expect(body(await agenda(at(), undefined, undefined, undefined, new Date(t))).non_lus ?? []).not.toContainEqual(expect.stringContaining("volley"));
+    });
+
     it("serves a mairie's news an hour and fifty minutes, and replaces them with a reading of its list that finds no event", async () => {
       let t = NOW.getTime();
       const store = new MemoryStore();

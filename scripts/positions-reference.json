@@ -12,12 +12,6 @@
    "ecart_m": 3359,
    "nom": "France services - Saint-Paul - Tan Rouge"
   },
-  "0c9d04e4-d2ed-43e0-b030-d4fc5687f1dc": {
-   "adresse": "AVENUE DESBASSYNS 97400 ST DENIS",
-   "ban": "street 0.60",
-   "ecart_m": 5374,
-   "nom": "Conseil départemental d'accès au droit de La Réunion"
-  },
   "0cb9fc42-9d72-4d9b-8faf-02ad5742cf29": {
    "adresse": "Place du Général-de-Gaulle 97460 Saint-Paul",
    "ban": "street 0.97",
@@ -65,12 +59,6 @@
    "ban": "housenumber 0.96",
    "ecart_m": 1112,
    "nom": "Mairie - Sainte-Suzanne"
-  },
-  "2a1706dc-9d30-493e-be13-4459fa68eef4": {
-   "adresse": "166 RUE JULIETTE DODU 97400 ST DENIS",
-   "ban": "housenumber 0.87",
-   "ecart_m": 488,
-   "nom": "Pôle spécialisé en matière de violence intrafamiliales de la Cour d'appel de Saint-Denis"
   },
   "2de201ed-3f9a-4f84-b3b1-0bfbe88d0edb": {
    "adresse": "33 rue de la République 97431 La Plaine-des-Palmistes",
@@ -168,12 +156,6 @@
    "ecart_m": 826,
    "nom": "Mairie - Cilaos"
   },
-  "6e44fe55-27cc-4f2c-8cb3-9fe46a01a240": {
-   "adresse": "30 quai Gilbert 97460 SAINT-PAUL",
-   "ban": "housenumber 0.97",
-   "ecart_m": 353,
-   "nom": "Point-justice de Saint-Paul Centre"
-  },
   "7027ae80-ff2a-4810-9519-41b9748f9cf9": {
    "adresse": "18 Rue Augustin Archambaud 97410 Saint-Pierre Cedex",
    "ban": "housenumber 0.87",
@@ -222,12 +204,6 @@
    "ecart_m": 17584,
    "nom": "Point information jeunesse - Saint-Louis"
   },
-  "8114c644-9f2c-4144-9aba-cf473e1c7433": {
-   "adresse": "166 RUE JULIETTE DODU 97400 ST DENIS",
-   "ban": "housenumber 0.87",
-   "ecart_m": 488,
-   "nom": "Cour d'appel de Saint-Denis"
-  },
   "81f91db2-349f-4859-b487-e20d482fbad6": {
    "adresse": "2 rue du Général-de-Gaulle 97426 Les Trois-Bassins",
    "ban": "housenumber 0.97",
@@ -239,12 +215,6 @@
    "ban": "street 0.88",
    "ecart_m": 874,
    "nom": "Assistance à la formation professionnelle des adultes à la Réunion (Afpar) - Centre de Saint-Paul"
-  },
-  "82ff330b-3e94-4360-96e2-e050d778d4bd": {
-   "adresse": "AVENUE DESBASSYNS 97400 ST DENIS",
-   "ban": "street 0.60",
-   "ecart_m": 5374,
-   "nom": "Tribunal pour enfants de Saint-Denis"
   },
   "8347cd09-e4b0-4a7b-b0dc-c7f1be2ac5b4": {
    "adresse": "Place du 2-Décembre 97440 Saint-André",
@@ -270,12 +240,6 @@
    "ecart_m": 3827,
    "nom": "Agence de développement - Réunion"
   },
-  "89e93007-f1cf-40e9-92b1-c8880c9a4d8a": {
-   "adresse": "AVENUE DESBASSYNS 97400 ST DENIS",
-   "ban": "street 0.60",
-   "ecart_m": 5374,
-   "nom": "Tribunal judiciaire de Saint-Denis"
-  },
   "8a14ea04-00d0-4b97-b181-50a937e934c2": {
    "adresse": "11 rue de l'Hôpital 97460 Saint-Paul",
    "ban": "street 0.89",
@@ -293,12 +257,6 @@
    "ban": "street 0.89",
    "ecart_m": 54672,
    "nom": "Direction du contrôle de gestion (CHU) - La Réunion"
-  },
-  "9dcaf452-54f0-4d42-a940-3efee1d6620d": {
-   "adresse": "AVENUE DESBASSYNS 97400 ST DENIS",
-   "ban": "street 0.60",
-   "ecart_m": 5374,
-   "nom": "Conseil de prud'hommes de Saint-Denis"
   },
   "9e81be84-ae25-4f32-a24f-066fd1db38a5": {
    "adresse": "24 avenue Georges-Brassens 97400 Saint-Denis",
@@ -407,6 +365,12 @@
    "ban": "street 0.89",
    "ecart_m": 54672,
    "nom": "Direction des équipements biomédicaux (CHU) - La Réunion"
+  },
+  "cc5772c7-60f2-4fae-bff2-c99bea148f8d": {
+   "adresse": "Place du Barachois 97405 Saint-Denis Cedex",
+   "ban": "street 0.46",
+   "ecart_m": 2606,
+   "nom": "Office français de l'immigration et de l'intégration (OFII) - Direction territoriale de Saint-Denis de la Réunion (dép. 974)"
   },
   "d34782a6-b41e-465e-b096-960d0d1339ee": {
    "adresse": "554 ZAC Andropolis 97440 Saint-André",

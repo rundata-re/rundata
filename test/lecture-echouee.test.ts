@@ -67,7 +67,9 @@ describe("a read that failed: the source silent, or its answer not read", () => 
   it("says it on a site's notice too", () => {
     const now = new Date(T0);
     expect(injoignable("le site de la CIREST", "01/12 07:00", "01/12 10:00", now, true, true).texte).toBe("Lu le 01/12 à 07:00 : depuis, le site de la CIREST répond, mais rundata.re n'arrive pas à lire ce qu'il publie. Ce qui suit peut avoir changé : voir son site.");
-    expect(injoignable("le site de la CIREST", undefined, "01/12 10:00", now, true, true).texte).toBe("Le site de la CIREST répond, mais rundata.re n'a pas pu lire ce qu'il publie à la dernière lecture (le 01/12 à 10:00) : rundata.re ne sait pas ce qu'il annonce en ce moment.");
+    expect(injoignable("le site de la CIREST", undefined, "01/12 10:00", now, true, true).texte).toBe("Le site de la CIREST répond, mais rundata.re n'a pas pu lire ce qu'il publie à sa dernière lecture (le 01/12 à 10:00)\u00a0: on ne sait donc pas ici ce qu'il annonce en ce moment.");
+    expect(injoignable("le site de la CIREST", undefined, "01/12 10:00", now, true, true).court).toBe("rundata.re n'a pas pu lire ce site à sa dernière lecture (le 01/12 à 10:00)");
+    expect(injoignable("le site de la CIREST", "01/12 07:00", "01/12 10:00", now, true, true).court).toBe("lu le 01/12 à 07:00, rundata.re n'arrive plus à le lire");
     expect(injoignable("le site de la CIREST", "01/12 07:00", "01/12 10:00", now).texte).toContain("n'a pas répondu depuis");
   });
 

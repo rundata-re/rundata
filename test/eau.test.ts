@@ -449,7 +449,7 @@ describe("qualité de l'eau", () => {
       const b = body(await qualiteEau(cache(), "plage de l'Hermitage", "baignade", NOW));
       expect(b.baignade.copie).toBe("Le site de l'ARS répond, mais rundata.re n'arrive pas à le lire\u00a0: résultats de la dernière lecture de rundata.re, le 24/10/2026 à 07:12 (heure de La Réunion).");
       // No copy of the commune's sites: the error, in the same words.
-      expect(body(await qualiteEau(cache(), "Saint-Pierre", "baignade", NOW)).erreur).toBe("Les données de qualité de l'eau répondent, mais rundata.re n'arrive pas à les lire pour le moment.");
+      expect(body(await qualiteEau(cache(), "Saint-Pierre", "baignade", NOW)).erreur).toBe("Le service qui publie les données de qualité de l'eau répond, mais rundata.re n'arrive pas à le lire pour le moment.");
     } finally {
       horsWorker();
     }
@@ -458,7 +458,7 @@ describe("qualité de l'eau", () => {
     try {
       vi.stubGlobal("fetch", async () => { throw new TypeError("fetch failed"); });
       expect(body(await qualiteEau(cache(), "plage de l'Hermitage", "baignade", NOW)).baignade.resume).toBe("Le site de l'ARS répond, mais rundata.re n'arrive plus à le lire depuis le 16/10\u00a0: voir les résultats des plages et bassins sur le site de l'ARS, ou l'affichage sur place.");
-      expect(body(await qualiteEau(cache(), "Saint-Pierre", "robinet", NOW)).eau_du_robinet.resume).toBe("Hub'Eau répond, mais rundata.re n'arrive plus à le lire depuis le 16/10\u00a0: voir le site de l'ARS.");
+      expect(body(await qualiteEau(cache(), "Saint-Pierre", "robinet", NOW)).eau_du_robinet.resume).toBe("Hub'Eau, le service national qui publie les analyses de l'ARS, répond, mais rundata.re n'arrive plus à le lire depuis le 16/10\u00a0: voir le site de l'ARS.");
     } finally {
       horsWorker();
     }
@@ -473,7 +473,7 @@ describe("qualité de l'eau", () => {
     };
     await c.island("avis-eau:flux", 3600, async () => [{ de: "de la CIREST", site: "https://www.cirest.fr", avis: [avis] }]);
     const b = body(await qualiteEau(c, "eau du robinet à Saint-Benoît", "robinet", NOW));
-    expect(b.resume.endsWith(" Les analyses du contrôle sanitaire de l'ARS (Hub'Eau) répondent, mais rundata.re n'arrive pas à les lire pour le moment.")).toBe(true);
+    expect(b.resume.endsWith(" Hub'Eau, qui publie les analyses du contrôle sanitaire de l'ARS, répond, mais rundata.re n'arrive pas à le lire pour le moment.")).toBe(true);
     expect(b.indisponible).toEqual(["eau du robinet"]);
   });
 

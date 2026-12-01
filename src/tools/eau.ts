@@ -99,7 +99,7 @@ const BAIGNADE_MUETTE = "Le site de l'ARS, qui publie les résultats des plages 
 const ANALYSES_MUETTES = "Les analyses du contrôle sanitaire de l'ARS (Hub'Eau) ne répondent pas pour le moment.";
 /** The same two, when the source answered and our read of it failed (cache.ts `illisible`, 01/12/2026). */
 const BAIGNADE_ILLISIBLE = "Le site de l'ARS, qui publie les résultats des plages et bassins, répond, mais rundata.re n'arrive pas à le lire pour le moment\u00a0: réessayer plus tard, ou regarder l'affichage sur la plage.";
-const ANALYSES_ILLISIBLES = "Les analyses du contrôle sanitaire de l'ARS (Hub'Eau) répondent, mais rundata.re n'arrive pas à les lire pour le moment.";
+const ANALYSES_ILLISIBLES = "Hub'Eau, qui publie les analyses du contrôle sanitaire de l'ARS, répond, mais rundata.re n'arrive pas à le lire pour le moment.";
 /** Whether a failed read is ours (the source answered), not a source that does not answer; a budget refusal is neither. */
 const unreadErr = (err: unknown) => illisible(err) && !outOfBudget(err);
 
@@ -466,7 +466,7 @@ export async function qualiteEau(cache: Cache, lieu: string | undefined, sujet?:
   }
   if (!summary.length) {
     return {
-      ...text({ erreur: failed.length && failed.every((w) => unread.has(w)) ? "Les données de qualité de l'eau répondent, mais rundata.re n'arrive pas à les lire pour le moment." : "Les données de qualité de l'eau ne répondent pas pour le moment.", consulter: [potable.SOURCE.url, baignades.SOURCE.url] }),
+      ...text({ erreur: failed.length && failed.every((w) => unread.has(w)) ? "Le service qui publie les données de qualité de l'eau répond, mais rundata.re n'arrive pas à le lire pour le moment." : "Les données de qualité de l'eau ne répondent pas pour le moment.", consulter: [potable.SOURCE.url, baignades.SOURCE.url] }),
       isError: true,
     };
   }

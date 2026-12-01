@@ -216,7 +216,7 @@ export function muetPour<T extends { site: string; texte?: string; court?: strin
       : {
         ...f,
         texte: `Lu ${at}\u00a0: pas d'avis de coupure récent ou à venir ${a(commune)} sur le site ${f.de}. Depuis, il répond, mais rundata.re n'arrive pas à le lire\u00a0: pour un avis publié depuis, voir son site.`,
-        court: `pas d'avis lu ${at}, rundata.re n'arrive plus à le lire`,
+        court: `aucun avis ${at}\u00a0; depuis, rundata.re n'arrive plus à lire le site`,
       };
   }
   return avis

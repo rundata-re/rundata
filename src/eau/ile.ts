@@ -204,7 +204,7 @@ export const silentBath = (read: string, unread = false) =>
     : `Le site de l'ARS ne répond plus depuis le ${readDay(read)}\u00a0: voir les résultats des plages et bassins sur le site de l'ARS, ou l'affichage sur place.`;
 export const silentTap = (read: string, unread = false) =>
   unread
-    ? `Hub'Eau répond, mais rundata.re n'arrive plus à le lire depuis le ${readDay(read)}\u00a0: voir le site de l'ARS.`
+    ? `Hub'Eau, le service national qui publie les analyses de l'ARS, répond, mais rundata.re n'arrive plus à le lire depuis le ${readDay(read)}\u00a0: voir le site de l'ARS.`
     : `Hub'Eau ne répond plus depuis le ${readDay(read)}\u00a0: voir le site de l'ARS.`;
 
 /** « le 22/11 à 18:20 »: the time of a read, heure de La Réunion, as /eau says it (web/pages.ts leAt). */

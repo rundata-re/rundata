@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 1 décembre 2026
 
+- Les événements du Département de La Réunion sont de nouveau dans l'agenda, lus sur son site refait.
 - Événements : l'agenda officiel de la Ville de Saint-Denis sur OpenAgenda est lu ; ses événements s'afficheront dès qu'elle en publiera.
 
 ## Dimanche 29 novembre 2026

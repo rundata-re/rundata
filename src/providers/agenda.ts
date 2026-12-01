@@ -1932,23 +1932,25 @@ export const DEPARTEMENT_PAGES = 6;
 // refreshPlanned): this one, one page after the other, 105 s at most if the site hangs after its list.
 export const DEPARTEMENT_TIMEOUT_MS = 15_000;
 
-/** Its list: each event's link, its days as it writes them (« 23 mai 2026 - 22 mai 2027 ») and its title. */
-export function departementListe(html: string): { lien: string; quand: string; titre: string }[] {
+/**
+ * Its list: each event's link and its title as it writes it. Since its new site (after its maintenance of 27/11-01/12/2026)
+ * a card says only when it was published (« Publié le 2 mars 2026 »), never the event's days: those are on its page.
+ */
+export function departementListe(html: string): { lien: string; titre: string }[] {
   return html.split(/(?=<article\b)/).filter((a) => a.startsWith("<article")).flatMap((a) => {
-    const about = /\babout="(\/agenda\/[^"]+)"/.exec(a)?.[1];
-    const quand = /<span class="[^"]*\bdate\b[^"]*">([\s\S]*?)<\/span>/.exec(a)?.[1];
-    const titre = /<h3[^>]*>([\s\S]*?)<\/h3>/.exec(a)?.[1];
-    return about && quand && titre ? [{ lien: `${DEPARTEMENT}${about}`, quand: clean(quand), titre: clean(titre) }] : [];
+    const m = /<a\b[^>]*\bhref="(\/agenda\/[^"?#]+)"[^>]*>([\s\S]*?)<\/a>/.exec(a);
+    const titre = m && clean(m[2]);
+    return m && titre ? [{ lien: `${DEPARTEMENT}${m[1]}`, titre }] : [];
   });
 }
 
-/** An event's page: its place, its hours (« 08H30 - 16H30 ») and its price, as the page's boxes give them. */
-export function departementFiche(html: string): { lieu?: string; heures?: string; prix?: string } {
-  const box = (icon: string) => new RegExp(`icon-${icon}"[^>]*>\\s*</i>([\\s\\S]*?)</li>`).exec(html)?.[1];
-  const lieu = clean(box("location") ?? "") || undefined;
-  const heures = clean(box("clock") ?? "") || undefined;
-  const prix = clean(box("coins") ?? "") || undefined;
-  return { lieu, heures, prix };
+/**
+ * An event's page: its days (« 4 décembre 2026 - 5 décembre 2026 »), place, hours (« 09:00 - 16:30 ») and price, as
+ * its « Informations pratiques » boxes give them under their labels. Its e-mail and telephone boxes are never read.
+ */
+export function departementFiche(html: string): { quand?: string; lieu?: string; heures?: string; prix?: string } {
+  const box = (label: string) => clean(new RegExp(`event-info__label">\\s*${label}\\s*</span>\\s*<div[^>]*>([\\s\\S]*?)</div>`).exec(html)?.[1] ?? "") || undefined;
+  return { quand: box("Dates"), lieu: box("Lieu"), heures: box("Horaires"), prix: box("Tarif") };
 }
 
 /**
@@ -1959,12 +1961,14 @@ export function departementFiche(html: string): { lieu?: string; heures?: string
 export function parseDepartement(liste: ReturnType<typeof departementListe>, fiches: Map<string, string>, now: Date): Evenement[] {
   const today = localDay(now);
   return liste.flatMap((it) => {
-    const seances = datesIn(it.quand, now).filter((x) => (x.fin ?? x.debut).slice(0, 10) >= today);
-    if (!seances.length) return [];
     const page = fiches.get(it.lien);
-    const { lieu, heures, prix } = page ? departementFiche(page) : {};
-    const adresse = page && /Adresse\s*:\s*([^<\n]{5,120})/.exec(page)?.[1];
-    const h = heures && /(\d{1,2})H(\d\d)?\s*-\s*(\d{1,2})H(\d\d)?/i.exec(heures);
+    if (!page) return [];
+    const { quand, lieu, heures, prix } = departementFiche(page);
+    const seances = datesIn(quand ?? "", now).filter((x) => (x.fin ?? x.debut).slice(0, 10) >= today);
+    if (!seances.length) return [];
+    const adresse = /Adresse\s*:\s*([^<\n]{5,120})/.exec(page)?.[1];
+    // « 00:00 - 23:59 » (its Salon des créateurs, 01/12/2026, whose poster says 14h-20h and 10h-17h) is no hour written.
+    const h = heures && !/^0?0[:H]00\s*-\s*23[:H]59$/i.test(heures) ? /(\d{1,2})[H:](\d\d)?\s*-\s*(\d{1,2})[H:](\d\d)?/i.exec(heures) : null;
     const hm = (hh: string, mm?: string) => `${hh.padStart(2, "0")}:${mm ?? "00"}`;
     const jours = h && seances.every((x) => !x.fin) ? seances.map((x) => ({ debut: `${x.debut}T${hm(h[1], h[2])}`, fin: `${x.debut}T${hm(h[3], h[4])}` })) : seances;
     const statut = statusOf(it.titre);
@@ -1985,7 +1989,7 @@ export function parseDepartement(liste: ReturnType<typeof departementListe>, fic
 
 /**
  * Read by the scheduled event twice a day, between 06:00 and 07:00 and between 18:00 and 19:00 UTC, out of the busiest
- * passage: its list, then the pages of its first DEPARTEMENT_PAGES events to come.
+ * passage: its list, then the pages of its first DEPARTEMENT_PAGES events (its list gives no days since 01/12/2026).
  */
 export const DEPARTEMENT_AGENDA: Agenda = {
   id: "departement",
@@ -1999,8 +2003,9 @@ export const DEPARTEMENT_AGENDA: Agenda = {
   faits: true,
   load: (cache, now) => cache.get("agenda:departement", 12 * 3600, async () => {
     const liste = departementListe(await getText(DEPARTEMENT_SOURCE.id, DEPARTEMENT_SOURCE.url, DEPARTEMENT_TIMEOUT_MS, HEADERS));
-    const today = localDay(now);
-    const lus = liste.filter((it) => datesIn(it.quand, now).some((x) => (x.fin ?? x.debut).slice(0, 10) >= today)).slice(0, DEPARTEMENT_PAGES);
+    // Its list gives no days since 01/12/2026: its first DEPARTEMENT_PAGES events are read (3 on 01/12), each page says
+    // its days, and parseDepartement leaves out those past.
+    const lus = liste.slice(0, DEPARTEMENT_PAGES);
     // One after the other: a page that does not answer leaves its event without its place, not the others.
     const fiches = new Map<string, string>();
     for (const it of lus) {

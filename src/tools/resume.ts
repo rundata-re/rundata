@@ -509,9 +509,10 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
   const events = (l.agenda?.value.evenements ?? []).filter((r) => r.commune === nom && repris(r) && occurrences(r).some((o) => o.du <= today && today <= o.au));
   // The commune's own agendas that did not answer (its site's news, read by the scheduled event): said with the hour
   // of the try, so that the other sources' events are not read as the whole of the commune's day (rule 3 ter).
-  const eventsSilent = l.agenda ? silentOf(l.agenda.value.indisponible, nom, localTime(l.agenda.fetchedAt), now, l.agenda.value.non_lus) : [];
+  const eventsSilent = l.agenda ? silentOf(l.agenda.value.indisponible, nom, localTime(l.agenda.fetchedAt), now, l.agenda.value.non_lus, l.agenda.value.illisibles) : [];
   // In a few words, as the commune's tile says it (web/liens.ts): « site de la Ville de Saint-Denis sans réponse (le 20/11 à 05:40) ».
-  const eventsSaid = eventsSilent.map((x) => `${x.site.replace(/^le /, "")} sans réponse (${when(x.at)})`).join(", ");
+  // A site that answered but could not be read: « lecture échouée », as the commune's tile says it (01/12/2026).
+  const eventsSaid = eventsSilent.map((x) => `${x.site.replace(/^le /, "")}${x.illisible ? "\u00a0: lecture échouée" : " sans réponse"} (${when(x.at)})`).join(", ");
   // Its own site read, none today: said with the hour of the read, as evenements says it, so that « aucun » is not
   // taken for a commune not read (23/11/2026). Read more than a day ago, « none » is no longer said: the site may have
   // published since. Not when its site is already said without answer.

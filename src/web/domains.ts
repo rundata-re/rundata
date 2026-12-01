@@ -121,7 +121,7 @@ export const sansLecture = (nonLus: string[] | undefined): string[] =>
  * not read this time, silent or left to the next visit, then those of the scheduled event not read lately.
  */
 export const agendaNotes = (data: Cached<AgendaAnswer> | null | undefined, now: Date): string[] => [
-  ...(data?.value.indisponible?.length ? [agendasNonLus(data.value.indisponible, data.value.remises, localTime(data.fetchedAt), now)] : []),
+  ...(data?.value.indisponible?.length ? [agendasNonLus(data.value.indisponible, data.value.remises, localTime(data.fetchedAt), now, data.value.illisibles)] : []),
   ...sansLecture(data?.value.non_lus),
 ];
 
@@ -2092,7 +2092,7 @@ export function actualitesPage(origin: string, data: Cached<ActualitesAnswer> | 
   <div class="sec-h"><p class="eyebrow">Les dernières 24 heures</p><h2 id="h-news">Toutes les informations</h2>
   <p>Le titre de chaque article, sa première phrase quand le média la donne, son média, les communes qu'il nomme et son heure (heure de La Réunion), ou son jour seulement quand le média ne donne pas l'heure. Une même information publiée par plusieurs médias n'est listée qu'une fois.</p></div>
   ${list}
-  ${d?.indisponible.length ? brut(warnings([mediasNonLus(d.indisponible, localTime(data!.fetchedAt), now)])) : ""}
+  ${d?.indisponible.length ? brut(warnings([mediasNonLus(d.indisponible, localTime(data!.fetchedAt), now, d.illisibles)])) : ""}
 </section>
 ${pref}
 <section aria-labelledby="h-couv">

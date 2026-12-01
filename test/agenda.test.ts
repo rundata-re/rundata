@@ -123,15 +123,19 @@ describe("the dates of an event", () => {
 
 describe("agenda", () => {
   let down: RegExp | undefined;
+  // Hosts that answer 404: a site that answers, our read refused.
+  let refused: RegExp | undefined;
   let asked: string[];
   let read: string[];
   beforeEach(() => {
     down = undefined;
+    refused = undefined;
     asked = [];
     read = [];
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
       asked.push(new Headers(init?.headers).get("User-Agent") ?? "");
       read.push(String(url));
+      if (refused?.test(new URL(url).hostname)) return new Response("", { status: 404 });
       const f = file(url, typeof init?.body === "string" ? init.body : undefined);
       return f && !down?.test(url) ? new Response(bytes(f)) : new Response("", { status: 503 });
     });
@@ -375,6 +379,24 @@ describe("agenda", () => {
       expect((await refreshPlanned(at(), NOW)).gardes).toEqual(["lrvb"]);
       const b = body(await agenda(at(), undefined, undefined, undefined, NOW));
       expect(b.non_lus).toEqual([`Ligue réunionnaise de volley-ball : dernière lecture sans succès (${leLocal(toLocal(NOW.toISOString()))})`]);
+    });
+
+    it("marks a reading refused (404) as a site that answers but is not read, a 503 as one without answer (01/12/2026)", async () => {
+      const failure = async (store: MemoryStore) => ((await store.get("agendas:planifies"))?.value as Record<string, CacheEntry>)["echec:lrvb"]?.value;
+      const store = new MemoryStore();
+      const at = () => new Cache(store, () => NOW.getTime());
+      league = () => new Response("", { status: 404 });
+      expect((await refreshPlanned(at(), NOW)).gardes).toEqual(["lrvb"]);
+      expect(await failure(store)).toBe("illisible");
+      const b = body(await agenda(at(), undefined, undefined, undefined, NOW));
+      expect(b.non_lus).toEqual([`Ligue réunionnaise de volley-ball : dernière lecture sans succès (${leLocal(toLocal(NOW.toISOString()))})`]);
+      expect(b.illisibles).toEqual(["Ligue réunionnaise de volley-ball"]);
+      const silent = new MemoryStore();
+      const again = () => new Cache(silent, () => NOW.getTime());
+      league = () => new Response("", { status: 503 });
+      await refreshPlanned(again(), NOW);
+      expect(await failure(silent)).toBe(true);
+      expect(body(await agenda(again(), undefined, undefined, undefined, NOW)).illisibles).toBeUndefined();
     });
 
     // 28/11/2026: the Département's site answered 503 « en maintenance » from 26/11 at 22:00; its copy, served 48 hours,
@@ -1601,6 +1623,18 @@ describe("agenda", () => {
     expect(b.ailleurs_sur_l_ile.length).toBeGreaterThan(0);
   });
 
+  // 01/12/2026: an agenda whose site answers but whose read fails (a 404, a page of another shape) was said « sans
+  // réponse », as one that does not answer.
+  it("says apart the agendas whose site answers but whose read fails, in the tool and on /evenements", async () => {
+    refused = /openagenda/;
+    const b = body(await agenda(cache(), undefined, "ce_week_end", undefined, NOW));
+    const three = ["CINOR", "Office de tourisme du Nord", "Ville de Saint-Denis, via OpenAgenda"];
+    expect([b.indisponible, b.illisibles]).toEqual([three, three]);
+    const html = agendaPage("https://rundata.re", { value: await buildAgenda(cache(), NOW), fetchedAt: NOW, stale: false }, NOW);
+    expect(html).toContain(`<li>Ces sites répondent, mais rundata.re n&#39;a pas pu les lire à la dernière lecture (le 24/10 à 08:00)\u00a0: ${three.join(", ")}. Leurs événements peuvent manquer ici.</li>`);
+    expect(html).not.toContain("Sans réponse à la dernière lecture");
+  });
+
   it("sends a market asked to the directory, which has the markets held each week", async () => {
     const b = body(await agenda(cache(), "Saint-Paul", "aujourd_hui", "marché", NOW));
     expect(b.marches_reguliers).toBe(MARCHES_REGULIERS);
@@ -1621,6 +1655,7 @@ describe("agenda", () => {
     expect(b.indisponible).toEqual(["CINOR", "Office de tourisme du Nord", "Ville de Saint-Denis, via OpenAgenda"]);
     expect(b.remises).toBeUndefined();
     expect(b.resume).toContain("3 agendas non lus cette fois : CINOR, Office de tourisme du Nord, Ville de Saint-Denis, via OpenAgenda (liste peut-être incomplète, à redemander dans une minute).");
+    expect(b.illisibles).toBeUndefined();
     expect(b.evenements.length).toBeGreaterThan(0);
     down = /./;
     expect((await agenda(cache(), undefined, undefined, undefined, NOW)).isError).toBe(true);

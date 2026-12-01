@@ -15,7 +15,7 @@
  * The island's news only: France's and the world's, which some of these media carry too, are left out (`local`).
  * Everything is read in one go every few minutes and kept as one entry, so a question costs at most a dozen requests.
  */
-import type { Cache, Cached } from "../cache.js";
+import { type Cache, type Cached, illisible } from "../cache.js";
 import { de } from "../articles.js";
 import { getText, httpUrl, UA_RUNDATA } from "../http.js";
 import gazetteer from "../places/gazetteer.js";
@@ -105,6 +105,11 @@ export interface Fil {
   prefecture: Info[];
   /** The media that did not answer. */
   indisponible: string[];
+  /**
+   * Those of `indisponible` whose site answered but whose read failed (cache.ts `illisible`: a page of an unexpected
+   * shape, an HTTP 4xx): said apart, never as a site that does not answer (01/12/2026). Absent from a copy of before.
+   */
+  illisibles?: string[];
   /** When the prefecture's list was last asked (ISO, UTC), answered or not: it is asked every 15 minutes only. */
   prefectureLue?: string;
   /**
@@ -767,10 +772,16 @@ export async function lire(now = new Date(), avant?: Fil): Promise<Fil> {
   const down = [...new Set(feedsRead.filter((_, k) => feeds[k].status === "rejected").map((f) => f.media))];
   if (!all.length && !pref && feeds.every((r) => r.status === "rejected")) throw new Error("aucun média ne répond");
   const since = new Date(now.getTime() - KEEP_HOURS * 3600_000).toISOString();
+  const indisponible = [...down, ...(pref ? [] : ["Préfecture"])].filter((m) => !all.some((i) => i.media === m));
+  // A medium whose every feed that failed answered, and was not read (the prefecture's list is not said so: in the
+  // Worker it is the collector's copy, whose absence is our machine's).
+  const unread = (m: string) => feeds.every((r, k) => feedsRead[k].media !== m || r.status === "fulfilled" || (illisible(r.reason) && !outOfBudget(r.reason)));
+  const illisibles = indisponible.filter((m) => down.includes(m) && unread(m));
   return {
     infos: merge(oncePerLink(all).filter((i) => i.publie >= since && i.publie <= new Date(now.getTime() + 10 * 60_000).toISOString())),
     prefecture: (pref ?? []).slice(0, 6),
-    indisponible: [...down, ...(pref ? [] : ["Préfecture"])].filter((m) => !all.some((i) => i.media === m)),
+    indisponible,
+    ...(illisibles.length ? { illisibles } : {}),
     prefectureLue: kept?.prefectureLue ?? now.toISOString(),
     prefectureReussie: reussie,
   };

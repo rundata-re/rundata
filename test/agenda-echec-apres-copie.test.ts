@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGENDAS, echecDepuis, echecPlanifie, gardeMs, nonServie } from "../src/providers/agenda.js";
+import { AGENDAS, ECHEC_ILLISIBLE, echecDepuis, echecPlanifie, gardeMs, nonServie } from "../src/providers/agenda.js";
 import { echecLu, mairiesMuettes, silentOf } from "../src/tools/agenda.js";
 import { derniereLecture } from "../src/tools/sport.js";
 
@@ -27,6 +27,22 @@ describe("an agenda of the scheduled event whose reads fail after its last good 
     expect(derniereLecture(r)).toBe("dernière lecture sans succès (le 24/11 à 03:05)");
     const silent = silentOf(undefined, "Saint-Joseph", "24/11 03:40", new Date(NOW), [`${SJ.nom} : ${derniereLecture(r)}`]);
     expect(silent.map((x) => x.at)).toEqual(["24/11 03:05"]);
+  });
+
+  // 01/12/2026: its site answers, and the read fails (a 404, a page of another shape): never said « n'a pas répondu ».
+  it("is said read without success, its site then said to answer but not to be read, when its read failed on a site that answers", () => {
+    const b = bundleOf({ [`agenda:${SJ.id}`]: { value: [], fetchedAt: COPY }, [echecPlanifie(SJ)]: { value: ECHEC_ILLISIBLE, fetchedAt: TRY } });
+    const r = nonServie(b, SJ)!;
+    expect(r).toEqual({ essai: "2026-11-24T03:05", illisible: true });
+    expect(derniereLecture(r)).toBe("dernière lecture sans succès (le 24/11 à 03:05)");
+    const nonLus = [`${SJ.nom} : ${derniereLecture(r)}`];
+    const [unread] = silentOf(undefined, "Saint-Joseph", "24/11 03:40", new Date(NOW), nonLus, [SJ.nom]);
+    expect([unread.at, unread.illisible, unread.texte]).toEqual(["24/11 03:05", true, "Le site de la Ville de Saint-Joseph répond, mais rundata.re n'a pas pu lire ce qu'il publie à sa dernière lecture (le 24/11 à 03:05)\u00a0: on ne sait donc pas ici ce qu'il annonce en ce moment."]);
+    // A failure written before (`true`): one without answer, as it was said.
+    const [silent] = silentOf(undefined, "Saint-Joseph", "24/11 03:40", new Date(NOW), nonLus);
+    expect([silent.illisible, silent.texte]).toEqual([undefined, "Le site de la Ville de Saint-Joseph n'a pas répondu à la dernière lecture (le 24/11 à 03:05) : rundata.re ne sait pas ce qu'il annonce en ce moment."]);
+    const young = bundleOf({ [`agenda:${SJ.id}`]: { value: [], fetchedAt: NOW - 3600_000 }, [echecPlanifie(SJ)]: { value: ECHEC_ILLISIBLE, fetchedAt: NOW - 600_000 } });
+    expect(echecDepuis(young, SJ)?.illisible).toBe(true);
   });
 
   it("is said by its last good read when no try failed after it, or when the site answered with nothing", () => {

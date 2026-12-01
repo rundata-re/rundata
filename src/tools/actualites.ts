@@ -235,9 +235,9 @@ export async function actualites(cache: Cache, lieu?: string, sujet?: string, he
   const namesPlace = (a: raa.Acte) => !!place && ` ${normalize(`${a.lieux.join(" ")} ${a.titre}`)} `.includes(` ${place} `);
   const kind = what ? ` (${what.nom})` : "";
   const latest = (i: src.Info) => `${quand(i, now)} (${i.media}${i.direct ? ", en direct" : ""}) : « ${i.titre} »`;
-  // Media that did not answer: said, and no « aucune information » when none of them answered (a site that does not
+  // Media that did not answer, or whose read failed: said, and no « aucune information » when none of them answered (a site that does not
   // answer is neither gone nor empty).
-  const silent = data.indisponible.length ? mediasNonLus(data.indisponible, localTime(readAt), now) : "";
+  const silent = data.indisponible.length ? mediasNonLus(data.indisponible, localTime(readAt), now, data.illisibles) : "";
   // The prefecture's site silent since its list was read: the list kept, said with its time.
   const prefSilent = prefectureLueTexte(data, now);
   const blind = !data.infos.length && !!silent;
@@ -279,6 +279,8 @@ export async function actualites(cache: Cache, lieu?: string, sujet?: string, he
     sujet_non_compris: sujet?.trim() && !what ? `« ${sujet} » n'a pas été compris : toutes les informations sont données.` : undefined,
     sujets_possibles: src.SUJETS.map((s) => `${s.id} (${s.nom})`),
     indisponible: data.indisponible.length ? data.indisponible : undefined,
+    // Those of `indisponible` whose site answers, but rundata.re does not manage to read it.
+    illisibles: data.illisibles?.length ? data.illisibles : undefined,
     couverture: COUVERTURE,
     a_savoir: A_SAVOIR,
     // Réunion La 1ère, not read (tools/non-repris.ts): said in an answer for the whole island.

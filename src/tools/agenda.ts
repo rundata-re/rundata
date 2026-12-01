@@ -1,5 +1,5 @@
-import { isScheduled, later, left, perInvocation } from "../budget.js";
-import type { Cache, Cached } from "../cache.js";
+import { isScheduled, later, left, outOfBudget, perInvocation } from "../budget.js";
+import { type Cache, type Cached, illisible } from "../cache.js";
 import { type Lecture, noteLecture, withLectures } from "../lectures.js";
 import { holidays } from "../feries.js";
 import { inReunion, localTime } from "../geo.js";
@@ -220,7 +220,19 @@ type Got = {
   echec?: ReturnType<typeof src.echecDepuis>;
   /** Not read this time for want of subrequests: left to the next question, not silent. */
   remise?: true;
+  /** Not read this time: its site answered, but the read failed (cache.ts `illisible`). */
+  illisible?: true;
 };
+
+/** A read that failed on a site that answered (cache.ts `illisible`), not on the budget of this invocation. */
+const unreadable = (err: unknown) => illisible(err) && !outOfBudget(err);
+
+/**
+ * The agendas whose site answered but whose last read failed: read now (`illisible`), or by the scheduled event, its
+ * copy no longer served or served while its readings fail. Said apart, never as a site that does not answer (01/12/2026).
+ */
+const illisibles = (got: Got[]) =>
+  [...new Set(got.filter((g) => g.illisible || (g.nonServie && "illisible" in g.nonServie) || g.echec?.illisible).map((g) => g.agenda.nom))];
 
 // An answer does not wait longer for the slowest of the agendas: one still loading is answered from its last copy, or
 // left out and named, and stored once it lands, after the response.
@@ -400,7 +412,7 @@ async function read(cache: Cache, now: Date, deadlineMs: number, graceMs: number
       }
       failed(agenda);
       console.error(`source ${agenda.source.id} (${agenda.id}) indisponible:`, why(err));
-      return { agenda };
+      return unreadable(err) ? { agenda, illisible: true } : { agenda };
     } finally {
       done = true;
       clearTimeout(timer);
@@ -479,7 +491,7 @@ export async function refreshPlanned(cache: Cache, now = new Date()): Promise<{ 
     } catch (err) {
       console.error(`source ${agenda.source.id} (${agenda.id}) indisponible, la copie est gardée:`, why(err));
       out.gardes.push(agenda.id);
-      bundle.set(echec(agenda), true);
+      bundle.set(echec(agenda), unreadable(err) ? src.ECHEC_ILLISIBLE : true);
     }
   }
   for (const agenda of planned) {
@@ -774,12 +786,14 @@ export function siteOf(nom: string): string {
  * hour of that try. One read that went well and is now too old is not a failure: left to `non_lus` and /evenements.
  * `lien`: its site, `at`: the read that failed (« 20/11 05:40 »).
  */
-export function silentOf(indisponible: string[] | undefined, commune: string, readAt: string, now: Date, nonLus?: string[]): (Injoignable & { site: string; lien: string; at: string })[] {
-  const out: (Injoignable & { site: string; lien: string; at: string })[] = [];
+export function silentOf(indisponible: string[] | undefined, commune: string, readAt: string, now: Date, nonLus?: string[], unread?: string[]): (Injoignable & { site: string; lien: string; at: string; illisible?: true })[] {
+  const out: (Injoignable & { site: string; lien: string; at: string; illisible?: true })[] = [];
   for (const a of src.AGENDAS.filter((x) => x.commune === commune)) {
     const tried = nonLus?.map((x) => x.startsWith(`${a.nom} : `) && / sans succès \(le (\d\d\/\d\d) à (\d\d:\d\d)\)$/.exec(x)).find(Boolean);
     const at = indisponible?.includes(a.nom) ? readAt : tried ? `${tried[1]} ${tried[2]}` : undefined;
-    if (at) out.push({ site: siteOf(a.nom), lien: a.source.url, at, ...injoignable(siteOf(a.nom), undefined, at, now) });
+    // `unread` (the copy's `illisibles`): its site answered, and the read failed.
+    const no = !!unread?.includes(a.nom);
+    if (at) out.push({ site: siteOf(a.nom), lien: a.source.url, at, ...injoignable(siteOf(a.nom), undefined, at, now, true, no), ...(no ? { illisible: true as const } : {}) });
   }
   return out;
 }
@@ -929,6 +943,7 @@ export async function agenda(cache: Cache, lieu?: string, quand?: string, quoi?:
   });
   const failed = got.filter((g) => !g.value && !g.agenda.planifie).map((g) => g.agenda.nom);
   const unread = nonLus(got, res?.lieu.commune);
+  const unreadNames = illisibles(got);
   const muettes = mairiesMuettes(got, now);
   const muette = commune ? muettes.find((x) => x.commune === commune) : undefined;
   const sansEvenement = (commune ? (muette ? [muette] : []) : muettes).map((x) => x.phrase);
@@ -1013,6 +1028,8 @@ export async function agenda(cache: Cache, lieu?: string, quand?: string, quoi?:
     indisponible: failed.length ? failed : undefined,
     // Those of `indisponible` left to the next question for want of subrequests; the others did not answer.
     remises: failed.length && got.some((g) => g.remise) ? got.filter((g) => g.remise).map((g) => g.agenda.nom) : undefined,
+    // Those of `indisponible` and `non_lus` whose site answers, but rundata.re does not manage to read it.
+    illisibles: unreadNames.length ? unreadNames : undefined,
     non_lus: unread.length ? unread.map((x) => `${x.nom} : ${x.etat}`) : undefined,
     // Where a commune's site is not read until it agrees: to be said with the answer.
     non_repris: nonRepris,

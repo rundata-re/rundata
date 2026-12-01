@@ -188,9 +188,13 @@ export function communeEvents(p: PlacePage, agenda: Cached<AgendaAnswer> | null 
   // title; the value follows the other sources, which answered (tools/injoignable.ts).
   const at = localTime(agenda.fetchedAt);
   // Those of the scheduled event too, whose last try failed, at the hour of that try (Saint-Denis, 20/11/2026).
-  const silent = silentOf(agenda.value.indisponible, p.nom, at, now, agenda.value.non_lus);
+  const silent = silentOf(agenda.value.indisponible, p.nom, at, now, agenda.value.non_lus, agenda.value.illisibles);
   const hour = (t: string) => `le ${t.split(" ")[0]} à ${t.split(" ")[1]}`;
-  const said = silent.length > 1 ? `${silent.length} sites sans réponse (${hour(silent[0].at)})` : silent.length ? `${silent[0].site.replace(/^le /, "")} sans réponse (${hour(silent[0].at)})` : undefined;
+  // A site that answered but could not be read: « lecture échouée », as the tile of the water notices (01/12/2026).
+  const unread = silent.filter((x) => x.illisible).length;
+  const many = !unread ? " sans réponse" : unread === silent.length ? ", lecture échouée" : " sans réponse ou lecture échouée";
+  const said = silent.length > 1 ? `${silent.length} sites${many} (${hour(silent[0].at)})`
+    : silent.length ? `${silent[0].site.replace(/^le /, "")}${silent[0].illisible ? "\u00a0: lecture échouée" : " sans réponse"} (${hour(silent[0].at)})` : undefined;
   const whole = silent.length ? silent.map((x) => x.texte).join(" ") : undefined;
   if (!rows.length && said) return { valeur: "Rien d'annoncé", detail: esc(said), title: whole };
   // Its own site read with nothing announced: said with the hour of the read, so that it is not taken for a commune not

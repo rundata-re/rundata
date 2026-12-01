@@ -124,6 +124,7 @@ const ROUTES: [RegExp, string | ((body: string) => string)][] = [
   [/saint-andre\.re\/category\/agenda\/feed/, "agenda/rss_saint-andre.xml"],
   [/openagenda\.com\/agendas\/50316469/, "agenda/openagenda_cinor.json"],
   [/openagenda\.com\/agendas\/32570974/, "agenda/openagenda_otnord.json"],
+  [/openagenda\.com\/agendas\/88167337/, "agenda/openagenda_saint_denis-3011.json"],
   [/theatrelucdonat\.re\/tld_agenda/, "agenda/luc-donat.html"],
   [/theatrelucdonat\.re\/prog/, "agenda/luc-donat-saison.html"],
   [/kabardock\.com/, "agenda/kabardock.html"],

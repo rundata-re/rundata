@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-01T07:22:00+04:00", texte: "Événements\u00a0: l'agenda officiel de la Ville de Saint-Denis sur OpenAgenda est lu\u00a0; ses événements s'afficheront dès qu'elle en publiera." },
   { date: "2026-11-29T04:47:00+04:00", texte: "Collecte des déchets\u00a0: le jour de passage rue par rue à Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons et Cilaos." },
   { date: "2026-11-28T12:56:00+04:00", texte: "Mer\u00a0: la dernière mesure des deux bouées, Sainte-Marie et Saint-Pierre, en haut de la page, avec son heure." },
   { date: "2026-11-28T12:11:00+04:00", texte: "Alertes sur le téléphone\u00a0: vigilance orange ou rouge, alerte cyclonique et volcan, sans compte, sur la page /alertes" },

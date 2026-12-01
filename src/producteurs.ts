@@ -237,6 +237,7 @@ export const FICHES: Record<string, Fiche> = {
   prefecture_communiques: { famille: "licence_ouverte", producteurs: [PREFECTURE] },
   prefecture_raa: { famille: "licence_ouverte", producteurs: [PREFECTURE] },
   openagenda: { famille: "licence_ouverte", producteurs: ["CINOR", "Office de tourisme intercommunal du Nord"] },
+  agenda_saint_denis_openagenda: { famille: "licence_ouverte", producteurs: [commune("Saint-Denis")] },
   // Its texts reusable « pour tout usage » with the source: no licence named, not said open.
   agenda_cirest: { famille: "information_publique", producteurs: ["CIREST"] },
   agenda_cirest_evenements: { famille: "information_publique", producteurs: ["CIREST"] },

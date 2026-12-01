@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mardi 1 décembre 2026
+
+- Événements : l'agenda officiel de la Ville de Saint-Denis sur OpenAgenda est lu ; ses événements s'afficheront dès qu'elle en publiera.
+
 ## Dimanche 29 novembre 2026
 
 - Collecte des déchets : le jour de passage rue par rue à Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons et Cilaos.

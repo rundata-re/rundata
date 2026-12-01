@@ -170,12 +170,31 @@ export function feedReader(userAgent: string): { name: string; subscribers: numb
 const ASSISTANTS = new Set(["ChatGPT", "ChatGPT (connecteur)", "Claude", "Perplexity", "Mistral"]);
 
 /**
+ * The bus pages that crawlers dressed as browsers read by the tens of thousands (web/domains.ts STOP_PATH, tools/
+ * transports.ts TRIP_PATH, which a test keeps equal to these). In November 2026, 80 279 of the 90 002 page views
+ * counted « humain » were bus pages: 67 318 trips and 12 955 stops, from China (35 000), the United States (29 000),
+ * Singapore (11 400). They came from home networks of these countries and from proxy networks (Bright Data, Code200,
+ * EGIHosting…), so no list of networks can stop them. Their headers were those of a current Chrome, down to
+ * sec-ch-ua, sec-fetch-site and a referer from the site itself. They do not run the page, though. The trip pages sent
+ * 37 « affichage » signals (web/signaux.ts) in the month, all from La Réunion and France. The stop pages sent 261, 256
+ * of them from La Réunion and none from outside France.
+ * So a browser's view of a trip page is « robot probable » wherever it comes from, as robots.txt forbids those pages
+ * to robots anyway. A stop page is « robot probable » from outside the island. Those few dozen people a month are
+ * still counted by their page's « affichage » signal, which keeps its own audience.
+ */
+export const PAGES_BUS = { trajet: "/bus/trajet/", arret: "/bus/arret/" };
+
+/** The island's country, as Cloudflare writes it: the stops' pages are read by people from there only. */
+export const ILE = "RE";
+
+/**
  * Who a page view is for: « humain », « assistant » (an AI fetching the page for someone), « robot » (a declared crawler
  * or a script), or « robot probable »: a browser's User-Agent without what every current browser sends with a page
- * (a preferred language and the sec-fetch-mode header), the mark of a script dressed as Chrome, or a browser from a
- * cloud network (`asn`: request.cf.asn, HEBERGEURS).
+ * (a preferred language and the sec-fetch-mode header), the mark of a script dressed as Chrome, a browser from a
+ * cloud network (`asn`: request.cf.asn, HEBERGEURS), or, for a page view (`page`: its path and country), a browser on
+ * the bus pages crawlers read (PAGES_BUS).
  */
-export function audience(headers: Headers, asn?: number): string {
+export function audience(headers: Headers, asn?: number, page?: { path: string; country: string }): string {
   const ua = headers.get("user-agent") ?? "";
   const who = visitor(ua, asn);
   if (who === TEAM) return TEAM;
@@ -183,7 +202,10 @@ export function audience(headers: Headers, asn?: number): string {
   if (who !== "navigateur") return "robot";
   if (/Headless|Lighthouse|PageSpeed|PTST|Chrome-Lighthouse/i.test(ua)) return "robot";
   if (asn !== undefined && HEBERGEURS.includes(asn)) return "robot probable";
-  return headers.has("accept-language") && headers.has("sec-fetch-mode") ? "humain" : "robot probable";
+  if (!(headers.has("accept-language") && headers.has("sec-fetch-mode"))) return "robot probable";
+  if (page?.path.startsWith(PAGES_BUS.trajet)) return "robot probable";
+  if (page?.path.startsWith(PAGES_BUS.arret) && page.country !== ILE) return "robot probable";
+  return "humain";
 }
 
 /**

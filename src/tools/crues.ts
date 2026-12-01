@@ -122,7 +122,7 @@ export function vigilanceText(v: vc.Vigilance): string {
 
 /**
  * The vigilance as the answer gives it: out of an episode, the last bulletin said for what it is. The tool names the
- * rivers green at both bulletins in one list: their 25 colours, all « vert », weighed 1 300 bytes of a 12 Ko answer
+ * rivers green at both bulletins in one list: their 23 rows, all « vert », weighed 1 732 bytes of a 12 Ko answer
  * (30/11/2026); a river of another colour, or one that changed, keeps its row. The page keeps every row.
  */
 function vigilanceBlock(v: vc.Vigilance, outil = false) {

@@ -148,6 +148,9 @@ describe("tide gauges", () => {
     // The measurement stays, with its time, for the daily check of the sources.
     expect(r.maregraphes[0]).toMatchObject({ maregraphe: "Pointe des Galets (Le Port)", distance_km: 49, reference: expect.stringMatching(/zéro hydrographique/) });
     expect(r.maregraphes[0].heure_mesure).toMatch(/^24\/10 03:4\d$/);
+    // Its own size, held here: the daily check lets it grow with the day's weather vigilance (01/12/2026), not with
+    // its own parts. 2 027 bytes on these data, without the vigilance and the server's block, plus about a tenth.
+    expect(new TextEncoder().encode(JSON.stringify(r)).length).toBeLessThanOrEqual(2_250);
   });
 
   it("says first that a place up in the island is not by the sea, then the tide of the nearest coast", async () => {

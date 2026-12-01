@@ -132,32 +132,36 @@ export interface CopieDeSecours {
  * As said in the warning, not in the answer: `tardive`, the source did not fail, it was too slow for the answer; with it
  * `copie`, a collector's copy our newer copy of which could not be read again in time (lectures.ts), the source not slow.
  */
-type Copie = CopieDeSecours & { tardive?: true; copie?: true };
+type Copie = CopieDeSecours & { tardive?: true; copie?: true; illisible?: true };
 
 /**
  * The parts served from their last copy, each source once with its oldest copy, the oldest first: named when the
- * source did not answer (its error said which, cache.ts), not when our read of it failed.
+ * source did not answer (its error said which, cache.ts), or when it answered and our read of it failed (`illisible`,
+ * named by the source the copy was read from, when known); a part without a name otherwise.
  */
 function copies(pool: Lecture[], nom: (id: string) => string | undefined): Copie[] {
   // The sources also read fresh for this answer (the stations' latest slots beside their hourly rain kept from before).
   const fresh = new Set(pool.filter((l) => !l.stale && l.from).map((l) => l.from));
-  const oldest = new Map<string, { source?: string; at: number; partielle: boolean; tardive: boolean; copie: boolean }>();
+  const oldest = new Map<string, { source?: string; at: number; partielle: boolean; tardive: boolean; copie: boolean; illisible: boolean }>();
   for (const l of pool.filter((l) => l.stale)) {
-    const source = l.source && nom(l.source);
+    const id = l.source ?? (l.illisible ? l.from : undefined);
+    const source = id && nom(id);
     // A part without a name is said for each copy: one key, one read.
     const k = source ?? `#${l.key}`;
     const was = oldest.get(k);
     // Slow only when none of its copies is one of a failure: one that did not answer is said as such.
     const tardive = !!l.tardive && (!was || was.tardive);
+    // Read and not understood only when none of its copies is one of a source that did not answer.
+    const illisible = !!l.illisible && !tardive && (!was || was.illisible);
     // A collector's copy, only when every copy of it is one: a source read live too is said as such.
     const copie = tardive && !!l.copie && (!was || was.copie);
     // A collector's copy is the whole of what comes from its source (its readers read nothing else of it): never in part.
-    if (!was || l.fetchedAt < was.at) oldest.set(k, { source, at: l.fetchedAt, partielle: !!source && !copie && fresh.has(l.source), tardive, copie });
-    else Object.assign(was, { tardive, copie });
+    if (!was || l.fetchedAt < was.at) oldest.set(k, { source, at: l.fetchedAt, partielle: !!source && !copie && fresh.has(id), tardive, copie, illisible });
+    else Object.assign(was, { tardive, copie, illisible });
   }
   return [...oldest.values()]
     .sort((a, b) => a.at - b.at)
-    .map((c) => ({ ...(c.source && { source: c.source }), lue_le: localTime(new Date(c.at)), ...(c.partielle && { partielle: true as const }), ...(c.tardive && { tardive: true as const }), ...(c.copie && c.source && { copie: true as const }) }));
+    .map((c) => ({ ...(c.source && { source: c.source }), lue_le: localTime(new Date(c.at)), ...(c.partielle && { partielle: true as const }), ...(c.tardive && { tardive: true as const }), ...(c.copie && c.source && { copie: true as const }), ...(c.illisible && c.source && { illisible: true as const }) }));
 }
 
 // « 25/10 22:22 » as said in a sentence: « 25/10 à 22:22 », the day again only when it changes (« et à 22:22 »).
@@ -175,7 +179,8 @@ const quoted = (s: string) => `« ${s} »`;
  * a cause, then those too slow; « le reste » only when every other part was read at its own pace.
  */
 function avertissement(list: Copie[], rest: boolean): string {
-  const named = list.filter((c) => c.source && !c.partielle && !c.tardive);
+  const named = list.filter((c) => c.source && !c.partielle && !c.tardive && !c.illisible);
+  const unread = list.filter((c) => c.source && !c.partielle && c.illisible);
   const tardy = list.filter((c) => c.source && !c.partielle && c.tardive);
   const partial = list.filter((c) => c.partielle);
   const restText = " Le reste de la réponse est à jour.";
@@ -184,10 +189,16 @@ function avertissement(list: Copie[], rest: boolean): string {
   const de = () => (out.length ? "" : " de rundata.re");
   if (named.length === 1) out.push(`La source ${quoted(named[0].source!)} n'a pas répondu à la dernière lecture de rundata.re : ce qui vient d'elle date de la lecture ${dits([named[0].lue_le])}.`);
   // Alone, « le reste » closes the sentence of the sources.
-  const closed = named.length > 1 && !tardy.length && !partial.length && list.every((c) => c.source);
+  const closed = named.length > 1 && !unread.length && !tardy.length && !partial.length && list.every((c) => c.source);
   if (named.length > 1) {
     const each = named.map((c) => `${quoted(c.source!)}, lue le ${c.lue_le.replace(" ", " à ")}`).join("\u00a0; ");
     out.push(`Ces sources n'ont pas répondu à la dernière lecture de rundata.re : ${each}. Ce qui vient d'elles date de ces lectures${closed && rest ? "\u00a0; le reste de la réponse est à jour." : "."}`);
+  }
+  // The source answered, and our read of what it publishes failed (cache.ts `illisible`): never « n'a pas répondu ».
+  if (unread.length === 1) out.push(`La source ${quoted(unread[0].source!)} répond, mais rundata.re n'arrive pas à lire ce qu'elle publie\u00a0: ce qui vient d'elle date de la lecture ${dits([unread[0].lue_le])}.`);
+  if (unread.length > 1) {
+    const each = unread.map((c) => `${quoted(c.source!)}, lue le ${c.lue_le.replace(" ", " à ")}`).join("\u00a0; ");
+    out.push(`Ces sources répondent, mais rundata.re n'arrive pas à lire ce qu'elles publient : ${each}. Ce qui vient d'elles date de ces lectures.`);
   }
   for (const c of tardy) {
     out.push(c.copie
@@ -211,9 +222,12 @@ function avertissement(list: Copie[], rest: boolean): string {
   return out.join(" ") + (rest && !closed ? restText : "");
 }
 
-/** The sentence of `avertissement` for one source served from its last copy, read at `at`: for a page's copy. */
-export const sourceMuette = (source: string, at: Date, tardive?: boolean) =>
-  avertissement([{ source, lue_le: localTime(at), ...(tardive && { tardive: true as const }) }], false);
+/**
+ * The sentence of `avertissement` for one source served from its last copy, read at `at`: for a page's copy. `illisible`:
+ * it answered, and our read of it failed (cache.ts `Cached.illisible`).
+ */
+export const sourceMuette = (source: string, at: Date, tardive?: boolean, illisible?: boolean) =>
+  avertissement([{ source, lue_le: localTime(at), ...(tardive && { tardive: true as const }), ...(illisible && !tardive && { illisible: true as const }) }], false);
 
 /**
  * `donnee`: false leaves `donnee_du` out (an answer made of many dated parts, each saying its own), and dates the read
@@ -261,7 +275,7 @@ export function fraicheur(p: Payload, lectures: Lecture[], now: Date, opts: { do
     ...(entre && { lectures: entre }),
     fuseau: FUSEAU,
     age: data?.age ?? (data && at != null ? ageFrom(data, at, now) : ageMinutes(when, now) < 1 ? "à l'instant" : ageText(ageMinutes(when, now))),
-    copies_de_secours: secours.length ? secours.map(({ tardive: _, copie: __, ...c }) => c) : undefined,
+    copies_de_secours: secours.length ? secours.map(({ tardive: _, copie: __, illisible: ___, ...c }) => c) : undefined,
     avertissement: secours.length ? avertissement(secours, rest) : undefined,
   };
 }

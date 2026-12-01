@@ -504,7 +504,7 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
       ? {
           ...q,
           ...(!detail && { par_jour_sous_le_volcan: q.par_jour_sous_le_volcan.slice(-COURT_JOURS), derniers: q.derniers.slice(0, COURT_SEISMES) }),
-          ...(seen?.stale && { copie: sourceMuette(seismes.SOURCE.nom, seen.fetchedAt, seen.tardive) }),
+          ...(seen?.stale && { copie: sourceMuette(seismes.SOURCE.nom, seen.fetchedAt, seen.tardive, seen.illisible) }),
         }
       : "indisponible",
     ...(ipgp && { injoignable: ipgp }),

@@ -209,13 +209,14 @@ async function latestRuns(cache: Cache, s: Session, l: RunListing): Promise<[Dat
     // An old list, when the service does not answer, is served as it is: the runs it names are still there.
     const c = await b.get<string[]>("liste", l.freshSeconds, async () => {
       const runs = listedRuns(await download(`${BASE}/GetCapabilities?service=WCS&version=2.0.1&language=fre`, s, getText, l.timeoutMs));
-      if (!runs.length) throw new UpstreamError(SOURCE.id, "aucun calcul dans la liste du service");
+      // A list read without a run in it: the service answered, and our read found nothing in it (cache.ts `illisible`).
+      if (!runs.length) throw new Error("aucun calcul dans la liste du service");
       return runs.slice(0, 2).map((r) => r.toISOString());
     });
     const [newest, previous] = c.value.map((r) => new Date(r));
     return [newest, previous];
   } catch (err) {
-    throw new UpstreamError(SOURCE.id, `liste des calculs (GetCapabilities) : ${reason(err)}`);
+    throw about(err, "liste des calculs (GetCapabilities)");
   } finally {
     await b.save().catch((err) => console.error(`source ${SOURCE.id} : enregistrement impossible`, why(err)));
   }
@@ -224,10 +225,14 @@ async function latestRuns(cache: Cache, s: Session, l: RunListing): Promise<[Dat
 /** An error's message without the source name in front, to say which request it was. */
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/^arome: /, "");
 
-/** The same error, saying which grid it was about. */
-function about(err: unknown, what: string): UpstreamError {
-  const status = err instanceof UpstreamError ? err.status : undefined;
-  return new UpstreamError(SOURCE.id, `${what} : ${reason(err)}`, status);
+/**
+ * The same error, saying which grid it was about. An error of our read (a grid or a list in a shape it does not read)
+ * stays one, not an UpstreamError: said as AROME answering and rundata.re not reading it, never as AROME silent
+ * (cache.ts `illisible`, 01/12/2026).
+ */
+function about(err: unknown, what: string): Error {
+  if (!(err instanceof UpstreamError)) return new Error(`${SOURCE.id}: ${what} : ${reason(err)}`);
+  return new UpstreamError(SOURCE.id, `${what} : ${reason(err)}`, err.status);
 }
 
 function gridUrl(coverage: string, time: Date, height?: number) {

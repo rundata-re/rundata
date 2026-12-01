@@ -1,5 +1,5 @@
-import { later, left } from "../budget.js";
-import type { Cache, Cached } from "../cache.js";
+import { later, left, outOfBudget } from "../budget.js";
+import { type Cache, type Cached, illisible } from "../cache.js";
 import { compass, distanceKm, localTime, sinceMidnight } from "../geo.js";
 import { normalize, resolvePlace, type Place } from "../places/resolve.js";
 import * as arome from "../providers/arome.js";
@@ -20,7 +20,7 @@ export function coverage(): string {
     `nouveau calcul ${openmeteo.MODEL.mise_a_jour}, via Open-Meteo)`;
   return arome.enabled()
     ? `Prévisions du modèle ${arome.MODEL.nom} (maille de 2,5 km, 48 h, ${arome.MODEL.mise_a_jour})\u00a0; au-delà, et quand ` +
-        `AROME ne répond pas, ${ecmwf}. Ce sont des prévisions, jamais mélangées aux mesures.`
+        `AROME ne répond pas ou que rundata.re n'arrive pas à le lire, ${ecmwf}. Ce sont des prévisions, jamais mélangées aux mesures.`
     : `Prévisions du ${ecmwf}. Ce sont des prévisions, jamais mélangées aux mesures.`;
 }
 
@@ -270,6 +270,8 @@ interface Got {
   ens: ensemble.Ensemble | null;
   /** Why AROME is missing from answers it should be in. */
   aromeDown?: string;
+  /** AROME answered, and our read of it failed (cache.ts `illisible`): said apart from an AROME that does not answer. */
+  aromeIllisible?: boolean;
   /**
    * AROME is wanted and up, but none of its grids is stored yet and the invocation had no room to download them, or
    * they were not ready within the time the tool waits (AROME_WAIT_MS).
@@ -314,9 +316,9 @@ async function forecasts(cache: Cache, places: Place[], starts: Date[], now: Dat
     const merged = merge(e?.value ?? null, data ? arome.atPlace(data, p) : null);
     const f = merged?.relais?.every((r) => r.from.getTime() >= askedEnd) ? { ...merged, relais: undefined } : merged;
     if (!f) return ecmwf[i] as PromiseRejectedResult;
-    return { status: "fulfilled", value: { value: ahead(f, now), fetchedAt: e?.fetchedAt ?? now, stale: e?.stale ?? false } };
+    return { status: "fulfilled", value: { value: ahead(f, now), fetchedAt: e?.fetchedAt ?? now, stale: e?.stale ?? false, ...(e?.illisible && { illisible: true as const }) } };
   });
-  return { results, uv: uvi, ens, aromeDown: a instanceof Error ? a.message : undefined, aromeLater: wanted.length > 0 && (a === null || late) && arome.enabled() };
+  return { results, uv: uvi, ens, aromeDown: a instanceof Error ? a.message : undefined, aromeIllisible: a instanceof Error && illisible(a) && !outOfBudget(a), aromeLater: wanted.length > 0 && (a === null || late) && arome.enabled() };
 }
 
 /**
@@ -605,7 +607,9 @@ function unavailable() {
   };
 }
 
-const aromeDownWarning = "Le modèle AROME de Météo-France n'a pas répondu : prévision du modèle mondial, moins fine sur l'île.";
+const aromeDownWarning = (unread?: boolean) => unread
+  ? "Le modèle AROME de Météo-France répond, mais rundata.re n'arrive pas à lire sa prévision\u00a0: prévision du modèle mondial, moins fine sur l'île."
+  : "Le modèle AROME de Météo-France n'a pas répondu : prévision du modèle mondial, moins fine sur l'île.";
 
 /** `aromeWaitMs`: how long AROME is waited for, AROME_WAIT_MS for the tool (server.ts); the pages wait for it. */
 export async function previsionMeteo(cache: Cache, lieu: string | undefined, quand: string | undefined, now = new Date(), aromeWaitMs = Infinity) {
@@ -615,7 +619,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   if (!lieu?.trim()) {
     const places = TOUR.map((n) => resolvePlace(n)!.lieu);
     const wanted = period.defaut ? [today, addDays(today, 1)] : [...new Set(period.slots.map((s) => s.jour))];
-    const { results, uv: u, ens, aromeDown, aromeLater } = await forecasts(cache, places, stepStarts(wanted, now), now, aromeWaitMs);
+    const { results, uv: u, ens, aromeDown, aromeIllisible, aromeLater } = await forecasts(cache, places, stepStarts(wanted, now), now, aromeWaitMs);
     const ok = places.flatMap((p, i) => (results[i].status === "fulfilled" ? [{ p, c: (results[i] as PromiseFulfilledResult<Cached<Forecast>>).value }] : []));
     if (!ok.length) return unavailable();
     const lieux = ok.map(({ p, c }) => ({
@@ -626,7 +630,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
     const shown = lieux.some((l) => l.jours.some((j) => j.indice_uv_max)) ? u : null;
     const ensShown = lieux.some((l) => l.jours.some((j) => j.confiance)) ? ens : null;
     const avertissements = [...warnings(ok[0].c.value), ...uvWarnings(shown), ...ensWarnings(ensShown)];
-    if (aromeDown) avertissements.push(aromeDownWarning);
+    if (aromeDown) avertissements.push(aromeDownWarning(aromeIllisible));
     return text({
       nature: "prevision",
       resume:
@@ -662,7 +666,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
     .map((t) => [t.getTime(), t])).values()].sort((a, b) => a.getTime() - b.getTime());
   // The UV index measured: said for today only, asked beside the forecast.
   const mesureP = period.defaut || period.slots.some((s) => s.jour === today) ? uvMesureAt(cache, r.lieu, now) : Promise.resolve(undefined);
-  const { results, uv: u, ens, aromeDown, aromeLater } = await forecasts(cache, [r.lieu], starts, now, aromeWaitMs);
+  const { results, uv: u, ens, aromeDown, aromeIllisible, aromeLater } = await forecasts(cache, [r.lieu], starts, now, aromeWaitMs);
   const uvMesure_ = await mesureP;
   const uvOf = uvAt(u, r.lieu, now);
   const confOf = confAt(ens, r.lieu, now);
@@ -675,8 +679,12 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   const HEADER = header(aromeLater);
   const last = f.days[f.days.length - 1]?.date;
   const avertissements = warnings(f, r.lieu);
-  if (aromeDown) avertissements.push(aromeDownWarning);
-  if (c.stale) avertissements.push("Service de prévision momentanément injoignable : prévision précédente, plus ancienne.");
+  if (aromeDown) avertissements.push(aromeDownWarning(aromeIllisible));
+  if (c.stale) {
+    avertissements.push(c.illisible
+      ? "Le service de prévision répond, mais rundata.re n'arrive pas à lire sa dernière prévision\u00a0: prévision précédente, plus ancienne."
+      : "Service de prévision momentanément injoignable : prévision précédente, plus ancienne.");
+  }
   if (!period.compris) avertissements.push(`« ${quand} » n'a pas été compris : voici les prochaines 24 h et les jours suivants.`);
 
   let jours: ReturnType<typeof dayBlock>[];

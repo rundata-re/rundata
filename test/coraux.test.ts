@@ -124,6 +124,20 @@ describe("coraux", () => {
     expect((await corauxBlock(cache))!.points).toHaveLength(3);
   });
 
+  it("says the grid kept because NOAA's server answered and was not read, not as a server that does not answer (01/12/2026)", async () => {
+    let t = NOW.getTime();
+    const cache = new Cache(undefined, () => t);
+    vi.stubGlobal("fetch", async () => new Response(CSV));
+    expect((await corauxBlock(cache))?.lecture).toBeUndefined();
+    // Two days on, the grid answers 404: its copy kept, said as unread.
+    t += 2 * 86_400_000;
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const kept = await corauxBlock(cache).finally(() => said.mockRestore());
+    expect(kept?.lecture).toBe(coraux.GARDEE_ILLISIBLE);
+    expect(coraux.GARDEE_ILLISIBLE).toBe("Dernière valeur gardée\u00a0: le serveur de NOAA répond, mais rundata.re n'arrive pas à lire sa grille pour le moment.");
+  });
+
   it("answers temperature_mer without the block, and with the rest, when NOAA's grid does not answer", async () => {
     // The waves' forecast answers (the day of its fixture), NOAA's grid does not: the answer keeps the waves.
     const day = new Date("2026-10-22T06:00:00Z");
@@ -160,6 +174,10 @@ describe("coraux", () => {
     expect(trou).toContain("Niveau : maximum des 5 jours disponibles sur les 7 derniers (jours manquants chez la source), selon NOAA");
     expect(trou).toContain("Dernière valeur gardée");
     expect(reefSection(null)).toContain("La grille de NOAA Coral Reef Watch n'a pas pu être lue pour le moment.");
+    // Kept because NOAA's server answered and our read of its grid failed (01/12/2026): said as such.
+    const unread = reefSection({ value: coraux.parse(TROU), fetchedAt: NOW, stale: true, illisible: true });
+    expect(unread.replace(/&#39;/g, "'")).toContain("Dernière valeur gardée\u00a0: le serveur de NOAA répond, mais rundata.re n'arrive pas à lire sa grille pour le moment.");
+    expect(unread).not.toContain("ne répond pas");
   });
 
   it("says of a point without a level that it had none on the days read, never on one day only", () => {

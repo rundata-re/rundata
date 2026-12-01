@@ -934,7 +934,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
   const status = !d
     ? brut(loading("La qualité de l'eau"))
     : bathOld
-    ? html`<p>${silentBath(bathRead(d))}</p>`
+    ? html`<p>${silentBath(bathRead(d), !!d.baignades_illisible)}</p>`
     : html`${saison ? html`<p><b>${saison}</b></p>` : ""}<div class="now"><span class="big">${good}</span><p>plage${good > 1 ? "s" : ""} et bassin${good > 1 ? "s" : ""} sur <b>${d.baignades.length}</b> contrôlés par l'ARS en bonne qualité au dernier prélèvement${saison ? " de la saison passée" : ""}${lastSample ? html` (${dayFr(lastSample)})` : ""}${notGood.length ? html` ; à surveiller : ${notGood.map((s) => s.site).join(", ")}` : ""}.</p></div>${
       // No sample published for weeks (04/11/2026: none since 22/09): said under the count, never left to the dates alone;
       // the season's sentence above says it already.
@@ -956,7 +956,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
     : "";
 
   const sites = bathOld
-    ? html`<p class="card">${silentBath(bathRead(d!))}</p>`
+    ? html`<p class="card">${silentBath(bathRead(d!), !!d!.baignades_illisible)}</p>`
     : d
     ? html`<ul class="zones">${[...new Set(bains.map((s) => s.commune))].sort((a, b) => a.localeCompare(b, "fr")).map((c) => {
         const mine = bains.filter((s) => s.commune === c);
@@ -989,14 +989,14 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
   <p>${EAU_TEXT.baignade}</p></div>
   ${sites}
   ${d && !bathOld ? html`<p class="note">${noteBaignade(!!gap)}</p>` : ""}
-  ${d?.baignades_lu && !bathOld ? html`<p class="note">${keptBath(bathRead(d))}</p>` : ""}
+  ${d?.baignades_lu && !bathOld ? html`<p class="note">${keptBath(bathRead(d), !!d.baignades_illisible)}</p>` : ""}
   <p class="note">${brut(BAIGNADE_LINE)}</p>
 </section>
 <section aria-labelledby="h-robinet">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-robinet">L'eau du robinet</h2>
   <p>${d && !tapOld ? `${tapBad.length ? `Des analyses non conformes en 6 mois dans ${tapBad.length} commune${tapBad.length > 1 ? "s" : ""} sur ${d.communes.length}, sur un ou deux réseaux chacune.` : "Toutes les analyses des 6 derniers mois sont conformes."} ` : ""}${EAU_TEXT.robinet}</p></div>
-  ${tapOld ? html`<p class="card">${silentTap(tapRead(d!))}</p>${Object.entries(d!.ne_pas_boire ?? {}).length ? html`<ul class="zones">${Object.entries(d!.ne_pas_boire!).map(([c, n]) => html`<li class="card warn"><h3>${c}</h3>${brut(dryLine(n, c))}</li>`)}</ul>` : ""}<p class="note"><a href="/coupures-eau">Les avis en cours →</a></p>` : ""}
-  ${d && !tapOld ? html`<ul class="zones">${d.communes.map((c) => brut(tapCard(c, d.ne_pas_boire?.[c.commune])))}</ul><p class="note">${tapNote("page")}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d)) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
+  ${tapOld ? html`<p class="card">${silentTap(tapRead(d!), !!d!.communes_illisible)}</p>${Object.entries(d!.ne_pas_boire ?? {}).length ? html`<ul class="zones">${Object.entries(d!.ne_pas_boire!).map(([c, n]) => html`<li class="card warn"><h3>${c}</h3>${brut(dryLine(n, c))}</li>`)}</ul>` : ""}<p class="note"><a href="/coupures-eau">Les avis en cours →</a></p>` : ""}
+  ${d && !tapOld ? html`<ul class="zones">${d.communes.map((c) => brut(tapCard(c, d.ne_pas_boire?.[c.commune])))}</ul><p class="note">${tapNote("page")}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d), !!d.communes_illisible) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
 </section>
 ${brut(connectorAsk("la qualité de l'eau", "Saint-Denis"))}${bains.length ? brut(g.feuille) : ""}`;
 
@@ -1758,6 +1758,9 @@ export function noticesHead(avis: { ne_pas_boire?: boolean }[], where = "", dry:
 const WATER_CUT = { dry: "#f03e3e", avis: "#4dabf7", calme: "#a5d8ff", nonLu: "#adb5bd", muet: "#868e96" };
 const CALME = "Aucun avis en cours (site lu)";
 const SANS_REPONSE_LUE = "Site sans réponse à la dernière lecture";
+/** A followed commune whose feed answered and rundata.re could not read (FluxMuet `illisible`, 01/12/2026): the same grey. */
+const ILLISIBLE_LU = "Site que rundata.re n'a pas pu lire à la dernière lecture";
+const MUET_ET_ILLISIBLE = "Site sans réponse, ou que rundata.re n'a pas pu lire, à la dernière lecture";
 const SITE_NON_LU = "Site pas lu\u00a0: voir la mairie ou le distributeur";
 const lower = (s: string) => s[0].toLowerCase() + s.slice(1);
 
@@ -1769,13 +1772,14 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
   const fills: Record<string, string> = {};
   const links: Record<string, ZoneLink> = {};
   const mute = new Set<string>();
+  const unread = new Set<string>();
   for (const c of d?.communes_suivies ?? []) {
     const nm = MAP_NAME.get(normalize(c));
     if (!nm) continue;
     const [fill, say] = dry.includes(c) ? [WATER_CUT.dry, NE_PAS_BOIRE()]
       : d!.avis.some((n) => n.communes.includes(c)) ? [WATER_CUT.avis, "avis en cours"]
       // Its feed silent, nothing kept: not known, never « aucun avis » (rule 3 ter).
-      : muetPour(d!.injoignable, c) ? (mute.add(c), [WATER_CUT.muet, lower(SANS_REPONSE_LUE)])
+      : muetPour(d!.injoignable, c) ? muetPour(d!.injoignable, c)!.illisible ? (unread.add(c), [WATER_CUT.muet, lower(ILLISIBLE_LU)]) : (mute.add(c), [WATER_CUT.muet, lower(SANS_REPONSE_LUE)])
       : [WATER_CUT.calme, lower(CALME)];
     fills[nm] = fill;
     // Each followed commune leads to its own page of notices.
@@ -1824,7 +1828,7 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
     { forme: "aplat", couleur: WATER_CUT.dry, dit: "eau à ne pas boire" },
     { forme: "aplat", couleur: WATER_CUT.avis, dit: "avis en cours" },
     { forme: "aplat", couleur: WATER_CUT.calme, dit: CALME },
-    ...(mute.size ? [{ forme: "aplat" as const, couleur: WATER_CUT.muet, dit: SANS_REPONSE_LUE }] : []),
+    ...(mute.size || unread.size ? [{ forme: "aplat" as const, couleur: WATER_CUT.muet, dit: mute.size && unread.size ? MUET_ET_ILLISIBLE : unread.size ? ILLISIBLE_LU : SANS_REPONSE_LUE }] : []),
     { forme: "aplat", couleur: WATER_CUT.nonLu, dit: SITE_NON_LU },
   ], d && data ? echappe(`Avis des distributeurs, lus ${readAt(new Date(lusLe(data)), now).a}.`) : undefined))}</figcaption></figure>
 </div>`;

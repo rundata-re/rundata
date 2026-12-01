@@ -125,7 +125,7 @@ export function waterLive(p: PlacePage, w: WaterCopies): Live | undefined {
   if (!w.coupures) return undefined;
   const x = waterOf(p.nom, w);
   const cuts = compteAvis(x.avis).coupures;
-  const valeur = x.dry ? upper(NE_PAS_BOIRE()) : cuts ? plural(cuts, "avis de coupure", "avis de coupure") : x.avis.length ? plural(x.avis.length, "avis sur l'eau", "avis sur l'eau") : x.muet ? "Site sans réponse" : x.distributeur?.avis ? "Pas de coupure annoncée" : "Site pas lu";
+  const valeur = x.dry ? upper(NE_PAS_BOIRE()) : cuts ? plural(cuts, "avis de coupure", "avis de coupure") : x.avis.length ? plural(x.avis.length, "avis sur l'eau", "avis sur l'eau") : x.muet ? (x.muet.illisible ? "Lecture échouée" : "Site sans réponse") : x.distributeur?.avis ? "Pas de coupure annoncée" : "Site pas lu";
   const detail = [
     // When its notices were read, unless its site did not answer: that says its own hour.
     x.muet ? html`${x.muet.court}` : x.distributeur?.avis || x.avis.length ? html`avis lus ${leAt(lusLe(w.coupures, x.distributeur?.site))}` : "",
@@ -311,7 +311,7 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
       // Its feed silent: the notices kept were read before this copy, and the page says when; here no hour, and only the
       // water not to drink, which is never dropped (cut first: the site that did not answer).
       ? x.dry
-        ? describe(`${p.nom} (974) : eau à ne pas boire dans les secteurs du dernier avis lu ; le site ${x.muet.de} n'a pas répondu à la dernière lecture de rundata.re.`,
+        ? describe(`${p.nom} (974) : eau à ne pas boire dans les secteurs du dernier avis lu ; le site ${x.muet.de} ${x.muet.illisible ? "répond, mais rundata.re n'a pas pu le lire à sa dernière lecture" : "n'a pas répondu à la dernière lecture de rundata.re"}.`,
             `${p.nom} (974) : eau à ne pas boire dans les secteurs du dernier avis lu.`)
         : short
     : x.avis.length

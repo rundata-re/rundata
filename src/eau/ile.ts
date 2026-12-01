@@ -4,7 +4,8 @@
  * page: in the Worker it is read from the KV store under `eau:ile`, where .github/workflows/eau.yml writes it
  * (scripts/eau-ile.ts), read through the modules' context (contexte.ts). The Node server, with no store, gathers it itself.
  */
-import type { Cache, Cached } from "../cache.js";
+import { outOfBudget } from "../budget.js";
+import { type Cache, type Cached, illisible } from "../cache.js";
 import { contexte } from "../contexte.js";
 import { localTime } from "../geo.js";
 import { INSEE } from "../places/insee.js";
@@ -23,6 +24,13 @@ export interface Ile {
   baignades_lu?: string;
   /** The same for the tap water, when Hub'Eau did not answer the gathering. */
   communes_lu?: string;
+  /**
+   * The bathing sites kept (`baignades_lu`) because the ARS's site answered and our read of it failed, not because it
+   * did not answer (cache.ts `illisible`): said apart on /eau and by qualite_eau (01/12/2026). Absent otherwise.
+   */
+  baignades_illisible?: true;
+  /** The same for the tap water kept (`communes_lu`): Hub'Eau answered, and our read of it failed. */
+  communes_illisible?: true;
   baignades: (Omit<ReturnType<typeof siteRow>, "prelevements_en_retard"> & { lon: number; lat: number })[];
   communes: {
     commune: string;
@@ -89,7 +97,13 @@ export const GIVE_UP_AFTER = 4;
  */
 export async function gather(cache: Cache, now = new Date(), failed?: (e: Echec) => void): Promise<Ile> {
   const said = new Set<string>();
+  // Each source's failures, and those where it answered and our read failed (`illisible`): a half thin with only those
+  // is said as unread, not silent.
+  const fails: Record<string, { all: number; unread: number }> = {};
   const fail = (source: string, lieu: string, err: unknown, start: number) => {
+    const f = (fails[source] ??= { all: 0, unread: 0 });
+    f.all++;
+    if (illisible(err) && !outOfBudget(err)) f.unread++;
     if (said.has(source)) return;
     said.add(source);
     failed?.(echec(source, lieu, err, performance.now() - start));
@@ -145,10 +159,16 @@ export async function gather(cache: Cache, now = new Date(), failed?: (e: Echec)
       }
     })));
   }
+  const unread = (source: string) => !!fails[source]?.all && fails[source].unread === fails[source].all;
+  const bath = sites.filter((s) => s !== null);
+  const tap = communes.filter((c) => c !== null).sort((a, b) => a.commune.localeCompare(b.commune, "fr"));
   return {
     lu: now.toISOString(),
-    baignades: sites.filter((s) => s !== null),
-    communes: communes.filter((c) => c !== null).sort((a, b) => a.commune.localeCompare(b.commune, "fr")),
+    // Only on a half too thin to be written (keep): the reason its earlier copy is kept.
+    ...(bath.length < baignades.SITES.length / 2 && unread(baignades.SOURCE.id) && { baignades_illisible: true as const }),
+    ...(tap.length < names.length / 2 && unread(potable.SOURCE.id) && { communes_illisible: true as const }),
+    baignades: bath,
+    communes: tap,
   };
 }
 
@@ -178,9 +198,14 @@ const readDay = (read: string) => {
   return `${t.slice(8, 10)}/${t.slice(5, 7)}`;
 };
 /** Said instead of a half read more than 7 days ago: the day is that of the last read that answered (text of 23/11/2026). */
-export const silentBath = (read: string) =>
-  `Le site de l'ARS ne répond plus depuis le ${readDay(read)}\u00a0: voir les résultats des plages et bassins sur le site de l'ARS, ou l'affichage sur place.`;
-export const silentTap = (read: string) => `Hub'Eau ne répond plus depuis le ${readDay(read)}\u00a0: voir le site de l'ARS.`;
+export const silentBath = (read: string, unread = false) =>
+  unread
+    ? `Le site de l'ARS répond, mais rundata.re n'arrive plus à le lire depuis le ${readDay(read)}\u00a0: voir les résultats des plages et bassins sur le site de l'ARS, ou l'affichage sur place.`
+    : `Le site de l'ARS ne répond plus depuis le ${readDay(read)}\u00a0: voir les résultats des plages et bassins sur le site de l'ARS, ou l'affichage sur place.`;
+export const silentTap = (read: string, unread = false) =>
+  unread
+    ? `Hub'Eau, le service national qui publie les analyses de l'ARS, répond, mais rundata.re n'arrive plus à le lire depuis le ${readDay(read)}\u00a0: voir le site de l'ARS.`
+    : `Hub'Eau ne répond plus depuis le ${readDay(read)}\u00a0: voir le site de l'ARS.`;
 
 /** « le 22/11 à 18:20 »: the time of a read, heure de La Réunion, as /eau says it (web/pages.ts leAt). */
 const readAt = (read: string) => {
@@ -191,10 +216,10 @@ const readAt = (read: string) => {
  * A half kept from an earlier copy, its source silent at the last read (keep): said with the time it was read, never as
  * today's, and what may have been published since (texts of 23/11/2026). The same words on /eau and by qualite_eau.
  */
-export const keptBath = (read: string) =>
-  `Le site de l'ARS n'a pas répondu à la dernière lecture\u00a0: résultats des plages et bassins lus ${readAt(read)}. Un résultat publié depuis peut ne pas y figurer\u00a0: voir le site de l'ARS.`;
-export const keptTap = (read: string) =>
-  `Hub'Eau, le service national qui publie les analyses de l'ARS, n'a pas répondu à la dernière lecture\u00a0: analyses de l'eau du robinet lues ${readAt(read)}. Un avis publié depuis peut ne pas y figurer\u00a0: voir le site de l'ARS ou de la mairie.`;
+export const keptBath = (read: string, unread = false) =>
+  `Le site de l'ARS ${unread ? "répond, mais rundata.re n'a pas pu le lire à la dernière lecture" : "n'a pas répondu à la dernière lecture"}\u00a0: résultats des plages et bassins lus ${readAt(read)}. Un résultat publié depuis peut ne pas y figurer\u00a0: voir le site de l'ARS.`;
+export const keptTap = (read: string, unread = false) =>
+  `Hub'Eau, le service national qui publie les analyses de l'ARS, ${unread ? "répond, mais rundata.re n'a pas pu le lire à la dernière lecture" : "n'a pas répondu à la dernière lecture"}\u00a0: analyses de l'eau du robinet lues ${readAt(read)}. Un avis publié depuis peut ne pas y figurer\u00a0: voir le site de l'ARS ou de la mairie.`;
 
 /**
  * What the workflow writes (scripts/eau-ile.ts), from a gathering and the copy already stored (`before`, null without

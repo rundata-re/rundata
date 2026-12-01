@@ -1,4 +1,5 @@
-import type { Cache } from "../cache.js";
+import { outOfBudget } from "../budget.js";
+import { type Cache, illisible } from "../cache.js";
 import { localTime } from "../geo.js";
 import { INSEE } from "../places/insee.js";
 import * as arrete from "../providers/arrete-secheresse.js";
@@ -127,10 +128,13 @@ const COMMON = {
 
 export async function restrictionsEau(cache: Cache, lieu: string | undefined, profil: Profil = "particulier") {
   let read: Awaited<ReturnType<typeof vigieau.zones>> | undefined;
+  let unread = false;
   try {
     read = await vigieau.zones(cache);
   } catch (err) {
     console.error(`source ${vigieau.SOURCE.id} indisponible:`, why(err));
+    // VigiEau answered, and our read of it failed (cache.ts `illisible`): said apart from a VigiEau that does not answer.
+    unread = illisible(err) && !outOfBudget(err);
   }
   // VigiEau silent, without a copy kept: the levels of the order written by hand alone (providers/arrete-secheresse.ts),
   // said as such, nothing read elsewhere; no level of VigiEau's to set beside them.
@@ -157,7 +161,7 @@ export async function restrictionsEau(cache: Cache, lieu: string | undefined, pr
       },
     }),
     ...(t && !read && {
-      vigieau: `VigiEau n'a pas répondu. Les niveaux donnés ici sont ceux de l'arrêté ${t.numero} du ${day(t.signe_le)}, en vigueur depuis le ${day(t.depuis)}, d'après son texte (${t.recueil}).`,
+      vigieau: `${unread ? "VigiEau répond, mais rundata.re n'arrive pas à le lire." : "VigiEau n'a pas répondu."} Les niveaux donnés ici sont ceux de l'arrêté ${t.numero} du ${day(t.signe_le)}, en vigueur depuis le ${day(t.depuis)}, d'après son texte (${t.recueil}).`,
     }),
     ...(t && read && v.vigieau_anterieur && {
       vigieau: `VigiEau affiche encore l'arrêté précédent, en vigueur depuis le ${day(v.vigieau_anterieur)} (VigiEau lu le ${localTime(read!.fetchedAt)}). Les niveaux donnés ici sont ceux de l'arrêté ${t.numero} du ${day(t.signe_le)}, en vigueur depuis le ${day(t.depuis)}, qui le remplace.`,

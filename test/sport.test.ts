@@ -651,6 +651,26 @@ describe("sport", () => {
     expect(b2.injoignable[0].texte).toBe("Le site de la Fédération française de handball n'a pas répondu à la dernière lecture (le 24/10 à 08:00) : rundata.re ne sait pas ce qu'il annonce en ce moment.");
   });
 
+  it("says a championship or the Grand Raid answering and not read apart from one that does not answer (01/12/2026)", async () => {
+    let t = NOW.getTime();
+    const c = new Cache(new MemoryStore(), () => t);
+    await sportTool(c, "handball", undefined, undefined, NOW);
+    t += 3 * 3600_000 + 60_000;
+    // The women's D1 page and the Grand Raid's follow-up answer 404: their read failed, not their site.
+    vi.stubGlobal("fetch", async (url: string) => {
+      const f = file(url);
+      const u = new URL(url);
+      return f && !u.hostname.endsWith(".livetrail.net") && !u.pathname.includes("feminin") ? new Response(fixture(f)) : new Response("", { status: 404 });
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const b = body(await sportTool(c, "handball", undefined, undefined, new Date(t)));
+    expect(b.injoignable).toEqual([{ competition: "handball, D1 féminine", texte: "Lu le 24/10 à 08:00\u00a0: depuis, le site de la Fédération française de handball répond, mais rundata.re n'arrive pas à lire ce qu'il publie. Ce qui suit peut avoir changé\u00a0: voir son site.", site: expect.stringContaining("feminin") }]);
+    expect(b.resume).toContain("Championnat de handball D1 féminine : lu le 24/10 à 08:00, rundata.re n'arrive plus à le lire (voir injoignable).");
+    // Nothing else asked: the error, in the same words.
+    expect(body(await sportTool(cache(), "grand_raid", undefined, undefined, NOW)).erreur).toBe("Les sources du sport répondent, mais rundata.re n'arrive pas à les lire pour le moment.");
+    vi.restoreAllMocks();
+  });
+
   it("keeps a championship refused for the budget as silent only past twice its freshness: before, the copy before is served", async () => {
     let t = NOW.getTime();
     const c = new Cache(new MemoryStore(), () => t);

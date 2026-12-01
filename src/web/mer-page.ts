@@ -48,7 +48,7 @@ export function reefSection(c: Cached<coraux.Coraux> | null): string {
   <div class="card"><ul class="reefs">${points}</ul>
   <p class="note">Niveau\u00a0: ${coraux.niveauSur(c.value.jours)}.</p>
   <p class="note">${coraux.AIDE_CHALEUR}</p>
-  <p class="note">${coraux.CASE}${c.stale ? " Dernière valeur gardée\u00a0: le serveur de NOAA ne répond pas pour le moment." : ""}</p>
+  <p class="note">${coraux.CASE}${c.stale ? ` ${c.illisible ? coraux.GARDEE_ILLISIBLE : "Dernière valeur gardée\u00a0: le serveur de NOAA ne répond pas pour le moment."}` : ""}</p>
   <p class="sources">Source\u00a0: ${coraux.CREDIT}.</p></div>
 </section>`.texte;
 }

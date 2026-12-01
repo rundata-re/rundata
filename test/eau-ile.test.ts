@@ -92,6 +92,28 @@ describe("the island's water for the workflow's copy (scripts/eau-ile.ts)", () =
     expect(log.some((l) => l.includes("ne sont pas lus") || l.includes("nouvel essai"))).toBe(false);
   });
 
+  it("marks a thin half whose source answered and was not read, never one that did not answer (01/12/2026)", async () => {
+    // The ARS's site answers 404 for every site, Hub'Eau 400 for every commune: both halves thin, both unread.
+    vi.stubGlobal("fetch", async (url: string) => new Response("", { status: new URL(url).hostname === "baignades.sante.gouv.fr" ? 404 : 400 }));
+    const unread = await gatherForCopy(cache(), { waitMs: 0, log: () => undefined, now: () => NOW });
+    expect(unread).toMatchObject({ baignades: [], communes: [], baignades_illisible: true, communes_illisible: true });
+    // The same sources silent (503): no mark.
+    stub(() => true);
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    let clock = NOW.getTime();
+    const silent = await gatherForCopy(new Cache(new MemoryStore(), () => clock), { waitMs: 0, log: (l) => { if (l.includes("nouvel essai")) clock += RETRY_MS; }, now: () => new Date(clock) });
+    expect(silent.baignades_illisible).toBeUndefined();
+    expect(silent.communes_illisible).toBeUndefined();
+    // A full half is never marked, whatever failed in it: the ARS's site read, Hub'Eau unread.
+    stub(() => false);
+    const fetchArs = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string) => (new URL(url).hostname === "baignades.sante.gouv.fr" ? fetchArs(url) : new Response("", { status: 400 })));
+    const half = await gatherForCopy(cache(), { waitMs: 0, log: () => undefined, now: () => NOW });
+    expect(half.baignades).toHaveLength(SITES.length);
+    expect(half.baignades_illisible).toBeUndefined();
+    expect(half.communes_illisible).toBe(true);
+  });
+
   it("fails as before when the new try is thin too, with the sentence the workflow throws", async () => {
     const s = stub(() => true);
     const log: string[] = [];
@@ -153,6 +175,15 @@ describe("what the workflow writes when a source does not answer (ile.ts keep)",
     expect(keep({ lu: at, baignades: [], communes: communes(ALL_COMMUNES, "neuf") }, null).ile).toBeDefined();
   });
 
+  it("keeps the mark of a half kept because its source answered and was not read, and drops it when the next one does not answer (01/12/2026)", () => {
+    const fresh: Ile = { lu: at, baignades: [], baignades_illisible: true, communes: communes(ALL_COMMUNES, "neuf") };
+    const { ile } = keep(fresh, before);
+    expect(ile).toEqual({ lu: at, baignades: before.baignades, baignades_lu: before.lu, baignades_illisible: true, communes: fresh.communes });
+    const next = keep({ lu: "2026-11-23T06:20:00.000Z", baignades: [], communes: communes(ALL_COMMUNES, "neuf") }, ile!);
+    expect(next.ile!.baignades_illisible).toBeUndefined();
+    expect(next.ile!.baignades_lu).toBe(before.lu);
+  });
+
   it("reads the stored copy from wrangler's output, and nothing else as one", () => {
     expect(parseCopy(`\n${JSON.stringify(before)}\n`)).toEqual(before);
     expect(parseCopy("Value not found")).toBeNull();
@@ -164,6 +195,9 @@ describe("what the workflow writes when a source does not answer (ile.ts keep)",
     const page = (v: Partial<Ile>) => eauPage("https://rundata.re", { value: { lu: at, baignades: [], communes: [], a_savoir: {}, sources: [], ...v }, fetchedAt: new Date(at), stale: false } as unknown as Cached<EauAnswer>, new Date(at)).replace(/&#39;/g, "'");
     expect(page({ baignades_lu: before.lu })).toContain("Le site de l'ARS n'a pas répondu à la dernière lecture\u00a0: résultats des plages et bassins lus le 22/11 à 18:20. Un résultat publié depuis peut ne pas y figurer\u00a0: voir le site de l'ARS.");
     expect(page({ communes_lu: before.lu })).toContain("Hub'Eau, le service national qui publie les analyses de l'ARS, n'a pas répondu à la dernière lecture\u00a0: analyses de l'eau du robinet lues le 22/11 à 18:20. Un avis publié depuis peut ne pas y figurer\u00a0: voir le site de l'ARS ou de la mairie.");
+    // Kept because the source answered and was not read (01/12/2026): said as such.
+    expect(page({ baignades_lu: before.lu, baignades_illisible: true })).toContain("Le site de l'ARS répond, mais rundata.re n'a pas pu le lire à la dernière lecture\u00a0: résultats des plages et bassins lus le 22/11 à 18:20.");
+    expect(page({ communes_lu: before.lu, communes_illisible: true })).toContain("Hub'Eau, le service national qui publie les analyses de l'ARS, répond, mais rundata.re n'a pas pu le lire à la dernière lecture\u00a0: analyses de l'eau du robinet lues le 22/11 à 18:20.");
     const both = page({});
     expect(both).not.toContain("n'a pas répondu à la dernière lecture");
     // In Réunion's time: 00:20 UTC is 04:20 on the 23rd.

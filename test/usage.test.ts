@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../src/app.js";
 import { counted } from "../src/budget.js";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { audience, category, device, feedReader, FROM_SITE, HEBERGEURS, language, META_ASN, origin, point, teamVisit, visitor, type Hit } from "../src/metrics.js";
+import { audience, category, device, feedReader, FROM_SITE, HEBERGEURS, ILE, language, META_ASN, origin, PAGES_BUS, point, teamVisit, visitor, type Hit } from "../src/metrics.js";
+import { TRIP_PATH } from "../src/tools/transports.js";
+import { STOP_PATH } from "../src/web/domains.js";
 import { answer, asked, understood, withAddress } from "../src/usage.js";
 import { rienTrouve, withVide } from "../src/vide.js";
 import { fichiers } from "./contexte.js";
@@ -219,6 +221,26 @@ describe("Page views and the data point", () => {
     expect(category("/")).toBe("accueil");
     expect(category("/meteo/cilaos")).toBe("meteo/*");
     expect(category("/vigilance/")).toBe("vigilance");
+  });
+
+  it("counts a browser on the bus pages crawlers read as a probable robot: every trip, and a stop from outside the island", () => {
+    // As in November 2026: a current Chrome with every header a person's sends, a referer from the site included.
+    const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36";
+    const h = new Headers({ "user-agent": chrome, "accept-language": "zh-CN,zh;q=0.9", "sec-fetch-mode": "navigate", "sec-fetch-site": "same-origin", "sec-ch-ua": '"Chromium";v="154"', referer: "https://rundata.re/bus/arret/saint-paul/raphias" });
+    const trip = `${TRIP_PATH}/karouest/1524/461641`;
+    const stop = `${STOP_PATH}/saint-paul/raphias`;
+    expect(audience(h, 4134, { path: trip, country: "CN" })).toBe("robot probable");
+    expect(audience(h, undefined, { path: trip, country: ILE })).toBe("robot probable");
+    expect(audience(h, 4134, { path: stop, country: "CN" })).toBe("robot probable");
+    expect(audience(h, undefined, { path: stop, country: "US" })).toBe("robot probable");
+    // A person of the island on a stop's page, and anyone on any other page, is still a person.
+    expect(audience(h, undefined, { path: stop, country: ILE })).toBe("humain");
+    expect(audience(h, 4134, { path: "/bus", country: "CN" })).toBe("humain");
+    expect(audience(h, 4134, { path: "/sentiers/cilaos", country: "CN" })).toBe("humain");
+    // Without the page (a signal, the stop's kept feed): as before.
+    expect(audience(h, 4134)).toBe("humain");
+    // The paths are the site's own.
+    expect([PAGES_BUS.trajet, PAGES_BUS.arret]).toEqual([`${TRIP_PATH}/`, `${STOP_PATH}/`]);
   });
 
   it("counts Perplexity's crawler as a robot, and its fetch for a person as an assistant", () => {

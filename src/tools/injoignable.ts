@@ -28,9 +28,21 @@ export interface Injoignable {
 /**
  * `site`: « le site de la CIREST ». `keptAt`: when what is still shown was read (« 24/10 10:00 »), undefined when
  * nothing is kept. `readAt`: the read that failed. `mayChange`: what is shown may have changed since (notices, an
- * agenda): the reader is sent to the site.
+ * agenda): the reader is sent to the site. `illisible`: the site answered, and our read of what it publishes failed
+ * (cache.ts `illisible`): never said as a site that does not answer (01/12/2026).
  */
-export function injoignable(site: string, keptAt: string | undefined, readAt: string, now: Date, mayChange = true): Injoignable {
+export function injoignable(site: string, keptAt: string | undefined, readAt: string, now: Date, mayChange = true, illisible = false): Injoignable {
+  if (illisible) {
+    if (keptAt) {
+      const at = when(keptAt, now);
+      return { texte: `Lu ${at}\u00a0: depuis, ${site} répond, mais rundata.re n'arrive pas à lire ce qu'il publie.${mayChange ? " Ce qui suit peut avoir changé\u00a0: voir son site." : ""}`, court: `lu ${at}, illisible depuis` };
+    }
+    const hour = when(readAt, now);
+    return {
+      texte: `${capital(site)} répond, mais rundata.re n'a pas pu lire ce qu'il publie à la dernière lecture (${hour})\u00a0: rundata.re ne sait pas ce qu'il annonce en ce moment.`,
+      court: `site illisible à la dernière lecture de rundata.re (${hour})`,
+    };
+  }
   if (keptAt) {
     const at = when(keptAt, now);
     return { texte: `Lu ${at} : ${site} n'a pas répondu depuis.${mayChange ? " Ce qui suit peut avoir changé : voir son site." : ""}`, court: `lu ${at}, sans réponse depuis` };

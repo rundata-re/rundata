@@ -18,6 +18,8 @@ export interface Lecture {
   source?: string;
   /** For a last copy: its source did not fail, it was too slow for the answer (`callDeadline`). */
   tardive?: true;
+  /** For a last copy: its source answered, and our read of it failed (cache.ts `illisible`); `from` names it, when known. */
+  illisible?: true;
   /** The source the entry was read from (`SourceInfo.id`), when it was one, fresh or not (`withSource`). */
   from?: string;
   /**

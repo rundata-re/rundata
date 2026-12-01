@@ -139,7 +139,33 @@ interface MapJson {
 }
 
 interface TextsJson {
-  text_bloc_items?: { domain_id?: string; text_items?: { title: string; text: string[] }[] }[];
+  text_bloc_items?: { domain_id?: string; text_items?: { title?: unknown; text?: unknown }[] }[];
+}
+
+/**
+ * The follow-up texts, each as Météo-France wrote it. A text not in the expected shape (no `text`, a string, a
+ * number…) is read as it can be, or left out: never a reason to lose the colours (01/12/2026, a text item with no
+ * `text` in the orange bulletin of 10:57 made every read fail for hours, the yellow copy of 07:11 served instead).
+ */
+function suiviOf(texts: TextsJson | undefined): Vigilance["suivi"] {
+  try {
+    const blocs = Array.isArray(texts?.text_bloc_items) ? texts.text_bloc_items : [];
+    return blocs.flatMap((b) => {
+      if (!b || typeof b !== "object") return [];
+      const domaine = typeof b.domain_id === "string" ? b.domain_id : undefined;
+      return (Array.isArray(b.text_items) ? b.text_items : []).flatMap((t) => {
+        if (!t || typeof t !== "object") return [];
+        const lignes = Array.isArray(t.text) ? t.text : [t.text];
+        const texte = lignes.filter((l): l is string => typeof l === "string").join(" ").trim();
+        const titre = typeof t.title === "string" ? t.title : "";
+        if (!texte && !titre) return [];
+        return [{ titre, texte, ...(domaine && domaine !== ISLAND && { zone: ZONES[domaine] ?? domaine, domaine }) }];
+      });
+    });
+  } catch (err) {
+    console.error("vigilance : textes de suivi non lus, couleurs gardées", err);
+    return [];
+  }
 }
 
 export function parse(map: MapJson, texts?: TextsJson): Vigilance {
@@ -157,14 +183,7 @@ export function parse(map: MapJson, texts?: TextsJson): Vigilance {
       (zones[d.domain_id] ??= {})[p.phenomenon_id] = periods;
     }
   }
-  const suivi = (texts?.text_bloc_items ?? []).flatMap((b) =>
-    (b.text_items ?? []).map((t) => ({
-      titre: t.title,
-      texte: t.text.join(" ").trim(),
-      ...(b.domain_id && b.domain_id !== ISLAND && { zone: ZONES[b.domain_id] ?? b.domain_id, domaine: b.domain_id }),
-    })),
-  );
-  return { emise: map.update_time, zones, suivi };
+  return { emise: map.update_time, zones, suivi: suiviOf(texts) };
 }
 
 /** Where the last reading is kept (web/data.ts serves it while Météo-France is late). */
@@ -183,7 +202,14 @@ export async function read(): Promise<Vigilance> {
   if (!map) throw new Error(`vigilance : ${MAP} absent de l'archive`);
   const texts = files.get(TEXTS);
   const text = new TextDecoder();
-  const v = parse(JSON.parse(text.decode(map)) as MapJson, texts ? (JSON.parse(text.decode(texts)) as TextsJson) : undefined);
+  // The texts' file unreadable as JSON: the colours without them, never no reading at all.
+  let suivi: TextsJson | undefined;
+  try {
+    suivi = texts ? (JSON.parse(text.decode(texts)) as TextsJson) : undefined;
+  } catch (err) {
+    console.error(`vigilance : ${TEXTS} illisible, couleurs gardées`, err);
+  }
+  const v = parse(JSON.parse(text.decode(map)) as MapJson, suivi);
   // A bulletin above green, kept to replay the episode (vigilance-episodes.ts): by the scheduled event only.
   if (isScheduled()) await unmeasured(() => garder(zip, v));
   const carte = await unmeasured(() => (scheduled ? passage(files.get(BULLETIN)) : carteKept()));

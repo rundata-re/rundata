@@ -510,7 +510,7 @@ export async function stationHistory(cache: Cache, id: string, now: Date): Promi
  * When a day's measurements reach rundata.re: Météo-France publishes them the next morning (its files seen at 09:56 for
  * the days, 10:52 for the hours, 24 and 25 October 2026), and .github/workflows/climat.yml loads them at 11:45.
  */
-const LOADED = "Météo-France publie les mesures d'un jour le lendemain matin, et rundata.re les charge chaque jour vers midi (heure de La Réunion)";
+const LOADED = "Météo-France publie les mesures d'un jour le lendemain, d'habitude dans la matinée, et rundata.re les charge vers midi (heure de La Réunion), ou dans l'après-midi quand Météo-France publie plus tard";
 
 /**
  * Today asked: never « the day's readings come tomorrow ». meteo_actuelle has today since midnight from the hourly package
@@ -575,10 +575,10 @@ function nothingBefore(where: string, p: Period, now: Date, last?: string): stri
 const COMMON = {
   nature: "mesure",
   a_savoir: [
-    "Mesures quotidiennes des stations Météo-France, chargées chaque jour vers midi (heure de La Réunion) avec la veille : le dernier jour disponible est hier après le chargement, avant-hier avant\u00a0; avant ce chargement, hier est donné dans hier_provisoire\u00a0: le cumul des mesures horaires de Météo-France de 0 h à 24 h, gardé peu après minuit, pas la valeur quotidienne officielle. Pour aujourd'hui depuis minuit (température la plus haute et la plus basse, pluie), voir meteo_actuelle\u00a0; pour les jours à venir, prevision_meteo.",
+    "Mesures quotidiennes des stations Météo-France, chargées chaque jour avec la veille, vers midi (heure de La Réunion) ou dans l'après-midi quand Météo-France publie plus tard\u00a0: le dernier jour disponible est hier après le chargement, avant-hier avant\u00a0; avant ce chargement, hier est donné dans hier_provisoire\u00a0: le cumul des mesures horaires de Météo-France de 0 h à 24 h, gardé peu après minuit, pas la valeur quotidienne officielle. Pour aujourd'hui depuis minuit (température la plus haute et la plus basse, pluie), voir meteo_actuelle\u00a0; pour les jours à venir, prevision_meteo.",
     "La pluie d'un jour est celle tombée de 10 h ce jour-là à 10 h le lendemain (heure de La Réunion), comme Météo-France la compte.",
     `Normales : moyennes 1991-2020 de la station, calculées sur les mesures de Météo-France (au moins 10 années).`,
-    `Heure par heure (depuis 2000) : donné pour ${HOURLY_AUTO} jours ou moins, et jusqu'à ${HOURLY_MAX} jours avec detail « heure »\u00a0; chargé chaque jour vers midi (heure de La Réunion) avec la nuit qui vient de finir, si bien qu'après midi les premières heures d'aujourd'hui y sont.`,
+    `Heure par heure (depuis 2000) : donné pour ${HOURLY_AUTO} jours ou moins, et jusqu'à ${HOURLY_MAX} jours avec detail « heure »\u00a0; chargé chaque jour avec la nuit qui vient de finir, vers midi (heure de La Réunion) ou dans l'après-midi quand Météo-France publie plus tard\u00a0: après ce chargement, les premières heures d'aujourd'hui y sont.`,
   ],
 };
 
@@ -783,7 +783,7 @@ async function hourly(cache: Cache, place: Place, p: Period, now: Date) {
 // Yesterday as kept at 00:20, said for what it is: the hours added up, not Météo-France's day of 10 h to 10 h.
 const VEILLE_NATURE = "cumul des mesures horaires";
 const VEILLE_NOTE =
-  "Pluie additionnée heure par heure de 0 h à 24 h, température la plus basse et la plus haute de ces 24 heures, aux stations Météo-France\u00a0: pas la valeur quotidienne officielle de climatologie, qui compte la pluie de 10 h à 10 h le lendemain et arrive vers midi.";
+  "Pluie additionnée heure par heure de 0 h à 24 h, température la plus basse et la plus haute de ces 24 heures, aux stations Météo-France\u00a0: pas la valeur quotidienne officielle de climatologie, qui compte la pluie de 10 h à 10 h le lendemain et arrive d'habitude vers midi.";
 
 /** Yesterday at each station, as kept at 00:20 by the scheduled event (providers/meteofrance.ts keepVeille). */
 async function keptVeille(cache: Cache, jour: string): Promise<Veille | undefined> {

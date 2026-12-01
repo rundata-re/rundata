@@ -253,7 +253,7 @@ describe("station names", () => {
 
 describe("nothing measured", () => {
   const now = new Date("2026-10-25T02:27:00+04:00");
-  const LOADED = "Météo-France publie les mesures d'un jour le lendemain matin, et rundata.re les charge chaque jour vers midi (heure de La Réunion)";
+  const LOADED = "Météo-France publie les mesures d'un jour le lendemain, d'habitude dans la matinée, et rundata.re les charge vers midi (heure de La Réunion), ou dans l'après-midi quand Météo-France publie plus tard";
   it("says that yesterday is not loaded yet, with the last day loaded, never that no station measured", () => {
     expect(nothing("Saint-Denis", { du: "2026-10-24", au: "2026-10-24" }, now, "2026-10-23")).toBe(
       `Les mesures du 24/10/2026 ne sont pas encore disponibles : ${LOADED}. Dernier jour disponible : 23/10/2026. Pour maintenant, meteo_actuelle.`,

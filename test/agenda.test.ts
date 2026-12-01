@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_BUDGET, SCHEDULED_BUDGET, count, counted, left, scheduled } from "../src/budget.js";
 import { Cache, MemoryStore, TieredStore, type CacheEntry } from "../src/cache.js";
-import { ACTUS_MAIRIES, AGENDAS, CIREST, SAINT_DENIS_OPENAGENDA, servis, COVERED, DEPARTEMENT_AGENDA, DEPARTEMENT_PAGES, LIGUE_VOLLEY, OTI_EST, SOURCES_LUES, SPORTSREGIONS, communeOf, departementListe, parseCirest, parseDepartement, parseDrupalNews, programmeSportif, programmesSportifs, datesIn, lead, parseBrasPanon, finEtangSale, ETANG_SALE_PAGES, parseEtangSale, parseIntraMuros, parseOpenAgenda, parseOtiEst, parsePetiteIle, parseRss, parseSaintBenoit, parseSalazie, parseSalazieNews, parseSpipNews, parseSportsregions, parseTribe, lieuDit, matchsLigue, tribeUrl, parseWpNews, salazieItems, toLocal } from "../src/providers/agenda.js";
+import { ACTUS_MAIRIES, AGENDAS, CIREST, SAINT_DENIS_OPENAGENDA, servis, COVERED, DEPARTEMENT_AGENDA, DEPARTEMENT_PAGES, LIGUE_VOLLEY, OTI_EST, SOURCES_LUES, SPORTSREGIONS, communeOf, departementFiche, departementListe, parseCirest, parseDepartement, parseDrupalNews, programmeSportif, programmesSportifs, datesIn, lead, parseBrasPanon, finEtangSale, ETANG_SALE_PAGES, parseEtangSale, parseIntraMuros, parseOpenAgenda, parseOtiEst, parsePetiteIle, parseRss, parseSaintBenoit, parseSalazie, parseSalazieNews, parseSpipNews, parseSportsregions, parseTribe, lieuDit, matchsLigue, tribeUrl, parseWpNews, salazieItems, toLocal } from "../src/providers/agenda.js";
 import { annonceEvenement, extrait, premiere } from "../src/providers/agenda-mots.js";
 import { parseBisik, SOURCE as SALLES_SOURCE } from "../src/providers/salles.js";
 import { ID as CONNECTEURS_ID } from "../src/providers/agenda-connecteurs.js";
@@ -764,8 +764,8 @@ describe("agenda", () => {
           return super.put(key, e);
         }
       }
-      // 38 left: the bundle's read, Sainte-Marie's, Salazie's, Saint-Louis's and Le Séchoir's agendas, L'Étang-Salé's list
-      // and three of its events' pages, the CIREST's articles and its events', the TCO's agenda, the Département's list and its two events' pages, the
+      // 39 left: the bundle's read, Sainte-Marie's, Salazie's, Saint-Louis's and Le Séchoir's agendas, L'Étang-Salé's list
+      // and three of its events' pages, the CIREST's articles and its events', the TCO's agenda, the Département's list and its three events' pages, the
       // league's page, the mairies' eleven readings, the four pages, the Théâtre Luc Donat's agenda and season, the write,
       // and KEEP_LEFT (4) still left.
       const run = (n: number) => counted(PAGE_BUDGET, async () => {
@@ -773,14 +773,14 @@ describe("agenda", () => {
         const out = await refreshPlanned(new Cache(new Kv(), () => NOW.getTime()), NOW);
         return { out, left: left() };
       });
-      const both = await run(38);
+      const both = await run(39);
       expect(both.value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "sportsregions", "luc_donat"], gardes: [], reportes: [], trop_vieilles: [] });
       expect(both.value.left).toBe(4);
       // One fewer: the Théâtre Luc Donat, the last, at a later run (its copy served meanwhile).
-      expect((await run(37)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "sportsregions"], gardes: [], reportes: ["luc_donat"], trop_vieilles: [] });
+      expect((await run(38)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "sportsregions"], gardes: [], reportes: ["luc_donat"], trop_vieilles: [] });
       // Two fewer: the clubs' calendar at a later run, the theatre's two readings still paid for after it.
       urls = [];
-      expect((await run(36)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "luc_donat"], gardes: [], reportes: ["sportsregions"], trop_vieilles: [] });
+      expect((await run(37)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "luc_donat"], gardes: [], reportes: ["sportsregions"], trop_vieilles: [] });
       expect(urls.filter((u) => u.includes("sportsregions"))).toEqual([]);
       vi.mocked(console.log).mockRestore();
     });
@@ -1082,21 +1082,35 @@ describe("agenda", () => {
     expect(AGENDAS).toContain(CIREST);
   });
 
-  it("reads the Département's agenda: its list, then each event's page for its place, hours and price, never its text", () => {
-    const item = (slug: string, quand: string, titre: string) => `<article data-history-node-id="1" role="article" about="/agenda/${slug}"><li><a href="/agenda/${slug}"><span class="accent date">${quand}</span></a><a href="/agenda/${slug}"><h3 class="h3">${titre}</h3></a></li></article>`;
-    const liste = departementListe(`<main>${item("expo", "23 mai 2026\n - 22 mai 2027", "Exposition : « L’art d’ici »")}${item("conference", "12 novembre 2026", "Conférence du jeudi")}${item("passee", "3 octobre 2026", "Journée passée")}</main>`);
-    expect(liste.map((x) => x.lien)).toEqual(["https://www.departement974.fr/agenda/expo", "https://www.departement974.fr/agenda/conference", "https://www.departement974.fr/agenda/passee"]);
-    const box = (icon: string, inner: string) => `<li class="h3"><i class="icon icon-${icon}" aria-label="x"></i>${inner}</li>`;
-    const fiches = new Map([
-      ["https://www.departement974.fr/agenda/expo", `${box("location", "<span><div>Musée de la ville </div></span>")}${box("clock", "<span>09H00</span><span>&nbsp;- 16H30</span>")}<p>Adresse : 1 rue de la Source - 97400 Saint-Denis</p><p>Un long texte.</p>`],
-      ["https://www.departement974.fr/agenda/conference", `${box("location", "<span><div>Saint-Pierre</div></span>")}${box("clock", "<span>18H00</span><span>&nbsp;- 19H30</span>")}${box("coins", "<span>gratuit</span>")}`],
+  it("reads the Département's agenda: its list, then each event's page for its days, place, hours and price, never its text", () => {
+    // Its site as it came back from its maintenance (01/12/2026): the list says when each card was published, not the days.
+    const liste = departementListe(fixture("departement_agenda.html"));
+    expect(liste).toEqual([
+      { lien: "https://www.departement974.fr/agenda/exposition-hugues-savalli-2026", titre: "Exposition Hugues Savalli - 2026" },
+      { lien: "https://www.departement974.fr/agenda/exposition-quest-ce-que-lart-contemporain", titre: "Exposition : « Qu’est-ce que l’art contemporain ? »" },
+      { lien: "https://www.departement974.fr/agenda/salon-des-createurs", titre: "LE SALON DES CRÉATEURS" },
     ]);
-    const read = parseDepartement(liste, fiches, NOW);
-    // Days of a span without the hours of each; the commune from the address when the place names none.
-    expect(read[0]).toEqual({ id: "https://www.departement974.fr/agenda/expo", titre: "Exposition : « L’art d’ici »", seances: [{ debut: "2026-05-23", fin: "2027-05-22" }], lieu: "Musée de la ville", commune: "Saint-Denis", categories: [], lien: "https://www.departement974.fr/agenda/expo", publie_par: "Département de La Réunion" });
-    expect(read[1]).toMatchObject({ seances: [{ debut: "2026-11-12T18:00", fin: "2026-11-12T19:30" }], lieu: "Saint-Pierre", commune: "Saint-Pierre", prix: "gratuit" });
-    expect(read).toHaveLength(2);
-    expect(read.every((e) => e.description === undefined)).toBe(true);
+    const salon = departementFiche(fixture("departement_salon-des-createurs.html"));
+    expect(salon).toEqual({ quand: "4 décembre 2026 - 5 décembre 2026", lieu: "ARTOTHEQUE DE SAINT-PIERRE", heures: "00:00 - 23:59", prix: "ENTREE LIBRE" });
+    const fiches = new Map([
+      [liste[0].lien, fixture("departement_exposition-hugues-savalli-2026.html")],
+      [liste[2].lien, fixture("departement_salon-des-createurs.html")],
+      // A one-day event, in the same boxes: its hours on its day.
+      ["https://www.departement974.fr/agenda/conference", `<section class="event-info"><div class="event-info__item"><div><span class="event-info__label">Dates</span><div>12 novembre 2026</div></div></div><div class="event-info__item"><div><span class="event-info__label">Lieu</span> <div class="field field--name-field-lieu">Médiathèque de Saint-Pierre</div> </div></div><div class="event-info__item"><div><span class="event-info__label">Horaires</span><div>18:00 - 19:30</div></div></div><div class="event-info__item"><div><span class="event-info__label">E-mail</span> <div class="field">quelquun@example.org</div></div></div></section>`],
+      ["https://www.departement974.fr/agenda/passee", `<span class="event-info__label">Dates</span><div>3 octobre 2026</div>`],
+    ]);
+    const read = parseDepartement([...liste, { lien: "https://www.departement974.fr/agenda/conference", titre: "Conférence du jeudi" }, { lien: "https://www.departement974.fr/agenda/passee", titre: "Journée passée" }], fiches, NOW);
+    // Days of a span without the hours of each; the commune from the place (the museum is in Saint-Denis).
+    expect(read[0]).toEqual({ id: liste[0].lien, titre: "Exposition Hugues Savalli - 2026", seances: [{ debut: "2026-02-28", fin: "2026-12-13" }], lieu: "Musée Léon Dierx", commune: "Saint-Denis", categories: [], lien: liste[0].lien, publie_par: "Département de La Réunion" });
+    expect(read[1]).toMatchObject({ titre: "LE SALON DES CRÉATEURS", seances: [{ debut: "2026-12-04", fin: "2026-12-05" }], lieu: "ARTOTHEQUE DE SAINT-PIERRE", commune: "Saint-Pierre", prix: "ENTREE LIBRE" });
+    expect(read[2]).toMatchObject({ seances: [{ debut: "2026-11-12T18:00", fin: "2026-11-12T19:30" }], lieu: "Médiathèque de Saint-Pierre", commune: "Saint-Pierre" });
+    // An event whose page was not read (its days unknown), a past day: nothing.
+    expect(read).toHaveLength(3);
+    // Its text, its e-mail and its telephone are never taken.
+    expect(read.every((e) => e.description === undefined && !JSON.stringify(e).includes("@"))).toBe(true);
+    // « 00:00 - 23:59 » is no hour: a one-day event with it keeps its day alone.
+    const journee = `<span class="event-info__label">Dates</span><div>12 novembre 2026</div><span class="event-info__label">Horaires</span><div>00:00 - 23:59</div>`;
+    expect(parseDepartement([{ lien: "x", titre: "Journée" }], new Map([["x", journee]]), NOW)[0].seances).toEqual([{ debut: "2026-11-12" }]);
     // Its mention, compulsory, with each event, which links to its own page; its text never shown.
     expect(DEPARTEMENT_AGENDA).toMatchObject({ planifie: true, faits: true, credit: "©\u00a0www.departement974.fr - Département de La Réunion", requetes: 1 + DEPARTEMENT_PAGES });
     expect(AGENDAS).toContain(DEPARTEMENT_AGENDA);

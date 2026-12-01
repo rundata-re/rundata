@@ -206,13 +206,14 @@ async function systemesDuMoment(cache: Cache, now: Date, alerted: ReturnType<typ
   const read = gdacs.systemes(cache, now);
   // Its failure handled where it is awaited, below or by the caller: none left unhandled while the copy is read.
   read.catch(() => undefined);
-  const copie = await cache.peek<gdacs.Systeme[]>("cyclones:liste").catch(() => undefined);
-  if (!copie || now.getTime() - copie.fetchedAt.getTime() >= CALME_COPIE_MAX_MS || copie.value.some((s) => gdacs.isActive(s, now))) return read;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), CALME_WAIT_MS)));
   const got = await Promise.race([read, late]);
   clearTimeout(timer);
   if (got) return got;
+  // Looked at once the read is late: by then the read has put KV's copy, when newer, in the data center's cache.
+  const copie = await cache.peek<gdacs.Systeme[]>("cyclones:liste").catch(() => undefined);
+  if (!copie || now.getTime() - copie.fetchedAt.getTime() >= CALME_COPIE_MAX_MS || copie.value.some((s) => gdacs.isActive(s, now))) return read;
   // A cyclone alert up, or not read (a doubt): GDACS waited for, whatever its copy says.
   const a = await alerted;
   if (!a || a.texte || a.non_lue) return read;

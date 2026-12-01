@@ -164,10 +164,15 @@ export function seasonOf(d: Date): { nom: string; debut: string } {
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Every system of the basin since the start of the previous season, newest first. */
+/**
+ * Every system of the basin since the start of the previous season, newest first. A copy of the island (cache.ts
+ * `island`): the scheduled event reads it every 5 minutes (providers/cmrs-trace.ts, cmrs-carte.ts) in one data center,
+ * and a question in another one takes that copy from KV. In its data center's cache alone (until 01/12/2026), 202 of the
+ * tool's 236 calls from 25/11 to 01/12 read GDACS again, 2.8 s in the middle, while the scheduled event read it 891 times.
+ */
 export async function systemes(cache: Cache, now = new Date()): Promise<Cached<Systeme[]>> {
   const since = `${Number(seasonOf(now).debut.slice(0, 4)) - 1}-07-01T00:00:00.000Z`;
-  return cache.get("cyclones:liste", LIST_FRESH_SECONDS, async () => {
+  return cache.island("cyclones:liste", LIST_FRESH_SECONDS, async () => {
     const url = (page: number) =>
       `${API}/events/geteventlist/SEARCH?eventlist=TC&alertlevel=Green;Orange;Red&fromDate=${since.slice(0, 10)}&toDate=${day(now)}${page > 1 ? `&pagenumber=${page}` : ""}`;
     const first = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(1), 20_000);

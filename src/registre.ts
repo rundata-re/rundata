@@ -270,8 +270,8 @@ const SCHEDULED: Entry[] = [
     from: ["src/providers/vigilance-carte.ts"],
     basis: "code",
   },
-  // The RSMC's forecast track map, while GDACS has an active system or the RSMC follows one: GDACS's list through the
-  // cache (cold: the copy looked for, 2 pages, the copy written, 5), the RSMC's bulletins kept (KV, when GDACS has none),
+  // The RSMC's forecast track map, while GDACS has an active system or the RSMC follows one: GDACS's list, a copy of the
+  // island (cold: the copy looked for in the data center and in KV, 2 pages, the copy written in both, 7), the RSMC's bulletins kept (KV, when GDACS has none),
   // the state (KV), one request to Météo-France, and the state written; for the image, the image written too (KV).
   // Outside a system, the list of GDACS and the bulletins kept alone.
   {
@@ -281,7 +281,7 @@ const SCHEDULED: Entry[] = [
     what: "carte de prévision de trajectoire du CMRS : la liste de ses bulletins (Météo-France), pendant un système actif ou suivi par le CMRS",
     every: CMRS_EVERY,
     offset: CMRS_LISTE_OFFSET,
-    run: { subrequests: 9, kvReads: 3, kvWrites: 2, cpuMs: 10 },
+    run: { subrequests: 11, kvReads: 4, kvWrites: 3, cpuMs: 10 },
     from: ["src/providers/cmrs-carte.ts"],
     basis: "code",
   },
@@ -292,12 +292,12 @@ const SCHEDULED: Entry[] = [
     what: "carte de prévision de trajectoire du CMRS : l'image (Météo-France), gardée dans KV sous son empreinte, pendant un système actif ou suivi par le CMRS",
     every: CMRS_EVERY,
     offset: CMRS_IMAGE_OFFSET,
-    run: { subrequests: 10, kvReads: 3, kvWrites: 3, cpuMs: 10 },
+    run: { subrequests: 12, kvReads: 4, kvWrites: 4, cpuMs: 10 },
     from: ["src/providers/cmrs-carte.ts"],
     basis: "code",
   },
-  // The RSMC's last bulletin (WTIO31), from 25 minutes to 2 h 30 after each synoptic hour: GDACS's list through the
-  // cache (cold, 5), the state (KV), one request to the NOAA's copy, and the state written. While GDACS has no system,
+  // The RSMC's last bulletin (WTIO31), from 25 minutes to 2 h 30 after each synoptic hour: GDACS's list, a copy of the
+  // island (cold, 7), the state (KV), one request to the NOAA's copy, and the state written. While GDACS has no system,
   // every QUIET_MINUTES; the state written then on a new position, or for the time of the read while a system is
   // followed, at most once every QUIET_MINUTES (4 an hour). While GDACS has one, every 5 minutes, written on a new position.
   // Counted all day, as if every hour were in those minutes, and each read written.
@@ -309,7 +309,7 @@ const SCHEDULED: Entry[] = [
     every: TRACE_EVERY,
     shortest: 5,
     offset: TRACE_FROM,
-    run: { subrequests: 8, kvReads: 1, kvWrites: 1, cpuMs: 10 },
+    run: { subrequests: 10, kvReads: 2, kvWrites: 2, cpuMs: 10 },
     from: ["src/providers/cmrs-trace.ts"],
     basis: "code",
   },
@@ -1136,15 +1136,15 @@ export function reached(from: string[]): string[] {
 
 /**
  * The sources read for the whole island (cache.ts `island`: NASA FIRMS's fires and the days it has data for, CAMS's UV, Open-Meteo's forecast of a place's cell, the OVPF's posts, Piton
- * Live, the water notices, the prefecture's list, Vigicrues Réunion's vigilance, heights and flows, a trail's altitudes from the IGN) that each entry reads, from the imports of its files (not their
+ * Live, GDACS's list of cyclones (since 01/12/2026), the water notices, the prefecture's list, Vigicrues Réunion's vigilance, heights and flows, a trail's altitudes from the IGN) that each entry reads, from the imports of its files (not their
  * helpers'). From cold, each is asked of KV as well and written there, beyond what the entry measured: a read and a
  * write more, two subrequests. The copy of the weather of / and /meteo (web/data.ts ISLAND_PAGES) is one of them.
  */
 export const ISLAND_READS: Record<string, number> = {
   "web:volcan": 3, "/volcan": 3, volcan_seismes: 3,
   resume_du_jour: 5, "/aujourdhui/*": 5,
-  "/": 4, "/communes/*": 4, "/meteo": 4, "/meteo/*": 4,
-  cyclones: 2, "/cyclones": 2, "/ecoles-cyclone": 2,
+  "/": 5, "/communes/*": 4, "/meteo": 4, "/meteo/*": 4,
+  cyclones: 3, "/cyclones": 3, "/ecoles-cyclone": 2,
   "/feux": 2, sentiers_randonnee: 2, "/sentiers": 2, "/sentiers/*": 3, "/randonnees": 2, "/randonnees/*": 2, vigilance_meteo: 2,
   // The UV index, and Open-Meteo's forecast of each place's cell (providers/openmeteo.ts): six for the tour of the island.
   prevision_meteo: 7,

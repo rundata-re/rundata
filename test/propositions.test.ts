@@ -1043,7 +1043,7 @@ describe("the clubs' and associations' space (web/associations.ts)", () => {
 // script reads their events and hands each to the moderation through a door of its own, with no address kept.
 describe("an event read in a press release (POST /propositions/communique)", () => {
   const SECRET = "jeton-equipe-de-test";
-  const EVENT = { titre: "Concert de Noël", date: "2026-11-21", debut: "19:30", fin: "21:30", commune: "Le Port", lieu: "La Raffinerie", organisateur: "La Raffinerie", description: "Concert de chorales.", prix: "gratuit", lien: "https://billetterie.example.org/noel", recu_le: "2026-10-28" };
+  const EVENT = { titre: "Concert de Noël", date: "2026-11-21", debut: "19:30", fin: "21:30", commune: "Le Port", lieu: "La Raffinerie", organisateur: "La Raffinerie", description: "Concert de chorales.", prix: "gratuit", lien: "https://billetterie.example.org/noel", recu_le: "2026-10-28", de_organisateur: "de La Raffinerie" };
   const send = (body: unknown, headers: Record<string, string> = { "rundata-jeton": SECRET }, method = "POST") =>
     handle(new Request(`https://rundata.re/propositions/communique`, { method, headers: { "content-type": "application/json", ...headers }, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) }), new Cache());
   beforeEach(() => cles({ equipe: SECRET }));
@@ -1060,7 +1060,7 @@ describe("an event read in a press release (POST /propositions/communique)", () 
     const r = await send(EVENT);
     expect(r.status).toBe(201);
     expect(rows("SELECT etat, titre, commune, lieu, organisateur, lien, email, contact_public, source, origine, repete FROM propositions")).toEqual([
-      { etat: "a_moderer", titre: "Concert de Noël", commune: "Le Port", lieu: "La Raffinerie", organisateur: "La Raffinerie", lien: "https://billetterie.example.org/noel", email: null, contact_public: null, source: null, origine: "communique:2026-10-28", repete: null },
+      { etat: "a_moderer", titre: "Concert de Noël", commune: "Le Port", lieu: "La Raffinerie", organisateur: "La Raffinerie", lien: "https://billetterie.example.org/noel", email: null, contact_public: null, source: null, origine: '{"communique":"2026-10-28","de":"de La Raffinerie"}', repete: null },
     ]);
     expect(sent).toEqual([]);
     // Nothing shows before the moderation's yes.
@@ -1068,7 +1068,8 @@ describe("an event read in a press release (POST /propositions/communique)", () 
   });
 
   it("refuses an event without its day to come, its hour, its place, or the day it was received, and a repetition", async () => {
-    for (const bad of [{ date: "2026-10-01" }, { debut: "" }, { lieu: "" }, { recu_le: "" }, { recu_le: "2026-10-30" }, { repete: "semaine" }, { commune: "Paris" }]) {
+    for (const bad of [{ date: "2026-10-01" }, { debut: "" }, { lieu: "" }, { recu_le: "" }, { recu_le: "2026-10-30" }, { repete: "semaine" }, { commune: "Paris" },
+      { de_organisateur: "" }, { de_organisateur: "La Raffinerie" }]) {
       expect((await send({ ...EVENT, ...bad })).status, JSON.stringify(bad)).toBe(422);
     }
     expect((await send("pas un objet")).status).toBe(422);
@@ -1105,9 +1106,29 @@ describe("an event read in a press release (POST /propositions/communique)", () 
     const { evenement } = await import("../src/providers/agenda-propositions.js");
     const { eventRow } = await import("../src/tools/agenda.js");
     const e = evenement(l);
-    expect(e.propose).toMatchObject({ communique: "2026-10-28" });
+    expect(e.propose).toMatchObject({ communique: { recu_le: "2026-10-28", de: "de La Raffinerie" } });
     const row = eventRow(e, e.seances);
     expect(row).toMatchObject({ publie_par: "La Raffinerie", propose: "D'après le communiqué de La Raffinerie, reçu le 28/10", lien: "https://billetterie.example.org/noel" });
     expect(row.contact).toBeUndefined();
+    // The name in its « de » form, as the team's list writes it.
+    db.exec("DELETE FROM propositions");
+    await send({ ...EVENT, organisateur: "Théâtre Luc Donat", de_organisateur: "du Théâtre Luc Donat", commune: "Le Tampon", lieu: "Théâtre Luc Donat" });
+    db.exec("UPDATE propositions SET etat = 'publie'");
+    const [l2] = await propositions.visibles(NOW);
+    expect(eventRow(evenement(l2), evenement(l2).seances).propose).toBe("D'après le communiqué du Théâtre Luc Donat, reçu le 28/10");
+  });
+
+  it("takes an event whose year was not written, marked, within six months of its reception, and never shows it until the year is confirmed", async () => {
+    // Received on 28/10/2026, « le 12 décembre » with no year nor day of the week: its next date, 12/12/2026, within six months.
+    expect((await send({ ...EVENT, date: "2026-12-12", annee_a_confirmer: true })).status).toBe(201);
+    expect(rows<{ origine: string }>("SELECT origine FROM propositions")[0].origine).toBe('{"communique":"2026-10-28","de":"de La Raffinerie","annee":"a_confirmer"}');
+    // Beyond six months: nothing.
+    expect((await send({ ...EVENT, date: "2027-05-01", annee_a_confirmer: true })).status).toBe(422);
+    // Published by mistake with its mark: still not shown.
+    db.exec("UPDATE propositions SET etat = 'publie'");
+    expect(await propositions.visibles(NOW)).toEqual([]);
+    // The year confirmed by the moderation (its mark taken off): shown.
+    db.exec("UPDATE propositions SET origine = json_remove(origine, '$.annee')");
+    expect((await propositions.visibles(NOW)).map((x) => x.titre)).toEqual(["Concert de Noël"]);
   });
 });

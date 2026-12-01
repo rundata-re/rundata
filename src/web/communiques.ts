@@ -16,8 +16,9 @@ const json = (body: unknown, status: number) => new Response(JSON.stringify(body
 
 /**
  * One event the team's script read in a press release an organiser sent to contact@rundata.re, as JSON: the fields of
- * the form (titre, date, debut, fin, commune, lieu, organisateur, description, prix, lien) and `recu_le`, the day the
- * press release came, today or before. Checked as the form is, without the e-mail, the consent nor « vous êtes »;
+ * the form (titre, date, debut, fin, commune, lieu, organisateur, description, prix, lien), `recu_le`, the day the
+ * press release came, today or before, `de_organisateur`, the organiser's name in its « de » form (« du Théâtre Luc
+ * Donat »), and `annee_a_confirmer: true` when no year was written (its date then within six months of `recu_le`). Checked as the form is, without the e-mail, the consent nor « vous êtes »;
  * never repeated. Written « à modérer » with nothing about its sender (propositions.enregistrerCommunique). No
  * Turnstile: the team's secret, compared in constant time (app.ts `equipe`), is the door; 401 without it.
  */
@@ -37,8 +38,13 @@ export async function communique(request: Request, now = new Date()): Promise<Re
   const today = new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
   const recu = typeof o.recu_le === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.recu_le) && o.recu_le <= today ? o.recu_le : undefined;
   const read = propositions.lireProposition(f, COMMUNES, now, undefined, true);
-  const erreurs = [...("erreurs" in read ? read.erreurs : []), ...(recu ? [] : ["recu_le"]), ...(o.repete ? ["repete"] : [])];
+  const de = typeof o.de_organisateur === "string" ? o.de_organisateur.replace(/\s+/g, " ").trim() : "";
+  const aConfirmer = o.annee_a_confirmer === true;
+  // A year not written: the next date within ANNEE_A_CONFIRMER_MOIS of the reception, never further (the script's rule, checked here too).
+  const proche = !aConfirmer || (recu && typeof o.date === "string" && o.date <= propositions.addMonths(recu, propositions.ANNEE_A_CONFIRMER_MOIS));
+  const erreurs = [...("erreurs" in read ? read.erreurs : []), ...(recu ? [] : ["recu_le"]), ...(o.repete ? ["repete"] : []),
+    ...(de.length <= 130 && propositions.formeDe(de) ? [] : ["de_organisateur"]), ...(proche ? [] : ["annee_a_confirmer"])];
   if (erreurs.length || "erreurs" in read) return json({ erreurs }, 422);
-  const issue = await propositions.enregistrerCommunique(read.proposition, recu!, now);
+  const issue = await propositions.enregistrerCommunique(read.proposition, { communique: recu!, de, ...(aConfirmer ? { annee: "a_confirmer" as const } : {}) }, now);
   return issue === "ok" ? json({ ok: true }, 201) : json({ erreur: issue }, issue === "limite" ? 429 : 503);
 }

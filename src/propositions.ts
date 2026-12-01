@@ -277,10 +277,31 @@ const INSERT_COMMUNIQUE = `INSERT INTO propositions (t, etat, jeton, titre, date
 SELECT ?, 'a_moderer', ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?
 WHERE (SELECT COUNT(*) FROM propositions WHERE origine IS NOT NULL AND t > ?) < ?`;
 
-/** « communique:2026-12-01 »: an event read in a press release received that day (scripts/propositions-communique.sql). */
-export const origineCommunique = (recuLe: string) => `communique:${recuLe}`;
-/** The day a press release was received, from its row's `origine`; undefined for a proposal sent with the form. */
-export const recuLe = (origine: string | null | undefined) => /^communique:(\d{4}-\d{2}-\d{2})$/.exec(origine ?? "")?.[1];
+/**
+ * What a row's `origine` holds for an event read in a press release (scripts/propositions-communique.sql), as JSON:
+ * the day it was received, the organiser's name in its « de » form (« du Théâtre Luc Donat », « de La Raffinerie »),
+ * and `annee: "a_confirmer"` when the press release wrote neither the year nor the day of the week: the moderation
+ * checks the year first, and nothing so marked is ever shown (`visibles`).
+ */
+export interface Origine {
+  communique: string;
+  de: string;
+  annee?: "a_confirmer";
+}
+export const origineCommunique = (o: Origine) => JSON.stringify(o);
+/** A row's origin, if it is a press release's; undefined for a proposal sent with the form, or anything else. */
+export function origineDe(origine: string | null | undefined): Origine | undefined {
+  try {
+    const o = JSON.parse(origine ?? "") as Partial<Origine>;
+    return o && typeof o.communique === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.communique) && typeof o.de === "string" ? (o as Origine) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/** The « de » form of an organiser's name: « du Théâtre Luc Donat », « de La Raffinerie », « des Bambous », « d'Ouest ». */
+export const formeDe = (s: string) => /^(?:de|du|des) \S|^d['’]\S/.test(s);
+/** An event with no year written may be sent, marked, when its next date is within this many months of its reception. */
+export const ANNEE_A_CONFIRMER_MOIS = 6;
 
 /**
  * One event read by the team in a press release an organiser sent to rundata.re (`recuLe`, its day), written straight
@@ -289,14 +310,14 @@ export const recuLe = (origine: string | null | undefined) => /^communique:(\d{4
  * COMMUNIQUES_PAR_JOUR a day, refused in the same statement. Fails as « indisponible » until scripts/propositions-communique.sql
  * has added its column.
  */
-export async function enregistrerCommunique(p: Proposition, recu: string, now = new Date()): Promise<Issue> {
+export async function enregistrerCommunique(p: Proposition, origine: Origine, now = new Date()): Promise<Issue> {
   const { run } = portesAvis();
   if (!run) return "indisponible";
   const t = Math.floor(now.getTime() / 1000);
   try {
     const changed = await run(
       INSERT_COMMUNIQUE,
-      t, await empreinteJeton(jetonNeuf()), p.titre, p.date, p.debut, p.fin ?? null, p.commune, p.lieu, p.organisateur, p.description, p.prix, p.lien ?? null, derniereDate(p), origineCommunique(recu),
+      t, await empreinteJeton(jetonNeuf()), p.titre, p.date, p.debut, p.fin ?? null, p.commune, p.lieu, p.organisateur, p.description, p.prix, p.lien ?? null, derniereDate(p), origineCommunique(origine),
       t - 86400, COMMUNIQUES_PAR_JOUR,
     );
     return changed > 0 ? "ok" : "limite";
@@ -397,7 +418,7 @@ export interface Ligne {
   reporte_au: string | null;
   /** A correction of the published event waiting for the moderation, as JSON (`Correction`); scripts/propositions-b.sql. */
   correction: string | null;
-  /** « communique:2026-12-01 » for an event read in a press release (`recuLe`); absent before its column exists. */
+  /** For an event read in a press release, its origin as JSON (`origineDe`); absent before its column exists. */
   origine?: string | null;
 }
 
@@ -424,10 +445,12 @@ export async function parJeton(jeton: string): Promise<Ligne | undefined> {
 export async function visibles(now: Date): Promise<Ligne[]> {
   const { all } = portesAvis();
   if (!all) return [];
-  const lire = (colonnes: string) => all<Ligne>(`SELECT ${colonnes} FROM propositions WHERE etat IN ('publie', 'annule', 'reporte') AND derniere_date >= ? ORDER BY coalesce(reporte_au, date), debut, id`, localDay(now));
-  // With `origine` once scripts/propositions-communique.sql has run, without it before: the same rows either way.
+  const lire = (colonnes: string, filtre = "") => all<Ligne>(`SELECT ${colonnes} FROM propositions WHERE etat IN ('publie', 'annule', 'reporte') AND derniere_date >= ?${filtre} ORDER BY coalesce(reporte_au, date), debut, id`, localDay(now));
+  // With `origine` once scripts/propositions-communique.sql has run, without it before: the same rows either way (no
+  // press release's event can be written before). An event whose year is still to be confirmed is never shown, even
+  // published by mistake.
   try {
-    return await lire(`${COLONNES}, origine`);
+    return await lire(`${COLONNES}, origine`, ` AND (origine IS NULL OR json_extract(origine, '$.annee') IS NULL)`);
   } catch (err) {
     if (!/no such column/i.test(err instanceof Error ? err.message : String(err))) throw err;
     return lire(COLONNES);

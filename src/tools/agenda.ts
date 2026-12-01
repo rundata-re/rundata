@@ -659,7 +659,7 @@ export function eventRow(e: src.Evenement, seances: src.Seance[], place = false,
     via: e.via ? { plateforme: e.via.plateforme, lu: luVia(e.via) } : undefined,
     /** Proposed by its organiser on rundata.re: said so, with the day, never « checked ». */
     // An event read in a press release its organiser sent says so, with the day it came: never « proposé sur rundata.re ».
-    propose: e.propose?.communique ? `D'après le communiqué de ${e.publie_par}, reçu le ${e.propose.communique.slice(8, 10)}/${e.propose.communique.slice(5, 7)}`
+    propose: e.propose?.communique ? `D'après le communiqué ${e.propose.communique.de}, reçu le ${e.propose.communique.recu_le.slice(8, 10)}/${e.propose.communique.recu_le.slice(5, 7)}`
       : e.propose ? `Proposé par l'organisateur sur rundata.re le ${e.propose.le.split("-").reverse().join("/")}` : undefined,
     /** The contact its author chose to show, only then. */
     contact: e.propose?.contact,

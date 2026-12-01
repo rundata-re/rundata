@@ -35,12 +35,12 @@ export function injoignable(site: string, keptAt: string | undefined, readAt: st
   if (illisible) {
     if (keptAt) {
       const at = when(keptAt, now);
-      return { texte: `Lu ${at}\u00a0: depuis, ${site} répond, mais rundata.re n'arrive pas à lire ce qu'il publie.${mayChange ? " Ce qui suit peut avoir changé\u00a0: voir son site." : ""}`, court: `lu ${at}, illisible depuis` };
+      return { texte: `Lu ${at}\u00a0: depuis, ${site} répond, mais rundata.re n'arrive pas à lire ce qu'il publie.${mayChange ? " Ce qui suit peut avoir changé\u00a0: voir son site." : ""}`, court: `lu ${at}, rundata.re n'arrive plus à le lire` };
     }
     const hour = when(readAt, now);
     return {
-      texte: `${capital(site)} répond, mais rundata.re n'a pas pu lire ce qu'il publie à la dernière lecture (${hour})\u00a0: rundata.re ne sait pas ce qu'il annonce en ce moment.`,
-      court: `site illisible à la dernière lecture de rundata.re (${hour})`,
+      texte: `${capital(site)} répond, mais rundata.re n'a pas pu lire ce qu'il publie à sa dernière lecture (${hour})\u00a0: on ne sait donc pas ici ce qu'il annonce en ce moment.`,
+      court: `rundata.re n'a pas pu lire ce site à sa dernière lecture (${hour})`,
     };
   }
   if (keptAt) {

@@ -159,8 +159,8 @@ describe("« <Lieu> en chiffres » (the user, 10/11/2026: « oui, supprime les v
     const early = draw(c);
     expect(pluie(early)).toMatch(/<span class="mk-s">[\d,]+\u00a0mm <span class="nw">du 17\/10 au 23\/10<\/span>/);
     expect(text(pluie(early))).not.toContain("en 7 jours");
-    expect(draw(c, { p: "7" }).note).toBe("Jusqu'au 23/10\u00a0: la journée d'hier est ajoutée vers midi. Barres\u00a0: le plus bas et le plus haut de chaque jour ; en bleu, la pluie (de 10\u00a0h à 10\u00a0h le lendemain).");
-    expect(draw(c, { p: "30" }).note).toMatch(/^Jusqu'au 23\/10\u00a0: la journée d'hier est ajoutée vers midi\. Barres/);
+    expect(draw(c, { p: "7" }).note).toBe("Jusqu'au 23/10\u00a0: la journée d'hier est ajoutée d'habitude vers midi. Barres\u00a0: le plus bas et le plus haut de chaque jour ; en bleu, la pluie (de 10\u00a0h à 10\u00a0h le lendemain).");
+    expect(draw(c, { p: "30" }).note).toMatch(/^Jusqu'au 23\/10\u00a0: la journée d'hier est ajoutée d'habitude vers midi\. Barres/);
     expect(early.note).not.toContain("Jusqu'au");
     // Yesterday loaded: the archive's days up to 24/10, its window said as before, no note.
     const s = c.stations.find((x) => x.id === c.defaut)!;

@@ -300,7 +300,7 @@ export const dessine = (
   const y = s.hier;
   if (y && (y.tn != null || y.tx != null))
     chips.push(["hier", `Hier, ${dj(y.j)}`, `${t(y.tn, false)} → ${t(y.tx)}`, y.prov ? "provisoire, d'après les relevés horaires" : "mesures du jour, Météo-France",
-      `<b>${t(y.tn)} et ${t(y.tx)}, le ${dj(y.j)} de 0\u00a0h à 24\u00a0h</b><br>${who}<br>${y.prov ? "relevés horaires additionnés, provisoire\u00a0: la valeur du jour arrive vers midi" : "mesures du jour, Météo-France"}${y.rr != null ? ` · pluie ${mm(y.rr)}` : ""}`]);
+      `<b>${t(y.tn)} et ${t(y.tx)}, le ${dj(y.j)} de 0\u00a0h à 24\u00a0h</b><br>${who}<br>${y.prov ? "relevés horaires additionnés, provisoire\u00a0: la valeur du jour arrive d'habitude vers midi" : "mesures du jour, Météo-France"}${y.rr != null ? ` · pluie ${mm(y.rr)}` : ""}`]);
   else chips.push(["hier", D.figures[1][1], "—", "pas encore lu", `${who}<br>la journée d'hier n'est pas encore lue pour cette station`]);
   const j = s.j;
   const month = j ? +j.au.slice(5, 7) - 1 : -1;
@@ -400,7 +400,7 @@ export const dessine = (
     // « au Port », « aux Avirons »: written here, as this function also runs in the page's script, without the module's a().
     titre: `Température mesurée ${e(/^Le /.test(s.nom) ? `au ${s.nom.slice(3)}` : /^Les /.test(s.nom) ? `aux ${s.nom.slice(4)}` : `à ${s.nom}`)}`,
     svg: `<svg class="mx-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Température mesurée ${e(/^Le /.test(s.nom) ? `au ${s.nom.slice(3)}` : /^Les /.test(s.nom) ? `aux ${s.nom.slice(4)}` : `à ${s.nom}`)}, ${days ? `${n} derniers jours` : "24 dernières heures"}">${svg}</svg>`,
-    note: !vals.length ? "" : days ? (avant ? `Jusqu'au ${dj(j!.au)}\u00a0: la journée d'hier est ajoutée vers midi. ` : "") + "Barres\u00a0: le plus bas et le plus haut de chaque jour ; en bleu, la pluie (de 10\u00a0h à 10\u00a0h le lendemain)." : "Relevé de chaque heure ; en bleu, la pluie de l'heure.",
+    note: !vals.length ? "" : days ? (avant ? `Jusqu'au ${dj(j!.au)}\u00a0: la journée d'hier est ajoutée d'habitude vers midi. ` : "") + "Barres\u00a0: le plus bas et le plus haut de chaque jour ; en bleu, la pluie (de 10\u00a0h à 10\u00a0h le lendemain)." : "Relevé de chaque heure ; en bleu, la pluie de l'heure.",
     lien: s.am ? "" : `Les relevés de la station ${du(s.nom)}${s.dep ? ` depuis ${s.dep}` : ""} →`,
     href: s.am ? "" : `/meteo/station/${s.id}`,
     pts,

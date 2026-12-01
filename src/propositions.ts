@@ -180,7 +180,7 @@ export function lireLien(f: URLSearchParams, communes: readonly string[], page: 
  * A correction through the secret link (`correction`) keeps the author's address and asks again neither who they are
  * nor their consent.
  */
-export function lireProposition(f: URLSearchParams, communes: readonly string[], now: Date, correction?: { email: string }): { proposition: Proposition } | { erreurs: string[] } {
+export function lireProposition(f: URLSearchParams, communes: readonly string[], now: Date, correction?: { email: string }, communique = false): { proposition: Proposition } | { erreurs: string[] } {
   const erreurs: string[] = [];
   const today = localDay(now);
   const titre = texte(f.get("titre"), NOM_MAX);
@@ -210,18 +210,19 @@ export function lireProposition(f: URLSearchParams, communes: readonly string[],
   const given = (f.get("lien") ?? "").trim();
   const lien = httpLink(given);
   if (given && !lien) erreurs.push("lien");
-  const email = correction ? correction.email : emailOf(f.get("email"));
-  if (!email) erreurs.push("email");
+  // An event read in a press release keeps no address at all: neither its sender's nor anyone's (`enregistrerCommunique`).
+  const email = communique ? "" : correction ? correction.email : emailOf(f.get("email"));
+  if (!communique && !email) erreurs.push("email");
   // A contact to show with the event: another one given, or the e-mail when its box is ticked; none by default.
-  const autre = (f.get("contact_public") ?? "").replace(/\s+/g, " ").trim();
-  const contact_public = autre ? (autre.length <= CONTACT_MAX && (emailOf(autre) || isPhone(autre)) ? autre : undefined) : f.get("email_public") === "oui" ? email : undefined;
+  const autre = communique ? "" : (f.get("contact_public") ?? "").replace(/\s+/g, " ").trim();
+  const contact_public = autre ? (autre.length <= CONTACT_MAX && (emailOf(autre) || isPhone(autre)) ? autre : undefined) : !communique && f.get("email_public") === "oui" ? email : undefined;
   if (autre && !contact_public) erreurs.push("contact_public");
-  if (!correction && f.get("accord") !== "oui") erreurs.push("accord");
+  if (!correction && !communique && f.get("accord") !== "oui") erreurs.push("accord");
   // The form is for non-profit associations only, for now (the user, 25/10): a business or a public body is sent to
   // the guide before anything else.
   const qui = f.get("vous_etes");
-  if (!correction && (qui === "commerce" || qui === "public")) return { erreurs: ["hors_perimetre"] };
-  if (!correction && qui !== "association") erreurs.unshift("vous_etes");
+  if (!correction && !communique && (qui === "commerce" || qui === "public")) return { erreurs: ["hors_perimetre"] };
+  if (!correction && !communique && qui !== "association") erreurs.unshift("vous_etes");
   if (erreurs.length) return { erreurs };
   return {
     proposition: { titre: titre!, date, debut, fin: fin || undefined, repete, jusqu_au: repete ? jusqu : undefined, commune, lieu: lieu!, organisateur: organisateur!, description: description!, prix: prix!, lien, email: email!, contact_public },
@@ -268,6 +269,42 @@ const INSERT_PROPOSITION = `INSERT INTO propositions (t, etat, jeton, titre, dat
 SELECT ?, 'a_confirmer', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 WHERE (SELECT COUNT(*) FROM propositions WHERE source = ? AND t > ?) < ? AND (SELECT COUNT(*) FROM propositions WHERE email = ? AND t > ?) < ?
   AND (SELECT COUNT(*) FROM propositions WHERE t > ?) < ?`;
+
+/** At most this many events read in press releases a day, all organisers together (POST /propositions/communique). */
+export const COMMUNIQUES_PAR_JOUR = 30;
+
+const INSERT_COMMUNIQUE = `INSERT INTO propositions (t, etat, jeton, titre, date, debut, fin, repete, jusqu_au, commune, lieu, organisateur, description, prix, lien, email, contact_public, derniere_date, source, origine)
+SELECT ?, 'a_moderer', ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL, ?
+WHERE (SELECT COUNT(*) FROM propositions WHERE origine IS NOT NULL AND t > ?) < ?`;
+
+/** « communique:2026-12-01 »: an event read in a press release received that day (scripts/propositions-communique.sql). */
+export const origineCommunique = (recuLe: string) => `communique:${recuLe}`;
+/** The day a press release was received, from its row's `origine`; undefined for a proposal sent with the form. */
+export const recuLe = (origine: string | null | undefined) => /^communique:(\d{4}-\d{2}-\d{2})$/.exec(origine ?? "")?.[1];
+
+/**
+ * One event read by the team in a press release an organiser sent to rundata.re (`recuLe`, its day), written straight
+ * « à modérer »: no confirmation e-mail, since nobody gave an address, and none is kept (`email` NULL, no public
+ * contact). Its secret link is drawn and thrown away: nobody can act for it but the moderation. At most
+ * COMMUNIQUES_PAR_JOUR a day, refused in the same statement. Fails as « indisponible » until scripts/propositions-communique.sql
+ * has added its column.
+ */
+export async function enregistrerCommunique(p: Proposition, recu: string, now = new Date()): Promise<Issue> {
+  const { run } = portesAvis();
+  if (!run) return "indisponible";
+  const t = Math.floor(now.getTime() / 1000);
+  try {
+    const changed = await run(
+      INSERT_COMMUNIQUE,
+      t, await empreinteJeton(jetonNeuf()), p.titre, p.date, p.debut, p.fin ?? null, p.commune, p.lieu, p.organisateur, p.description, p.prix, p.lien ?? null, derniereDate(p), origineCommunique(recu),
+      t - 86400, COMMUNIQUES_PAR_JOUR,
+    );
+    return changed > 0 ? "ok" : "limite";
+  } catch (err) {
+    console.error("propositions : communiqué, écriture impossible", err instanceof Error ? err.message : String(err));
+    return "indisponible";
+  }
+}
 
 /** « 2026-11-07 » → « 07/11/2026 ». */
 const jour = (day: string) => day.split("-").reverse().join("/");
@@ -360,6 +397,8 @@ export interface Ligne {
   reporte_au: string | null;
   /** A correction of the published event waiting for the moderation, as JSON (`Correction`); scripts/propositions-b.sql. */
   correction: string | null;
+  /** « communique:2026-12-01 » for an event read in a press release (`recuLe`); absent before its column exists. */
+  origine?: string | null;
 }
 
 /** The fields of a correction kept aside while the published version stays shown. */
@@ -385,7 +424,14 @@ export async function parJeton(jeton: string): Promise<Ligne | undefined> {
 export async function visibles(now: Date): Promise<Ligne[]> {
   const { all } = portesAvis();
   if (!all) return [];
-  return all<Ligne>(`SELECT ${COLONNES} FROM propositions WHERE etat IN ('publie', 'annule', 'reporte') AND derniere_date >= ? ORDER BY coalesce(reporte_au, date), debut, id`, localDay(now));
+  const lire = (colonnes: string) => all<Ligne>(`SELECT ${colonnes} FROM propositions WHERE etat IN ('publie', 'annule', 'reporte') AND derniere_date >= ? ORDER BY coalesce(reporte_au, date), debut, id`, localDay(now));
+  // With `origine` once scripts/propositions-communique.sql has run, without it before: the same rows either way.
+  try {
+    return await lire(`${COLONNES}, origine`);
+  } catch (err) {
+    if (!/no such column/i.test(err instanceof Error ? err.message : String(err))) throw err;
+    return lire(COLONNES);
+  }
 }
 
 /** Whether a proposal can still be changed by its author: not refused, not called off, its last date not past. */

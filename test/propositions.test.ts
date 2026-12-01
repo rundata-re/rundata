@@ -17,10 +17,12 @@ let db: DatabaseSync;
 let sent: { to: string; subject: string; text: string }[];
 
 /** The real tables and triggers (scripts/propositions.sql), in memory, behind the door the Worker gives. */
-function plug(send: propositions.Envoi | null = async (m) => (sent.push(m), true)) {
+function plug(send: propositions.Envoi | null = async (m) => (sent.push(m), true), communiques = true) {
   db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../scripts/propositions.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../scripts/propositions-b.sql", import.meta.url), "utf8"));
+  // The column of the events read in press releases, as in production once it runs; left out to try the code before.
+  if (communiques) db.exec(readFileSync(new URL("../scripts/propositions-communique.sql", import.meta.url), "utf8"));
   donnerPropositions(
     async (sql, ...params) => Number(db.prepare(sql).run(...(params as (string | number | null)[])).changes),
     send ?? undefined,
@@ -1034,5 +1036,78 @@ describe("the clubs' and associations' space (web/associations.ts)", () => {
       expect(html.match(/<div class="cf-turnstile"[^>]*><\/div>\s*<p class="note">[^<]*<a href="\/confidentialite#abus">/g), path).toHaveLength(1);
       expect(html, path).toContain(note);
     }
+  });
+});
+
+// 01/12/2026: the press releases organisers send to contact@rundata.re (a hall, a theatre) went nowhere. The team's
+// script reads their events and hands each to the moderation through a door of its own, with no address kept.
+describe("an event read in a press release (POST /propositions/communique)", () => {
+  const SECRET = "jeton-equipe-de-test";
+  const EVENT = { titre: "Concert de Noël", date: "2026-11-21", debut: "19:30", fin: "21:30", commune: "Le Port", lieu: "La Raffinerie", organisateur: "La Raffinerie", description: "Concert de chorales.", prix: "gratuit", lien: "https://billetterie.example.org/noel", recu_le: "2026-10-28" };
+  const send = (body: unknown, headers: Record<string, string> = { "rundata-jeton": SECRET }, method = "POST") =>
+    handle(new Request(`https://rundata.re/propositions/communique`, { method, headers: { "content-type": "application/json", ...headers }, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) }), new Cache());
+  beforeEach(() => cles({ equipe: SECRET }));
+  afterEach(() => cles({ equipe: undefined }));
+
+  it("answers 401 without the team's secret, or with a wrong one, and writes nothing", async () => {
+    expect((await send(EVENT, {})).status).toBe(401);
+    expect((await send(EVENT, { "rundata-jeton": "jeton-equipe-de-tesT" })).status).toBe(401);
+    expect((await send(EVENT, {}, "GET")).status).toBe(405);
+    expect(rows("SELECT id FROM propositions")).toEqual([]);
+  });
+
+  it("writes the event « à modérer » with its origin, no address, no contact, and sends no e-mail", async () => {
+    const r = await send(EVENT);
+    expect(r.status).toBe(201);
+    expect(rows("SELECT etat, titre, commune, lieu, organisateur, lien, email, contact_public, source, origine, repete FROM propositions")).toEqual([
+      { etat: "a_moderer", titre: "Concert de Noël", commune: "Le Port", lieu: "La Raffinerie", organisateur: "La Raffinerie", lien: "https://billetterie.example.org/noel", email: null, contact_public: null, source: null, origine: "communique:2026-10-28", repete: null },
+    ]);
+    expect(sent).toEqual([]);
+    // Nothing shows before the moderation's yes.
+    expect(await propositions.visibles(NOW)).toEqual([]);
+  });
+
+  it("refuses an event without its day to come, its hour, its place, or the day it was received, and a repetition", async () => {
+    for (const bad of [{ date: "2026-10-01" }, { debut: "" }, { lieu: "" }, { recu_le: "" }, { recu_le: "2026-10-30" }, { repete: "semaine" }, { commune: "Paris" }]) {
+      expect((await send({ ...EVENT, ...bad })).status, JSON.stringify(bad)).toBe(422);
+    }
+    expect((await send("pas un objet")).status).toBe(422);
+    expect(rows("SELECT id FROM propositions")).toEqual([]);
+  });
+
+  it("takes at most thirty a day, all organisers together", async () => {
+    for (let i = 0; i < propositions.COMMUNIQUES_PAR_JOUR; i++) expect((await send({ ...EVENT, titre: `Concert ${i}` })).status).toBe(201);
+    expect((await send({ ...EVENT, titre: "Un de trop" })).status).toBe(429);
+    vi.setSystemTime(later(25));
+    expect((await send({ ...EVENT, titre: "Le lendemain" })).status).toBe(201);
+  });
+
+  it("is refused as unavailable before its column exists, while the published proposals are still read", async () => {
+    plug(undefined, false);
+    expect((await send(EVENT)).status).toBe(503);
+    db.exec(`INSERT INTO propositions (t, etat, jeton, titre, date, debut, commune, lieu, organisateur, description, prix, derniere_date) VALUES (1, 'publie', 'j', 'Bal', '2026-11-07', '20:00', 'Saint-Paul', 'Salle', 'Lèv la tèt', 'Bal.', '5 €', '2026-11-07')`);
+    expect((await propositions.visibles(NOW)).map((l) => l.titre)).toEqual(["Bal"]);
+  });
+
+  it("leaves the form as it was: the team's secret opens neither Turnstile nor the limits", async () => {
+    formulaires.ouvrir(true);
+    formulaires.verifierAvec(async () => false);
+    const form = { ...PROPOSITION, "cf-turnstile-response": "x" };
+    const r = await handle(new Request("https://rundata.re/associations/proposer", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "rundata-jeton": SECRET }, body: new URLSearchParams(form).toString() }), new Cache());
+    expect(r.status).toBe(503);
+    expect(rows("SELECT id FROM propositions")).toEqual([]);
+  });
+
+  it("says « D'après le communiqué de … » with the day it came, once published, on the tool and the page alike", async () => {
+    await send(EVENT);
+    db.exec("UPDATE propositions SET etat = 'publie'");
+    const [l] = await propositions.visibles(NOW);
+    const { evenement } = await import("../src/providers/agenda-propositions.js");
+    const { eventRow } = await import("../src/tools/agenda.js");
+    const e = evenement(l);
+    expect(e.propose).toMatchObject({ communique: "2026-10-28" });
+    const row = eventRow(e, e.seances);
+    expect(row).toMatchObject({ publie_par: "La Raffinerie", propose: "D'après le communiqué de La Raffinerie, reçu le 28/10", lien: "https://billetterie.example.org/noel" });
+    expect(row.contact).toBeUndefined();
   });
 });

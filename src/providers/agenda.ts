@@ -159,7 +159,7 @@ export interface Evenement {
    * Proposed by its organiser on rundata.re (src/providers/agenda-propositions.ts): the day it was, and the contact its
    * author chose to show, if any. Never « checked ».
    */
-  propose?: { le: string; contact?: string };
+  propose?: { le: string; contact?: string; /** Read in a press release its organiser sent, received that day. */ communique?: string };
   /**
    * Read on the platform its association linked to rundata.re (src/providers/agenda-connecteurs.ts): the platform
    * (« HelloAsso »), its last successful reading (local, « 2026-10-24T08:00 »), and whether it did not answer since.

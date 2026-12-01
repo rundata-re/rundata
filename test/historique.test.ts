@@ -8,6 +8,7 @@ import { STATIONS_974, VEILLE, type Veille } from "../src/providers/meteofrance-
 import * as meteorOi from "../src/providers/meteor-oi.js";
 import { LICENCES } from "../src/providers/autorisations.js";
 import { historiqueMeteo, nothing, parseDate, period, TODAY } from "../src/tools/historique.js";
+import { lien } from "../src/tools/citer.js";
 import { hourlyLead, pageNote } from "../src/web/historique.js";
 import { resolvePlace } from "../src/places/resolve.js";
 import { pluieDabord } from "../src/tools/representativeness.js";
@@ -318,6 +319,13 @@ describe("nothing measured", () => {
     // Météo-France's own day, 10 h to 10 h, is said with it.
     expect(a.a_savoir).toContain("La pluie d'un jour est celle tombée de 10 h ce jour-là à 10 h le lendemain (heure de La Réunion), comme Météo-France la compte.");
     expect(a.sources.map((s: { source: string }) => s.source)).toContain("Stations Météo-France (mesures toutes les 6 minutes)");
+    // /historique has nothing of that day yet; the place's weather page shows it (« provisoire »): that page is cited.
+    expect(lien("historique_meteo", a)).toBe("https://rundata.re/meteo/saint-denis?ref=mcp");
+    // With days loaded besides it, /historique, which shows them.
+    plug();
+    const b = json(await historiqueMeteo(await kept({ "97418110": { rr: 3.2, tn: 21.4, tx: 27.9 } }), "Saint-Denis", { jours: 3 }, now));
+    expect(b.hier_provisoire).toBeDefined();
+    expect(lien("historique_meteo", b)).toBe("https://rundata.re/historique?ref=mcp");
   });
 
   it("gives yesterday's rain hour by hour at every gauge of a commune, while the hourly archive has not got it", async () => {

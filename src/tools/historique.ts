@@ -26,6 +26,8 @@ import { gaugesOf } from "./pluie-commune.js";
 import * as meteorOi from "../providers/meteor-oi.js";
 import { autorisee } from "../providers/autorisations.js";
 import { rienTrouve } from "../vide.js";
+import { meteoPath, pageOf, slugify } from "../web/places.js";
+import { SITE_URL } from "./citer.js";
 
 /** Up to this many days, one row per day; up to 2 years one per month; beyond, one per year. */
 const DAILY_MAX = 62;
@@ -1064,8 +1066,13 @@ export async function historiqueMeteo(
   // each with its station (audit of the AI tools, 20/11/2026). Only with days measured: not hour by hour, not « nothing yet ».
   const rep = !hh && (rain || temp) ? await reperesMois(cache, place, now).catch(() => undefined) : undefined;
   const reperes = rep && rep.poste !== temp?.poste.poste ? reperesOut(rep) : undefined;
+  // Only yesterday's sum of the hourly readings to give (before the daily load of about noon): /historique does not show
+  // it, the place's weather page does (« Hier, … provisoire, d'après les relevés horaires »): that page is the one cited
+  // (veille of the site, 01/12/2026: the answer cited /historique, which had nothing of that day).
+  const pageMeteo = veille && !rain && !temp && !hh ? pageOf(slugify(place.nom)) ?? pageOf(slugify(place.commune)) : undefined;
   const out = {
     lieu: placeBlock(lieu, res),
+    ...(pageMeteo ? { page: `${SITE_URL}${meteoPath(pageMeteo.slug)}` } : {}),
     resume: ([daily, autre ? autreAltitude(place, p, rain!, autre) : "", hh ? `Heure par heure (station ${hh.ou}) — ${hh.texte}.` : ""].filter(Boolean).join(" ") +
       (warn.length ? ` Attention : ${[...new Set(warn)].join(" ")}` : "") +
       // Yesterday kept from the hourly readings: said instead of « not loaded yet ».

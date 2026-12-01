@@ -13,7 +13,7 @@
  * without closing date, read in the same list), or by the notice that cancels and replaces it (its state
  * « ANNULATION »). The awards (« résultats de marché ») are not read, nor their holder, who may be a person.
  */
-import type { Cache, Cached } from "../cache.js";
+import { copieEnEchec, type Cache, type Cached } from "../cache.js";
 import { getJson, httpUrl } from "../http.js";
 import { communeAdresse, communeDe } from "../places/codes-postaux.js";
 import type { SourceInfo } from "../types.js";
@@ -84,6 +84,8 @@ export interface Copie {
   attente?: (Avis & { departements: string[] })[];
   /** When the list first failed to be read since `lu`; absent while it is read. */
   echec?: string;
+  /** With `echec`: the source answered, and our read of it failed (cache.ts `illisible`), never said as a site that does not answer. */
+  echec_illisible?: true;
 }
 
 /** A notice of the list, as the API gives it. */
@@ -263,7 +265,8 @@ export async function collect(before: Copie | null, write: (copie: Copie) => Pro
       if (!Array.isArray(textes)) throw new Error("textes des avis illisibles");
     } catch (err) {
       // The page says the BOAMP did not answer, not that the notices waiting do not exist.
-      if (!before.echec) await write({ ...before, echec: now.toISOString() });
+      const failed = copieEnEchec(before, err, now);
+      if (failed) await write(failed);
       throw err;
     }
     const avis = [...before.avis];
@@ -283,7 +286,7 @@ export async function collect(before: Copie | null, write: (copie: Copie) => Pro
         avis.push({ ...base, ...(r.commune ? { commune: r.commune } : {}), ...(r.communeAcheteur ? { communeAcheteur: r.communeAcheteur } : {}), ...(corrige ? { corrige } : {}) });
       }
     }
-    const copie: Copie = { lu: before.lu, avis: avis.sort(order), ecartes: [...ecartes].sort(), ...(rest.length ? { attente: rest } : {}), ...(before.echec ? { echec: before.echec } : {}) };
+    const copie: Copie = { lu: before.lu, avis: avis.sort(order), ecartes: [...ecartes].sort(), ...(rest.length ? { attente: rest } : {}), ...(before.echec ? { echec: before.echec } : {}), ...(before.echec_illisible ? { echec_illisible: true as const } : {}) };
     return save(copie, `${attente.length - rest.length} textes lus`);
   }
   let lignes: Ligne[];
@@ -294,7 +297,8 @@ export async function collect(before: Copie | null, write: (copie: Copie) => Pro
     // notice ».
     if (!lignes.length) throw new Error("liste des avis vide");
   } catch (err) {
-    if (before && !before.echec) await write({ ...before, echec: now.toISOString() });
+    const failed = copieEnEchec(before, err, now);
+    if (failed) await write(failed);
     throw err;
   }
   const known = new Map((before?.avis ?? []).map((a) => [a.id, a]));

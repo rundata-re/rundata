@@ -167,7 +167,8 @@ describe("the public procurement notices of the BOAMP", () => {
     const write = async (c: boamp.Copie) => void writes.push(c);
     vi.stubGlobal("fetch", async () => new Response("[]"));
     await expect(boamp.collect(before, write, LISTE_AT)).rejects.toThrow("liste des avis vide");
-    expect(writes).toEqual([{ ...before, echec: LISTE_AT.toISOString() }]);
+    // The BOAMP answered, with nothing usable: our read failed, said apart from a BOAMP that does not answer.
+    expect(writes).toEqual([{ ...before, echec: LISTE_AT.toISOString(), echec_illisible: true }]);
     // The first list of 29/10/2026 at 16:35, cut to ten: its texts not read at 40 past.
     api();
     const first: boamp.Copie[] = [];

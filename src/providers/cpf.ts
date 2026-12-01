@@ -12,7 +12,7 @@
  * taken. The name of a body whose SIREN is not in src/vie/cpf-organismes.json (legal persons only,
  * scripts/build-cpf-organismes.py) is not kept: a sole trader's is a person's.
  */
-import type { Cache, Cached } from "../cache.js";
+import { copieEnEchec, type Cache, type Cached } from "../cache.js";
 import { getJson, getText } from "../http.js";
 import type { SourceInfo } from "../types.js";
 import siren from "../vie/cpf-organismes.json" with { type: "json" };
@@ -81,6 +81,8 @@ export interface Copie {
   formations: Formation[];
   /** When the catalogue first failed to answer since `lu`; absent while it answers. */
   echec?: string;
+  /** With `echec`: the source answered, and our read of it failed (cache.ts `illisible`), never said as a site that does not answer. */
+  echec_illisible?: true;
 }
 
 interface Row {
@@ -186,7 +188,8 @@ export async function collect(before: Copie | null, write: (copie: Copie) => Pro
     if (!Array.isArray(rows) || !rows.length) throw new Error("catalogue sans formation pour La Réunion");
     if (rows.length !== total) throw new Error(`${rows.length} lignes reçues sur ${total ?? "?"} comptées`);
   } catch (err) {
-    if (before && !before.echec) await write({ ...before, echec: now.toISOString() });
+    const failed = copieEnEchec(before, err, now);
+    if (failed) await write(failed);
     throw err;
   }
   const formations = rows.flatMap((r) => formation(r) ?? []).sort(order);

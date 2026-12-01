@@ -76,7 +76,7 @@ export async function buildMarches(cache: Cache, now = new Date()): Promise<Marc
     nombre: c.value.avis.length,
     avis: c.value.avis,
     lu: c.value.lu,
-    ...(c.value.echec ? { injoignable: injoignable("le BOAMP", at, localTime(new Date(c.value.echec)), now).texte } : {}),
+    ...(c.value.echec ? { injoignable: injoignable("le BOAMP", at, localTime(new Date(c.value.echec)), now, true, !!c.value.echec_illisible).texte } : {}),
     ...(c.value.attente?.length ? { enLecture: c.value.attente.length } : {}),
     sources: credits([SOURCE]),
   };

@@ -116,6 +116,11 @@ describe("reading the prefecture, which can fail", () => {
     expect(ecolesPage("https://rundata.re", null, NOW, undefined, null, said)).not.toContain("décision publiée depuis");
     const v = { value: bulletin([[8, "2026-10-24T06:00:00"]]), fetchedAt: NOW, stale: false };
     expect(ecolesPage("https://rundata.re", v, NOW, undefined, null, said).replace(/&#39;/g, "'")).toMatch(/La rubrique cyclone du site de la préfecture n'a pas répondu à la dernière lecture de rundata.re \(le 24\/10 à 14(:|\u00a0:|&nbsp;:)00\)/);
+    // The section answers and refuses the read (HTTP 404): said apart, never « n'a pas répondu ».
+    vi.stubGlobal("fetch", async (url: string) => (String(url).includes("Cyclone-Test") ? new Response("", { status: 404 }) : new Response(menu + page([["Alerte orange cyclonique", "23/10/2026"]]))));
+    const refused = new Cache(new MemoryStore(), () => NOW.getTime());
+    expect((await pref.cyclone(refused, NOW.getTime())).value?.decision).toMatchObject({ niveau: 3 });
+    expect(await pref.rubriqueNonLue(refused, NOW)).toBe("La rubrique cyclone du site de la préfecture répond, mais rundata.re n'a pas pu la lire à sa dernière lecture (le 24/10 à 14:00)\u00a0: une décision publiée depuis peut manquer ici.");
     logged.mockRestore();
   });
 

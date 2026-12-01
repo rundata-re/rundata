@@ -1,4 +1,5 @@
-import type { Cache } from "../cache.js";
+import { illisible, type Cache } from "../cache.js";
+import { outOfBudget } from "../budget.js";
 import { distanceKm, localTime } from "../geo.js";
 import { INSEE } from "../places/insee.js";
 import { resolvePlace, type Place } from "../places/resolve.js";
@@ -381,21 +382,29 @@ async function settle<T>(source: SourceInfo, p: Promise<{ value: T }>, missed?: 
     return (await bounded(source.id, p, true)).value;
   } catch (err) {
     console.error(`source ${source.id} indisponible:`, why(err));
-    const raison = err instanceof LectureTardive ? `pas de réponse en ${Math.round(err.ms / 1000)} s\u00a0; réessayer dans un instant` : DOWN;
+    const raison = err instanceof LectureTardive ? `pas de réponse en ${Math.round(err.ms / 1000)} s\u00a0; réessayer dans un instant` : illisible(err) && !outOfBudget(err) ? UNREAD : DOWN;
     if (missed && !missed.some((m) => m.source === source.nom)) missed.push({ partie: partie ?? PARTIES[source.id] ?? source.nom, source: source.nom, raison });
     return undefined;
   }
 }
 
 const DOWN = "service momentanément indisponible : réessayer dans un instant";
+/** The service answered, and our read of its answer failed (cache.ts `illisible`): never said as a service that does not answer (01/12/2026). */
+const UNREAD = "le service répond, mais rundata.re n'a pas pu lire sa réponse\u00a0; réessayer dans un instant";
+/** Whether `source` is in `missed` because its answer could not be read (UNREAD), not because it did not answer. */
+const unreadIn = (missed: Manque[], source: string) => missed.some((m) => m.source === source && m.raison === UNREAD);
 
 /**
  * The sales not read, in the validated words (22/11/2026): the services asked named, the day and the hour they did not
  * answer (a page served from a copy may have been read the day before). The page /terrain says the part after « : ».
  */
-export function nonLues(asked: ("Cerema" | "Etalab")[], now: Date): string {
+export function nonLues(asked: ("Cerema" | "Etalab")[], now: Date, unread = false): string {
   const [day, hour] = localTime(now).split(" ");
-  const who = asked.length > 1 ? "ni le Cerema ni Etalab n'ont répondu" : `${asked[0] === "Cerema" ? "le Cerema" : "Etalab"} n'a pas répondu`;
+  const one = asked[0] === "Cerema" ? "le Cerema" : "Etalab";
+  // `unread`: every service asked answered, and our read of its answer failed.
+  const who = unread
+    ? asked.length > 1 ? "le Cerema et Etalab répondent, mais rundata.re n'a pas pu lire leur réponse" : `${one} répond, mais rundata.re n'a pas pu lire sa réponse`
+    : asked.length > 1 ? "ni le Cerema ni Etalab n'ont répondu" : `${one} n'a pas répondu`;
   return `ventes non lues\u00a0: ${who} le ${day} à ${hour}, heure de La Réunion\u00a0; réessayer plus tard`;
 }
 const MARCHE_NOTE = "Médianes des ventes enregistrées (DVF), maisons et appartements vendus seuls. Aucune vente individuelle n'est donnée.";
@@ -486,8 +495,8 @@ export function incertain(adresse: string, a: { label: string; type: string; sco
 }
 
 /** Said first when an address was asked and the address base did not answer in time: the answer is for a place's centre. */
-const nonLue = (adresse: string, at: string) =>
-  `Adresse non lue\u00a0: la ${terrain.SOURCES.ban.nom} n'a pas répondu pour «\u00a0${adresse}\u00a0». Réponse pour ${at}, pas pour cette adresse\u00a0: le dire à l'utilisateur, et redemander dans un instant.`;
+const nonLue = (adresse: string, at: string, unread = false) =>
+  `Adresse non lue\u00a0: la ${terrain.SOURCES.ban.nom} ${unread ? "a répondu, mais rundata.re n'a pas pu lire sa réponse" : "n'a pas répondu"} pour «\u00a0${adresse}\u00a0». Réponse pour ${at}, pas pour cette adresse\u00a0: le dire à l'utilisateur, et redemander dans un instant.`;
 
 /** Said first when an address was asked and the address base does not find it: the answer is for a place's centre. */
 const introuvable = (adresse: string, at: string) =>
@@ -566,9 +575,10 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
   }
   // The address base not answering: never « introuvable », which the address may not be.
   const banMuette = missed.some((m) => m.source === terrain.SOURCES.ban.nom);
+  const banIllisible = unreadIn(missed, terrain.SOURCES.ban.nom);
   if (!where && banMuette) {
     return { erreur: ({
-        erreur: `La ${terrain.SOURCES.ban.nom} n'a pas répondu\u00a0: adresse non lue, réessayer dans un instant.`,
+        erreur: `La ${terrain.SOURCES.ban.nom} ${banIllisible ? "a répondu, mais rundata.re n'a pas pu lire sa réponse" : "n'a pas répondu"}\u00a0: adresse non lue, réessayer dans un instant.`,
         non_inclus: missed,
         conseil: "Dire à l'utilisateur que l'adresse n'a pas pu être lue pour l'instant, sans dire qu'elle n'existe pas, et redemander dans un instant, avec la commune.",
       }) };
@@ -606,10 +616,12 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
   ]);
 
   const s = dvf.ventes;
+  // Every service asked for the sales answered, and our read of each failed: said so, never « n'a pas répondu ».
+  const ventesIllisibles = dvf.asked.every((a) => unreadIn(missed, a === "Cerema" ? terrain.SOURCES.dvf.nom : terrain.SOURCES.dvfVoie.nom));
   // The Cerema not answering, Etalab's files gave the area's sales: nothing missing.
   if (dvf.source === terrain.SOURCES.dvfVoie) missed.splice(0, missed.length, ...missed.filter((m) => m.source !== terrain.SOURCES.dvf.nom));
   const nonInclus = missed.length ? { non_inclus: missed } : {};
-  const muet = nonLues(dvf.asked, now);
+  const muet = nonLues(dvf.asked, now, ventesIllisibles);
   const parts = [vague ? `${where.label}\u00a0: ${SANS_POINT}` : `${where.label} (${where.precision})`];
   if (alt != null) parts.push(`altitude ${nombre(alt)}\u00a0m`);
   if (p) parts.push(`parcelle cadastrale ${p.section} ${p.numero} (${nombre(p.contenance_m2)}\u00a0m²)`);
@@ -657,7 +669,7 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
     const r_ = risksBlock(lon, lat, insee, undefined, cat, undefined);
     return { fiche: {
       ...(doute ? { avertissement: doute } : {}),
-      ...(perdue ? { avertissement: (banMuette ? nonLue : introuvable)(adresse, `le centre ${where.precision === "centre de la commune" ? "de la commune de" : "de"} ${where.label}`) } : {}),
+      ...(perdue ? { avertissement: (banMuette ? nonLue : introuvable)(adresse, `le centre ${where.precision === "centre de la commune" ? "de la commune de" : "de"} ${where.label}`, banIllisible) } : {}),
       resume: `${parts.join("\u00a0; ")}.`,
       conseil: CONSEIL_POINT,
       lieu: { ...where, lon: Math.round(lon * 1e5) / 1e5, lat: Math.round(lat * 1e5) / 1e5 },

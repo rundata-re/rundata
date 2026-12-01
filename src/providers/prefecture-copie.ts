@@ -19,6 +19,8 @@ export interface Copie {
   liste: Info[];
   /** The cyclone's section, linked by the menu, did not answer: its releases are missing from `liste`. */
   rubrique_non_lue?: true;
+  /** With `rubrique_non_lue`: the section answered, and our read of it failed (cache.ts `illisible`): said apart. */
+  rubrique_illisible?: true;
   /**
    * The record of the volcano's alerts (RELEVE_KV_KEY) as the collector read it before this run, carried here so that
    * the Worker reads it with the list, without a read of its own.

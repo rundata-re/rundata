@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as carburants from "../src/providers/carburants.js";
 import { annuaireTool } from "../src/tools/annuaire.js";
-import { FUEL, keep } from "../src/tools/carburants.js";
+import { carburantsAnswer, FUEL, keep } from "../src/tools/carburants.js";
 import { handle } from "../src/app.js";
 import { carburantsPage, descriptionOf, titleOf } from "../src/web/carburants.js";
 import { dansLeWorker, horsWorker } from "./contexte.js";
@@ -358,5 +358,24 @@ describe("a new order read before its 1st", () => {
     await handle(new Request("https://rundata.re/carburants", { headers: { accept: "text/html" } }), cache);
     const map = await (await handle(new Request("https://rundata.re/sitemap.xml"), cache)).text();
     expect(map).toContain("<loc>https://rundata.re/carburants</loc><lastmod>2025-10-31</lastmod>");
+  });
+});
+
+describe("a copy kept because its read failed", () => {
+  afterEach(() => (horsWorker(), vi.restoreAllMocks()));
+
+  it("says the source answers and rundata.re cannot read it, never « la source n'a pas répondu »", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const oct = carburants.parseRelease(fixture("carburants_octobre.html"), LIEN, NOW)!;
+    let fail = false;
+    dansLeWorker({ [carburants.KV_KEY]: () => { if (fail) throw new Error("copie dans une forme inattendue"); return oct; } });
+    let clock = Date.parse("2026-10-24T08:00:00Z");
+    const cache = new Cache(new MemoryStore(), () => clock);
+    await carburantsAnswer(cache, new Date(clock));
+    fail = true;
+    clock += 7 * 3_600_000;
+    const r = JSON.parse((await carburantsAnswer(cache, new Date(clock))).content[0].text);
+    expect(r.avertissements).toContain("Copie de secours : la source répond, mais rundata.re n'arrive pas à lire ce qu'elle publie.");
+    expect(r.avertissements).not.toContain("Copie de secours : la source n'a pas répondu.");
   });
 });

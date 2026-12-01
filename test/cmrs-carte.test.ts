@@ -174,6 +174,18 @@ describe("the scheduled event's turn", () => {
     expect(await cmrs.kept()).toMatchObject({ image: { lue: IMAGE_AT.toISOString() }, sans_reponse: true });
   });
 
+  it("says the image could not be read, never « n'a pas répondu », when Météo-France answers and refuses it", async () => {
+    const c = cache(LIST_AT);
+    stubFetch({ liste: html(liste("202602030722", "202602030020")), image: png("Tue, 03 Feb 2026 06:58:00 GMT") });
+    await cmrs.passage(c, LIST_AT);
+    await cmrs.passage(c, IMAGE_AT);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    stubFetch({ image: () => new Response("", { status: 404 }) });
+    const at = new Date("2026-02-03T08:50:00Z");
+    expect(await cmrs.passage(c, at)).toBe("image refusée ou illisible");
+    expect(await cmrs.kept()).toEqual({ illisible: at.toISOString() });
+  });
+
   it("shows no image when the answer is not a PNG, nor when nothing was ever read", async () => {
     stubFetch({ liste: html(liste("202602030722")), image: html("<html>introuvable</html>") });
     expect(await cmrs.passage(cache(IMAGE_AT), IMAGE_AT)).toBe("image illisible");

@@ -15,6 +15,8 @@ export interface CourantAnswer {
   /** The mairies read at the last refresh, and those that did not answer. */
   lues: string[];
   indisponibles: string[];
+  /** Of `indisponibles`, the sites that answered and that our read failed: said apart (tools/injoignable.ts). */
+  illisibles?: string[];
   /**
    * A mairie that did not answer: when its notices were last read (« 25/10 19:50 », and `lu_le` in ISO), and those
    * notices while they are younger than GARDE_MS.
@@ -117,7 +119,7 @@ export function injoignable(c: CourantAnswer, commune: string, readAt: string, n
   if (!followed(commune) || !c.indisponibles.includes(commune)) return undefined;
   const site = `${cc.LISIBLES.find((m) => m.commune === commune)!.site}/`;
   // Its notices no longer kept: when they were read, without « ce qui suit ».
-  const said = siteSilent(`le site de ${mairie(commune)}`, c.gardes?.find((g) => g.commune === commune)?.lu_a, readAt, now, c.avis.some((a) => a.commune === commune));
+  const said = siteSilent(`le site de ${mairie(commune)}`, c.gardes?.find((g) => g.commune === commune)?.lu_a, readAt, now, c.avis.some((a) => a.commune === commune), !!c.illisibles?.includes(commune));
   return { commune, ...said, site };
 }
 

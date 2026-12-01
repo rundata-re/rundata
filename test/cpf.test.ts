@@ -114,14 +114,19 @@ describe("the formations eligible to the CPF", () => {
     asked.length = 0;
     expect(await cpf.collect(writes[0], write, new Date("2026-11-03T13:15:00Z"))).toBe("catalogue du 2026-11-03 déjà lu : 3 formations");
     expect(asked).toEqual([]);
-    // The next day, one line short: the copy stays, with when it failed, written once.
+    // The next day, one line short: the copy stays, with when it failed, written once; the catalogue answered, our read
+    // of it failed (echec_illisible).
     catalogue(LIGNES.slice(1), 3);
     await expect(cpf.collect(writes[0], write, new Date("2026-11-04T12:15:00Z"))).rejects.toThrow("2 lignes reçues sur 3 comptées");
     expect(writes).toHaveLength(2);
-    expect(writes[1]).toEqual({ ...writes[0], echec: "2026-11-04T12:15:00.000Z" });
+    expect(writes[1]).toEqual({ ...writes[0], echec: "2026-11-04T12:15:00.000Z", echec_illisible: true });
+    // Then it does not answer: written again only to say so, the first failure's time kept; again, nothing written.
     catalogue(LIGNES, 3, false);
     await expect(cpf.collect(writes[1], write, new Date("2026-11-04T13:15:00Z"))).rejects.toThrow();
-    expect(writes).toHaveLength(2);
+    expect(writes).toHaveLength(3);
+    expect(writes[2]).toEqual({ ...writes[0], echec: "2026-11-04T12:15:00.000Z" });
+    await expect(cpf.collect(writes[2], write, new Date("2026-11-04T14:15:00Z"))).rejects.toThrow();
+    expect(writes).toHaveLength(3);
   });
 
   it("is due at 15 past, from 12:15 to 18:15 UTC", () => {

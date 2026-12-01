@@ -122,10 +122,12 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A place a house number starts read, « Ch. » a street, the others said in the notice (`autres_lieux`, 21/11/2026).
   // A mairie not read said « rundata.re ne sait pas ce qu'il annonce », never « nous » (23/11/2026).
   // A cut with one hour written said « à partir de 09:00 » or « jusqu'à 15:00 », no longer silent.
-  courant: 15,
+  // `illisibles`: the mairies whose site answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  courant: 16,
   crues: 3,
   // An alert whose every period is over said lifted, never « prévue »; an alert not read said so (ALERTE_NON_LUE).
-  cyclones: 12,
+  // The RSMC's map refused (HTTP 4xx) said « n'a pas pu être lue », no longer « Météo-France n'a pas répondu » (01/12/2026).
+  cyclones: 13,
   // A device's name written all in capitals in the base, as people read it (« FEAR - Saint-Paul »), an article starting a
   // part of it after « - » (« Station Service - Les Sables »), each part in capitals of a name with lowercase letters
   // (« Lycée Polyvalent Paul Moreau - Loge »). Its floor as people read it, without « étage » before a text that says it
@@ -154,9 +156,11 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // `coupures_annoncees.lu_le`, the hour of the notices' read, for the page's warning when it is old (23/11/2026).
   // `journee.archive_depuis`, the archive's first hour, written by the server under the chart (25/11/2026).
   // `coupures_annoncees.a_savoir` with the link to EDF's page of cuts for works (25/11/2026).
-  electricite: 29,
+  // The notices' block from web:courant, with a mairie that answered and could not be read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  electricite: 30,
   // A title written all in capitals in the case of a sentence, its employer named (« Commune du Tampon »).
-  emploi: 9,
+  // `injoignable` of the offers and the CPF's catalogue: a site that answered and could not be read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  emploi: 10,
   // The children's trails (sentiers marmailles) by the commune of their outline (24/11/2026).
   enfants: 16,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
@@ -184,7 +188,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The buoys' figures up to their last measurement, and their highest since their first when they measure for less than 7 days (28/11/2026).
   // Each station of the weather's answer without the time zone (said once) and without an empty list of warnings (30/11/2026).
   lieu: 40,
-  "marches-publics": 5,
+  // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  "marches-publics": 6,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.
   // The satellite's last pass first, its time and distance (« passage de cette nuit à 01:39 »), else « moyenne du 06/11 ».
   // Each beach with the satellite's pass time, and the corals' grid a view of /mer kept (the home page's sea bubble).

@@ -437,6 +437,15 @@ export function local(titre: string, chapeau = "", rubrique = false, corps = "")
 /** A section of a medium's feed that is the island's (Freedom's « Collectivités », « Le Tampon », Parallèle Sud's « Communiqué Région Réunion »). */
 const rubriqueLocale = (c: string) => /^(?:Collectivités|Communiqué)\b/u.test(c) || here(c) || HERE_WEAK.test(c);
 
+/** How much of an item's text is read for its subjects, beside its headline. */
+const SUJETS_MAX = 300;
+/** `text` cut to `max` characters at most, at the last space before: never in the middle of a word. */
+export const aUnMot = (text: string, max: number) => {
+  if (text.length <= max) return text;
+  const fin = text.lastIndexOf(" ", max);
+  return fin > 0 ? text.slice(0, fin) : "";
+};
+
 /**
  * An item; `body` is the text the source gives with it, read for its subjects, of which only the first sentence is
  * kept. Its communes and places are those of its headline and that sentence: what is shown of it says why it is listed.
@@ -460,8 +469,9 @@ function info(media: string, titre: string, raw: string, publie: Date, whole = "
     heure: opts.heure ?? true,
     direct: opts.direct || undefined,
     ...places(found, lead && new Set(places(hits(titre)).communes)),
-    // The subject is in the headline and the lead.
-    sujets: sujetsOf(`${titre} ${body.slice(0, 300)}`, titre),
+    // The subject is in the headline and the lead, cut at a word: « cette manifestati » (Freedom, 01/12/2026, a fair « qui
+    // réunira 19 exposants ») read as « manifest… », the marchers' word, and the home's tile said « mobilisation en cours ».
+    sujets: sujetsOf(`${titre} ${aUnMot(body, SUJETS_MAX)}`, titre),
   };
 }
 

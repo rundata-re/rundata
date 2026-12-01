@@ -6,7 +6,7 @@
  * author accepted.
  */
 import type { Cached } from "../cache.js";
-import { addMonths, lisible, visibles, type Ligne } from "../propositions.js";
+import { addMonths, lisible, origineDe, visibles, type Ligne } from "../propositions.js";
 import type { SourceInfo } from "../types.js";
 import type { Agenda, AgendaStore, Evenement, Seance } from "./agenda.js";
 
@@ -61,7 +61,7 @@ export function evenement(l: Ligne): Evenement {
     publie_par: l.organisateur,
     ...(l.etat === "annule" ? { statut: "annulé" as const } : l.etat === "reporte" ? { statut: "reporté" as const } : {}),
     ...(l.reporte_au ? { reporte_au: l.reporte_au } : {}),
-    propose: { le: localDay(l.t), ...(l.contact_public ? { contact: l.contact_public } : {}) },
+    propose: { le: localDay(l.t), ...(l.contact_public ? { contact: l.contact_public } : {}), ...((o) => (o ? { communique: { recu_le: o.communique, de: o.de } } : {}))(origineDe(l.origine)) },
   };
 }
 

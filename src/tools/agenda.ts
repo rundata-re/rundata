@@ -658,7 +658,9 @@ export function eventRow(e: src.Evenement, seances: src.Seance[], place = false,
     /** The platform an association linked, and its last reading: for the page's « via HelloAsso » and its logo. */
     via: e.via ? { plateforme: e.via.plateforme, lu: luVia(e.via) } : undefined,
     /** Proposed by its organiser on rundata.re: said so, with the day, never « checked ». */
-    propose: e.propose ? `Proposé par l'organisateur sur rundata.re le ${e.propose.le.split("-").reverse().join("/")}` : undefined,
+    // An event read in a press release its organiser sent says so, with the day it came: never « proposé sur rundata.re ».
+    propose: e.propose?.communique ? `D'après le communiqué ${e.propose.communique.de}, reçu le ${e.propose.communique.recu_le.slice(8, 10)}/${e.propose.communique.recu_le.slice(5, 7)}`
+      : e.propose ? `Proposé par l'organisateur sur rundata.re le ${e.propose.le.split("-").reverse().join("/")}` : undefined,
     /** The contact its author chose to show, only then. */
     contact: e.propose?.contact,
     /** Who organises it, as the site's agenda names them. */

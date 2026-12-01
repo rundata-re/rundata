@@ -152,6 +152,7 @@ import * as alertesPush from "./alertes.js";
 import { enLigne as alertesEnLigne } from "./alertes-drapeau.js";
 import { alertesPage, PATH as ALERTES_PAGE } from "./alertes-page.js";
 import * as espaceClub from "./club.js";
+import { COMMUNIQUE_PATH, communique } from "./communiques.js";
 import * as formulaires from "./propositions.js";
 import * as dae from "../providers/dae.js";
 import * as traces from "../providers/traces.js";
@@ -818,6 +819,8 @@ async function pages(request: Request, cache: Cache, background: Background, now
   }
   // The feedback form at the bottom of every page (web/avis.ts).
   if (path === "/avis") return avisPost(request, now);
+  // The events read by the team in organisers' press releases, for the moderation (web/propositions.ts).
+  if (path === COMMUNIQUE_PATH) return communique(request, now);
   // The clubs' and associations' forms (web/propositions.ts), once their page goes out.
   if (formulaires.enLigne()) {
     // The space's page: the agendas' last copy for its proof, and the vigilance's banner.

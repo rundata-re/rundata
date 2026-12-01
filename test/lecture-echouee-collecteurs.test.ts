@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { copieEnEchec } from "../src/cache.js";
 import * as cpf from "../src/providers/cpf.js";
-import { nonLues } from "../src/tools/terrain.js";
+import { ficheDonnees, nonLues } from "../src/tools/terrain.js";
+import { Cache, MemoryStore } from "../src/cache.js";
 import { UpstreamError } from "../src/types.js";
 
 // A site that does not answer (no answer, HTTP 5xx) and a site that answers while our read of it fails (HTTP 4xx, a page
@@ -40,7 +41,21 @@ describe("a collector's copy after a failed read", () => {
 describe("terrain: the sales not read", () => {
   it("says the services answered when every read of them failed", () => {
     expect(nonLues(["Cerema", "Etalab"], NOW)).toBe("ventes non lues : ni le Cerema ni Etalab n'ont répondu le 01/12 à 14:00, heure de La Réunion ; réessayer plus tard");
-    expect(nonLues(["Cerema", "Etalab"], NOW, true)).toBe("ventes non lues : le Cerema et Etalab répondent, mais rundata.re n'a pas pu lire leur réponse le 01/12 à 14:00, heure de La Réunion ; réessayer plus tard");
-    expect(nonLues(["Etalab"], NOW, true)).toBe("ventes non lues : Etalab répond, mais rundata.re n'a pas pu lire sa réponse le 01/12 à 14:00, heure de La Réunion ; réessayer plus tard");
+    expect(nonLues(["Cerema", "Etalab"], NOW, true)).toBe("ventes non lues : le Cerema et Etalab ont répondu, mais rundata.re n'a pas pu lire leur réponse le 01/12 à 14:00, heure de La Réunion ; réessayer plus tard");
+    expect(nonLues(["Etalab"], NOW, true)).toBe("ventes non lues : Etalab a répondu, mais rundata.re n'a pas pu lire sa réponse le 01/12 à 14:00, heure de La Réunion ; réessayer plus tard");
+  });
+});
+
+describe("terrain: the address base", () => {
+  afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks()));
+  const ask = async (status: number) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async (url: string) => new Response("", { status: String(url).includes("geocodage") ? status : 503 }));
+    return (await ficheDonnees(new Cache(new MemoryStore(), () => NOW.getTime()), "12 rue des Essais", NOW)).erreur?.erreur;
+  };
+
+  it("says « plus tard » when it answered and our read failed, « dans un instant » when it did not answer", async () => {
+    expect(await ask(404)).toBe("La Base adresse nationale (géocodage de la Géoplateforme) a répondu, mais rundata.re n'a pas pu lire sa réponse\u00a0: adresse non lue, réessayer plus tard.");
+    expect(await ask(503)).toBe("La Base adresse nationale (géocodage de la Géoplateforme) n'a pas répondu\u00a0: adresse non lue, réessayer dans un instant.");
   });
 });

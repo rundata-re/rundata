@@ -390,7 +390,7 @@ async function settle<T>(source: SourceInfo, p: Promise<{ value: T }>, missed?: 
 
 const DOWN = "service momentanément indisponible : réessayer dans un instant";
 /** The service answered, and our read of its answer failed (cache.ts `illisible`): never said as a service that does not answer (01/12/2026). */
-const UNREAD = "le service répond, mais rundata.re n'a pas pu lire sa réponse\u00a0; réessayer dans un instant";
+const UNREAD = "le service répond, mais rundata.re n'a pas pu lire sa réponse\u00a0; réessayer plus tard";
 /** Whether `source` is in `missed` because its answer could not be read (UNREAD), not because it did not answer. */
 const unreadIn = (missed: Manque[], source: string) => missed.some((m) => m.source === source && m.raison === UNREAD);
 
@@ -403,7 +403,7 @@ export function nonLues(asked: ("Cerema" | "Etalab")[], now: Date, unread = fals
   const one = asked[0] === "Cerema" ? "le Cerema" : "Etalab";
   // `unread`: every service asked answered, and our read of its answer failed.
   const who = unread
-    ? asked.length > 1 ? "le Cerema et Etalab répondent, mais rundata.re n'a pas pu lire leur réponse" : `${one} répond, mais rundata.re n'a pas pu lire sa réponse`
+    ? asked.length > 1 ? "le Cerema et Etalab ont répondu, mais rundata.re n'a pas pu lire leur réponse" : `${one} a répondu, mais rundata.re n'a pas pu lire sa réponse`
     : asked.length > 1 ? "ni le Cerema ni Etalab n'ont répondu" : `${one} n'a pas répondu`;
   return `ventes non lues\u00a0: ${who} le ${day} à ${hour}, heure de La Réunion\u00a0; réessayer plus tard`;
 }
@@ -496,7 +496,7 @@ export function incertain(adresse: string, a: { label: string; type: string; sco
 
 /** Said first when an address was asked and the address base did not answer in time: the answer is for a place's centre. */
 const nonLue = (adresse: string, at: string, unread = false) =>
-  `Adresse non lue\u00a0: la ${terrain.SOURCES.ban.nom} ${unread ? "a répondu, mais rundata.re n'a pas pu lire sa réponse" : "n'a pas répondu"} pour «\u00a0${adresse}\u00a0». Réponse pour ${at}, pas pour cette adresse\u00a0: le dire à l'utilisateur, et redemander dans un instant.`;
+  `Adresse non lue\u00a0: la ${terrain.SOURCES.ban.nom} ${unread ? "a répondu, mais rundata.re n'a pas pu lire sa réponse" : "n'a pas répondu"} pour «\u00a0${adresse}\u00a0». Réponse pour ${at}, pas pour cette adresse\u00a0: le dire à l'utilisateur, et redemander ${unread ? "plus tard" : "dans un instant"}.`;
 
 /** Said first when an address was asked and the address base does not find it: the answer is for a place's centre. */
 const introuvable = (adresse: string, at: string) =>
@@ -578,7 +578,7 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
   const banIllisible = unreadIn(missed, terrain.SOURCES.ban.nom);
   if (!where && banMuette) {
     return { erreur: ({
-        erreur: `La ${terrain.SOURCES.ban.nom} ${banIllisible ? "a répondu, mais rundata.re n'a pas pu lire sa réponse" : "n'a pas répondu"}\u00a0: adresse non lue, réessayer dans un instant.`,
+        erreur: `La ${terrain.SOURCES.ban.nom} ${banIllisible ? "a répondu, mais rundata.re n'a pas pu lire sa réponse" : "n'a pas répondu"}\u00a0: adresse non lue, réessayer ${banIllisible ? "plus tard" : "dans un instant"}.`,
         non_inclus: missed,
         conseil: "Dire à l'utilisateur que l'adresse n'a pas pu être lue pour l'instant, sans dire qu'elle n'existe pas, et redemander dans un instant, avec la commune.",
       }) };

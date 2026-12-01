@@ -573,7 +573,7 @@ describe("actualités", () => {
     down = /^(?!.*reunion\.gouv\.fr)/;
     const b = body(await actualites(cache(), "Saint-Pierre", undefined, undefined, NOW));
     expect(b.resume).not.toMatch(/Aucune information/);
-    expect(b.resume).toMatch(/Non lus cette fois : .*Clicanoo.*Freedom.*\. Leur site n'a pas répondu à la dernière lecture \(le 24\/10 à 12:05\) : rundata.re ne sait pas ce qu'ils annoncent en ce moment\./);
+    expect(b.resume).toMatch(/Non lus cette fois : .*Clicanoo.*Freedom.*\. Leurs sites n'ont pas répondu à la dernière lecture \(le 24\/10 à 12:05\) : rundata.re ne sait pas ce qu'ils annoncent en ce moment\./);
     const html = actualitesPage("https://rundata.re", { value: await buildActualites(cache(), NOW), fetchedAt: NOW, stale: false }, NOW);
     expect(html).not.toContain("Aucune information des médias lus");
     expect(html).toMatch(/Non lus cette fois(\u00a0|&nbsp;| ): [^<]*Clicanoo/);
@@ -587,17 +587,22 @@ describe("actualités", () => {
     down = /freedom/;
     const b = body(await actualites(cache(), undefined, undefined, undefined, NOW));
     expect([b.indisponible, b.illisibles]).toEqual([["Clicanoo", "Freedom"], ["Clicanoo"]]);
-    expect(b.resume).toContain("Non lus cette fois\u00a0: Clicanoo, Freedom. Sans réponse à la dernière lecture (le 24/10 à 12:05)\u00a0: Freedom. Ce site répond, mais rundata.re n'arrive pas à le lire\u00a0: Clicanoo. rundata.re ne sait pas ce qu'ils annoncent en ce moment.");
+    expect(b.resume).toContain("Non lus cette fois\u00a0: Clicanoo, Freedom. À la dernière lecture (le 24/10 à 12:05), sans réponse\u00a0: Freedom\u00a0; répond, mais rundata.re n'a pas pu le lire\u00a0: Clicanoo. rundata.re ne sait pas ce qu'ils annoncent en ce moment.");
     down = undefined;
     refused = /clicanoo|freedom/;
     const both = body(await actualites(cache(), undefined, undefined, undefined, NOW));
     expect(both.illisibles).toEqual(["Clicanoo", "Freedom"]);
     expect(both.resume).toContain("Non lus cette fois\u00a0: Clicanoo, Freedom. Leurs sites répondent, mais rundata.re n'a pas pu les lire à la dernière lecture (le 24/10 à 12:05)\u00a0: rundata.re ne sait pas ce qu'ils annoncent en ce moment.");
+    refused = undefined;
+    down = /clicanoo/;
+    expect(body(await actualites(cache(), undefined, undefined, undefined, NOW)).resume).toContain("Non lus cette fois\u00a0: Clicanoo. Son site n'a pas répondu à la dernière lecture (le 24/10 à 12:05)\u00a0: rundata.re ne sait pas ce qu'il annonce en ce moment.");
+    down = undefined;
+    refused = /clicanoo|freedom/;
     const data = await buildActualites(cache(), NOW);
     expect(data.illisibles).toEqual(["Clicanoo", "Freedom"]);
     const html = actualitesPage("https://rundata.re", { value: data, fetchedAt: NOW, stale: false }, NOW);
     expect(html).toContain("Leurs sites répondent, mais rundata.re n&#39;a pas pu les lire à la dernière lecture (le 24/10 à 12:05)");
-    expect(html).not.toContain("Leur site n&#39;a pas répondu");
+    expect(html).not.toContain("n&#39;ont pas répondu");
   });
 
   it("gives on the page the same total as the tool, and says when the list keeps only the newest", async () => {

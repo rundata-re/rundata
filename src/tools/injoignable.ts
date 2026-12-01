@@ -57,23 +57,23 @@ export function injoignable(site: string, keptAt: string | undefined, readAt: st
 /**
  * Media not read this time, in one sentence (the page of the news, the tool's summary). `readAt`: the read that failed.
  * `illisibles`: those of `names` whose site answered and whose read failed (cache.ts `illisible`): never said as a site
- * that did not answer (01/12/2026). Without one, the words as they were.
+ * that did not answer (01/12/2026). With a date, « n'a pas pu le lire à la dernière lecture », as in #1622.
  */
 export function mediasNonLus(names: string[], readAt: string, now: Date, illisibles: string[] = []): string {
   const at = when(readAt, now);
   const unread = names.filter((n) => illisibles.includes(n));
   const silent = names.filter((n) => !illisibles.includes(n));
-  if (!unread.length) return `Non lus cette fois : ${names.join(", ")}. Leur site n'a pas répondu à la dernière lecture (${at}) : rundata.re ne sait pas ce qu'ils annoncent en ce moment.`;
-  const few = unread.length > 1;
-  if (!silent.length) {
-    return `Non lus cette fois\u00a0: ${names.join(", ")}. ${few ? "Leurs sites répondent" : "Son site répond"}, mais rundata.re n'a pas pu ${few ? "les" : "le"} lire à la dernière lecture (${at})\u00a0: rundata.re ne sait pas ce qu'${few ? "ils annoncent" : "il annonce"} en ce moment.`;
+  const head = `Non lus cette fois\u00a0: ${names.join(", ")}.`;
+  if (!unread.length || !silent.length) {
+    const many = names.length > 1;
+    const what = !unread.length
+      ? `${many ? "Leurs sites n'ont pas répondu" : "Son site n'a pas répondu"}`
+      : `${many ? "Leurs sites répondent, mais rundata.re n'a pas pu les lire" : "Son site répond, mais rundata.re n'a pas pu le lire"}`;
+    return `${head} ${what} à la dernière lecture (${at})\u00a0: rundata.re ne sait pas ce qu'${many ? "ils annoncent" : "il annonce"} en ce moment.`;
   }
-  return `Non lus cette fois\u00a0: ${names.join(", ")}. Sans réponse à la dernière lecture (${at})\u00a0: ${silent.join(", ")}. ${unreadSentence(unread)} rundata.re ne sait pas ce qu'ils annoncent en ce moment.`;
+  const read = unread.length > 1 ? "répondent, mais rundata.re n'a pas pu les lire" : "répond, mais rundata.re n'a pas pu le lire";
+  return `${head} À la dernière lecture (${at}), sans réponse\u00a0: ${silent.join(", ")}\u00a0; ${read}\u00a0: ${unread.join(", ")}. rundata.re ne sait pas ce qu'ils annoncent en ce moment.`;
 }
-
-/** « Ce site répond, mais rundata.re n'arrive pas à le lire : X. », the form of the island's summary of water notices. */
-const unreadSentence = (names: string[]) =>
-  `${names.length > 1 ? "Ces sites répondent" : "Ce site répond"}, mais rundata.re n'arrive pas à ${names.length > 1 ? "les" : "le"} lire\u00a0: ${names.join(", ")}.`;
 
 /**
  * Agendas not read this time (`all`), those left to the next question for want of subrequests apart (`remises`), and
@@ -86,7 +86,9 @@ export function agendasNonLus(all: string[], remises: string[] | undefined, read
   const silent = all.filter((n) => !remises?.includes(n) && !illisibles.includes(n));
   return [
     silent.length ? `Sans réponse à la dernière lecture de rundata.re (${when(readAt, now)}) : ${silent.join(", ")}.` : "",
-    unread.length ? unreadSentence(unread).replace("\u00a0: ", ` (dernière lecture ${when(readAt, now)})\u00a0: `) : "",
+    unread.length
+      ? `${unread.length > 1 ? "Ces sites répondent" : "Ce site répond"}, mais rundata.re n'a pas pu ${unread.length > 1 ? "les" : "le"} lire à la dernière lecture (${when(readAt, now)})\u00a0: ${unread.join(", ")}.`
+      : "",
     left.length ? `Lecture remise à la suivante : ${left.join(", ")}.` : "",
     `${all.length > 1 ? "Leurs" : "Ses"} événements peuvent manquer ici.`,
   ].filter(Boolean).join(" ");

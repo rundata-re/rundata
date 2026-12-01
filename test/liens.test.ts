@@ -99,7 +99,7 @@ describe("links between the weather, the hikes and the communes", () => {
     expect(communeEvents(pageOf("le-port")!, unread, NOW)).toEqual({ valeur: "Rien d'annoncé", detail: "site de la Ville du Port\u00a0: lecture échouée (le 27/10 à 10:00)", title: "Le site de la Ville du Port répond, mais rundata.re n'a pas pu lire ce qu'il publie à sa dernière lecture (le 27/10 à 10:00)\u00a0: on ne sait donc pas ici ce qu'il annonce en ce moment." });
     const sdUnread = { ...sd, value: { ...sd.value, illisibles: ["Ville de Saint-Denis"] } as unknown as AgendaAnswer };
     expect(communeEvents(pageOf("saint-denis")!, sdUnread, NOW)?.detail).toBe("site de la Ville de Saint-Denis\u00a0: lecture échouée (le 27/10 à 09:40)");
-    expect(agendaPage(O, { ...unread, stale: false } as never, NOW)).toContain("<li>Ce site répond, mais rundata.re n&#39;arrive pas à le lire (dernière lecture le 27/10 à 10:00)\u00a0: Ville du Port. Ses événements peuvent manquer ici.</li>");
+    expect(agendaPage(O, { ...unread, stale: false } as never, NOW)).toContain("<li>Ce site répond, mais rundata.re n&#39;a pas pu le lire à la dernière lecture (le 27/10 à 10:00)\u00a0: Ville du Port. Ses événements peuvent manquer ici.</li>");
     // A first read still to come is no failure.
     expect(communeEvents(pageOf("le-tampon")!, sd, NOW)).toMatchObject({ valeur: "Rien d'annoncé", detail: "d'ici quinze jours dans les agendas lus" });
     const page = agendaPage(O, { ...silent, stale: false } as never, NOW);

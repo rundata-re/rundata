@@ -1631,7 +1631,7 @@ describe("agenda", () => {
     const three = ["CINOR", "Office de tourisme du Nord", "Ville de Saint-Denis, via OpenAgenda"];
     expect([b.indisponible, b.illisibles]).toEqual([three, three]);
     const html = agendaPage("https://rundata.re", { value: await buildAgenda(cache(), NOW), fetchedAt: NOW, stale: false }, NOW);
-    expect(html).toContain(`<li>Ces sites répondent, mais rundata.re n&#39;arrive pas à les lire (dernière lecture le 24/10 à 08:00)\u00a0: ${three.join(", ")}. Leurs événements peuvent manquer ici.</li>`);
+    expect(html).toContain(`<li>Ces sites répondent, mais rundata.re n&#39;a pas pu les lire à la dernière lecture (le 24/10 à 08:00)\u00a0: ${three.join(", ")}. Leurs événements peuvent manquer ici.</li>`);
     expect(html).not.toContain("Sans réponse à la dernière lecture");
   });
 

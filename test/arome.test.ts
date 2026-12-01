@@ -8,6 +8,7 @@ import * as ensemble from "../src/providers/ensemble.js";
 import * as openmeteo from "../src/providers/openmeteo.js";
 import * as uv from "../src/providers/uv.js";
 import { readTiff } from "../src/tiff.js";
+import { UpstreamError } from "../src/types.js";
 import { AROME_WAIT_MS, MAXIMALES_AROME, previsionMeteo } from "../src/tools/prevision.js";
 import { meteoFrance } from "./contexte.js";
 
@@ -217,6 +218,44 @@ describe("prevision_meteo with AROME", () => {
     const r = body(await previsionMeteo(new Cache(store, () => NOW.getTime()), "Cilaos", "demain", NOW));
     expect(r.modele.nom).toMatch(/^IFS HRES/);
     expect(r.avertissements.join(" ")).toMatch(/AROME de Météo-France n'a pas répondu/);
+  });
+
+  it("says AROME answering and not read apart from an AROME that does not answer (01/12/2026)", async () => {
+    meteoFrance({ token: "test" });
+    const store = new MemoryStore();
+    await store.put(openmeteo.cacheKey(resolvePlace("Cilaos")!.lieu), { value: json("openmeteo_cilaos.json"), fetchedAt: NOW.getTime() });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Its list refused (HTTP 404): the service answered.
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    const refused = body(await previsionMeteo(new Cache(store, () => NOW.getTime()), "Cilaos", "demain", NOW));
+    expect(refused.modele.nom).toMatch(/^IFS HRES/);
+    expect(refused.avertissements).toContain("Le modèle AROME de Météo-France répond, mais rundata.re n'arrive pas à lire sa prévision\u00a0: prévision du modèle mondial, moins fine sur l'île.");
+    expect(refused.avertissements.join(" ")).not.toContain("n'a pas répondu");
+    // A list that names no run (a page in a shape our read does not know): our read failed, said so too.
+    vi.stubGlobal("fetch", async () => new Response("<html>maintenance</html>", { status: 200 }));
+    const empty = await arome.prepare(new Cache(new MemoryStore(), () => NOW.getTime()), [STEP]).catch((e: unknown) => e);
+    expect(empty).toBeInstanceOf(Error);
+    expect(empty).not.toBeInstanceOf(UpstreamError);
+    expect(String(empty)).toMatch(/arome: liste des calculs \(GetCapabilities\) : aucun calcul dans la liste du service/);
+    // The service silent (no answer): said as before.
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    const silent = body(await previsionMeteo(new Cache(store, () => NOW.getTime() + 2 * H), "Cilaos", "demain", NOW));
+    expect(silent.avertissements.join(" ")).toMatch(/AROME de Météo-France n'a pas répondu/);
+    errors.mockRestore();
+  });
+
+  it("says the forecast service answering and not read, its previous forecast served, apart from one that does not answer (01/12/2026)", async () => {
+    const store = new MemoryStore();
+    await store.put(openmeteo.cacheKey(resolvePlace("Cilaos")!.lieu), { value: json("openmeteo_cilaos.json"), fetchedAt: NOW.getTime() - 2 * 86_400_000 });
+    await store.put("openmeteo:meta", { value: json("openmeteo_meta.json"), fetchedAt: NOW.getTime() });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async () => new Response("", { status: 400 }));
+    const r = body(await previsionMeteo(new Cache(store, () => NOW.getTime()), "Cilaos", "demain", NOW));
+    expect(r.avertissements).toContain("Le service de prévision répond, mais rundata.re n'arrive pas à lire sa dernière prévision\u00a0: prévision précédente, plus ancienne.");
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    const silent = body(await previsionMeteo(new Cache(store, () => NOW.getTime() + 2 * H), "Cilaos", "demain", NOW));
+    expect(silent.avertissements).toContain("Service de prévision momentanément injoignable : prévision précédente, plus ancienne.");
+    errors.mockRestore();
   });
 
   it("does not ask AROME for days beyond its 48 hours", async () => {

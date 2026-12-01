@@ -943,6 +943,48 @@ describe("coupures d'eau", () => {
     expect(isle).toContain('id="h-cyclone-eau"');
   });
 
+  it("says apart a feed that answers and that rundata.re cannot read, from one that does not answer (01/12/2026)", async () => {
+    const store = new MemoryStore();
+    let t = NOW.getTime();
+    const at = () => new Cache(store, () => t);
+    await coupuresEau(at(), undefined, new Date(t));
+    // Two hours on, Dionéo's and runéo's sites answer 404: Dionéo's notice kept, runéo's read said failed, both unread.
+    t += 2 * 3600_000;
+    const served = (down: (url: string) => number | undefined) => vi.stubGlobal("fetch", async (url: string) => {
+      const status = down(url);
+      if (status) return new Response("", { status });
+      const file = url.includes("possession") ? "possession.xml" : url.includes("lacreole") ? "lacreole.html" : url.includes("saintemarie") ? "saintemarie.json" : url.includes("saintleu") ? "saintleu.json" : communeFile(url) ?? "cirest.json";
+      return new Response(fixture(file));
+    });
+    const host = (url: string) => new URL(url).hostname;
+    served((url) => (["dioneo.re", "www.runeo.re"].includes(host(url)) ? 404 : undefined));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let now = new Date(t);
+    await enCron(() => coupuresEau(at(), undefined, now));
+    const sd = body(await coupuresEau(at(), "Saint-Denis", now));
+    expect(sd.injoignable[0]).toMatchObject({ illisible: true, de: "de Dionéo" });
+    expect(sd.resume).toContain("Lu le 24/10 à 08:00\u00a0: depuis, le site de Dionéo répond, mais rundata.re n'arrive pas à lire ce qu'il publie. Ces avis peuvent avoir changé\u00a0: voir son site.");
+    expect(sd.resume).not.toContain("n'a pas répondu");
+    const sp = body(await coupuresEau(at(), "Saint-Pierre", now));
+    expect(sp.injoignable[0].texte).toBe("Le site de runéo répond, mais rundata.re n'a pas pu lire ce qu'il publie à sa dernière lecture (le 24/10 à 10:00)\u00a0: on ne sait donc pas ici ce qu'il annonce en ce moment.");
+    const coupures = { value: await buildCoupures(at(), now), fetchedAt: now };
+    expect(waterLive(pageOf("saint-pierre")!, { coupures })).toMatchObject({ valeur: "Site illisible" });
+    const ile = body(await coupuresEau(at(), undefined, now));
+    expect(ile.resume).toContain(" Ces sites répondent, mais rundata.re n'arrive pas à les lire\u00a0: Dionéo et runéo. Ce que chacun annonçait\u00a0: dans injoignable.");
+    const isle = coupuresPage("https://rundata.re", coupures, now);
+    expect(unescape(mapLinks(isle).find((l) => l.href === "/coupures-eau/saint-pierre")!.label)).toBe("Saint-Pierre : site que rundata.re n'a pas pu lire à la dernière lecture, voir le détail");
+    expect(unescape(isle)).toContain("Site que rundata.re n'a pas pu lire à la dernière lecture<span");
+    // Two hours on, runéo does not answer (503), Dionéo is still unread: each said in its own words.
+    t += 2 * 3600_000;
+    now = new Date(t);
+    served((url) => (host(url) === "dioneo.re" ? 404 : host(url) === "www.runeo.re" ? 503 : undefined));
+    await enCron(() => coupuresEau(at(), undefined, now));
+    const mixed = body(await coupuresEau(at(), undefined, now));
+    expect(mixed.resume).toContain(" Sans réponse à la dernière lecture\u00a0: runéo. Ce site répond, mais rundata.re n'arrive pas à le lire\u00a0: Dionéo. Ce que chacun annonçait\u00a0: dans injoignable.");
+    const later = { value: await buildCoupures(at(), now), fetchedAt: now };
+    expect(unescape(coupuresPage("https://rundata.re", later, now))).toContain("Site sans réponse à la dernière lecture<span");
+  });
+
   it("says a feed that does not answer: its notices kept with the hour they were read, else its read failed, never « no cut »", async () => {
     const store = new MemoryStore();
     let t = NOW.getTime();

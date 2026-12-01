@@ -314,6 +314,13 @@ describe("restrictions_eau when VigiEau does not answer, without a copy kept", (
     expect(urls.every((u) => new URL(u).hostname.endsWith("vigieau.gouv.fr"))).toBe(true);
   });
 
+  it("says VigiEau answering and not read apart from a VigiEau that does not answer (01/12/2026)", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    const b = body(await restrictionsEau(cache(), "Saint-Joseph"));
+    expect(b.vigieau).toBe(`VigiEau répond, mais rundata.re n'arrive pas à le lire. Les niveaux donnés ici sont ceux de l'arrêté ${t.numero} du 12/11/2026, en vigueur depuis le 12/11/2026, d'après son texte (${t.recueil}).`);
+    expect(b.niveaux).toEqual({ eau_du_robinet: "crise", rivieres_et_sources: "crise", nappes: "crise" });
+  });
+
   it("gives a commune its levels and its rules from the order, VigiEau's silence said first", async () => {
     const b = body(await restrictionsEau(cache(), "Saint-Joseph"));
     expect(b.vigieau).toBe(said);

@@ -1,4 +1,5 @@
-import type { Cache, Cached } from "../cache.js";
+import { outOfBudget } from "../budget.js";
+import { type Cache, type Cached, illisible } from "../cache.js";
 import { localTime } from "../geo.js";
 import { normalize, resolvePlace } from "../places/resolve.js";
 import { type Fil, type Info, LUS, SOURCES as ACTU } from "../providers/actualites.js";
@@ -332,14 +333,15 @@ function keep(w: Where, r: Row): Row | undefined {
   return undefined;
 }
 
-type Got<T> = { value?: Cached<T>; source: SourceInfo };
+/** `illisible`: no value, the source answered and our read of it failed (cache.ts `illisible`, 01/12/2026). */
+type Got<T> = { value?: Cached<T>; source: SourceInfo; illisible?: true };
 
 async function attempt<T>(source: SourceInfo, load: () => Promise<Cached<T>>): Promise<Got<T>> {
   try {
     return { value: await load(), source };
   } catch (err) {
     console.error(`source ${source.id} indisponible:`, why(err));
-    return { source };
+    return { source, ...(illisible(err) && !outOfBudget(err) && { illisible: true as const }) };
   }
 }
 
@@ -538,7 +540,7 @@ function freshness(got: { value?: Cached<unknown>; source: SourceInfo }[]) {
     const last = champs?.flatMap((c) => c.matchs.filter((m) => m.score && m.date).map((m) => m.date)).sort().at(-1);
     return [{
       source: g.source.nom,
-      lu: quand(localClock(g.value.fetchedAt)) + (g.value.stale ? " (dernière copie : la source ne répond pas)" : ""),
+      lu: quand(localClock(g.value.fetchedAt)) + (g.value.stale ? g.value.illisible ? " (dernière copie\u00a0: la source répond, mais rundata.re n'arrive pas à la lire)" : " (dernière copie : la source ne répond pas)" : ""),
       dernier_resultat: last ? quand(last) : undefined,
     }];
   });
@@ -562,7 +564,9 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
   const failed = got.filter((g) => !g.value).map((g) => g.source.nom);
   // Football and basket have no source read: their answer says so, not that the sources do not answer.
   if (got.length && got.every((g) => !g.value)) {
-    return { ...text({ erreur: "Les sources du sport ne répondent pas pour le moment.", indisponible: failed }), isError: true };
+    // Each one answered and our read of it failed: said so, never as sources that do not answer (01/12/2026).
+    const erreur = got.every((g) => g.illisible) ? "Les sources du sport répondent, mais rundata.re n'arrive pas à les lire pour le moment." : "Les sources du sport ne répondent pas pour le moment.";
+    return { ...text({ erreur, indisponible: failed }), isError: true };
   }
 
   const today = localDay(now);
@@ -679,7 +683,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
   // A competition whose page did not answer: what was read before, said with its hour, or that its read failed.
   const silent = data.championnats.flatMap((g) => (g.value?.value ?? []).filter((c) => c.muet).map((c) => ({
     competition: `${NAMES[c.sport]}, ${c.nom}`,
-    ...injoignable(`le site de la ${g.source.organisme}`, c.lu_a, localTime(g.value!.fetchedAt), now),
+    ...injoignable(`le site de la ${g.source.organisme}`, c.lu_a, localTime(g.value!.fetchedAt), now, true, !!c.illisible),
     site: c.lien,
   })));
   // The sport of a federation not read (golf, voile): its answer is the mention (tools/non-repris.ts).
@@ -689,7 +693,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
     : sport && NEWS_ONLY[sport]
     ? NEWS_ONLY[sport] + footText
     : sport === "grand_raid"
-      ? gr ? `${gr.edition} : ${gr.courses.map((c) => `${c.nom} ${c.statut}${c.podium[0] ? `, vainqueur ${c.podium[0].nom} en ${c.podium[0].temps}` : ""}`).join("\u00a0; ")}.` : "Le suivi du Grand Raid ne répond pas pour le moment."
+      ? gr ? `${gr.edition} : ${gr.courses.map((c) => `${c.nom} ${c.statut}${c.podium[0] ? `, vainqueur ${c.podium[0].nom} en ${c.podium[0].temps}` : ""}`).join("\u00a0; ")}.` : data.grandRaid?.illisible ? "Le suivi du Grand Raid répond, mais rundata.re n'arrive pas à le lire pour le moment." : "Le suivi du Grand Raid ne répond pas pour le moment."
       : [
           q === "resultats" ? "" : upcomingText,
           // All of them, not only the ones listed (5/11/2026: « 30 » said for more).

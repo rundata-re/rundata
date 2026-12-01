@@ -438,6 +438,45 @@ describe("qualité de l'eau", () => {
     }
   });
 
+  it("says apart the ARS's site or Hub'Eau answering and rundata.re not reading them, from a source that does not answer (01/12/2026)", async () => {
+    const live = body(await qualiteEau(cache(), "plage de l'Hermitage", "baignade", NOW));
+    const [row] = live.baignade.sites;
+    const site = SITES.find((s) => s.nom === row.site)!;
+    const { prelevements_en_retard: _gap, ...kept } = row;
+    dansLeWorker({ [KV_KEY]: async () => ({ lu: "2026-10-24T03:12:00.000Z", baignades: [{ ...kept, lon: site.lon, lat: site.lat }], communes: [] }) });
+    try {
+      vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+      const b = body(await qualiteEau(cache(), "plage de l'Hermitage", "baignade", NOW));
+      expect(b.baignade.copie).toBe("Le site de l'ARS répond, mais rundata.re n'arrive pas à le lire\u00a0: résultats de la dernière lecture de rundata.re, le 24/10/2026 à 07:12 (heure de La Réunion).");
+      // No copy of the commune's sites: the error, in the same words.
+      expect(body(await qualiteEau(cache(), "Saint-Pierre", "baignade", NOW)).erreur).toBe("Les données de qualité de l'eau répondent, mais rundata.re n'arrive pas à les lire pour le moment.");
+    } finally {
+      horsWorker();
+    }
+    // Both halves of the copy kept 8 days because the sources answered and were not read: said since when, as such.
+    dansLeWorker({ [KV_KEY]: async () => ({ lu: "2026-10-24T03:12:00.000Z", baignades_lu: "2026-10-16T03:12:00.000Z", communes_lu: "2026-10-16T03:12:00.000Z", baignades_illisible: true, communes_illisible: true, baignades: [{ ...row, lon: site.lon, lat: site.lat }], communes: [] }) });
+    try {
+      vi.stubGlobal("fetch", async () => { throw new TypeError("fetch failed"); });
+      expect(body(await qualiteEau(cache(), "plage de l'Hermitage", "baignade", NOW)).baignade.resume).toBe("Le site de l'ARS répond, mais rundata.re n'arrive plus à le lire depuis le 16/10\u00a0: voir les résultats des plages et bassins sur le site de l'ARS, ou l'affichage sur place.");
+      expect(body(await qualiteEau(cache(), "Saint-Pierre", "robinet", NOW)).eau_du_robinet.resume).toBe("Hub'Eau répond, mais rundata.re n'arrive plus à le lire depuis le 16/10\u00a0: voir le site de l'ARS.");
+    } finally {
+      horsWorker();
+    }
+  });
+
+  it("says Hub'Eau answering and not read beside a distributor's « ne pas boire » notice (01/12/2026)", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    const c = cache();
+    const avis = {
+      distributeur: "CIREST", titre: "Qualité de l'eau : ne pas consommer l'eau du robinet", communes: ["Saint-Benoît"], publie: "2026-10-23T06:47:00.000Z",
+      secteurs: [], secteurs_complets: false, ne_pas_boire: true, texte: "Qualité de l'eau dégradée : ne pas boire l'eau du robinet dans les secteurs de l'avis.",
+    };
+    await c.island("avis-eau:flux", 3600, async () => [{ de: "de la CIREST", site: "https://www.cirest.fr", avis: [avis] }]);
+    const b = body(await qualiteEau(c, "eau du robinet à Saint-Benoît", "robinet", NOW));
+    expect(b.resume.endsWith(" Les analyses du contrôle sanitaire de l'ARS (Hub'Eau) répondent, mais rundata.re n'arrive pas à les lire pour le moment.")).toBe(true);
+    expect(b.indisponible).toEqual(["eau du robinet"]);
+  });
+
   it("gives the island's copy of a bathing site, with its time, when the ARS's site does not answer", async () => {
     const live = body(await qualiteEau(cache(), "plage de l'Hermitage", "baignade", NOW));
     const [row] = live.baignade.sites;

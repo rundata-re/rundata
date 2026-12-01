@@ -573,7 +573,7 @@ export async function corauxBlock(cache: Cache, near?: { lon: number; lat: numbe
     nature: coraux.nature(c.value.jour),
     aide_chaleur: coraux.AIDE_CHALEUR,
     avertissements: [coraux.PAS_OBSERVATION, coraux.CASE],
-    ...(c.stale ? { lecture: "Dernière valeur gardée : le serveur de NOAA ne répond pas pour le moment." } : {}),
+    ...(c.stale ? { lecture: c.illisible ? coraux.GARDEE_ILLISIBLE : "Dernière valeur gardée : le serveur de NOAA ne répond pas pour le moment." } : {}),
   };
 }
 

@@ -19,14 +19,14 @@
  * Other distributors (CISE in Les Avirons, the mairie of L'Étang-Salé) are not read here: some get a link only
  * (src/eau/distributeurs.ts).
  */
-import type { Cache, Cached } from "../cache.js";
+import { type Cache, type Cached, illisible } from "../cache.js";
 import { getJson, getText, httpUrl, sharedSite, UA_RUNDATA } from "../http.js";
 import { INSEE } from "../places/insee.js";
 import { normalize, resolvePlace } from "../places/resolve.js";
 import { localTime } from "../geo.js";
 import { type SourceInfo, UpstreamError, why } from "../types.js";
 import { AVIS_SAINT_JOSEPH, planifiees } from "./agendas-planifies.js";
-import { unlessSpent } from "../budget.js";
+import { outOfBudget, unlessSpent } from "../budget.js";
 import { unstyled } from "../typographie.js";
 import { casse } from "../tools/casse.js";
 
@@ -847,6 +847,11 @@ export interface Flux {
   site: string;
   avis: Avis[];
   muet?: true;
+  /**
+   * With `muet`: the site answered, and our read of what it publishes failed (cache.ts `illisible`), said apart from a
+   * site that does not answer (01/12/2026).
+   */
+  illisible?: true;
   /** When the notices kept were read (« 24/10 10:00 »), when it is silent. */
   lu_a?: string;
   /** When it was read (ISO), when not with the others: Saint-Joseph's feed, read once an hour with its news. */
@@ -900,7 +905,8 @@ export async function lecture(cache: Cache): Promise<Cached<Flux[]>> {
       const was = before?.value.find((f) => f.site === p.site);
       const kept = was?.avis.length ? was.avis : [];
       // The hour of the read that gave them: its own when it was not read with the others (`lu_le`).
-      return { de: p.de, site: p.site, avis: kept, muet: true, ...(kept.length ? { lu_a: was!.muet ? was!.lu_a : localTime(was!.lu_le ? new Date(was!.lu_le) : before!.fetchedAt) } : {}) };
+      const unread = illisible(r.reason) && !outOfBudget(r.reason);
+      return { de: p.de, site: p.site, avis: kept, muet: true, ...(unread && { illisible: true as const }), ...(kept.length ? { lu_a: was!.muet ? was!.lu_a : localTime(was!.lu_le ? new Date(was!.lu_le) : before!.fetchedAt) } : {}) };
     });
     if (parts.every((p) => p.status === "rejected") && !flux.some((f) => f.avis.length)) throw (parts[0] as PromiseRejectedResult).reason;
     return flux;

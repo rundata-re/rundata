@@ -114,7 +114,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Les Avirons and Saint-Joseph read on their mairies' sites, the CISE named after « Pas d'avis » at Les Avirons (24/11/2026).
   // Saint-Joseph's feed read once an hour with its news, said at the hour of that read (`avis_lus_le_par_site`), and
   // Sudéau's communiqués named after « Pas d'avis » there (GUIDES_AVIS, 27/11/2026).
-  coupures: 28,
+  // A distributor's site that answered and could not be read said apart (`injoignable[].illisible`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  coupures: 29,
   // Saint-André's notices read again, with its written agreement of 16/11/2026.
   // The notices of Cilaos, Saint-Philippe and Sainte-Suzanne read as the communes' public information (20/11/2026).
   // A notice written in the bold letters of Unicode read (Saint-André's of 19/11/2026, typographie.ts `unstyled`).
@@ -143,7 +144,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The distributors' « ne pas boire » notices in force, on their commune's line (`ne_pas_boire`, 23/11/2026).
   // Each bathing site's classification by the ARS, read in its own tag (« Excellent »), none when empty (24/11/2026).
   // Rebuilt from each site's entry read again (SOURCE_REVISION.baignade): the copy of 1.0.825 had no classification.
-  eau: 7,
+  // A half of the island's copy kept because its source answered and could not be read said apart (`baignades_illisible`, `communes_illisible`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  eau: 8,
   // EDF's line older than an hour said first (perimee, avertissement), its day when not today's, never « en ce moment ».
   // Saint-André's notices read again, with its written agreement of 16/11/2026 (`coupures_annoncees`, from web:courant).
   // A past notice in `coupures_annoncees`: its sentence, its commune and its link only (19/11/2026).
@@ -188,7 +190,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The sea's 30 days by satellite alone linked to their own block of /mer (#h-satellite-courbes, 28/11/2026).
   // The buoys' figures up to their last measurement, and their highest since their first when they measure for less than 7 days (28/11/2026).
   // Each station of the weather's answer without the time zone (said once) and without an empty list of warnings (30/11/2026).
-  lieu: 40,
+  // The forecast's warnings: AROME or the forecast service answering and not read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  lieu: 41,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   "marches-publics": 6,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.
@@ -200,7 +203,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // « En courbes »: every buoy that measured, each with the forecast at its own place (28/11/2026).
   // Each beach's forecast with its wave model's name (28/11/2026).
   // « En courbes »: a buoy's temperature from its first day, its figures up to the last measurement said at the top (28/11/2026).
-  mer: 14,
+  // NOAA's grid kept because its server answered and could not be read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  mer: 15,
   // The sea's history: the summary of the archive in D1 (tools/mer-historique.ts), first listed 24/11/2026.
   "mer-historique": 1,
   // The stations of MétéoR Océan Indien besides the others, each with its credit (09/11/2026).
@@ -214,7 +218,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   randonnees: 16,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
-  secheresse: 3,
+  // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  secheresse: 4,
   // Its copy keeps the fires' lines of sentiers_randonnee (tools/feux.ts `when`), now with their day.
   // Its copy keeps the trail pages' previews, which drop a weekend notice past its last day (web/domains.ts stateHead).
   // Its copies keep the notices' words (providers/sentiers.ts nuance): past its last day, a weekend notice is quoted, without « ouvert ».
@@ -231,7 +236,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A Grand Raid course's climb with its thousands separator, « 10\u202f200\u00a0m D+ ».
   // A championship's page not read said « rundata.re ne sait pas ce qu'il annonce », never « nous » (23/11/2026).
   // The volley league or Sportsregions failing after an old copy said « dernière lecture sans succès » (24/11/2026).
-  sport: 34,
+  // A championship's page that answered and could not be read said apart (`injoignable`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  sport: 35,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
   station: 3,
   // Its copy keeps the bus feeds' times (`temps_reel`, data.ts `feedTimes`), now with their day.

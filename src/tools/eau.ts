@@ -1,5 +1,6 @@
 import { apresCyclone } from "../eau/cyclone.js";
-import type { Cache } from "../cache.js";
+import { outOfBudget } from "../budget.js";
+import { type Cache, illisible } from "../cache.js";
 import { distanceKm } from "../geo.js";
 import { INSEE } from "../places/insee.js";
 import { normalize, resolvePlace, type Resolution } from "../places/resolve.js";
@@ -96,6 +97,11 @@ export function tapSentence(row: ReturnType<typeof networkRow>, where: string): 
 /** The ARS's site did not answer in the call's time, and no copy of the site: said, with what to do instead. */
 const BAIGNADE_MUETTE = "Le site de l'ARS, qui publie les résultats des plages et bassins, ne répond pas pour le moment\u00a0: réessayer plus tard, ou regarder l'affichage sur la plage.";
 const ANALYSES_MUETTES = "Les analyses du contrôle sanitaire de l'ARS (Hub'Eau) ne répondent pas pour le moment.";
+/** The same two, when the source answered and our read of it failed (cache.ts `illisible`, 01/12/2026). */
+const BAIGNADE_ILLISIBLE = "Le site de l'ARS, qui publie les résultats des plages et bassins, répond, mais rundata.re n'arrive pas à le lire pour le moment\u00a0: réessayer plus tard, ou regarder l'affichage sur la plage.";
+const ANALYSES_ILLISIBLES = "Les analyses du contrôle sanitaire de l'ARS (Hub'Eau) répondent, mais rundata.re n'arrive pas à les lire pour le moment.";
+/** Whether a failed read is ours (the source answered), not a source that does not answer; a budget refusal is neither. */
+const unreadErr = (err: unknown) => illisible(err) && !outOfBudget(err);
 
 /**
  * A source silent for more than 7 days, its half of the island's copy too old to be shown (eau/ile.ts KEPT_MAX_MS):
@@ -163,19 +169,20 @@ async function robinet(cache: Cache, res: Resolution, now: Date) {
   if (analyses instanceof Error) {
     // Hub'Eau silent for more than 7 days, by the island's copy: said since when, as on /eau (23/11/2026).
     const copy = await storedCopy(cache, now);
-    const silent = copy && tooOld(tapRead(copy), now) ? silentTap(tapRead(copy)) : undefined;
+    const silent = copy && tooOld(tapRead(copy), now) ? silentTap(tapRead(copy), !!copy.communes_illisible) : undefined;
     // Less than 7 days: the commune's row of the copy, with the time it was read and the sentence of /eau (23/11/2026).
     const kept = copy && !silent ? copy.communes.find((c) => c.commune === commune) : undefined;
     if (copy && kept) {
       console.error(`source ${potable.SOURCE.id} indisponible, copie de l'île reprise:`, why(analyses));
-      const note = keptTap(tapRead(copy));
+      const note = keptTap(tapRead(copy), unreadErr(analyses));
       const { resume, ...rows } = keptRows(kept, res);
       return { resume: [warn.resume_avis, resume, note].filter(Boolean).join(" "), ...warn, ...rows, copie: note };
     }
     // Hub'Eau down: the distributor's « ne pas boire » notice, read apart, is still the answer (04/11/2026, Saint-Benoît).
     if (!avis) throw silent ? new Silent(silent) : analyses;
     console.error(`source ${potable.SOURCE.id} indisponible:`, why(analyses));
-    return { resume: `${warn.resume_avis} ${silent ?? ANALYSES_MUETTES}`, ...warn, analyses_indisponibles: true };
+    const unread = !silent && unreadErr(analyses);
+    return { resume: `${warn.resume_avis} ${silent ?? (unread ? ANALYSES_ILLISIBLES : ANALYSES_MUETTES)}`, ...warn, analyses_indisponibles: true, ...(unread && { analyses_illisibles: true }) };
   }
   const { value } = analyses;
   const rows = value.reseaux.map((r) => networkRow(r, value.prelevements));
@@ -304,11 +311,11 @@ export function siteNamed(lieu: string): baignades.Site | null {
 async function siteRows(cache: Cache, sites: baignades.Site[], now: Date, from?: { lon: number; lat: number }) {
   return Promise.all(sites.map(async (s) => {
     try {
-      return { row: siteRow((await bounded(baignades.SOURCE.id, baignades.results(cache, s, now))).value, now, from), copie: undefined };
+      return { row: siteRow((await bounded(baignades.SOURCE.id, baignades.results(cache, s, now))).value, now, from), copie: undefined, illisible: false };
     } catch (err) {
       const copy = await storedCopy(cache, now);
       // Read more than 7 days ago: not shown, the ARS's site said silent since then, as on /eau (23/11/2026).
-      if (copy && tooOld(bathRead(copy), now)) throw new Silent(silentBath(bathRead(copy)));
+      if (copy && tooOld(bathRead(copy), now)) throw new Silent(silentBath(bathRead(copy), !!copy.baignades_illisible));
       const kept = copy?.baignades.find((b) => b.site === s.nom && b.commune === s.commune);
       if (!copy || !kept) throw err;
       const { lon: _lon, lat: _lat, ...row } = kept;
@@ -321,6 +328,8 @@ async function siteRows(cache: Cache, sites: baignades.Site[], now: Date, from?:
         },
         // The time the copy's bathing sites were read: older than the copy when the ARS's site was silent then too.
         copie: bathRead(copy),
+        // The ARS's site answered this read, and our read of it failed: said apart in the note (copyNote).
+        illisible: unreadErr(err),
       };
     }
   }));
@@ -330,12 +339,13 @@ async function siteRows(cache: Cache, sites: baignades.Site[], now: Date, from?:
  * Said when a site's row comes from the island's copy: the ARS's site did not answer, and when the copy was read. Only
  * some of the sites from it (the others read live): those sites named, the note is not the others'.
  */
-function copyNote(read: { row: { site: string }; copie?: string }[]): string | undefined {
+function copyNote(read: { row: { site: string }; copie?: string; illisible?: boolean }[]): string | undefined {
   const kept = read.filter((x) => x.copie);
   if (!kept.length) return undefined;
   const t = new Date(Date.parse(kept[0].copie!) + 4 * 3600_000).toISOString();
   const which = kept.length < read.length ? ` pour ${enumeration(kept.map((x) => x.row.site))}` : "";
-  return `Le site de l'ARS ne répond pas${which}${NB}: résultats de la dernière lecture de rundata.re, le ${day(t)} à ${t.slice(11, 16)} (heure de La Réunion).`;
+  const how = kept.every((x) => x.illisible) ? "répond, mais rundata.re n'arrive pas à le lire" : "ne répond pas";
+  return `Le site de l'ARS ${how}${which}${NB}: résultats de la dernière lecture de rundata.re, le ${day(t)} à ${t.slice(11, 16)} (heure de La Réunion).`;
 }
 
 async function baignade(cache: Cache, res: Resolution, now: Date, lieu: string) {
@@ -418,15 +428,19 @@ export async function qualiteEau(cache: Cache, lieu: string | undefined, sujet?:
   const parts: Record<string, unknown> = {};
   const summary: string[] = [];
   const failed: string[] = [];
+  // The parts whose source answered and our read of it failed (unreadErr): said apart from a source that does not answer.
+  const unread = new Set<string>();
   await Promise.all(wanted.map(async (w) => {
     try {
       const part = w === "robinet" ? await robinet(cache, res, now) : await baignade(cache, res, now, lieu);
       parts[w === "robinet" ? "eau_du_robinet" : "baignade"] = part;
       if ((part as { analyses_indisponibles?: boolean }).analyses_indisponibles) failed.push(w);
+      if ((part as { analyses_illisibles?: boolean }).analyses_illisibles) unread.add(w);
     } catch (err) {
       const src = w === "robinet" ? potable.SOURCE : baignades.SOURCE;
       console.error(`source ${src.id} indisponible:`, why(err));
       if (err instanceof Silent) parts[w === "robinet" ? "eau_du_robinet" : "baignade"] = { resume: err.message, ne_repond_plus: true };
+      else if (unreadErr(err)) unread.add(w);
       failed.push(w);
     }
   }));
@@ -439,8 +453,8 @@ export async function qualiteEau(cache: Cache, lieu: string | undefined, sujet?:
   // A part that did not answer, the other one did: said in the resume, not only in `indisponible` (24/11/2026: the
   // answer without the bathing sites said nothing of them).
   if (summary.length) {
-    if (failed.includes("robinet") && !parts.eau_du_robinet) summary.push(ANALYSES_MUETTES);
-    if (failed.includes("baignade") && !parts.baignade) summary.push(BAIGNADE_MUETTE);
+    if (failed.includes("robinet") && !parts.eau_du_robinet) summary.push(unread.has("robinet") ? ANALYSES_ILLISIBLES : ANALYSES_MUETTES);
+    if (failed.includes("baignade") && !parts.baignade) summary.push(unread.has("baignade") ? BAIGNADE_ILLISIBLE : BAIGNADE_MUETTE);
   }
   // Both parts: their sentences are the answer's resume, said there once, not again in each part (Saint-Paul's were
   // 2.3 KB twice).
@@ -452,7 +466,7 @@ export async function qualiteEau(cache: Cache, lieu: string | undefined, sujet?:
   }
   if (!summary.length) {
     return {
-      ...text({ erreur: "Les données de qualité de l'eau ne répondent pas pour le moment.", consulter: [potable.SOURCE.url, baignades.SOURCE.url] }),
+      ...text({ erreur: failed.length && failed.every((w) => unread.has(w)) ? "Les données de qualité de l'eau répondent, mais rundata.re n'arrive pas à les lire pour le moment." : "Les données de qualité de l'eau ne répondent pas pour le moment.", consulter: [potable.SOURCE.url, baignades.SOURCE.url] }),
       isError: true,
     };
   }

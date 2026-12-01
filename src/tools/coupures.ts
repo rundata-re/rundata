@@ -188,11 +188,13 @@ export interface FluxMuet extends Injoignable {
   site: string;
   /** When its notices still given were read (« 24/10 08:00 »); none kept: absent. */
   lu_a?: string;
+  /** The site answered, and our read of it failed (notices.Flux `illisible`). */
+  illisible?: true;
 }
 
 /** The feeds that did not answer at the last read: their notices kept, or their read said failed. */
 export function muets(c: Cached<notices.Flux[]>, now: Date): FluxMuet[] {
-  return c.value.filter((f) => f.muet).map((f) => ({ ...injoignable(`le site ${f.de}`, f.lu_a, localTime(c.fetchedAt), now), de: f.de, site: f.site, ...(f.lu_a ? { lu_a: f.lu_a } : {}) }));
+  return c.value.filter((f) => f.muet).map((f) => ({ ...injoignable(`le site ${f.de}`, f.lu_a, localTime(c.fetchedAt), now, true, !!f.illisible), de: f.de, site: f.site, ...(f.lu_a ? { lu_a: f.lu_a } : {}), ...(f.illisible && { illisible: true as const }) }));
 }
 
 /**
@@ -201,13 +203,22 @@ export function muets(c: Cached<notices.Flux[]>, now: Date): FluxMuet[] {
  * (« pas d'avis de coupure récent ou à venir à Saint-Pierre »), never « Ce qui suit peut avoir changé » with nothing
  * after it (24/11/2026); some, « ces avis », wherever they are said.
  */
-export function muetPour<T extends { site: string; texte?: string; court?: string; de?: string; lu_a?: string }>(list: T[] | undefined, commune: string, avis?: number): T | undefined {
+export function muetPour<T extends { site: string; texte?: string; court?: string; de?: string; lu_a?: string; illisible?: true }>(list: T[] | undefined, commune: string, avis?: number): T | undefined {
   const site = distributeur(commune)?.site;
   if (!site || !list) return undefined;
   const host = new URL(site).hostname;
   const f = list.find((x) => new URL(x.site).hostname === host);
   if (!f?.lu_a || avis === undefined || !f.de) return f;
   const at = luLe(f.lu_a);
+  if (f.illisible) {
+    return avis
+      ? { ...f, texte: `Lu ${at}\u00a0: depuis, le site ${f.de} répond, mais rundata.re n'arrive pas à lire ce qu'il publie. Ces avis peuvent avoir changé\u00a0: voir son site.` }
+      : {
+        ...f,
+        texte: `Lu ${at}\u00a0: pas d'avis de coupure récent ou à venir ${a(commune)} sur le site ${f.de}. Depuis, il répond, mais rundata.re n'arrive pas à le lire\u00a0: pour un avis publié depuis, voir son site.`,
+        court: `pas d'avis lu ${at}, rundata.re n'arrive plus à le lire`,
+      };
+  }
   return avis
     ? { ...f, texte: `Lu ${at} : le site ${f.de} n'a pas répondu depuis. Ces avis peuvent avoir changé : voir son site.` }
     : {
@@ -215,6 +226,20 @@ export function muetPour<T extends { site: string; texte?: string; court?: strin
       texte: `Lu ${at} : pas d'avis de coupure récent ou à venir ${a(commune)} sur le site ${f.de}. Il n'a pas répondu depuis : pour un avis publié depuis, voir son site.`,
       court: `pas d'avis lu ${at}, sans réponse depuis`,
     };
+}
+
+/**
+ * The sites without an answer at the last read named once, in the island's answer: those that do not answer, then those
+ * that answer and that rundata.re does not manage to read (01/12/2026); what each one announced is in `injoignable`.
+ */
+function silentNames(silent: FluxMuet[]): string {
+  const names = (l: FluxMuet[]) => enumeration(l.map((f) => f.de.replace(/^d(?:e (?:la |l'|les? )?|es )/, "")));
+  const mute = silent.filter((f) => !f.illisible), unread = silent.filter((f) => f.illisible);
+  // None unread: the words as they were.
+  if (!unread.length) return ` Sans réponse à la dernière lecture\u00a0: ${names(mute)}\u00a0: ce que chacun annonçait, dans injoignable.`;
+  return (mute.length ? ` Sans réponse à la dernière lecture\u00a0: ${names(mute)}.` : "") +
+    (unread.length ? ` ${unread.length > 1 ? "Ces sites répondent" : "Ce site répond"}, mais rundata.re n'arrive pas à ${unread.length > 1 ? "les" : "le"} lire\u00a0: ${names(unread)}.` : "") +
+    " Ce que chacun annonçait\u00a0: dans injoignable.";
 }
 
 /** How many notices an assistant gets with their excerpt; the next ones with their link (MAX_BYTES, 21/11/2026). */
@@ -306,7 +331,7 @@ export async function coupuresEau(cache: Cache, lieu: string | undefined, now = 
       resume: (dry.length ? `Eau à ne pas boire en ce moment, ${DANS_LES_SECTEURS(dry.length)} : ${dry.join(", ")}. ` : "") +
         (live.length ? `${live.length} avis des distributeurs d'eau récents ou à venir.` : silent.length ? "" : "Pas d'avis de coupure récent ou à venir sur les sites lus. Une coupure peut être annoncée ailleurs, par la mairie par exemple.") +
         (complet ? silent.map((f) => ` ${f.texte}`).join("")
-          : silent.length ? ` Sans réponse à la dernière lecture\u00a0: ${enumeration(silent.map((f) => f.de.replace(/^d(?:e (?:la |l'|les? )?|es )/, "")))}\u00a0: ce que chacun annonçait, dans injoignable.` : ""),
+          : silent.length ? silentNames(silent) : ""),
       injoignable: silent.length ? silent : undefined,
       // When the notices were read, for the pages: their copy is built later from that read (24/11/2026: « lu le … à
       // 05:33 », the copy's hour, against 05:25 for the tool).

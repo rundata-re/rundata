@@ -17,12 +17,12 @@
  * Several publish local hours with a Paris offset (« 20:30+01:00 » for a match at 20:30 in La Réunion): the clock time
  * is kept, the offset dropped.
  */
-import type { Cache, Cached } from "../cache.js";
+import { type Cache, type Cached, illisible } from "../cache.js";
 import { localTime } from "../geo.js";
 import { getBytes, getJson, getText, httpUrl } from "../http.js";
 import { type SourceInfo, why } from "../types.js";
 import { textOf } from "./avis-eau.js";
-import { unlessSpent } from "../budget.js";
+import { outOfBudget, unlessSpent } from "../budget.js";
 
 export const SOURCES = {
   livetrail: {
@@ -267,6 +267,8 @@ export interface Championnat {
    */
   muet?: true;
   lu_a?: string;
+  /** With `muet`: its page answered, and our read of it failed (cache.ts `illisible`, 01/12/2026). */
+  illisible?: true;
 }
 
 /** The value of a smartfire component of the FFHB's pages (JSON, HTML-escaped in an attribute). */
@@ -375,7 +377,9 @@ export async function championnats(cache: Cache, which: "handball" | "volley"): 
       if (r.status === "fulfilled") return r.value;
       console.error(`source ${which === "handball" ? SOURCES.ffhb.id : SOURCES.ffvb.id} indisponible (${c.nom}):`, why(r.reason));
       const was = before?.value.find((x) => x.nom === c.nom && (x.matchs.length || x.classement.length));
-      return was ? { ...was, muet: true, lu_a: was.muet ? was.lu_a : localTime(before!.fetchedAt) } : { sport: which, nom: c.nom, matchs: [], classement: [], lien: c.lien, muet: true };
+      const { illisible: _, ...prev } = was ?? {};
+      const unread = illisible(r.reason) && !outOfBudget(r.reason) ? { illisible: true as const } : {};
+      return was ? { ...(prev as Championnat), muet: true, lu_a: was.muet ? was.lu_a : localTime(before!.fetchedAt), ...unread } : { sport: which, nom: c.nom, matchs: [], classement: [], lien: c.lien, muet: true, ...unread };
     });
     if (parts.every((p) => p.status === "rejected") && !all.some((c) => c.lu_a)) throw (parts[0] as PromiseRejectedResult).reason;
     return all;

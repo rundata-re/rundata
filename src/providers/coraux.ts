@@ -60,6 +60,8 @@ export const NIVEAUX = [
 // The validated words (31/10/2026), the same on /mer and in temperature_mer.
 export const TITRE = "Coraux\u00a0: risque de blanchissement";
 export const CASE = "Chaque point est une case de 5\u00a0km de côté de la grille de NOAA, pas une mesure sur le récif.";
+/** The last value kept because NOAA's server answered and our read of its grid failed (cache.ts `illisible`, 01/12/2026). */
+export const GARDEE_ILLISIBLE = "Dernière valeur gardée\u00a0: le serveur de NOAA répond, mais rundata.re n'arrive pas à lire sa grille pour le moment.";
 export const PAS_OBSERVATION = "C'est un indice de chaleur de la mer, pas une observation des coraux\u00a0: le blanchissement se constate sur place.";
 export const AIDE_CHALEUR =
   "La chaleur accumulée compte de combien, et pendant combien de semaines sur les 12 dernières, la mer a dépassé d'au moins 1\u00a0°C la moyenne de son mois le plus chaud. " +

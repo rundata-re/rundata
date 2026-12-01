@@ -38,8 +38,9 @@ export interface CacheEntry {
    * When its refresh last failed, and the source that did not answer, if it said: until the breaker closes (`breakerMs`),
    * this copy is served at once, by every process that reads the store, rather than the source being asked again.
    * `depuis`: the first failure of this outage; `dit`: when it was last said as an error (`OUTAGE_SAID_MS`).
+   * `illisible`: the source answered, and our read of it failed (`illisible`): never said as a source that does not answer.
    */
-  echec?: { at: number; source?: string; depuis?: number; dit?: number };
+  echec?: { at: number; source?: string; depuis?: number; dit?: number; illisible?: true };
 }
 
 /**
@@ -171,14 +172,28 @@ class Prefixed implements CacheStore {
   }
 }
 
+/**
+ * Whether `error` says the source answered and our read of it failed, rather than a source that does not answer: an
+ * error of our code (a page or a file in a shape it does not read), or a refusal of the site (HTTP 4xx: a page moved, an
+ * access refused, ours to follow). No answer, the network, a delay past, an HTTP 5xx or 408: the source does not answer.
+ * On 01/12/2026, a text of Météo-France's vigilance in a shape our code did not read was said for hours as « Météo-France
+ * ne répond pas », when it did.
+ */
+export const illisible = (error: unknown): boolean =>
+  !(error instanceof UpstreamError) || (error.status != null && error.status >= 400 && error.status < 500 && error.status !== 408);
+
 /** The last good copy, served because `error` stopped its refresh: with the source that did not answer, if it said. */
-const lastCopy = <T>(hit: CacheEntry, error: unknown): Cached<T> => copyOf(hit, error instanceof UpstreamError ? error.source : undefined);
+const lastCopy = <T>(hit: CacheEntry, error: unknown): Cached<T> =>
+  illisible(error) ? copyOf(hit, undefined, false, true) : copyOf(hit, (error as UpstreamError).source);
+/** The copy of an entry whose last refresh failed (`echec`), said as that failure was. */
+const failedCopy = <T>(hit: CacheEntry & { echec: NonNullable<CacheEntry["echec"]> }, source = hit.echec.source ?? hit.from): Cached<T> =>
+  hit.echec.illisible ? copyOf(hit, undefined, false, true) : copyOf(hit, source);
 /**
  * The last good copy, served with `source` said as the one that did not answer, or, `tardive`, that was too slow for
- * the answer (its read goes on after it).
+ * the answer (its read goes on after it), or, `illisible`, whose source answered and our read of it failed.
  */
-const copyOf = <T>(hit: CacheEntry, source?: string, tardive?: boolean): Cached<T> =>
-  ({ value: hit.value as T, fetchedAt: new Date(hit.fetchedAt), stale: true, ...(source && { source }), ...(tardive && { tardive: true as const }) });
+const copyOf = <T>(hit: CacheEntry, source?: string, tardive?: boolean, unread?: boolean): Cached<T> =>
+  ({ value: hit.value as T, fetchedAt: new Date(hit.fetchedAt), stale: true, ...(source && { source }), ...(tardive && { tardive: true as const }), ...(unread && { illisible: true as const, ...(hit.from && { from: hit.from }) }) });
 
 export interface Cached<T> {
   value: T;
@@ -189,6 +204,11 @@ export interface Cached<T> {
   source?: string;
   /** With `stale`: the source did not fail, it was too slow for the tool call's time (lectures.ts `callDeadline`). */
   tardive?: true;
+  /**
+   * With `stale` (or `failedAt`, from `peek`): the source answered, and our read of it failed (`illisible`); `from`, when
+   * known, names it. Never said as a source that does not answer.
+   */
+  illisible?: true;
   /** The source it was read from, when it was one: a fresh copy and a last copy of the same source tell their parts apart. */
   from?: string;
   /** What its build took, when it was measured (`peek` only). */
@@ -350,7 +370,7 @@ export class Cache {
     const hit = await this.wide.get(key, this.now() - freshSeconds * 1000);
     if (hit && !isScheduled() && !unreadable(key, hit, this.version)) {
       cacheTally().hits++;
-      return this.noted(key, freshSeconds, hit.echec ? copyOf<T>(hit, hit.echec.source ?? hit.from) : { value: hit.value as T, fetchedAt: new Date(hit.fetchedAt), stale: false, ...(hit.from && { from: hit.from }) });
+      return this.noted(key, freshSeconds, hit.echec ? failedCopy<T>({ ...hit, echec: hit.echec }) : { value: hit.value as T, fetchedAt: new Date(hit.fetchedAt), stale: false, ...(hit.from && { from: hit.from }) });
     }
     // No copy (after a deploy that can no longer read the last one, or before the first event): one question reads the
     // sources, the others are told it is under way rather than asking them too (five pages read the water's eleven
@@ -414,7 +434,7 @@ export class Cache {
 
   /** Tells the tool call being answered, if any, what it was served (lectures.ts): its answer says how fresh it is. */
   private noted<T>(key: string, freshSeconds: number, c: Cached<T>, copie = false): Cached<T> {
-    noteLecture({ key, fetchedAt: c.fetchedAt.getTime(), stale: c.stale, freshSeconds, ...(c.source && { source: c.source }), ...(c.tardive && { tardive: true }), ...(c.from && { from: c.from }), ...(copie && { copie: true }) });
+    noteLecture({ key, fetchedAt: c.fetchedAt.getTime(), stale: c.stale, freshSeconds, ...(c.source && { source: c.source }), ...(c.tardive && { tardive: true }), ...(c.illisible && { illisible: true }), ...(c.from && { from: c.from }), ...(copie && { copie: true }) });
     return c;
   }
 
@@ -452,7 +472,7 @@ export class Cache {
       }
     }
     if (unreadable(key, hit, this.version)) return undefined;
-    return hit && { value: hit.value as T, fetchedAt: new Date(hit.fetchedAt), stale: false, ...(hit.cost != null && { cost: hit.cost }), ...(outdated(key, hit, this.version) && { outdated: true, ...(hit.version && { stamp: hit.version }) }), ...(hit.echec && { failedAt: hit.echec.at }) };
+    return hit && { value: hit.value as T, fetchedAt: new Date(hit.fetchedAt), stale: false, ...(hit.cost != null && { cost: hit.cost }), ...(outdated(key, hit, this.version) && { outdated: true, ...(hit.version && { stamp: hit.version }) }), ...(hit.echec && { failedAt: hit.echec.at, ...(hit.echec.illisible && { illisible: true as const }) }) };
   }
 
   /** The value kept under `key` in the durable store (the Worker's KV), however old: what must outlive a deploy. */
@@ -535,7 +555,7 @@ export class Cache {
     }
     cacheTally().loads++;
     // The breaker: another process found the source silent a moment ago and wrote it in the stores.
-    if (hit?.echec && this.now() - hit.echec.at < breakerMs(freshSeconds, backoffSeconds)) return copyOf<T>(hit, hit.echec.source ?? hit.from);
+    if (hit?.echec && this.now() - hit.echec.at < breakerMs(freshSeconds, backoffSeconds)) return failedCopy<T>({ ...hit, echec: hit.echec });
     const failed = this.failures.get(key);
     if (failed && this.now() - failed.at < backoffSeconds * 1000) {
       if (hit) return lastCopy<T>(hit, failed.error);
@@ -551,7 +571,8 @@ export class Cache {
     const silent = hit?.echec ?? failed;
     if (behindSilent && hit && silent && !isScheduled()) {
       later(pending.catch(() => undefined));
-      return copyOf<T>(hit, hit.echec?.source ?? (failed?.error instanceof UpstreamError ? failed.error.source : hit.from));
+      if (hit.echec) return failedCopy<T>({ ...hit, echec: hit.echec });
+      return failed ? lastCopy<T>(hit, failed.error) : copyOf<T>(hit, hit.from);
     }
     // A copy past its freshness but within `graceSeconds`: served at once, as the copy it is, the read going on after the
     // answer (`later`) for the next views. The scheduled event still waits for it.
@@ -571,7 +592,7 @@ export class Cache {
     later(pending.catch(() => undefined));
     console.log(`lecture trop lente pour la réponse : ${key}, copie du ${new Date(hit!.fetchedAt).toISOString()} servie`);
     // Slow, unless its last read already failed: a source silent for hours is said not to answer (26/10, the IPGP's).
-    return copyOf<T>(hit!, hit!.echec?.source ?? hit!.from, !hit!.echec);
+    return hit!.echec ? failedCopy<T>({ ...hit!, echec: hit!.echec }) : copyOf<T>(hit!, hit!.from, true);
   }
 
   private async refresh<T>(
@@ -614,7 +635,7 @@ export class Cache {
         // A copy to fall back on: the breaker opens for every process of the store (`serve`), said once in the logs, as
         // an error when the source falls and once an hour after (OUTAGE_SAID_MS).
         else if (hit) (loud ? console.error : console.log)(`source ${error.source} sans réponse : ${key}, copie du ${iso(hit.fetchedAt)} servie${before ? `, en panne depuis ${iso(since)}` : ""}`, why(error));
-        if (hit) await put({ ...hit, echec: { at: now, ...(error instanceof UpstreamError && { source: error.source }), depuis: since, dit: loud ? now : said } }).catch(() => undefined);
+        if (hit) await put({ ...hit, echec: { at: now, ...(error instanceof UpstreamError && { source: error.source }), depuis: since, dit: loud ? now : said, ...(illisible(error) && { illisible: true as const }) } }).catch(() => undefined);
       }
       if (hit) return lastCopy<T>(hit, error);
       throw error;

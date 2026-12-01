@@ -330,6 +330,21 @@ describe("a commune whose own site did not answer", () => {
     // Read well: nothing said.
     expect(resume(sd, base as never, NOW).evenements_du_jour?.injoignable).toBeUndefined();
   });
+
+  // 01/12/2026: its site answers, and the read fails: never said « sans réponse ».
+  it("says apart a site that answers but whose read fails", () => {
+    const sd = pageOf("saint-denis")!;
+    const base = full(sd.nom);
+    const non_lus = ["Ville de Saint-Denis : dernière lecture sans succès (le 24/10 à 14:40)"];
+    const copies = { ...base, agenda: { ...base.agenda, value: { ...base.agenda.value, non_lus, illisibles: ["Ville de Saint-Denis"] } } };
+    const r = resume(sd, copies as never, NOW);
+    expect(r.resume).toContain("12 événements aujourd'hui, site de la Ville de Saint-Denis\u00a0: lecture échouée (le 24/10 à 14:40)");
+    expect(r.evenements_du_jour?.injoignable).toEqual({
+      texte: "Le site de la Ville de Saint-Denis répond, mais rundata.re n'a pas pu lire ce qu'il publie à sa dernière lecture (le 24/10 à 14:40)\u00a0: on ne sait donc pas ici ce qu'il annonce en ce moment.",
+      court: "site de la Ville de Saint-Denis\u00a0: lecture échouée (le 24/10 à 14:40)",
+      site: "https://www.saintdenis.re/",
+    });
+  });
 });
 
 describe("a commune whose own site was read and announces nothing today (23/11/2026)", () => {

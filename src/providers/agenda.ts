@@ -209,23 +209,29 @@ export function copiePlanifiee(bundle: Pick<Bundle, "peek">, agenda: Agenda): Ca
 export const echecPlanifie = (agenda: Agenda) => `echec:${agenda.id}`;
 /** That failure's value when the site answered with no event and the copy was kept: it answered (`nonServie`). */
 export const ECHEC_VIDE = "vide";
+/**
+ * That failure's value when the site answered but its read failed (cache.ts `illisible`): said apart, never as a site
+ * that does not answer (01/12/2026). A failure written before (`true`) reads as one that did not answer.
+ */
+export const ECHEC_ILLISIBLE = "illisible";
 
 /**
  * Why the copy of an agenda read by the scheduled event is not served, to be said rather than nothing (La Réunion's
  * times): its last good reading, when older than its `garde`; without a copy, its last reading that
  * failed (`essai`), or none yet (just put online). Undefined when it is served.
  */
-export function nonServie(bundle: Pick<Bundle, "peek">, agenda: Agenda): { depuis: string } | { essai?: string } | undefined {
+export function nonServie(bundle: Pick<Bundle, "peek">, agenda: Agenda): { depuis: string } | { essai?: string; illisible?: true } | undefined {
   const local = (t: number) => toLocal(new Date(t).toISOString());
   const hit = bundle.peek(`agenda:${agenda.id}`);
   const failed = bundle.peek(echecPlanifie(agenda));
-  if (!hit) return failed ? { essai: local(failed.fetchedAt) } : {};
+  const unread = failed?.value === ECHEC_ILLISIBLE ? { illisible: true as const } : {};
+  if (!hit) return failed ? { essai: local(failed.fetchedAt), ...unread } : {};
   if (hit.ageMs <= gardeMs(agenda)) return undefined;
   // A try that failed after its last good reading: said as one, so that its site is said without answer (tools/agenda.ts
   // `silentOf`). On 24/11/2026, saintjoseph.re, read once on 23/11 at 18:26 and failing since, was said « dernière lecture
   // le 23/11 à 18:26 », and resume_du_jour no longer said that it did not answer. Not a site that answered with nothing
   // (ECHEC_VIDE): it answered.
-  return failed && failed.value !== ECHEC_VIDE && failed.fetchedAt > hit.fetchedAt ? { essai: local(failed.fetchedAt) } : { depuis: local(hit.fetchedAt) };
+  return failed && failed.value !== ECHEC_VIDE && failed.fetchedAt > hit.fetchedAt ? { essai: local(failed.fetchedAt), ...unread } : { depuis: local(hit.fetchedAt) };
 }
 
 /**
@@ -234,12 +240,12 @@ export function nonServie(bundle: Pick<Bundle, "peek">, agenda: Agenda): { depui
  * said beside its events: on 28/11/2026 the Département's site answered 503 « en maintenance » from 26/11 at 22:00,
  * and its copy, served for 48 h, was said nowhere as not read again. Undefined otherwise, and when `nonServie` says it.
  */
-export function echecDepuis(bundle: Pick<Bundle, "peek">, agenda: Agenda): { lu: string; essai: string } | undefined {
+export function echecDepuis(bundle: Pick<Bundle, "peek">, agenda: Agenda): { lu: string; essai: string; illisible?: true } | undefined {
   const hit = bundle.peek(`agenda:${agenda.id}`);
   const failed = bundle.peek(echecPlanifie(agenda));
   if (!hit || hit.ageMs > gardeMs(agenda) || !failed || failed.value === ECHEC_VIDE || failed.fetchedAt <= hit.fetchedAt) return undefined;
   const local = (t: number) => toLocal(new Date(t).toISOString());
-  return { lu: local(hit.fetchedAt), essai: local(failed.fetchedAt) };
+  return { lu: local(hit.fetchedAt), essai: local(failed.fetchedAt), ...(failed.value === ECHEC_ILLISIBLE ? { illisible: true as const } : {}) };
 }
 
 /**

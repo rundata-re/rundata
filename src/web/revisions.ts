@@ -29,7 +29,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // An article that opens on a quote told local from the sentence after it (chapeau, 25/11/2026).
   // « Mobilisation » no cause people rally to, unless a protest's cause, a date or a word of the streets (26/11/2026).
   // « Rassemblement » no gathering of all ages, party or game: the subjects kept in the copy changed (26/11/2026).
-  actualites: 29,
+  // A medium whose site answers but whose read failed said apart from one that does not answer (`illisibles`, 01/12/2026).
+  // No floor: an older copy without it reads as before, « n'a pas répondu ».
+  actualites: 30,
   // La veille demandée aux agendas WordPress : un spectacle de ce soir revient (#795).
   // L'agenda de L'Étang-Salé repris avec l'accord écrit de la mairie du 06/11/2026.
   // Le week-end du connecteur compté comme sa page (vendredi dès 17:00, lundi férié), ce qui y commence d'abord.
@@ -54,7 +56,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // An event's start time alone (« à partir de 8h »), the whole text's hour for a cut excerpt, OpenAgenda's links in /fr/ (25/11/2026).
   // A feed's hour said after a later mention of its day (Le Tampon's « Journée de l'environnement », 25/11/2026).
   // An agenda of the scheduled event still served but whose readings fail since, in non_lus (« lue le …, sans succès depuis », 28/11/2026).
-  agenda: 53,
+  // An agenda whose site answers but whose read failed said apart from one that does not answer (`illisibles`, 01/12/2026).
+  // No floor: an older copy without it reads as before, « sans réponse ».
+  agenda: 54,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).

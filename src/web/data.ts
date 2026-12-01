@@ -1554,6 +1554,8 @@ export interface AgendaAnswer {
   remises?: string[];
   /** The agendas read by the scheduled event whose copy is not served, with why (tools/agenda.ts, nonLus). */
   non_lus?: string[];
+  /** Those of `indisponible` and `non_lus` whose site answered but whose read failed (tools/agenda.ts `illisibles`). */
+  illisibles?: string[];
   /** The halls whose site is not read until they agree (tools/non-repris.ts, mentionSalles). */
   non_repris?: string;
   couverture: string;
@@ -1629,6 +1631,8 @@ export interface ActualitesAnswer {
    * `chaud` alone can come from a live blog on anything else (an accident on the road, 04/11/2026). */
   mobilisation?: InfoRow;
   indisponible: string[];
+  /** Those of `indisponible` whose site answered but whose read failed (providers/actualites.ts `illisibles`). */
+  illisibles?: string[];
   couverture: string;
   a_savoir: string;
   sources: Credit[];
@@ -1660,6 +1664,7 @@ export async function buildActualites(cache: Cache, now = new Date()): Promise<A
     chaud: day.some((i) => i.publie >= recent && (i.direct || i.sujets.includes("mobilisation"))),
     mobilisation: ((m) => (m ? infoRow(m, now) : undefined))(day.find((i) => i.publie >= recent && i.sujets.includes("mobilisation"))),
     indisponible: f.indisponible,
+    ...(f.illisibles?.length ? { illisibles: f.illisibles } : {}),
     couverture: ACTU_COUVERTURE,
     a_savoir: ACTU_A_SAVOIR,
     sources: credits([actuSource.SOURCES.medias, actuSource.SOURCES.prefecture]),

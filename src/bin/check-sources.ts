@@ -278,6 +278,9 @@ export const SUIT_LES_DONNEES = new Set([
   // 8,2 Ko on 30/11/2026 at 07:15 after a night of rain: the rain hour by hour at the nearest gauge (pluie_recente,
   // 1 034) and each gauge of the commune in the summary follow the rain that fell.
   "meteo_actuelle (Saint-Denis)",
+  // 3 011 on 01/12/2026 at 07:48 for a cap of 3 000: the weather vigilance said first (yellow heavy rain in four zones,
+  // 318 bytes with its official link) on an answer of about 2 690 without it. The vigilance follows the day's weather.
+  "maree (Saint-Pierre)",
 ]);
 export const MARGE_DONNEES = 1.5;
 

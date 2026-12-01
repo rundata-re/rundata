@@ -196,8 +196,12 @@ describe("the daily check of the sources", () => {
     expect(far.motif).toBe("réponse de 18,8\u00a0Ko, au-delà de 18,8\u00a0Ko");
     expect(far.avertissement).toBeUndefined();
     // A fixed-form answer keeps its cap as a failure.
-    const [maree] = checkAnswer(TOOLS.find((x) => x.point === "maree (Saint-Pierre)")!, answer(3_001), now);
-    expect(maree.avertissement).toBeUndefined();
+    const [carburants] = checkAnswer(TOOLS.find((x) => x.point === "carburants")!, answer(3_001), now);
+    expect(carburants.avertissement).toBeUndefined();
+    // 01/12/2026: maree at 3 011 bytes for 3 000, the weather vigilance of the day said first: a warning, not a failure.
+    const [maree] = checkAnswer(TOOLS.find((x) => x.point === "maree (Saint-Pierre)")!, answer(3_011), now);
+    expect(maree.avertissement).toBe(true);
+    expect(maree.motif).toBe("réponse de 3\u00a0Ko, au-delà de 3\u00a0Ko (taille qui suit les données du jour, échec au-delà de 4,5\u00a0Ko)");
     // Said in the summary with each part's bytes; nothing without a warning.
     const summary = taillesSummary(busy);
     expect(summary).toContain("### Tailles qui suivent les données du jour : 1 avertissement(s), sans échec");

@@ -296,6 +296,16 @@ describe("a mairie that does not answer", () => {
     const page = electricitePage("https://rundata.re", { value: { resume: "", avertissements: [], sources: [], coupures_annoncees: ile }, fetchedAt: NOW, stale: false } as never, NOW);
     expect(page).toContain('voir <a href="https://www.ville-saintemarie.re/" rel="noopener">son site</a>.');
     expect(page.indexOf("n&#39;a pas répondu depuis")).toBeLessThan(page.indexOf("Rue des Jésuites"));
+    // The site answers and refuses the read (HTTP 404): said apart, never « n'a pas répondu ».
+    vi.stubGlobal("fetch", async (url: string) => (String(url).includes("saintemarie") ? new Response("", { status: 404 }) : Response.json([])));
+    const refused = await courantCopy(before, new Date("2026-10-24T07:00:00Z"));
+    expect([refused.indisponibles, refused.illisibles]).toEqual([["Sainte-Marie"], ["Sainte-Marie"]]);
+    expect(courantBlock({ value: refused, fetchedAt: NOW, stale: false }, "Sainte-Marie", NOW).injoignable?.[0]).toMatchObject({
+      texte: "Lu le 24/10 à 10:00\u00a0: depuis, le site de la mairie de Sainte-Marie répond, mais rundata.re n'arrive pas à lire ce qu'il publie. Ce qui suit peut avoir changé\u00a0: voir son site.",
+      court: "lu le 24/10 à 10:00, rundata.re n'arrive plus à le lire",
+    });
+    expect(now.illisibles).toBeUndefined();
+    vi.stubGlobal("fetch", async (url: string) => (String(url).includes("saintemarie") ? new Response("", { status: 503 }) : Response.json([])));
     // The honesty line keeps naming it: its silence is said apart, never by leaving it out.
     expect(courantBlock({ value: now, fetchedAt: NOW, stale: false }, undefined, NOW).a_savoir).toBe(honesty());
     // Nothing kept: its read said failed.

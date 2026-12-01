@@ -81,7 +81,7 @@ export async function formationsCpf(cache: Cache, motCle: string, words: string[
     formations: found.slice(0, MAX).map(formationRow),
     ...(found.length > MAX ? { autres: `${nombre(found.length - MAX)} autres, sur ${cpf.SITE}` } : {}),
     ordre: "Par ordre alphabétique d'intitulé : ni classement des organismes, ni comparaison des frais.",
-    ...(c.echec ? { injoignable: injoignable("le catalogue de la Caisse des Dépôts", localTime(fetchedAt), localTime(new Date(c.echec)), now).texte } : {}),
+    ...(c.echec ? { injoignable: injoignable("le catalogue de la Caisse des Dépôts", localTime(fetchedAt), localTime(new Date(c.echec)), now, true, !!c.echec_illisible).texte } : {}),
     a_savoir: A_SAVOIR,
     lien: cpf.SITE,
     donnees: `Catalogue de Mon Compte Formation (${lecture(fetchedAt)}).`,

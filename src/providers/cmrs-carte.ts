@@ -18,8 +18,8 @@
  *   image is kept in KV under its fingerprint and served from rundata.re (web/cmrs-carte.ts), never linked at its http
  *   address.
  */
-import type { Cache } from "../cache.js";
-import { count, perInvocation } from "../budget.js";
+import { illisible, type Cache } from "../cache.js";
+import { count, outOfBudget, perInvocation } from "../budget.js";
 import { getFile, getText } from "../http.js";
 import { selonLeStockage } from "../contexte.js";
 import { garde } from "../lecture-gardee.js";
@@ -61,7 +61,7 @@ export interface Etat {
   avis?: { dernier: string; precedent?: string };
   /** The image last read: its fingerprint and size, its Last-Modified, when that fingerprint was first read, and when it was last read. */
   image?: { empreinte: string; largeur: number; hauteur: number; modifiee?: string; depuis: string; lue: string };
-  /** The last read of the image that failed, if no read succeeded since: Météo-France did not answer, or not with a PNG. */
+  /** The last read of the image that failed, if no read succeeded since: Météo-France did not answer, or not with a PNG it gives (a refusal, HTTP 4xx, included). */
   echec?: { le: string; raison: "sans réponse" | "illisible" };
 }
 
@@ -181,6 +181,9 @@ async function lireImage(e: Etat, now: Date): Promise<{ etat: Etat; dit: string 
     file = await getFile(SOURCE_ID, IMAGE_URL, TIMEOUT_MS);
   } catch (err) {
     console.error("carte du CMRS : image indisponible", why(err));
+    // The site answered and refused the image (HTTP 4xx), or our read failed (cache.ts `illisible`): not a site that does
+    // not answer, and nothing says the last image read is still the one published: the page says it could not be read.
+    if (illisible(err) && !outOfBudget(err)) return { etat: { ...e, echec: { le, raison: "illisible" } }, dit: "image refusée ou illisible" };
     return { etat: { ...e, echec: { le, raison: "sans réponse" } }, dit: "image sans réponse" };
   }
   const bytes = new Uint8Array(file.bytes);

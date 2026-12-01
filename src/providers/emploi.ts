@@ -10,7 +10,7 @@
  * one, 31 days after it was published: the median planned publication of the 4 200 offers of La Réunion of 2026 in the
  * site's weekly file on data.gouv.fr (offres-datagouv-20261004.csv, read on 29/10/2026: p25 30, p75 32, p90 36 days).
  */
-import type { Cache, Cached } from "../cache.js";
+import { copieEnEchec, type Cache, type Cached } from "../cache.js";
 import { getMatch, getText, httpUrl } from "../http.js";
 import { communeDe } from "../places/codes-postaux.js";
 import type { SourceInfo } from "../types.js";
@@ -76,6 +76,8 @@ export interface Copie {
   offres: Offre[];
   /** When the feed first failed to answer since `lu`; absent while it answers. */
   echec?: string;
+  /** With `echec`: the source answered, and our read of it failed (cache.ts `illisible`), never said as a site that does not answer. */
+  echec_illisible?: true;
   /** When offers left as taken down by the site (`depubliee`), within the last hour (ISO, UTC); absent when none. */
   depubliees?: string[];
 }
@@ -290,7 +292,8 @@ export async function collect(before: Copie | null, write: (copie: Copie) => Pro
       feed = parseFeed(await getText(SOURCE.id, FEED, 20_000));
       if (!feed.length) throw new Error("flux sans offre lisible");
     } catch (err) {
-      if (before && !before.echec) await write({ ...before, echec: now.toISOString() });
+      const failed = copieEnEchec(before, err, now);
+      if (failed) await write(failed);
       throw err;
     }
   } else if (!before) {

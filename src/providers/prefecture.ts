@@ -5,7 +5,7 @@
  * release that says so.
  */
 import { later } from "../budget.js";
-import type { Cache, Cached } from "../cache.js";
+import { illisible, type Cache, type Cached } from "../cache.js";
 import { localTime } from "../geo.js";
 import { getText, UA_RUNDATA } from "../http.js";
 import { UpstreamError } from "../types.js";
@@ -30,6 +30,8 @@ export interface Communiques {
   liste: Info[];
   /** The cyclone's section, linked by the menu, did not answer: its releases are missing from `liste`. */
   rubrique_non_lue?: true;
+  /** With `rubrique_non_lue`: the section answered, and our read of it failed (cache.ts `illisible`): said apart. */
+  rubrique_illisible?: true;
 }
 
 // Not « prefecture:communiques »: the copies kept under that key are a bare list.
@@ -46,12 +48,13 @@ export async function lireSite(read: (url: string) => Promise<string>): Promise<
   const list = parsePrefecture(html);
   if (!list.length) throw new UpstreamError(SOURCE.id, "liste des communiqués vide");
   const section = sectionOf(html);
+  let unread = false;
   const more = section
-    ? await read(`${ORIGIN}${section}`).then((h) => parsePrefecture(h)).catch((err) => (console.error(`préfecture : rubrique ${section} non lue`, err), null))
+    ? await read(`${ORIGIN}${section}`).then((h) => parsePrefecture(h)).catch((err) => (console.error(`préfecture : rubrique ${section} non lue`, err), (unread = illisible(err)), null))
     : [];
   const seen = new Set<string>();
   const liste = [...list, ...(more ?? [])].filter((r) => !seen.has(r.lien) && seen.add(r.lien)).sort((a, b) => b.publie.localeCompare(a.publie));
-  return more ? { liste } : { liste, rubrique_non_lue: true };
+  return more ? { liste } : { liste, rubrique_non_lue: true, ...(unread ? { rubrique_illisible: true as const } : {}) };
 }
 
 /** One page of the prefecture's site. */
@@ -119,7 +122,10 @@ export async function rubriqueNonLue(cache: Cache, now: Date): Promise<string | 
   const c = await cache.peek<Communiques & { lu_le?: string }>(copie.configured() ? COPY_KEY : KEY).catch(() => undefined);
   if (!c?.value.rubrique_non_lue) return undefined;
   const at = c.value.lu_le ? new Date(c.value.lu_le) : c.fetchedAt;
-  return `La rubrique cyclone du site de la préfecture n'a pas répondu à la dernière lecture de rundata.re (${when(localTime(at), now)}) : une décision publiée depuis peut manquer ici.`;
+  const hour = when(localTime(at), now);
+  return c.value.rubrique_illisible
+    ? `La rubrique cyclone du site de la préfecture répond, mais rundata.re n'a pas pu la lire à sa dernière lecture (${hour})\u00a0: une décision publiée depuis peut manquer ici.`
+    : `La rubrique cyclone du site de la préfecture n'a pas répondu à la dernière lecture de rundata.re (${hour}) : une décision publiée depuis peut manquer ici.`;
 }
 
 /** A decision of the cyclone alert, as a release's title says it. */

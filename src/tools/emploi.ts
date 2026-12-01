@@ -170,7 +170,7 @@ export async function emploi(cache: Cache, lieu: string | undefined, motCle: str
     // The page lists every line whole; the tool, its lines lighter (pourOutil).
     ...(Number.isFinite(max) ? pourOutil(rows) : { offres: rows }),
     ...(all.length > shown ? { autres: `${plural(all.length - shown, "autre offre", "autres offres")}, sur ${emploiSource.SOURCE.url}` } : {}),
-    ...(c.echec ? { injoignable: injoignable("le site de Choisir le service public", at, localTime(new Date(c.echec)), now).texte } : {}),
+    ...(c.echec ? { injoignable: injoignable("le site de Choisir le service public", at, localTime(new Date(c.echec)), now, true, !!c.echec_illisible).texte } : {}),
     couverture: `${couverture(total, c.offres.length)}${c.offres.some((o) => !o.limite && !emploiSource.enAttente(o)) ? ` ${SANS_LIMITE}` : ""}`,
     entreprises: `Les offres des entreprises ne sont pas reprises ici : vous les trouvez sur ${ENTREPRISES.map((e) => `${e.nom} (${e.lien})`).join(" et sur ")}, le portail emploi et formation de La Réunion.`,
     non_repris: NON_REPRIS,

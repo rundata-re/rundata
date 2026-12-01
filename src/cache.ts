@@ -182,6 +182,19 @@ class Prefixed implements CacheStore {
 export const illisible = (error: unknown): boolean =>
   !(error instanceof UpstreamError) || (error.status != null && error.status >= 400 && error.status < 500 && error.status !== 408);
 
+/**
+ * A collector's copy kept after its read failed with `error`: `echec`, when the read first failed (kept as it was), and
+ * `echec_illisible` when the source answered and our read of it failed (`illisible`), so that the page and the tool say
+ * which. Undefined when the copy already says this failure (nothing to write), or when there is no copy.
+ */
+export function copieEnEchec<T extends { echec?: string; echec_illisible?: true }>(before: T | null | undefined, error: unknown, now: Date): T | undefined {
+  if (!before) return undefined;
+  const unread = illisible(error);
+  if (before.echec && !!before.echec_illisible === unread) return undefined;
+  const { echec_illisible: _, ...rest } = before;
+  return { ...rest, echec: before.echec ?? now.toISOString(), ...(unread && { echec_illisible: true as const }) } as T;
+}
+
 /** The last good copy, served because `error` stopped its refresh: with the source that did not answer, if it said. */
 const lastCopy = <T>(hit: CacheEntry, error: unknown): Cached<T> =>
   illisible(error) ? copyOf(hit, undefined, false, true) : copyOf(hit, (error as UpstreamError).source);

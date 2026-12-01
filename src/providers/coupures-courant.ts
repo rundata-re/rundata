@@ -9,7 +9,8 @@ import { getJson, httpUrl, sharedSite } from "../http.js";
 import { type SourceInfo, why } from "../types.js";
 import { strip } from "./avis-eau.js";
 import { AUTORISATIONS, autorisee } from "./autorisations.js";
-import { unlessSpent } from "../budget.js";
+import { outOfBudget, unlessSpent } from "../budget.js";
+import { illisible } from "../cache.js";
 import { de } from "../articles.js";
 
 /**
@@ -287,7 +288,7 @@ export function parsePosts(posts: Post[], commune: string): AvisCourant[] {
  * Every mairie's notices, each mairie once; one that does not answer is named in `indisponibles`, even when all fail:
  * the copy that holds them (web:courant, tools/courant.ts) then keeps its notices read before, or says its read failed.
  */
-export async function coupures(): Promise<{ avis: AvisCourant[]; lues: string[]; indisponibles: string[] }> {
+export async function coupures(): Promise<{ avis: AvisCourant[]; lues: string[]; indisponibles: string[]; illisibles?: string[] }> {
   const parts = unlessSpent(await Promise.allSettled(
     MAIRIES.map(async (m) => {
       // A mairie of PDF letters is read in full or not at all: half of it would hide a cut.
@@ -298,10 +299,14 @@ export async function coupures(): Promise<{ avis: AvisCourant[]; lues: string[];
       return [...parsePosts(posts, m.commune), ...parseMedia(media, m.commune)].sort((x, y) => y.publie.localeCompare(x.publie)).slice(0, PER_COMMUNE);
     }),
   ));
+  const unread = MAIRIES.filter((_, i) => { const p = parts[i]; return p.status === "rejected" && illisible(p.reason) && !outOfBudget(p.reason); }).map((m) => m.commune);
   parts.forEach((p, i) => p.status === "rejected" && console.error(`source ${SOURCE.id} indisponible (${MAIRIES[i].commune}):`, why(p.reason)));
   return {
     avis: parts.flatMap((p) => (p.status === "fulfilled" ? p.value : [])),
     lues: MAIRIES.filter((_, i) => parts[i].status === "fulfilled").map((m) => m.commune),
     indisponibles: MAIRIES.filter((_, i) => parts[i].status === "rejected").map((m) => m.commune),
+    // Of those, the sites that answered and that our read failed (cache.ts `illisible`): said apart, never as a site
+    // that does not answer (01/12/2026).
+    ...(unread.length ? { illisibles: unread } : {}),
   };
 }

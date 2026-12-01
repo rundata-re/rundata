@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { communesEnTete, fil, firstSentence, lire, sansRubrique, local, LUS, merge, prefectureNonRelue, sujetsOf, parseImazLive, parseNewsSitemap, parsePrefecture, parseQuotidien, parseRss, placesIn, SOURCES, SUSPENDUS, type Info } from "../src/providers/actualites.js";
+import { aUnMot, communesEnTete, fil, firstSentence, lire, sansRubrique, local, LUS, merge, prefectureNonRelue, sujetsOf, parseImazLive, parseNewsSitemap, parsePrefecture, parseQuotidien, parseRss, placesIn, SOURCES, SUSPENDUS, type Info } from "../src/providers/actualites.js";
 import { actualites, COUVERTURE, infoRow, instant, NOM_SEUL, quand } from "../src/tools/actualites.js";
 import { actualitesPage } from "../src/web/domains.js";
 import { buildActualites } from "../src/web/data.js";
@@ -75,6 +75,22 @@ describe("actualités", () => {
       ["Paris : les Réunionnais manifestent à Saint-Denis aussi", ""],
       ["« La France doit nous entendre » : les syndicats appellent à la grève", ""],
     ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
+  });
+
+  it("reads a whole word for the subjects, never one cut in its middle (Freedom, 01/12/2026)", () => {
+    // Its feed's text, as on 01/12/2026: the 300 characters read for the subjects ended on « cette manifestati », read as
+    // the marchers' « manifest… », and the home's tile said « mobilisation en cours » above a fair.
+    const titre = "« La Réunion des solutions péi » : 19 exposants présentent leurs innovations écologiques";
+    const texte = "Comment concilier transition écologique et innovation sociale à La Réunion ? L’IAE Réunion accueillera ce mercredi 2 décembre 2026, de 9h à 15h, la première édition de « La Réunion des solutions péi ». Organisée par la CRESS Réunion, l’IAE Réunion et le PUI Valiotech, avec l’ADEME, cette manifestation réunira 19 exposants de l’économie sociale et solidaire (ESS). Les visiteurs...";
+    expect(texte.slice(0, 300).endsWith("cette manifestati")).toBe(true);
+    const item = `<rss><channel><item><title>${titre}</title><link>https://freedom.fr/a</link><pubDate>Tue, 01 Dec 2026 11:29:00 +0400</pubDate><description><![CDATA[${texte}]]></description></item></channel></rss>`;
+    const [salon] = parseRss(item, "Freedom");
+    expect(salon.sujets).not.toContain("mobilisation");
+    expect(aUnMot(texte, 300).endsWith(" cette")).toBe(true);
+    expect([aUnMot("court", 300), aUnMot("motsansespace", 5)]).toEqual(["court", ""]);
+    // Its marchers in the same place still say it.
+    const [cortege] = parseRss(item.replace("cette manifestation réunira 19 exposants", "des manifestants défileront devant 19 exposants"), "Freedom");
+    expect(cortege.sujets).toContain("mobilisation");
   });
 
   it("says « mobilisation » for a strike or a blockade, not for money or firms set to work", () => {

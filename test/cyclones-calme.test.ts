@@ -109,3 +109,47 @@ describe("cyclones: GDACS's copy when the basin is calm", { timeout: 15_000 }, (
     expect(took).toBeGreaterThanOrEqual(GDACS_MS);
   });
 });
+
+// The Worker: each data center its own cache, KV shared by all (cache.ts `island`). From 25/11 to 01/12/2026, 202 of the
+// tool's 236 calls read GDACS again (2.8 s in the middle) while the scheduled event read it every few minutes elsewhere.
+describe("cyclones: GDACS's list read by the scheduled event in one data center", { timeout: 15_000 }, () => {
+  let lus = 0;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    alerte = undefined;
+    lus = 0;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", async (url: string | Request) => {
+      const u = typeof url === "string" ? url : url.url;
+      if (u.includes("geteventlist")) {
+        lus++;
+        await new Promise((r) => setTimeout(r, GDACS_MS));
+        return new Response(fixture(u.includes("pagenumber=2") ? "liste_page2.json" : "liste_page1.json"));
+      }
+      return new Response("", { status: 503 });
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("serves a call in another data center, 10 minutes later, from KV without asking GDACS", async () => {
+    const kv = new MemoryStore();
+    let t = NOW.getTime() - 10 * 60_000;
+    const centre = () => new Cache(new MemoryStore(), () => t, false, kv);
+    await onClock(() => gdacs.systemes(centre(), new Date(t)));
+    const parLaTache = lus;
+    expect(parLaTache).toBeGreaterThan(0);
+    t = NOW.getTime();
+    const { value, took } = await onClock(() => cyclones(centre(), undefined, NOW));
+    expect(lus).toBe(parLaTache);
+    expect(took).toBeLessThan(CALME_WAIT_MS);
+    expect(JSON.parse(value.content[0].text).resume).toContain("Aucun système tropical actif dans le sud-ouest de l'océan Indien.");
+    // Nor the scheduled event's next turn, in a third data center.
+    await onClock(() => gdacs.systemes(centre(), NOW));
+    expect(lus).toBe(parLaTache);
+  });
+});

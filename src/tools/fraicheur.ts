@@ -198,7 +198,7 @@ function avertissement(list: Copie[], rest: boolean): string {
   if (unread.length === 1) out.push(`La source ${quoted(unread[0].source!)} répond, mais rundata.re n'arrive pas à lire ce qu'elle publie\u00a0: ce qui vient d'elle date de la lecture ${dits([unread[0].lue_le])}.`);
   if (unread.length > 1) {
     const each = unread.map((c) => `${quoted(c.source!)}, lue le ${c.lue_le.replace(" ", " à ")}`).join("\u00a0; ");
-    out.push(`Ces sources répondent, mais rundata.re n'arrive pas à lire ce qu'elles publient : ${each}. Ce qui vient d'elles date de ces lectures.`);
+    out.push(`Ces sources répondent, mais rundata.re n'arrive pas à lire ce qu'elles publient\u00a0: ${each}. Ce qui vient d'elles date de ces lectures.`);
   }
   for (const c of tardy) {
     out.push(c.copie

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_BUDGET, SCHEDULED_BUDGET, count, counted, left, scheduled } from "../src/budget.js";
 import { Cache, MemoryStore, TieredStore, type CacheEntry } from "../src/cache.js";
-import { ACTUS_MAIRIES, AGENDAS, CIREST, servis, COVERED, DEPARTEMENT_AGENDA, DEPARTEMENT_PAGES, LIGUE_VOLLEY, OTI_EST, SOURCES_LUES, SPORTSREGIONS, communeOf, departementListe, parseCirest, parseDepartement, parseDrupalNews, programmeSportif, programmesSportifs, datesIn, lead, parseBrasPanon, finEtangSale, ETANG_SALE_PAGES, parseEtangSale, parseIntraMuros, parseOpenAgenda, parseOtiEst, parsePetiteIle, parseRss, parseSaintBenoit, parseSalazie, parseSalazieNews, parseSpipNews, parseSportsregions, parseTribe, lieuDit, matchsLigue, tribeUrl, parseWpNews, salazieItems, toLocal } from "../src/providers/agenda.js";
+import { ACTUS_MAIRIES, AGENDAS, CIREST, SAINT_DENIS_OPENAGENDA, servis, COVERED, DEPARTEMENT_AGENDA, DEPARTEMENT_PAGES, LIGUE_VOLLEY, OTI_EST, SOURCES_LUES, SPORTSREGIONS, communeOf, departementListe, parseCirest, parseDepartement, parseDrupalNews, programmeSportif, programmesSportifs, datesIn, lead, parseBrasPanon, finEtangSale, ETANG_SALE_PAGES, parseEtangSale, parseIntraMuros, parseOpenAgenda, parseOtiEst, parsePetiteIle, parseRss, parseSaintBenoit, parseSalazie, parseSalazieNews, parseSpipNews, parseSportsregions, parseTribe, lieuDit, matchsLigue, tribeUrl, parseWpNews, salazieItems, toLocal } from "../src/providers/agenda.js";
 import { annonceEvenement, extrait, premiere } from "../src/providers/agenda-mots.js";
 import { parseBisik, SOURCE as SALLES_SOURCE } from "../src/providers/salles.js";
 import { ID as CONNECTEURS_ID } from "../src/providers/agenda-connecteurs.js";
@@ -103,6 +103,7 @@ function file(url: string, form?: string): string | undefined {
   if (url.endsWith("departement974.fr/agenda")) return "departement_agenda.html";
   if (url.includes("50316469")) return "openagenda_cinor.json";
   if (url.includes("32570974")) return "openagenda_otnord.json";
+  if (url.includes("88167337")) return "openagenda_saint_denis-3011.json";
   // The clubs' calendar on Sunday 25/10/2026: four pages.
   if (url.includes("sportsregions")) return `sportsregions_${/[?&]page=(\d+)/.exec(url)?.[1] ?? "1"}.html`;
 }
@@ -1367,9 +1368,10 @@ describe("agenda", () => {
     // Last year's posts of Saint-Louis are past; nothing of theirs.
     expect(b.evenements.some((e: { publie_par: string }) => e.publie_par === "Ville de Saint-Louis")).toBe(false);
     expect(asked.every((ua) => ua === "rundata.re (+https://rundata.re/a-propos#lecteur; contact@rundata.re)")).toBe(true);
-    // Twenty-five agendas (two pages for Bras-Panon and for the Théâtre Luc Donat; Saint-Louis's is read by the scheduled
-    // event), the pages of the four shows on both TÉAT stages, and those of three events of L'Étang-Salé over a period.
-    expect(asked).toHaveLength(32);
+    // Twenty-six agendas (two pages for Bras-Panon and for the Théâtre Luc Donat; Saint-Louis's is read by the scheduled
+    // event; the Ville de Saint-Denis's OpenAgenda since 01/12/2026), the pages of the four shows on both TÉAT stages,
+    // and those of three events of L'Étang-Salé over a period.
+    expect(asked).toHaveLength(33);
     expect(read.some((u) => u.includes("reunionest.fr"))).toBe(false);
   });
 
@@ -1497,6 +1499,20 @@ describe("agenda", () => {
     expect(b.sources.map((x: { attribution?: string }) => x.attribution)).toContain("Ville de Saint-André");
   });
 
+  // 30/11/2026: saintdenis.re refuses our reads; the Ville's own agenda on OpenAgenda, official and public, is read
+  // instead, empty that day. Its silence is the agenda's, never said to be the Ville's.
+  it("reads the Ville de Saint-Denis's own OpenAgenda, credits it even empty, and never says the Ville announces nothing", async () => {
+    expect(AGENDAS).toContain(SAINT_DENIS_OPENAGENDA);
+    expect(COVERED).toContain("Saint-Denis");
+    expect((await SAINT_DENIS_OPENAGENDA.load(cache(), NOW)).value).toEqual([]);
+    const b = body(await agenda(cache(), "Saint-Denis", "a_venir", undefined, NOW));
+    expect(b.sources.map((x: { attribution?: string }) => x.attribution)).toContain("Ville de Saint-Denis, via OpenAgenda");
+    expect(JSON.stringify(b)).not.toMatch(/mairie de Saint-Denis n.annonce/);
+    // Its events, once published, go out under its name, with their link to openagenda.com.
+    const [e] = parseOpenAgenda(JSON.parse(fixture("openagenda_cinor.json")), SAINT_DENIS_OPENAGENDA.nom);
+    expect(e.publie_par).toBe("Ville de Saint-Denis, via OpenAgenda");
+  });
+
   it("says a mairie whose sites were all read and announce nothing to come, dated, on the tool and /evenements alike (24/11/2026)", async () => {
     // Sainte-Marie's two sites, both read by the scheduled event: its agenda (Tribe) answers with no event, and its news
     // with no post. Both read: the sentence, with the oldest of the two reads.
@@ -1588,9 +1604,9 @@ describe("agenda", () => {
   it("answers without the agendas that fail, and names them", async () => {
     down = /openagenda/;
     const b = body(await agenda(cache(), undefined, "ce_week_end", undefined, NOW));
-    expect(b.indisponible).toEqual(["CINOR", "Office de tourisme du Nord"]);
+    expect(b.indisponible).toEqual(["CINOR", "Office de tourisme du Nord", "Ville de Saint-Denis, via OpenAgenda"]);
     expect(b.remises).toBeUndefined();
-    expect(b.resume).toContain("2 agendas non lus cette fois : CINOR, Office de tourisme du Nord (liste peut-être incomplète, à redemander dans une minute).");
+    expect(b.resume).toContain("3 agendas non lus cette fois : CINOR, Office de tourisme du Nord, Ville de Saint-Denis, via OpenAgenda (liste peut-être incomplète, à redemander dans une minute).");
     expect(b.evenements.length).toBeGreaterThan(0);
     down = /./;
     expect((await agenda(cache(), undefined, undefined, undefined, NOW)).isError).toBe(true);

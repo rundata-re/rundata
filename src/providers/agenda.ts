@@ -561,11 +561,11 @@ export function parseOpenAgenda(body: { events: OaEvent[] }, nom: string): Evene
   });
 }
 
-function openAgenda(id: string, nom: string, uid: number, couvre: string[]): Agenda {
+function openAgenda(id: string, nom: string, uid: number, couvre: string[], source: SourceInfo = SOURCES.openagenda): Agenda {
   return {
     id,
     nom,
-    source: SOURCES.openagenda,
+    source,
     couvre,
     load: (cache) =>
       cache.get(`agenda:${id}`, FRESH_SECONDS, async () => {
@@ -575,6 +575,21 @@ function openAgenda(id: string, nom: string, uid: number, couvre: string[]): Age
       }),
   };
 }
+
+/**
+ * The Ville de Saint-Denis's own agenda on OpenAgenda (« Médiathèque et bibliothèques de la Ville de Saint-Denis de la
+ * Réunion », marked official), its site saintdenis.re refusing our reads: never read there by any other means. Empty
+ * when added (30/11/2026: no event, past or to come): credited as read, its silence never said to be the Ville's, since
+ * its site is not read. Licence Ouverte 2.0 (OpenAgenda's terms for a public agenda), its source named.
+ */
+export const SAINT_DENIS_OPENAGENDA: Agenda = { commune: "Saint-Denis", ...openAgenda("saint_denis_openagenda", "Ville de Saint-Denis, via OpenAgenda", 88167337, ["Saint-Denis"], {
+  id: "agenda_saint_denis_openagenda",
+  nom: "Agenda de la Ville de Saint-Denis sur OpenAgenda",
+  organisme: "Ville de Saint-Denis",
+  licence: "Licence Ouverte Etalab 2.0",
+  attribution: "Ville de Saint-Denis, via OpenAgenda",
+  url: "https://openagenda.com/fr/mediatheque-bibliotheques-st-denis-reunion",
+}) };
 
 // ---------------------------------------------------------------- RSS with the dates in the text
 
@@ -2047,6 +2062,7 @@ export const LISIBLES: Agenda[] = [
   DEPARTEMENT_AGENDA,
   openAgenda("cinor", "CINOR", 50316469, NORD),
   openAgenda("oti_nord", "Office de tourisme du Nord", 32570974, NORD),
+  SAINT_DENIS_OPENAGENDA,
   LIGUE_VOLLEY,
   ...ACTUS_MAIRIES,
   SPORTSREGIONS,

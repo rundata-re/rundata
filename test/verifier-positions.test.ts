@@ -1,5 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 
 /**
  * scripts/verifier-positions.py compares each office of the annuaire with its address as the Base adresse nationale
@@ -44,5 +47,49 @@ describe("the check of the annuaire's positions against the Base adresse nationa
         ["Résidence Paul et Virginie 97400 Saint-Denis", ""],
       ]),
     ).toEqual([true, true, true, true, true, true]);
+  });
+});
+
+const dir = mkdtempSync(join(tmpdir(), "positions-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+/** The check's main() with each source stubbed to give `n` places and no gap, against a reference that counted 383, 24, 9942. */
+function run(mode: "--verifier" | "--ecrire", annuaire: number): { status: number; out: string; ref: string } {
+  const ref = join(dir, `ref-${mode}-${annuaire}.json`);
+  const before = JSON.stringify({ annuaire: {}, arrets: {}, centres: {}, lus: { annuaire: 383, arrets: 9942, centres: 24 } });
+  writeFileSync(ref, before);
+  const code = [
+    "import importlib.util, pathlib, sys",
+    `spec = importlib.util.spec_from_file_location('positions', '${SCRIPT}')`,
+    "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)",
+    `m.REFERENCE = pathlib.Path(${JSON.stringify(ref)}); m.MAIRIES_OSM = pathlib.Path(${JSON.stringify(join(dir, "mairies.json"))}); m.ROOT = pathlib.Path(${JSON.stringify(dir)})`,
+    `m.ecarts_annuaire = lambda: (${annuaire}, {}); m.ecarts_centres = lambda: (24, {}); m.cas_arrets = lambda: (9942, {})`,
+    `sys.argv = ['verifier-positions.py', '${mode}']`,
+    "m.main()",
+  ].join("\n");
+  const r = spawnSync("python3", ["-I", "-c", code], { encoding: "utf8" });
+  if (r.error) throw r.error;
+  return { status: r.status ?? -1, out: r.stdout + r.stderr, ref: readFileSync(ref, "utf8") === before ? "unchanged" : "rewritten" };
+}
+
+describe("an export of the annuaire cut short (verifier-positions.py)", () => {
+  // 03/12/2026: the export gave 141, 206 then 308 offices of 383 within the hour; the missing ones read as gaps closed.
+  it("fails the check and writes nothing when a source gives clearly fewer places than the reference counted", () => {
+    const check = run("--verifier", 308);
+    expect(check.status).toBe(2);
+    expect(check.out).toContain("annuaire : 308 lieux lus, 383 à la référence : export partiel, rien n'en est lu");
+    expect(check.out).not.toContain("écart fermé");
+    const write = run("--ecrire", 308);
+    expect(write.status).toBe(1);
+    expect(write.out).toContain("export partiel");
+    expect(write.ref).toBe("unchanged");
+  });
+
+  it("reads a source whose count moved by a few places, and writes its count into the reference", () => {
+    expect(run("--verifier", 370).status).toBe(0);
+    const write = run("--ecrire", 370);
+    expect(write.status, write.out).toBe(0);
+    expect(write.ref).toBe("rewritten");
+    expect(JSON.parse(readFileSync(join(dir, "ref---ecrire-370.json"), "utf8")).lus).toEqual({ annuaire: 370, arrets: 9942, centres: 24 });
   });
 });

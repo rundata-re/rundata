@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { communesIn, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
-import { annonceCoupure, compteAvis, coupuresEau, cutSaid, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
+import { annonceCoupure, compteAvis, coupuresEau, cutSaid, doNotDrink, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
 import { arretesSection, coupuresCommunePage, waterLive } from "../src/web/coupures.js";
@@ -244,6 +244,20 @@ describe("coupures d'eau", () => {
     // The sentence after the list run on the last street's line (runéo), or the next post's title (Sainte-Marie).
     expect(sectorList("secteurs suivants :\nRUE A\nCHEMIN B Des perturbations dans la distribution de l'eau sont à prévoir.", true)).toEqual({ secteurs: ["RUE A", "CHEMIN B"], secteurs_complets: true });
     expect(sectorList("secteurs suivants :\nRue A\nRue B\nCommuniqué Cise 202611373", false)).toEqual({ secteurs: ["Rue A", "Rue B"], secteurs_complets: true });
+  });
+
+  // 02/12/2026, Les Trois-Bassins: La Créole's cut of 02/12 (« l'eau potable sera interrompue ») hid its turbid water of
+  // 01/12 from coupures_eau, while the pages said not to drink it.
+  it("lets no notice of a cut say, nor lift, that the water is not to be drunk", () => {
+    const avis = (titre: string, publie: string, texte: string, more: object = {}) =>
+      ({ titre, publie, texte, communes: ["Les Trois-Bassins"], distributeur: "La Créole", secteurs: [], ...more }) as never;
+    const turbide = avis("Degradation de la qualite de l'eau", "2026-12-01T06:00:00Z", "Suite à une dégradation de la qualité de l'eau (turbidité), l'eau ne doit pas être consommée.", { ne_pas_boire: true });
+    const coupure = avis("Interruption de la distribution", "2026-12-02T05:00:00Z", "En raison de travaux, la distribution de l'eau potable sera interrompue de 08:00 à 15:00.", { coupure: { debut: "2026-12-02T08:00", fin: "2026-12-02T15:00" } });
+    expect(doNotDrink([turbide, coupure], "Les Trois-Bassins")).toBe(turbide);
+    expect(doNotDrink([coupure, turbide], "Les Trois-Bassins")).toBe(turbide);
+    // A later notice about the water itself still lifts it.
+    const retour = avis("Qualité de l'eau", "2026-12-03T05:00:00Z", "Les analyses montrent que l'eau est de nouveau potable.");
+    expect(doNotDrink([turbide, coupure, retour], "Les Trois-Bassins")).toBeNull();
   });
 
   it("counts as cuts only the notices that announce one", async () => {

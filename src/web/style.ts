@@ -756,6 +756,8 @@ text-decoration:none;font-size:.95rem;transition:border-color .15s,transform .15
 .badge{display:inline-block;font:700 .75rem system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;
 border-radius:6px;padding:.2rem .5rem;background:var(--warn-bg);color:var(--lave);vertical-align:middle}
 .badge.m{background:var(--surface);color:var(--accent);border:1px solid var(--line)}
+/* « Prévision »: a note on what a figure is, not an alert, so blue in the light theme (red and orange are the alerts'); the dark theme keeps its look. */
+.badge.p{background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--surface))}${sombre(".badge.p{background:var(--warn-bg);color:var(--lave);border:0}")}
 .hb{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem}
 
 .crumbs{font-size:.88rem;color:var(--on-night-muted);padding-top:1.4rem}

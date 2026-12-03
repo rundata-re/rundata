@@ -226,7 +226,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   const confidenceNote = f?.jours?.some((j) => j.confiance);
   const range = (lo?: string, hi?: string) => (lo && hi ? fourchette(lo.replace(/ °C$/, "°"), hi.replace(/ °C$/, "°"), " / ") : "—");
   const forecast = f?.jours?.length
-    ? html`<section aria-labelledby="h-prev"><div class="hb"><h2 id="h-prev">Prévision météo ${p.nom}</h2><span class="badge">Prévision, pas une mesure</span></div><ul class="days">${
+    ? html`<section aria-labelledby="h-prev"><div class="hb"><h2 id="h-prev">Prévision météo ${p.nom}</h2><span class="badge p">Prévision, pas une mesure</span></div><ul class="days">${
       f.jours.map((j) => html`<li class="card day"><h3>${j.jour}</h3>${j.periode ? html`<p>${j.periode}</p>` : ""}<p class="range">${range(j.temperature_min, j.temperature_max)}</p><p>${
         j.ciel_en_journee ?? "—"}</p><p>Pluie : ${thin(j.pluie ?? "—")}</p><p>Rafales : ${thin(j.rafales_max ?? "—")}</p>${
         j.indice_uv_max ? html`<p>UV : ${j.indice_uv_max}</p>` : ""}${

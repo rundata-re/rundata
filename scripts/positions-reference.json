@@ -36,12 +36,6 @@
    "ecart_m": 559,
    "nom": "Rectorat - Académie de La Réunion"
   },
-  "13b13e78-89c5-4aea-b2d6-39e25814f757": {
-   "adresse": "Place du 2 Décembre 97440 Saint-André",
-   "ban": "street 0.59",
-   "ecart_m": 2173,
-   "nom": "Mairie - Saint-André"
-  },
   "15916bac-c3ef-4994-a485-b2ef50590153": {
    "adresse": "11 rue de l'Hôpital 97460 Saint-Paul",
    "ban": "street 0.89",
@@ -180,12 +174,6 @@
    "ecart_m": 2119,
    "nom": "Communauté d'agglomération - Sud de La Réunion"
   },
-  "7631ce06-1cf3-4396-b7a1-ead578cdc45c": {
-   "adresse": "Résidence Paul et Virginie 97400 Saint-Denis",
-   "ban": "street 0.50",
-   "ecart_m": 7835,
-   "nom": "Fédération départementale des chasseurs - La Réunion"
-  },
   "766b27a3-c3a6-43db-b1e9-f44173c1dcfc": {
    "adresse": "27 boulevard Roland Garros 97460 Saint-Paul",
    "ban": "housenumber 0.62",
@@ -215,12 +203,6 @@
    "ban": "street 0.88",
    "ecart_m": 874,
    "nom": "Assistance à la formation professionnelle des adultes à la Réunion (Afpar) - Centre de Saint-Paul"
-  },
-  "8347cd09-e4b0-4a7b-b0dc-c7f1be2ac5b4": {
-   "adresse": "Place du 2-Décembre 97440 Saint-André",
-   "ban": "street 0.59",
-   "ecart_m": 2173,
-   "nom": "Police municipale - Saint-André"
   },
   "85985554-fecd-40de-af73-888448436682": {
    "adresse": "11 rue de l'Hôpital 97460 Saint-Paul",
@@ -312,12 +294,6 @@
    "ecart_m": 54672,
    "nom": "Direction des ressources humaines (CHU) - La Réunion"
   },
-  "bbdb8b30-3adf-4f57-ae00-074ffc2bd36b": {
-   "adresse": "4 rue du Collège Plaine des Cafres 97418 Le Tampon",
-   "ban": "housenumber 0.52",
-   "ecart_m": 2364,
-   "nom": "France services - Le Tampon"
-  },
   "c0a9f8c5-8292-4e4b-b188-fc29f71c1b1a": {
    "adresse": "Aérodrome de La Réunion - Roland Garros 97743 Saint-Denis Cedex 9",
    "ban": "street 0.53",
@@ -365,12 +341,6 @@
    "ban": "street 0.89",
    "ecart_m": 54672,
    "nom": "Direction des équipements biomédicaux (CHU) - La Réunion"
-  },
-  "cc5772c7-60f2-4fae-bff2-c99bea148f8d": {
-   "adresse": "Place du Barachois 97405 Saint-Denis Cedex",
-   "ban": "street 0.46",
-   "ecart_m": 2606,
-   "nom": "Office français de l'immigration et de l'intégration (OFII) - Direction territoriale de Saint-Denis de la Réunion (dép. 974)"
   },
   "d34782a6-b41e-465e-b096-960d0d1339ee": {
    "adresse": "554 ZAC Andropolis 97440 Saint-André",

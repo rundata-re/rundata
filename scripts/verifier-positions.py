@@ -128,7 +128,7 @@ def bureaux():
 
 
 def geocoder(rows):
-    """Each address as the Base adresse nationale places it: (type, score, lon, lat) by row, None when not found."""
+    """Each address as the Base adresse nationale places it: (type, score, lon, lat, street) by row, None when not found."""
     body = io.StringIO()
     w = csv.writer(body, lineterminator="\n")
     w.writerow(["q", "citycode"])
@@ -137,24 +137,47 @@ def geocoder(rows):
     limite = "----" + uuid.uuid4().hex
     parts = []
     for name, value in (("columns", "q"), ("citycode", "citycode"), ("result_columns", "result_type"), ("result_columns", "result_score"),
-                        ("result_columns", "longitude"), ("result_columns", "latitude")):
+                        ("result_columns", "longitude"), ("result_columns", "latitude"), ("result_columns", "result_street")):
         parts.append(f'--{limite}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n')
     parts.append(f'--{limite}\r\nContent-Disposition: form-data; name="data"; filename="adresses.csv"\r\nContent-Type: text/csv\r\n\r\n{body.getvalue()}\r\n--{limite}--\r\n')
     text = get(GEOCODAGE_CSV, "".join(parts).encode("utf-8"), {"Content-Type": f"multipart/form-data; boundary={limite}"}).decode("utf-8")
     out = []
     for g in lignes_csv(text):
         lon, lat = nombre(g.get("longitude")), nombre(g.get("latitude"))
-        out.append(None if lon is None or lat is None else (g.get("result_type", ""), nombre(g.get("result_score")) or 0, lon, lat))
+        out.append(None if lon is None or lat is None else (g.get("result_type", ""), nombre(g.get("result_score")) or 0, lon, lat,
+                                                            g.get("result_street", "")))
     if len(out) != len(rows):
         raise RuntimeError(f"géocodage : {len(out)} lignes pour {len(rows)} adresses")
     return out
+
+
+# Words that say a street's kind, not which street it is.
+MOTS_DE_VOIE = {"rue", "ruelle", "allee", "avenue", "boulevard", "chemin", "route", "impasse", "place", "square", "quai",
+                "cours", "sentier", "lotissement", "residence", "cite", "rond", "point", "zone", "des", "les", "saint", "sainte"}
+
+
+def mots_de_voie(s):
+    """The words naming a street, its kind and a road number left out (« RD11 Rue Adrien Lagourgue » → adrien, lagourgue)."""
+    s = re.sub(r"\(.*?\)", " ", (s or "").replace("’", " ").replace("'", " "))
+    return {m for m in norm(s).split() if len(m) > 2 and m not in MOTS_DE_VOIE and not re.fullmatch(r"r[dn]\d+|\d+", m)}
+
+
+def meme_voie(adresse, voie):
+    """Whether the street the Base adresse nationale found may be the address's one: one naming word in common.
+
+    The BAN answers with the street it knows nearest in spelling, whatever its score: « Place du Barachois », which it
+    does not know, came back « Route du Piton », then « Allée du Sous-Bois » (12/2026), kilometres off and another each
+    week; such a point says nothing of where the office is. A spelling that differs (« Leconte-Delisle », « Leconte de
+    Lisle ») still shares a word. No street (a town found) leaves the answer as it was."""
+    nommee = mots_de_voie(voie)
+    return not nommee or bool(nommee & mots_de_voie(adresse))
 
 
 def ecarts_annuaire():
     rows = bureaux()
     ecarts = {}
     for r, g in zip(rows, geocoder(rows)):
-        if g is None:
+        if g is None or not meme_voie(r["q"], g[4]):
             continue
         m = round(km(r["lon"], r["lat"], g[2], g[3]) * 1000)
         if m > ECART_ANNUAIRE_M:

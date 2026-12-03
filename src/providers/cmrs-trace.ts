@@ -283,14 +283,21 @@ export async function suivisKept(now = new Date()): Promise<Suivi[]> {
 
 /**
  * The scheduled event's turn: nothing before the agreement or outside the minutes of `due`, and without an active
- * system in GDACS only at those of `dueQuiet`; else one read of the bulletin, and the state written if it changed. A
+ * system in GDACS (or without GDACS) only at those of `dueQuiet`; else one read of the bulletin, and the state written if it changed. A
  * bulletin older than the state's keeping (the file keeps the last one for weeks) adds nothing. Returns what it did.
  */
 export async function passage(cache: Cache, now = new Date()): Promise<string> {
   if (!enLigne()) return "pas d'accord";
   const store = magasin();
   if (!store || !due(now)) return "rien à lire";
-  const list = (await gdacs.systemes(cache, now)).value;
+  // GDACS silent, without a copy: no system known, the bulletin read at the quiet minutes all the same. It is then the
+  // only source of the systems the tool says (tools/cyclones.ts); GDACS's API went silent 4 times on 01-02/12/2026.
+  let list: gdacs.Systeme[] = [];
+  try {
+    list = (await gdacs.systemes(cache, now)).value;
+  } catch (err) {
+    console.error("trace du CMRS : liste de GDACS indisponible, bulletin lu aux minutes calmes", why(err));
+  }
   if (!list.some((s) => gdacs.isActive(s, now)) && !dueQuiet(now)) return "aucun système actif";
   const before = (await etat()) ?? { traces: [] };
   let after: Etat, dit: string;

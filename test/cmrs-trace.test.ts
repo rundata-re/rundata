@@ -413,3 +413,42 @@ describe("a system the RSMC follows before GDACS lists it", () => {
     expect(trace.suivis(trace.ajoute({ traces: [] }, trace.parse(ZP2)!, NOV6), NOV6)).toEqual([{ systeme: 2, saison: "20262027", stade: "zone perturbée", numero: 2, emis: "2026-11-06T06:54:00.000Z" }]);
   });
 });
+
+describe("GDACS silent, without a copy", () => {
+  beforeEach(() => trace.ouvrir(true));
+  const GDACS_DOWN = "Le suivi des systèmes tropicaux (GDACS) ne répond pas pour le moment.";
+  // GDACS answers nothing; the RSMC's bulletin, when given, answers.
+  function silent(wtio?: () => Response) {
+    vi.stubGlobal("fetch", async (url: string | Request) => {
+      const u = typeof url === "string" ? url : url.url;
+      return u === trace.URL && wtio ? wtio() : new Response("", { status: 503 });
+    });
+  }
+
+  it("reads the RSMC's bulletin all the same, at the quiet minutes, and the tool says its system beside the error", async () => {
+    silent(() => new Response(ZP2));
+    expect(await trace.passage(cache(NOV6), new Date("2026-11-06T07:30:00Z"))).toBe("aucun système actif");
+    expect(await trace.passage(cache(NOV6), new Date("2026-11-06T07:25:00Z"))).toBe("bulletin 2/2 (système n° 2 (non baptisé))");
+    const r = await cyclones(cache(NOV6), undefined, NOV6);
+    expect(r.isError).toBe(true);
+    const b = JSON.parse(r.content[0].text);
+    expect(b.erreur).toBe(GDACS_DOWN);
+    expect(b.resume).toMatch(/^1 système suivi par le CMRS de La Réunion : zone perturbée n° 2, d'après son avis du 06\/11 à 10:54 \(heure de La Réunion\)\. Une zone perturbée est le stade le plus faible : ce n'est pas une tempête\. /);
+    expect(b.resume).toContain(b.officiel);
+    expect(b.suivi_cmrs).toEqual([{ systeme: "zone perturbée n° 2", stade: "zone perturbée", dernier_avis: "06/11 à 10:54 (heure de La Réunion)", source: "Météo-France, CMRS de La Réunion, bulletin WTIO31 FMEE n° 2" }]);
+    expect(b.sources.map((x: { source: string }) => x.source).join(" ")).toContain("WTIO31");
+    expect(JSON.stringify(b)).not.toMatch(/13\.3|56\.6/);
+  });
+
+  it("without a system followed, the error alone, as before", async () => {
+    silent();
+    expect(await trace.passage(cache(NOV6), new Date("2026-11-06T07:25:00Z"))).toBe("bulletin sans réponse");
+    const r = await cyclones(cache(NOV6), undefined, NOV6);
+    expect(r.isError).toBe(true);
+    const b = JSON.parse(r.content[0].text);
+    expect(b.erreur).toBe(GDACS_DOWN);
+    expect(b.resume).toBeUndefined();
+    expect(b.suivi_cmrs).toBeUndefined();
+    expect(b.sources.map((x: { source: string }) => x.source).join(" ")).not.toContain("WTIO31");
+  });
+});

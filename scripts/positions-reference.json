@@ -880,5 +880,10 @@
    "signe": "hors d'ordre sur le tracé"
   }
  },
- "centres": {}
+ "centres": {},
+ "lus": {
+  "annuaire": 383,
+  "arrets": 9942,
+  "centres": 24
+ }
 }

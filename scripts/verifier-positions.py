@@ -12,7 +12,8 @@ The gaps found today are in scripts/positions-reference.json. Only a gap that is
 metres since, is said: as an aged list of scripts/verifier.py (1, a warning, the job stays green), someone looks at the
 place and says it to its producer, or rebuilds the list. A bus stop is a case or not: only a new case is said. A gap of
 the reference that closed is printed. Each source that does not answer is a broken check (2, red): no gap is read from a
-missing source.
+missing source. So is a source that gives clearly fewer places than the reference counted (its « lus », LUS_PART_MIN):
+an export cut short would read as gaps closed, and --ecrire refuses it as it refuses a silent source.
 
 Usage: python3 -I scripts/verifier-positions.py --verifier      # compare with the reference: 1 on a new gap, 2 on a silent source
        python3 -I scripts/verifier-positions.py --ecrire        # rewrite the reference with today's gaps, and the town
@@ -66,6 +67,11 @@ ECART_CENTRE_M = 1000
 # What a gap of the reference may grow by before it fails: the Base adresse nationale's answer moves a little from one
 # week to the next (another number found, a score), and a new gap must clear the threshold by as much.
 MARGE = 100
+# A source that gives fewer places than this share of the last reference's count is an export cut short, not a change:
+# on 03/12/2026 the annuaire's export gave 141, 206 then 308 offices of 383 within the hour. The places missing from it
+# would read as gaps closed (the check green) and --ecrire would drop them from the reference. Week to week the counts
+# move by a few places (an office opened or closed, a stop moved).
+LUS_PART_MIN = 0.9
 
 
 def km(lon1, lat1, lon2, lat2):
@@ -416,6 +422,14 @@ def comparer_arrets(avant, maintenant):
     return echecs
 
 
+def trop_peu(cle, n, lus):
+    """The error to say when a source gave clearly fewer places than at the last reference (`lus`, by source), else None."""
+    avant = lus.get(cle)
+    if avant and n < LUS_PART_MIN * avant:
+        return f"{cle} : {n} lieux lus, {avant} à la référence : export partiel, rien n'en est lu"
+    return None
+
+
 def comparer(titre, avant, maintenant, seuil):
     """The new or grown gaps (failures), the closed ones (said), against the reference."""
     echecs = []
@@ -441,18 +455,25 @@ def main():
     g.add_argument("--ecrire", action="store_true")
     args = ap.parse_args()
 
-    out, erreurs = {}, []
+    ref = json.loads(REFERENCE.read_text())
+    out, lus, erreurs = {}, {}, []
     for cle, lire in (("annuaire", ecarts_annuaire), ("centres", ecarts_centres), ("arrets", cas_arrets)):
         try:
-            n, out[cle] = lire()
-            print(f"{cle} : {n} lus, {len(out[cle])} écarts")
+            n, ecarts = lire()
+            print(f"{cle} : {n} lus, {len(ecarts)} écarts")
         except Exception as e:  # noqa: BLE001 — a source that does not answer is said, never read as « no gap »
             erreurs.append(f"{cle} : la source n'a pas répondu ({type(e).__name__}: {e})")
+            continue
+        partiel = trop_peu(cle, n, ref.get("lus", {}))
+        if partiel:  # said like a source that did not answer: red, and nothing written
+            erreurs.append(partiel)
+            continue
+        out[cle], lus[cle] = ecarts, n
 
     if args.ecrire:
         if erreurs:
             sys.exit("\n".join(erreurs))
-        REFERENCE.write_text(json.dumps(out, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+        REFERENCE.write_text(json.dumps({**out, "lus": lus}, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
         print(f"référence écrite : {REFERENCE.relative_to(ROOT)}")
         jour = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 4 * 3600))  # the day at La Réunion (UTC+4, no DST)
         MAIRIES_OSM.write_text(json.dumps({
@@ -464,7 +485,6 @@ def main():
         print(f"hôtels de ville écrits : {MAIRIES_OSM.relative_to(ROOT)} ({len(HOTELS)})")
         return
 
-    ref = json.loads(REFERENCE.read_text())
     echecs = []
     if "annuaire" in out:
         echecs += comparer("annuaire", ref.get("annuaire", {}), out["annuaire"], ECART_ANNUAIRE_M)

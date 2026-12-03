@@ -93,7 +93,11 @@ describe("le contrôle du lundi des listes embarquées", () => {
     expect(py.match(/get\(OVERPASS_REPLI, data, attentes=\(\)\)/g)).toHaveLength(1);
     // The reference: the annuaire's gaps by the office's id, the communes' by their name; every commune has its town hall.
     const ref = JSON.parse(read("scripts/positions-reference.json")) as Record<string, Record<string, { ecart_m: number | null }>>;
-    expect(Object.keys(ref).sort()).toEqual(["annuaire", "arrets", "centres"]);
+    expect(Object.keys(ref).sort()).toEqual(["annuaire", "arrets", "centres", "lus"]);
+    // The places each source gave at the reference, which a later export must nearly reach (an export cut short).
+    expect(Object.keys(ref.lus).sort()).toEqual(["annuaire", "arrets", "centres"]);
+    for (const n of Object.values(ref.lus as unknown as Record<string, number>)) expect(n).toBeGreaterThan(0);
+    delete ref.lus;
     // The stops by network and id, each with its case: the 45 suspects, the 7 homonyms and the shared point of 24/11/2026.
     const arrets = Object.entries(ref.arrets as unknown as Record<string, { cas: string; reseau: string; lon: number; lat: number }>);
     for (const [k, v] of arrets) {

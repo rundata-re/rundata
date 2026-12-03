@@ -264,6 +264,21 @@ describe("an event's page", () => {
         }
       });
 
+      // 01-02/12/2026: ChatGPT-User waited 4.4 s at the 90th percentile on these pages, their copy past FRESH_SECONDS
+      // and built again before the answer, waiting for the slowest agenda. Kept by the scheduled event (web/partagees.ts),
+      // the copy is served at once to a reader within its rate, the agendas never waited for, whatever they do.
+      it("serves an assistant its event from a copy 20 minutes old at once, never waiting for the agendas", async () => {
+        // Every source silent for ever: an answer that waited for the agendas would never come.
+        vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+        const store = new MemoryStore();
+        const t = NOW.getTime();
+        void store.put("web:agenda", { value: copy([a]).value, fetchedAt: t - 20 * 60_000 });
+        const headers = { accept: "text/html", "user-agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot" };
+        const res = (await site(new Request(`https://rundata.re${path}`, { headers }), new Cache(store, () => t), () => {}, NOW))!;
+        expect(res.status).toBe(200);
+        expect(await res.text()).toContain(a.titre);
+      });
+
       it("answers 503, to come back, while the copy is not there", async () => {
         const wait = (await serve(path, [toCome]))!;
         expect([wait.status, wait.headers.get("retry-after")]).toEqual([503, "30"]);

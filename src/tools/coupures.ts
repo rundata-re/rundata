@@ -107,9 +107,13 @@ export function current(list: notices.Avis[], now: Date): notices.Avis[] {
   return list.filter((n) => (n.fin ? n.fin >= here : n.publie >= since));
 }
 
-/** Whether the water of a commune should not be drunk now: its latest notice about quality says so. */
+/**
+ * Whether the water of a commune should not be drunk now: its latest notice about quality says so. A notice of a cut
+ * neither says it nor lifts it: on 02/12/2026 La Créole's « Interruption de la distribution » at Les Trois-Bassins
+ * (« l'eau potable sera interrompue ») passed QUALITY, was the latest, and hid the turbid water of 01/12 from the tool.
+ */
 export function doNotDrink(list: notices.Avis[], commune: string): notices.Avis | null {
-  const latest = list.filter((n) => n.communes.includes(commune) && (QUALITY.test(n.titre + n.texte) || BACK.test(n.texte)))
+  const latest = list.filter((n) => n.communes.includes(commune) && !annonceCoupure(n) && (QUALITY.test(n.titre + n.texte) || BACK.test(n.texte)))
     .sort((x, y) => y.publie.localeCompare(x.publie))[0];
   return latest && latest.ne_pas_boire && !lifts(latest.texte) ? latest : null;
 }

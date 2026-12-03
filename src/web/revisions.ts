@@ -59,7 +59,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // An agenda whose site answers but whose read failed said apart from one that does not answer (`illisibles`, 01/12/2026).
   // No floor: an older copy without it reads as before, « sans réponse ».
   // Azenda.re's outings, with its written agreement of 03/12/2026: « Source : Azenda.re » and the link to each announcement.
-  agenda: 55,
+  // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
+  agenda: 56,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
@@ -120,7 +121,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Saint-Joseph's feed read once an hour with its news, said at the hour of that read (`avis_lus_le_par_site`), and
   // Sudéau's communiqués named after « Pas d'avis » there (GUIDES_AVIS, 27/11/2026).
   // A distributor's site that answered and could not be read said apart (`injoignable[].illisible`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  coupures: 29,
+  // Built again with Saint-Joseph's water notices from its feed, kept with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
+  coupures: 30,
   // Saint-André's notices read again, with its written agreement of 16/11/2026.
   // The notices of Cilaos, Saint-Philippe and Sainte-Suzanne read as the communes' public information (20/11/2026).
   // A notice written in the bold letters of Unicode read (Saint-André's of 19/11/2026, typographie.ts `unstyled`).
@@ -169,7 +171,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // `injoignable` of the offers and the CPF's catalogue: a site that answered and could not be read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   emploi: 10,
   // The children's trails (sentiers marmailles) by the commune of their outline (24/11/2026).
-  enfants: 16,
+  // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
+  enfants: 17,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).
@@ -242,7 +245,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A championship's page not read said « rundata.re ne sait pas ce qu'il annonce », never « nous » (23/11/2026).
   // The volley league or Sportsregions failing after an old copy said « dernière lecture sans succès » (24/11/2026).
   // A championship's page that answered and could not be read said apart (`injoignable`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  sport: 35,
+  // Built again with the leagues' programmes among the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
+  sport: 36,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
   station: 3,
   // Its copy keeps the bus feeds' times (`temps_reel`, data.ts `feedTimes`), now with their day.

@@ -304,19 +304,30 @@ export const dessine = (
   else chips.push(["hier", D.figures[1][1], "—", "pas encore lu", `${who}<br>la journée d'hier n'est pas encore lue pour cette station`]);
   const j = s.j;
   const month = j ? +j.au.slice(5, 7) - 1 : -1;
-  const n7 = j && s.nrr ? Array.from({ length: 7 }, (_, k) => { const d = new Date(Date.parse(j.au) - k * 86400_000); const n = s.nrr![d.getUTCMonth()]; return n == null ? null : n / new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); }) : [];
-  const norm7 = n7.length ? sum(n7) : null;
-  const r24 = h ? sum(h.rr) : null;
-  const r7 = j ? sum(j.rr.slice(-7)) : null;
-  // The archive's days end the day before yesterday each morning, until the day before is loaded (the validated words,
-  // 12/11/2026): its 7 days then said by their dates, « 31 mm du 04/11 au 10/11 », never « en 7 jours ».
+  // The 7 days end at the last measure, as the 24 hours do (the user, 02/12/2026: « on a pas un problème de cohérence
+  // des données affichées ?? », 38,6 mm in 24 h and 36,6 mm in 7 days at Le Baril). The archive's days run from 10 h to
+  // 10 h the next day; the hourly rain after its last one is added when the 24 hours hold all of it, and the window is
+  // then said from its start, « depuis le 25/11 à 10 h » (« en 7 jours » only when it is exactly 7 days). Otherwise
+  // the archive's 7 days alone, said by their dates: where they stop.
   const veille = loc(new Date(Date.parse(D.lu) - 86400_000).toISOString()).slice(0, 10);
   const avant = j != null && j.au !== veille;
-  const in7 = j && avant ? ` <span class="nw">du ${dj(new Date(Date.parse(j.au) - 6 * 86400_000).toISOString())} au ${dj(j.au)}</span>` : " en 7 jours";
+  const jEnd = j ? Date.parse(j.au) + 30 * 3600_000 : 0;
+  const gap = j && h ? Math.round((Date.parse(h.end) - jEnd) / 3600_000) : -1;
+  const after = gap === 0 ? 0 : gap > 0 && gap <= h!.rr.length ? sum(h!.rr.slice(-gap)) : null;
+  const joint = j != null && after != null;
+  const n7 = j && s.nrr ? Array.from({ length: 7 }, (_, k) => { const d = new Date(Date.parse(j.au) - k * 86400_000); const n = s.nrr![d.getUTCMonth()]; return n == null ? null : n / new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); }) : [];
+  const nGap = joint && gap > 0 ? (() => { const d = new Date(loc(h!.end)); const n = s.nrr?.[d.getUTCMonth()]; return n == null ? null : (n / new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()) * gap / 24; })() : 0;
+  const norm7 = n7.length && nGap != null ? sum([...n7, nGap]) : null;
+  const r24 = h ? sum(h.rr) : null;
+  const r7j = j ? sum(j.rr.slice(-7)) : null;
+  const r7 = r7j != null && joint ? r7j + after! : r7j;
+  const debut = j ? new Date(jEnd - 7 * 86400_000).toISOString() : "";
+  const dates = j ? `du ${dj(new Date(Date.parse(j.au) - 6 * 86400_000).toISOString())} au ${dj(j.au)}` : "";
+  const in7 = !j ? "" : joint ? (gap === 0 ? " en 7 jours" : ` <span class="nw">depuis le ${jm(debut)} à 10\u00a0h</span>`) : ` <span class="nw">${dates}</span>`;
   if (r24 != null || r7 != null)
     chips.push(["pluie", D.figures[2][1], r24 != null ? `${mm(r24)} en 24\u00a0h` : `${mm(r7)}${in7}`, (r24 != null && r7 != null ? `${mm(r7)}${in7}` : "") + (norm7 != null && r7 != null ? ` · d'habitude ≈ ${fr(norm7, 0)}\u00a0mm` : ""),
-      `<b>${r7 != null ? `${mm(r7)} du ${dj(new Date(Date.parse(j!.au) - 6 * 86400_000).toISOString())} au ${dj(j!.au)}` : `${mm(r24)} en 24\u00a0h, jusqu'à ${hh(h!.end)} le ${jm(h!.end)}`}</b><br>${who}<br>` +
-      (r7 != null ? `pluie de chaque jour comptée de 10\u00a0h à 10\u00a0h le lendemain, comme Météo-France${norm7 != null ? ` · habituel ≈ ${fr(norm7, 0)}\u00a0mm, calculé par rundata.re sur la normale 1991-2020 de la station` : ""}` : "relevés horaires")]);
+      `<b>${r7 != null ? `${mm(r7)} ${joint ? `du ${jm(debut)} à 10\u00a0h au ${jm(h!.end)} à ${hh(h!.end)}` : dates}` : `${mm(r24)} en 24\u00a0h, jusqu'à ${hh(h!.end)} le ${jm(h!.end)}`}</b><br>${who}<br>` +
+      (r7 != null ? `pluie de chaque jour comptée de 10\u00a0h à 10\u00a0h le lendemain, comme Météo-France${joint && gap > 0 ? `, puis les relevés horaires jusqu'à ${hh(h!.end)}` : ""}${norm7 != null ? ` · habituel ≈ ${fr(norm7, 0)}\u00a0mm, calculé par rundata.re sur la normale 1991-2020 de la station` : ""}` : "relevés horaires")]);
   else chips.push(["pluie", D.figures[2][1], "—", "pas de cumul lu", `${who}<br>pas de pluie lue pour cette station`]);
   if (j && month >= 0) {
     const day = +j.au.slice(8, 10);

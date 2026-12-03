@@ -11,6 +11,7 @@ import {
   archiveOf, type Chiffres, chiffresDe, chiffresScript, CSS_CHIFFRES, chiffresScriptPath, DEFAUT, dessine, dit, enChiffres, FIGURES, KEY, LARGEUR, leadOf, type Reglages,
 } from "../src/web/en-chiffres.js";
 import { placePage } from "../src/web/lieu-page.js";
+import { heuresPluvio } from "../src/web/pluie-cumuls.js";
 import { CSS } from "../src/web/style.js";
 import { pageOf } from "../src/web/places.js";
 import { site } from "../src/web/site.js";
@@ -167,12 +168,44 @@ describe("« <Lieu> en chiffres » (the user, 10/11/2026: « oui, supprime les v
     const add = (xs: (number | null)[], v: number) => [...xs.slice(1), v];
     const j = { au: "2026-10-24", tn: add(s.j!.tn, 21), tx: add(s.j!.tx, 29.4), rr: add(s.j!.rr, 0) };
     const loaded = { ...c, stations: c.stations.map((x) => (x === s ? { ...x, j } : x)) };
-    expect(text(pluie(draw(loaded)))).toMatch(/[\d,]+\u00a0mm en 7 jours/);
-    expect(pluie(draw(loaded))).not.toContain('class="nw"');
+    // Read at 12:57, its last hour 12:00: the archive's 7 days to 25/10 10 h and the 2 hours after, said from their start.
+    expect(text(pluie(draw(loaded)))).toMatch(/[\d,]+\u00a0mm depuis le 18\/10 à 10\u00a0h/);
+    expect(text(pluie(draw(loaded)))).not.toContain("en 7 jours");
     for (const p of ["7", "30"] as const) expect(draw(loaded, { p }).note).toMatch(/^Barres/);
     // No rain at all: « 0 mm du … au … », never « pas de pluie ».
     const dry = { ...c, stations: c.stations.map((x) => (x === s ? { ...x, h: { ...x.h!, rr: x.h!.rr.map(() => null) }, j: { ...x.j!, rr: x.j!.rr.map(() => 0) } } : x)) };
     expect(text(pluie(draw(dry)))).toContain("0\u00a0mm du 17/10 au 23/10");
+  });
+
+  it("ends its 24 hours and its 7 days at the same last measure, the 24 hours within the 7 days and equal to the widget's", async () => {
+    // Le Baril, 02/12/2026 (the user: « on a pas un problème de cohérence des données affichées ?? »): 38,6 mm in 24 h
+    // up to 12:00, 36,6 mm over the archive's 7 days, which stopped at 10 h; the widget's « 24 h » 25,9 mm over 22 hours.
+    const c = await figures();
+    const s = c.stations.find((x) => x.id === c.defaut)!;
+    const pluie = (d: ReturnType<typeof draw>) => { const x = d.chips.slice(d.chips.indexOf('data-k="pluie"')); return x.slice(0, x.indexOf("</button>")); };
+    const num = (x: string) => Number(x.replace(",", "."));
+    // The hours: 13 mm in the two hours after the archive's last day (11 h and 12 h), 25,6 mm over the 22 before.
+    const rr = Array.from({ length: 24 }, (_, k) => (k >= 22 ? 6.5 : k >= 18 ? 6.4 : 0));
+    const j = { au: "2026-10-24", tn: s.j!.tn, tx: s.j!.tx, rr: [...s.j!.rr.slice(0, -7).map(() => 0), 0, 0, 0, 0, 0, 0, 25.6].slice(-s.j!.rr.length) };
+    const baril = { ...c, stations: c.stations.map((x) => (x === s ? { ...x, h: { ...x.h!, rr }, j } : x)) };
+    const said = text(pluie(draw(baril)));
+    const [r24, r7] = [...said.matchAll(/([\d,]+)\u00a0mm/g)].map((m) => num(m[1]));
+    expect(said).toContain("38,6\u00a0mm en 24\u00a0h");
+    expect(r24).toBeLessThanOrEqual(r7);
+    expect(r7).toBe(38.6);
+    expect(pluie(draw(baril))).toContain("<b>38,6\u00a0mm du 18/10 à 10\u00a0h au 25/10 à 12:00</b>");
+    // The widget's 24 hours: the same hours of the gauge, to its last one, 24 of them.
+    const fin = Date.parse(s.h!.end);
+    const w = heuresPluvio(rr, fin, "24", fin - 22 * 3600_000 + 20 * 60_000, fin + 20 * 60_000)!;
+    expect(w[0]).toBeCloseTo(r24, 5);
+    expect((w[2] - w[1]) / 3600_000).toBe(24);
+    expect(w[2]).toBe(fin);
+    // Its last hour exactly at 10 h: the archive's 7 days are the last 7 days, « en 7 jours ».
+    const dix = { ...baril, stations: baril.stations.map((x) => (x.id === s.id ? { ...x, h: { ...x.h!, end: "2026-10-25T06:00:00Z" } } : x)) };
+    expect(text(pluie(draw(dix)))).toMatch(/[\d,]+\u00a0mm en 7 jours/);
+    // An hour after the archive not measured: the archive's 7 days alone, said by their dates.
+    const trou = { ...baril, stations: baril.stations.map((x) => (x.id === s.id ? { ...x, h: { ...x.h!, rr: [...rr.slice(0, -1), null] } } : x)) };
+    expect(text(pluie(draw(trou)))).toContain("25,6\u00a0mm du 18/10 au 24/10");
   });
 
   it("reads a point of the curve on a touch, not only on a move, the page still scrolling", () => {

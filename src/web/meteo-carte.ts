@@ -5,6 +5,7 @@
  * carried by a wind estimated between the anemometers, on a veil of its speed. The points are the measures; the veils
  * and the particles, estimates, say so in their legends.
  */
+import { SOMBRE_JS } from "./theme.js";
 import { INSEE } from "../places/insee.js";
 import { sun } from "../providers/calendrier.js";
 import altitudes from "./altitudes.json" with { type: "json" };
@@ -694,7 +695,7 @@ const go=()=>{const on=inp&&inp.checked&&seen&&!document.hidden&&o.ready();if(on
 if(o.moving&&!o.moving()||o.held&&o.held()||matchMedia("(prefers-reduced-motion: reduce)").matches){o.still();return}raf=requestAnimationFrame(loop)}else if(!on&&run){run=false;cancelAnimationFrame(raf)}};
 new IntersectionObserver((e)=>{seen=e[0].isIntersecting;go()}).observe(o.fl.closest("figure"));document.addEventListener("visibilitychange",go);
 document.querySelectorAll("[name=wxl]").forEach((i)=>i.addEventListener("change",go));addEventListener("resize",()=>{if(run&&Math.round(rect().width)!==cw){run=false;cancelAnimationFrame(raf);go()}});
-o.again=()=>{if(run){run=false;cancelAnimationFrame(raf)}go()};return go};`;
+o.again=()=>{if(run){run=false;cancelAnimationFrame(raf)}go()};document.addEventListener("theme",()=>{if(inp&&inp.checked)o.again()});return go};`;
 
 
 /**
@@ -1272,7 +1273,7 @@ export const RADAR_SOUS = "Le radar sous-estime la pluie, surtout dans l'Est, le
 const pluieScript = (motion: Motion, rd: boolean) => `const pr=document.querySelector("[data-pluie]");if(pr){const fl=pr.nextElementSibling,say=document.querySelector("[data-radar]"),inp=document.getElementById("wxl-p");
 let d=null,live=null,L=null,LW=0,LH=0,Lp=null,P=null,ds=[],cw=0,ch=0,g,asked=false,mx=null;const TI=${JSON.stringify([RAIN_TIERS.light, RAIN_TIERS.dark])},KA=${JSON.stringify(RAIN_RGBA)},INK=${JSON.stringify(INK_RGB)},DN=${JSON.stringify(DROPS.density)},DL=${JSON.stringify(DROPS.length)},DW=${JSON.stringify(DROPS.width)},SC=${JSON.stringify([`${fr(CLASSES[0])}\u202fmm/h`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm/h`])},SM=${JSON.stringify([`${fr(CLASSES[0])}\u202fmm`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm en 3\u00a0h`])},Wt=[0,...DN];
 // The theme the map is drawn in; during a replay without drops (rd), none move.
-const dark=()=>matchMedia("(prefers-color-scheme: dark)").matches,hush=()=>!${rd}&&!!RJ.on;
+const dark=()=>${SOMBRE_JS},hush=()=>!${rd}&&!!RJ.on;
 
 const BW="Hachures",BAD=" "+BW+"\u00a0: zones que le radar voit mal, où la pluie peut être manquée.",enough=${badlyEnough},calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const when=(t)=>{const x=loc(t),n=loc(new Date().toISOString());return x.toISOString().slice(0,10)===n.toISOString().slice(0,10)?"de "+hm(t):"du "+p2(x.getUTCDate())+"/"+p2(x.getUTCMonth()+1)+" à "+hm(t)};
@@ -1734,7 +1735,7 @@ out.push({s,big,c:mk("circle",{cx:s.x,cy:s.y,r:big?34:17},g),t:big?mk("text",{cl
 // while rose is shown at that time. The amateur stations' hours (the file's am, rejeu.ts) among them while « Stations
 // amateur » is ticked, with their legend and the association's credit; the hours worked out again when it changes.
 const PZ=${PLUVIO_JS},zone=${pluvioZone},pzBands=${pluvioBands},PZL=${js(PLUVIO_LEGENDE)},PZLA=${js(PLUVIO_LEGENDE_AM)},PZW=${js(PLUVIO_MOT)},
-dk=()=>matchMedia("(prefers-color-scheme: dark)").matches,PZG=new Map(),PZI=new Map(),pzA=()=>{const i=document.getElementById("wx-am");return i&&i.checked?SA:[]};let PZC=null,PZK="",PZO=false,SA=[];
+dk=()=>${SOMBRE_JS},PZG=new Map(),PZI=new Map(),pzA=()=>{const i=document.getElementById("wx-am");return i&&i.checked?SA:[]};let PZC=null,PZK="",PZO=false,SA=[];
 const pzZone=(i,gr)=>{if(PZG.has(i))return PZG.get(i);const sc=gr.w/${W},pts=[];for(const s of st.concat(pzA())){const v=s.rr[i];if(v!=null)pts.push([s.x*sc,s.y*sc,v,s.alt])}
 let z=null;if(pts.some((x)=>x[2]>0)){z=zone(pts,gr.L,gr.w,gr.h,PZ.r*sc,PZ.a,PZ.m,PZ.cl);let any=false;for(let k=0;k<gr.w*gr.h&&!any;k++)any=z[2*k]>0;if(!any)z=null}PZG.set(i,z);return z};
 const pzImg=(i,gr,W,H)=>{if(i<0||i>=n)return null;const th=dk()?1:0,key=i+"|"+th+"|"+W;if(PZI.has(key))return PZI.get(key);const z=pzZone(i,gr);

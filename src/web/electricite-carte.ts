@@ -12,6 +12,7 @@
  *   batteries left out, `produced`), a cursor on the moment said under it. Its replay moves the cursor, and the map's
  *   rounds once a bar was touched (the chart's or the map's: the same moment).
  */
+import { sombre } from "./theme.js";
 import data from "../electricite/installations.json" with { type: "json" };
 import { resolvePlace } from "../places/resolve.js";
 import { ESPACE_LU } from "./carte-legende.js";
@@ -402,7 +403,7 @@ if(window.IntersectionObserver){const o=new IntersectionObserver((e)=>{if(e.some
 // `.ipm`: the map's room, kept while it waits to be put in the page (laterMap()).
 export const ELECTRICITE_CSS = `.ipm{aspect-ratio:${W}/${H}}` +
   `:root{--f-sol:#b97f00;--f-bio:#2b8a46;--f-hyd:#1c6fc2;--f-eol:#4fa3c7;--f-the:#5a6672;--f-sto:#7048e8;--a-ren:#2b8a46;--a-non:#5a6672}` +
-  `@media (prefers-color-scheme:dark){:root{--f-sol:#ffcf1f;--f-bio:#5ee08a;--f-hyd:#4dabf7;--f-eol:#a5d8ff;--f-the:#8a96a3;--f-sto:#b197fc;--a-ren:#5ee08a;--a-non:#8a96a3}}` +
+  sombre(`:root{--f-sol:#ffcf1f;--f-bio:#5ee08a;--f-hyd:#4dabf7;--f-eol:#a5d8ff;--f-the:#8a96a3;--f-sto:#b197fc;--a-ren:#5ee08a;--a-non:#8a96a3}`) +
   `.f-sol{fill:var(--f-sol)}.f-bio{fill:var(--f-bio)}.f-hyd{fill:var(--f-hyd)}.f-eol{fill:var(--f-eol)}.f-the{fill:var(--f-the)}.f-sto{fill:var(--f-sto)}` +
   `.map .ip circle:not(.hit){stroke:#fff;stroke-width:4}.mlg.ipk circle{stroke:#fff;stroke-width:4}` +
   `.iprw{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:.3rem 0 .5rem}.iprw svg{height:auto;flex:none}.iprw circle{fill:none;stroke:var(--muted);stroke-width:4}.iprw>span{color:var(--muted);font-weight:600;font-size:.82rem;white-space:nowrap;margin-right:.9rem}` +

@@ -11,7 +11,7 @@ const ratio = (a: string, b: string) => {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
-const dark = CSS.slice(CSS.indexOf("@media (prefers-color-scheme:dark){:root{"));
+const dark = CSS.slice(CSS.indexOf(":root[data-theme=dark]{"));
 const token = (css: string, name: string): string => {
   const v = css.match(new RegExp(`--${name}:([^;}]+)[;}]`))![1];
   if (v.startsWith("var(--")) return token(css.includes(`--${v.slice(6, -1)}:`) ? css : CSS, v.slice(6, -1));

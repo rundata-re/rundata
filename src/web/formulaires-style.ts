@@ -6,6 +6,8 @@
  * 0.3 rem from the card's edge rather than against it. 20 rem and not 19.9: the feedback form's message, inside two
  * gutters, cut its address at 320 px and 100 % too. After the feedback form's rules (style.ts puts FORMS_CSS after AVIS_CSS).
  */
+import { sombre } from "./theme.js";
+
 export const FORMS_CSS = `.fo{max-width:44rem}
 .fo label,.fo legend{font-weight:600;font-size:.92rem}
 .band .fo.card{color:var(--ink)}
@@ -44,4 +46,4 @@ export const FORMS_CSS = `.fo{max-width:44rem}
 .etat.non{background:var(--surface);color:var(--muted)}
 .badge.vert{background:#e2f3e6;color:#1d6b33}
 .badge.ambre{background:#fff0c7;color:#7a4a00}
-@media (prefers-color-scheme:dark){.badge.vert{background:#11301b;color:#86dca0}.badge.ambre{background:#3a2c0a;color:#ffd47a}}`.replace(/\n/g, "");
+${sombre(".badge.vert{background:#11301b;color:#86dca0}.badge.ambre{background:#3a2c0a;color:#ffd47a}")}`.replace(/\n/g, "");

@@ -41,7 +41,9 @@ concurrency:
 jobs:
   ecarts:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # About 20 minutes when Overpass makes us wait (30/11/2026), and the positions read a failed source once more after
+    # 10 minutes.
+    timeout-minutes: 50
     env:
       LISTES_VIEILLIES: listes-vieillies.jsonl
       LISTES_CODES: listes-codes.jsonl

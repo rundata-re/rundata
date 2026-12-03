@@ -13,7 +13,8 @@ metres since, is said: as an aged list of scripts/verifier.py (1, a warning, the
 place and says it to its producer, or rebuilds the list. A bus stop is a case or not: only a new case is said. A gap of
 the reference that closed is printed. Each source that does not answer is a broken check (2, red): no gap is read from a
 missing source. So is a source that gives clearly fewer places than the reference counted (its « lus », LUS_PART_MIN):
-an export cut short would read as gaps closed, and --ecrire refuses it as it refuses a silent source.
+an export cut short would read as gaps closed, and --ecrire refuses it as it refuses a silent source. Either is read once
+more after PAUSE_RELECTURE before it is said.
 
 Usage: python3 -I scripts/verifier-positions.py --verifier      # compare with the reference: 1 on a new gap, 2 on a silent source
        python3 -I scripts/verifier-positions.py --ecrire        # rewrite the reference with today's gaps, and the town
@@ -72,6 +73,9 @@ MARGE = 100
 # would read as gaps closed (the check green) and --ecrire would drop them from the reference. Week to week the counts
 # move by a few places (an office opened or closed, a stop moved).
 LUS_PART_MIN = 0.9
+# A source that did not answer or gave an export cut short is read once more after this pause before the check says it
+# broken (red, a mail): the annuaire's export of 03/12/2026 was short from about 07:20 to 07:35 and whole again after.
+PAUSE_RELECTURE = 600
 
 
 def km(lon1, lat1, lon2, lat2):
@@ -456,19 +460,35 @@ def main():
     args = ap.parse_args()
 
     ref = json.loads(REFERENCE.read_text())
-    out, lus, erreurs = {}, {}, []
-    for cle, lire in (("annuaire", ecarts_annuaire), ("centres", ecarts_centres), ("arrets", cas_arrets)):
-        try:
-            n, ecarts = lire()
-            print(f"{cle} : {n} lus, {len(ecarts)} écarts")
-        except Exception as e:  # noqa: BLE001 — a source that does not answer is said, never read as « no gap »
-            erreurs.append(f"{cle} : la source n'a pas répondu ({type(e).__name__}: {e})")
-            continue
-        partiel = trop_peu(cle, n, ref.get("lus", {}))
-        if partiel:  # said like a source that did not answer: red, and nothing written
-            erreurs.append(partiel)
-            continue
-        out[cle], lus[cle] = ecarts, n
+    out, lus = {}, {}
+
+    def lire_tout(sources):
+        """Read each source; the error of each one that did not answer or gave too few places, by its key."""
+        erreurs = {}
+        for cle, lire in sources:
+            try:
+                n, ecarts = lire()
+                print(f"{cle} : {n} lus, {len(ecarts)} écarts")
+            except Exception as e:  # noqa: BLE001 — a source that does not answer is said, never read as « no gap »
+                erreurs[cle] = f"{cle} : la source n'a pas répondu ({type(e).__name__}: {e})"
+                continue
+            partiel = trop_peu(cle, n, ref.get("lus", {}))
+            if partiel:  # said like a source that did not answer: red, and nothing written
+                erreurs[cle] = partiel
+                continue
+            out[cle], lus[cle] = ecarts, n
+        return erreurs
+
+    sources = (("annuaire", ecarts_annuaire), ("centres", ecarts_centres), ("arrets", cas_arrets))
+    erreurs = lire_tout(sources)
+    if erreurs:  # once, after a pause: a gap of a few minutes at a producer is not a broken check
+        for e in erreurs.values():
+            print(e)
+        print(f"nouvelle lecture de {', '.join(erreurs)} dans {PAUSE_RELECTURE // 60} min")
+        time.sleep(PAUSE_RELECTURE)
+        _OSM.clear()  # the town halls and the bus stops come from one Overpass answer, read again
+        erreurs = lire_tout([s for s in sources if s[0] in erreurs])
+    erreurs = list(erreurs.values())
 
     if args.ecrire:
         if erreurs:

@@ -138,7 +138,8 @@ describe("Azenda.re's outings, with its written agreement of 03/12/2026", () => 
       const concert = { id: "https://azenda.re/musique/tiroule-karaoke/", titre: "Tiroule Karaoké", seances: [{ debut: "2026-12-05T19:30" }], lieu: "Chez Tiroule (Ouest)", categories: ["Musique"], lien: "https://azenda.re/musique/tiroule-karaoke/", publie_par: "Azenda.re" };
       await store.put(PLANIFIES, kept({ "agenda:azenda": kept([concert]) }));
       const page = agendaPage("https://rundata.re", { value: await buildAgenda(new Cache(store, () => NOW.getTime()), NOW), fetchedAt: NOW }, NOW);
-      const texte = page.replace(/<wbr>/g, "").replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ");
+      // The text a visitor reads: the tags left out, never fed back into a page.
+      const texte = page.split(/<[^>]*>/).join("").replaceAll("\u00a0", " ");
       expect(texte).toContain("Tiroule Karaoké");
       expect(texte).toContain("Source : Azenda.re (site lu le jeudi 03/12 à 10:19)");
       expect(texte).not.toMatch(/Source : Source/);

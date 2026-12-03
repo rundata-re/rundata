@@ -193,8 +193,9 @@ describe("MétéoR-OI's stations", () => {
     // Les Avirons's water notices (two requests in web:coupures, 24/11/2026); 486 with the alerts' state written at each
     // new bulletin or /volcan copy, at most once a run (alertes-etat.ts, 24/11/2026); 487 with the TCO's « Agenda des
     // manifestations » (one request every six hours, 24/11/2026); 488 with Saint-Joseph's notices first looked for in the
-    // agendas' bundle (one read of KV, cold only: warm, it replaces the site's request, 27/11/2026).
-    expect(worstMain().subrequests).toBeLessThanOrEqual(488);
+    // agendas' bundle (one read of KV, cold only: warm, it replaces the site's request, 27/11/2026); 529 with /evenements's
+    // shared copy (40 from cold and its lookup, 03/12/2026).
+    expect(worstMain().subrequests).toBeLessThanOrEqual(529);
   });
 
   it("has its own cron, never the minute of the event of every 5 minutes", () => {

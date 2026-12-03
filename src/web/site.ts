@@ -496,6 +496,8 @@ export const DOMAINS: Record<string, { key: string; build: (cache: Cache, now: D
   "/historique": { key: "web:historique", build: buildHistorique, page: historiquePage },
   // The sea's history from D1 (web/mer-historique.ts): its summary kept 6 hours, the page's copy built from it.
   [MER_HISTORIQUE]: { key: MER_HISTORIQUE_KEY, build: buildMerHistorique, page: merHistoriquePage },
+  // Its copy, which the events' own pages and the agendas' tiles cut, is shared too, refreshed every 30 minutes by the
+  // scheduled event (web/partagees.ts): a reader gets it at once, as /sport's, rather than wait for the slowest agenda.
   "/evenements": { key: "web:agenda", build: buildAgenda, page: agendaPage },
   // Parts of the events page's copy, with their own title for what people search.
   "/evenements/ce-week-end": { key: "web:agenda", build: buildAgenda, page: weekendPage },

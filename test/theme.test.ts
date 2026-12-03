@@ -153,3 +153,18 @@ describe("the light theme", () => {
     expect(CSS).toContain("border:1px solid color-mix(in srgb,var(--k,var(--line)) 22%,var(--line));");
   });
 });
+
+describe("the « Prévision » label", () => {
+  it("is blue in the light theme, a note and not an alert, readable over 4.5:1; the dark theme and the alerts keep their red", () => {
+    const html = homePage(ORIGIN, null, NOW);
+    expect(html).toContain('<span class="badge p">Prévision</span>');
+    expect(CSS).toContain(".badge.p{background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--surface))}");
+    expect(CSS).toContain(":where(:root[data-theme=dark]) .badge.p{background:var(--warn-bg);color:var(--lave);border:0}");
+    // The background, 10 % of the accent in the white of the cards (--surface:#fff), against the accent.
+    const mix = (a: string, b: string, t: number) =>
+      "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, "0")).join("");
+    expect(ratio(token("accent"), mix(token("accent"), "#ffffff", 0.1))).toBeGreaterThan(4.5);
+    // The other labels (cancelled, closed) stay red.
+    expect(CSS).toMatch(/\.badge\{[^}]*background:var\(--warn-bg\);color:var\(--lave\)/);
+  });
+});

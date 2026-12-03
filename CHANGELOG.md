@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 3 décembre 2026
 
+- En thème clair, l'étiquette « Prévision » passe en bleu : le rouge reste aux alertes.
 - Thème clair ou sombre au choix, en tête du menu, gardé d'une visite à l'autre ; le thème clair a de nouvelles couleurs, plus nettes.
 - Météo : la pluie sur 7 jours va jusqu'à la dernière mesure, comme celle des 24 h, et le bouton 24 h compte bien 24 heures.
 

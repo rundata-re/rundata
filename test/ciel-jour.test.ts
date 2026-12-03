@@ -13,7 +13,7 @@ const ratio = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05);
 };
 const rule = (sel: string) => CSS.slice(CSS.indexOf(`${sel}{`), CSS.indexOf("}", CSS.indexOf(`${sel}{`)) + 1);
-const dark = CSS.slice(CSS.indexOf("@media (prefers-color-scheme:dark){:root{"));
+const dark = CSS.slice(CSS.indexOf(":root[data-theme=dark]{"));
 const sun = (css: string) => css.match(/--sun:(#[0-9a-f]{6});/)![1];
 
 describe("the daytime sky behind the home page's title", () => {

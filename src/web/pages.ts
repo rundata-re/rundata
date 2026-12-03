@@ -52,6 +52,7 @@ import * as meteorOi from "../providers/meteor-oi.js";
 import { PASSES } from "../historique/cyclones-passes.js";
 import { ditAmateur, reseauAmateur } from "../tools/meteo.js";
 import { script } from "./scripts-declares.js";
+import { TETE_SCRIPT, THEME_SCRIPT } from "./theme.js";
 
 export const SITE = "rundata.re";
 // The tagline, in Réunion Creole (« l'île en direct »); also on the og:image (scripts/build-og.py).
@@ -421,6 +422,7 @@ const t=[...document.querySelectorAll("#contenu .alerte .ligne,#contenu .alerte 
 e.preventDefault();if(!t.matches("a[href]")){t.setAttribute("tabindex","-1");t.setAttribute("data-cible","")}t.focus()});`;
 
 const SCRIPT = `${EVITE_SCRIPT}
+${THEME_SCRIPT}
 const menu=document.querySelector("details.menu");if(menu){document.addEventListener("click",(e)=>{if(menu.open&&!menu.contains(e.target))menu.open=false});
 document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&menu.open){menu.open=false;menu.querySelector("summary").focus()}});
 menu.querySelectorAll('a[href^="#"]').forEach((a)=>a.addEventListener("click",()=>{menu.open=false}))}
@@ -604,7 +606,8 @@ function header(path: string, origin: string, u: Urgent, avis = true): string {
   <a class="cta-ia" href="/mcp" aria-label="Brancher mon IA"${current("/mcp")}>${icon("spark")}<span class="ia-l">Brancher mon IA</span><span class="ia-c">Mon IA</span></a>
   <details class="menu"><summary aria-label="Menu\u00a0: toutes les rubriques"><span class="g">${icon("grid")}</span><span class="x">${icon("close")}</span><span class="m" aria-hidden="true">Menu</span></summary>
     <nav class="sheet" aria-label="Catégories"><div class="wrap">
-      ${avis ? `<p><a class="sheet-app sheet-avis" href="#avis">Donner un avis →</a></p>\n      ` : ""}${link(COMMUNES, "kcomm k-communes")}
+      ${avis ? `<p><a class="sheet-app sheet-avis" href="#avis">Donner un avis →</a></p>\n      ` : ""}<p class="theme-l"><button type="button" class="theme" role="switch" aria-checked="false"><span class="lune">${icon("moon")}</span>Thème sombre<span class="sw" aria-hidden="true"></span></button></p>
+      ${link(COMMUNES, "kcomm k-communes")}
       ${groups}
       ${sheet.length ? `<p class="sheet-h">Suivre rundata.re</p>\n      <p class="social sheet-follow">${paired(sheet)}</p>` : ""}
       <p class="sheet-h">Le connecteur pour votre IA</p>
@@ -814,7 +817,8 @@ ${brut(head.rss ? html`<link rel="alternate" type="application/rss+xml" title="$
 <meta name="twitter:description" content="${brut(d)}">
 <meta name="twitter:image" content="${image.src}">
 <meta name="twitter:image:alt" content="${image.alt}">
-${brut(head.jsonld.length ? `<script type="application/ld+json">${JSON.stringify(head.jsonld.length === 1 ? head.jsonld[0] : head.jsonld, frenchDescriptions).replace(/</g, "\\u003c")}</script>\n` : "")}<link rel="stylesheet" href="${brut(STYLE_PATH)}">
+${brut(head.jsonld.length ? `<script type="application/ld+json">${JSON.stringify(head.jsonld.length === 1 ? head.jsonld[0] : head.jsonld, frenchDescriptions).replace(/</g, "\\u003c")}</script>\n` : "")}${brut(script(TETE_SCRIPT))}
+<link rel="stylesheet" href="${brut(STYLE_PATH)}">
 </head>
 <body>
 <a class="evite" href="#contenu">${brut(head.en ? "Skip to content" : "Aller au contenu")}</a>

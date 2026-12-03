@@ -4,6 +4,7 @@
  * which builds the pages and only links to it.
  */
 import { CSS_CHIFFRES } from "./en-chiffres.js";
+import { sombre } from "./theme.js";
 import { AVIS_CSS } from "./avis.js";
 import { AIDE_CSS } from "./signaux.js";
 import { FORMS_CSS } from "./formulaires-style.js";
@@ -95,14 +96,14 @@ const ZOOM_PAGE_CSS =
 
 export const CSS = narrowTwins(`
 @font-face{font-family:"Bricolage";src:url(${FONT_PATH}) format("woff2");font-weight:600 800;font-display:swap}
-:root{--bg:#f6f2ea;--surface:#fff;--surface-2:#fbf8f2;--ink:#14202b;--muted:#5a6672;--line:#e6dece;--link:#1d4ea6;
+:root{--bg:#edf2f7;--surface:#fff;--surface-2:#f5f8fb;--ink:#0f1d2b;--muted:#4a5a6b;--line:#d8e1ea;--link:#1d4ea6;
 --accent:#1d4ea6;--accent-ink:#fff;--u974:.18em;--sun:#ffcf1f;--sun-ink:#1a1500;--lave:#c0321f;--night:#0b1f36;--night-2:#15406b;
---on-night:#f1f5f9;--on-night-muted:#b4c6d8;--sea:#d5e5eb;--land:#f0e8d6;--coast:#8aaab2;--gauge-calme:#8aaab2;--border:#d8cbad;--hl:#ffe08a;--zone-on:#ffe08a;
---warn-bg:#fdeee8;--vert:#237534;--vert-ink:#fff;--vg0:#5f6b75;--barre:var(--vg0);--barre-nuit:#7d8a94;--q-moyenne:#c2410c;--vg1:var(--vert);--vg2:#ffd400;--vg3:#f08a00;--vg4:#c8231a;--vg5:#6b2fa8;--aq0:var(--vg0);--aq1:#50f0e6;--aq2:#50ccaa;--aq3:#f0e641;--aq4:#ff5050;--aq5:#960032;--aq6:#872181;--ren:var(--vert);--pluie:#2456b8;--chaud:#d06a28;--frais:#2a6a9a;--soleil:#b97f00;--shadow:0 1px 2px rgb(20 32 43/.05),0 10px 30px -8px rgb(20 32 43/.12);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#08121d;--surface:#0f1d2c;--surface-2:#0c1926;--ink:#e7eef5;--muted:#9fb1c3;
+--on-night:#f1f5f9;--on-night-muted:#b4c6d8;--sea:#cde3ee;--land:#efe9dc;--coast:#8aaab2;--gauge-calme:#8aaab2;--border:#c3d0dc;--hl:#ffe08a;--zone-on:#ffe08a;
+--warn-bg:#fdeee8;--vert:#237534;--vert-ink:#fff;--vg0:#5f6b75;--barre:var(--vg0);--barre-nuit:#7d8a94;--q-moyenne:#c2410c;--vg1:var(--vert);--vg2:#ffd400;--vg3:#f08a00;--vg4:#c8231a;--vg5:#6b2fa8;--aq0:var(--vg0);--aq1:#50f0e6;--aq2:#50ccaa;--aq3:#f0e641;--aq4:#ff5050;--aq5:#960032;--aq6:#872181;--ren:var(--vert);--pluie:#2456b8;--chaud:#d06a28;--frais:#2a6a9a;--soleil:#b97f00;--shadow:0 1px 2px rgb(15 29 43/.06),0 10px 28px -10px rgb(15 29 43/.16);color-scheme:light}
+${sombre(`:root{--bg:#08121d;--surface:#0f1d2c;--surface-2:#0c1926;--ink:#e7eef5;--muted:#9fb1c3;
 --line:#1f3247;--link:#8fb4ff;--accent:#7fa8ff;--accent-ink:#081428;--sun:#ffd84d;--lave:#ff8a6b;--night:#050f1a;
 --night-2:#0f2c4b;--sea:#0d2236;--land:#1a2a36;--coast:#3b6170;--gauge-calme:#56707a;--border:#2d4152;--hl:#4a3f17;--zone-on:#a8913a;--warn-bg:#2a1712;--vert:#4cc765;--vert-ink:#08121d;--pluie:#7aa5ff;--chaud:#ff9a52;--frais:#6cb4ee;--soleil:#ffd84d;
---barre:#7d8a94;--q-moyenne:#e8590c;--shadow:0 1px 2px rgb(0 0 0/.3),0 10px 30px -8px rgb(0 0 0/.5);color-scheme:dark}}
+--barre:#7d8a94;--q-moyenne:#e8590c;--shadow:0 1px 2px rgb(0 0 0/.3),0 10px 30px -8px rgb(0 0 0/.5);color-scheme:dark}`)}
 *{box-sizing:border-box}
 html{scroll-padding-top:5rem;-webkit-text-size-adjust:100%;container:page/inline-size}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -155,6 +156,13 @@ background:#fff;color:#0b1f36;font-weight:800;text-decoration:none;box-shadow:0 
 background:linear-gradient(155deg,color-mix(in srgb,var(--k) 20%,transparent),color-mix(in srgb,var(--k) 9%,transparent));
 box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 32%,transparent)}
 .kb .ic{width:1.35rem;height:1.35rem}
+/* In the light theme, a section's colour darkened toward the ink for its icon and its arrow: the pastels drawn for the
+   night were under 3:1 on white (#ffa94d, 1.9:1). The menu's sheet is night in both themes and keeps them. The weather's
+   and the sport's orange (#ff9f43, #ffa94d) become a blue and a violet there: in the light theme, orange and red are
+   only the alerts'. */
+.kb{color:color-mix(in oklab,var(--k) 58%,#0f1d2b)}.sheet .kb{color:var(--k)}
+.k-meteo{--k:#339af0}.k-sport{--k:#845ef7}
+${sombre(".kb{color:var(--k)}.k-meteo{--k:#ff9f43}.k-sport{--k:#ffa94d}")}
 header.top{position:sticky;top:0;z-index:20;background:rgb(7 22 38/.78);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);
 border-bottom:1px solid rgb(255 255 255/.07);color:var(--on-night)}
 /* A screen less than 30 em tall (568 px from 119 % text, 800 px from 167 %): the header scrolls away with the page
@@ -192,6 +200,20 @@ background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.12);color:#fff
    button's box for its width and ran past the screen's edge (to 425 px at 320 px with the text at 150 %). */
 .menu:not([open])>.sheet{display:none}
 .menu summary:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+/* The switch « Thème sombre » (theme.ts), at the top of the menu's sheet after « Donner un avis », night in both themes: drawn only where scripts run
+   (data-script, set in the head), 44 px tall. Its knob follows the theme from the sheet itself, so that it is right from the
+   first paint; the script keeps aria-checked. Not in the bar: one more button there put « Menu » on a second line at 320,
+   360 and 430 px and from 1200 px (03/12/2026). */
+.theme-l{display:none}:root[data-script] .theme-l{display:block}
+.theme{display:inline-flex;align-items:center;gap:.6rem;min-height:44px;padding:.45rem .6rem .45rem .8rem;border-radius:14px;cursor:pointer;
+background:rgb(255 255 255/.06);border:1px solid rgb(255 255 255/.14);color:var(--on-night);font:600 1rem/1.2 system-ui,sans-serif}
+.theme .ic{width:1.2rem;height:1.2rem;display:block}
+.theme .sw{position:relative;flex:none;width:2.6rem;height:1.5rem;margin-left:.4rem;border-radius:999px;background:rgb(255 255 255/.22);
+box-shadow:inset 0 0 0 1px rgb(255 255 255/.35)}
+.theme .sw::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.1rem;height:1.1rem;border-radius:50%;background:#fff;transition:transform .15s}
+.theme:hover{background:rgb(255 255 255/.12)}
+.theme:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+${sombre(".theme .sw{background:var(--sun);box-shadow:none}.theme .sw::after{transform:translateX(1.1rem);background:var(--sun-ink)}")}
 .sheet{position:absolute;left:0;right:0;top:100%;background:#071626;
 border-bottom:1px solid rgb(255 255 255/.08);box-shadow:0 30px 60px -20px rgb(0 0 0/.7);max-height:calc(100dvh - 3.6rem);overflow:auto}
 @media (prefers-reduced-motion:no-preference){.menu[open] .sheet{animation:drop .22s ease-out}}
@@ -305,7 +327,8 @@ border:1px solid rgb(255 255 255/.12)}
 .corps{display:grid;gap:clamp(3.5rem,8vw,6rem);padding-block:clamp(2.5rem,6vw,4.5rem)}
 section{display:grid;gap:1.4rem;min-width:0}
 .sec-h{display:grid;gap:.5rem;max-width:44rem}
-.eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lave)}
+.eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+${sombre(".eyebrow{color:var(--lave)}")}
 .sec-h p:not(.eyebrow){color:var(--muted);font-size:1.05rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1.3rem;display:grid;gap:.8rem;min-width:0;box-shadow:var(--shadow)}
 .note{font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
@@ -405,12 +428,14 @@ background:none;color:var(--muted);cursor:pointer}
    288 px grid of a 320 px phone, so that two columns stay as they are. Every span back to one, so that no column is added. */
 section:has(>ul.tiles){container-type:inline-size}
 @container (max-width:17.5rem){.tiles{grid-template-columns:minmax(0,1fr)}.tiles>li.tile,.tiles.fit>li.tile{grid-column:auto}}
+/* A tile without a section colour (a commune's, commune.ts) takes the line's: without it, its colour-mix() was invalid, and the
+   tile had neither background nor border, its shadow alone on the page (seen 03/12/2026 on /communes/saint-paul). */
 .tile{position:relative;display:flex;flex-direction:column;gap:.3rem;padding:.95rem;border-radius:22px;min-width:0;overflow:hidden;
-background:linear-gradient(155deg,color-mix(in srgb,var(--k) 13%,var(--surface)) 0%,var(--surface) 58%);
-border:1px solid color-mix(in srgb,var(--k) 22%,var(--line));box-shadow:var(--shadow);transition:transform .18s,border-color .18s,box-shadow .18s}
+background:linear-gradient(155deg,color-mix(in srgb,var(--k,var(--line)) 13%,var(--surface)) 0%,var(--surface) 58%);
+border:1px solid color-mix(in srgb,var(--k,var(--line)) 22%,var(--line));box-shadow:var(--shadow);transition:transform .18s,border-color .18s,box-shadow .18s}
 .tile::after{content:"";position:absolute;right:-2.5rem;top:-2.5rem;width:7rem;height:7rem;border-radius:50%;pointer-events:none;
-background:radial-gradient(closest-side,color-mix(in srgb,var(--k) 22%,transparent),transparent)}
-.tile:has(h3 a):hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--k) 60%,transparent);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--k) 55%,transparent)}
+background:radial-gradient(closest-side,color-mix(in srgb,var(--k,var(--line)) 22%,transparent),transparent)}
+.tile:has(h3 a):hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--k,var(--line)) 60%,transparent);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--k,var(--line)) 55%,transparent)}
 .th{display:flex;align-items:center;gap:.55rem;margin-bottom:.35rem}
 .th h3{font-size:.95rem;font-weight:700;flex:1;min-width:0}
 .th{flex-wrap:wrap}.th h3{order:1;flex:1 0 100%}.th .go{margin-left:auto}
@@ -423,7 +448,7 @@ background:radial-gradient(closest-side,color-mix(in srgb,var(--k) 22%,transpare
 .tile{container:tuile/inline-size}
 @container tuile (max-width:12rem){.th{flex-wrap:wrap}.th h3{order:1;flex:1 0 100%;hyphens:auto;-webkit-hyphens:auto}.th .go{margin-left:auto}}
 .th .kb{width:2.3rem;height:2.3rem;border-radius:12px}
-.th .go{color:var(--k);font-weight:800}
+.th .go{color:color-mix(in oklab,var(--k) 58%,#0f1d2b);font-weight:800}${sombre(".th .go{color:var(--k)}")}
 .tile h3 a{color:inherit;text-decoration:none}
 .tile h3 a::after{content:"";position:absolute;inset:0;border-radius:22px;z-index:1}
 /* The other links of a tile above that stretched link: a tap on « la gare de … », a departure, « Trouver une crèche »
@@ -470,6 +495,10 @@ radial-gradient(1px 1px at 6% 92%,#fff,transparent),radial-gradient(1.2px 1.2px 
 @media (prefers-reduced-motion:no-preference){.sky-nuit::before{animation:twinkle 6s ease-in-out infinite alternate}}
 @keyframes twinkle{to{opacity:.35}}
 .band:has(.hero)::before{display:none}
+/* In the light theme, the sky fades into the page at its foot, rather than stopping on a line (its cyan by day against
+   the page's pale grey); behind the hero's text (z-index:-1 in its own stacking context). */
+.hero::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:clamp(2rem,6vw,4.5rem);background:linear-gradient(transparent,var(--bg));pointer-events:none}
+${sombre(".hero::after{content:none}")}
 .hero-in{position:relative;display:grid;gap:1.6rem;padding-block:clamp(1.8rem,5vw,4rem) clamp(1.6rem,4vw,3.4rem);align-items:center}
 @media (min-width:58rem){.hero-in{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:3rem}}
 .hero-txt{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;justify-items:start;min-width:0}
@@ -587,7 +616,7 @@ ${["sortie", "routes", "sentiers", "volcan", "mer", "velos", "meteo", "air"].map
 .kchips{display:flex;gap:.4rem;margin:0 -16px .8rem;padding:0 16px .2rem;overflow-x:auto;scrollbar-width:none}.kchips::-webkit-scrollbar{display:none}.kchips label{position:relative;flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:.2rem;min-height:44px;padding:.35rem .75rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:.92rem;cursor:pointer}
 .kchips input{position:absolute;opacity:0;pointer-events:none}.kchips label:has(input:checked){border-color:var(--accent);background:var(--hl);font-weight:700}.kchips label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.kchips .n{color:var(--muted);font-size:.85rem;margin-left:.2rem}
 .ecarte .mapcard{position:static;padding:.5rem}.kzoom{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 0}.kzoom button{min-width:44px;min-height:44px;font:inherit;font-size:1.05rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer}.kzoom button[data-z="0"]{font-size:.9rem;padding:0 .8rem;margin-left:auto}.kzoom button:disabled{opacity:.45;cursor:default}
-.fonds{margin:.5rem 0 0}.fonds label{padding:.3rem .5rem;white-space:nowrap}.fd-w{position:absolute;z-index:1;margin:0;padding:.15rem .55rem;border-radius:999px;background:rgb(11 31 54/.72);color:#fff;font-size:.8rem;pointer-events:none}.fd-w:empty{display:none}.map.fd-plan .rd,.map.fd-plan .nm{display:none}@media (prefers-color-scheme:dark){.map.fd-plan .fd{filter:brightness(.75)}}
+.fonds{margin:.5rem 0 0}.fonds label{padding:.3rem .5rem;white-space:nowrap}.fd-w{position:absolute;z-index:1;margin:0;padding:.15rem .55rem;border-radius:999px;background:rgb(11 31 54/.72);color:#fff;font-size:.8rem;pointer-events:none}.fd-w:empty{display:none}.map.fd-plan .rd,.map.fd-plan .nm{display:none}${sombre(`.map.fd-plan .fd{filter:brightness(.75)}`)}
 .klegend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;margin:.5rem 0 0}.klegend span{display:inline-flex;align-items:center}
 .ksheet{position:relative;margin-top:.8rem;padding-right:3rem}.ksheet .nm{font-weight:700;font-size:1.05rem;margin:0}.ksheet .x{position:absolute;top:.4rem;right:.4rem;width:44px;height:44px;font-size:1.4rem;border:0;background:none;color:var(--ink);cursor:pointer}
 .aller{display:inline-flex;align-items:center;gap:.35rem;min-height:40px;padding:0 .8rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:600;font-size:.9rem;text-decoration:none;white-space:nowrap}.aller::before{content:"";width:1rem;height:1rem;background:var(--accent);clip-path:polygon(12.5% 45.8%,87.5% 12.5%,54.2% 87.5%,45.8% 54.2%)}
@@ -803,7 +832,7 @@ details.amdet{margin-top:.8rem}details.amdet .stations{margin-top:.6rem}
 .cu-d{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.cu-d legend{float:left;margin-right:.3rem;font-size:.9rem;color:var(--muted)}.cu-d label[hidden]{display:none}
 .cu-t{font-weight:700;font-size:1.05rem}.cumap .voile{display:block;width:100%;height:100%}.cumap .cu-mk{fill:none;stroke:var(--ink);stroke-width:4px;vector-effect:non-scaling-stroke}
 .cu-lg{display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-bottom:.35rem}.cu-sw{display:inline-flex;align-items:center;gap:.35rem}.cu-sw i{width:.8rem;height:.8rem;border-radius:.2rem;background:var(--c)}
-@media (prefers-color-scheme:dark){.cumap{--cu0:#284972;--cu1:#405a9d;--cu2:#6469c3;--cu3:#8c79e0}}
+${sombre(`.cumap{--cu0:#284972;--cu1:#405a9d;--cu2:#6469c3;--cu3:#8c79e0}`)}
 .wxmap .voile{display:block;width:100%;height:100%}.wxmap .aqtabs{gap:.25rem}.wxmap .aqtabs label{padding:.3rem .65rem}
 html:has([data-js]:not([hidden])) #stl.plie>li:nth-child(n+13){display:none}.stmore{font:inherit;font-weight:600;padding:.45rem 1rem;border:1px solid var(--line);border-radius:99px;background:none;color:var(--link);cursor:pointer}
 /* Météo-France's list (#stl) and the amateur one folded under it (#sta, since 10/11/2026) share their cards; folded after
@@ -918,7 +947,7 @@ overflow-x:auto;scroll-snap-type:x mandatory}
 .reefs li{display:grid;gap:.25rem;align-content:start;padding:.8rem 1rem;border:1px solid var(--line);border-radius:16px;background:var(--surface-2)}
 .reefs b{font:800 1.05rem/1.3 Bricolage,system-ui,sans-serif}.reefs span{font-size:.9rem;color:var(--muted)}.reefs .lieu{color:var(--ink);font-weight:600}
 .echelle{display:flex;gap:4px;margin:.2rem 0;min-width:0}.echelle i{width:1.6rem;height:.7rem;border:1.5px solid var(--echelle);border-radius:3px}.echelle i.on{background:var(--echelle)}
-@media (prefers-color-scheme:dark){.reefs{--echelle:var(--link)}}
+${sombre(`.reefs{--echelle:var(--link)}`)}
 .seas li{align-content:start}
 .seas .aller{justify-self:start;margin-top:.3rem}
 .seas .aller,.band .aller{color:var(--ink)}

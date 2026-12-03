@@ -15,7 +15,7 @@ const token = (css: string, name: string) => {
   const h = css.match(new RegExp(`--${name}:(#[0-9a-f]{3}(?:[0-9a-f]{3})?)[;}]`))![1];
   return h.length === 4 ? `#${[...h.slice(1)].map((c) => c + c).join("")}` : h;
 };
-const dark = CSS.slice(CSS.indexOf("@media (prefers-color-scheme:dark){:root{"));
+const dark = CSS.slice(CSS.indexOf(":root[data-theme=dark]{"));
 
 describe("the site's green", () => {
   it("is one variable, #237534 in the light theme and #4cc765 in the dark one, each read over 4.5:1", () => {

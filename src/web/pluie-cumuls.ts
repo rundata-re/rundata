@@ -8,6 +8,7 @@
  * The page holds only the section's title: the map and the places, with the script, are asked only when the visitor
  * comes near it (10.8 kB compressed in the page, 70 places and the island drawn a second time).
  */
+import { SOMBRE_JS } from "./theme.js";
 import { html } from "./html.js";
 import { H, inScript, islandMap, KM, project, W } from "./map.js";
 import { GH, GW, MM_CHARS, MM_MIN, MM_STEP } from "./pluie-radar.js";
@@ -177,7 +178,7 @@ const decode=(e)=>{const p=un(e.pluie),c=new Uint8Array(p.length);let mm=e.mm!=n
 for(let k=0;k<p.length;k++){const x=p[k];c[k]=x==="."?255:+x;if(!mm)continue;if(x===".")mm[k]=NaN;else if(x!=="0"){if(n>=e.mm.length){mm=null;continue}mm[k]=V[C.indexOf(e.mm[n++])]}}
 return[c,mm&&n===e.mm.length?mm:null]};
 const st=()=>{const o=sel.selectedOptions[0];return{id:o.value,nom:o.textContent,de:o.dataset.de,x:+o.dataset.x,y:+o.dataset.y}};
-const draw=(out)=>{const g=cv.getContext("2d",{willReadFrequently:true}),im=g.createImageData(w,h),pal=T[matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"].map((c)=>[1,3,5].map((i)=>parseInt(c.slice(i,i+2),16)));
+const draw=(out)=>{const g=cv.getContext("2d",{willReadFrequently:true}),im=g.createImageData(w,h),pal=T[${SOMBRE_JS}?"dark":"light"].map((c)=>[1,3,5].map((i)=>parseInt(c.slice(i,i+2),16)));
 for(let k=0;k<w*h;k++){const v=out[k];if(!(v>=P[0]))continue;let b=0;while(b<P.length-1&&v>=P[b+1])b++;im.data.set([...pal[b],235],k*4)}g.putImageData(im,0,0)};
 const show=()=>{if(!D)return;const s=st(),cx=Math.floor(s.x*w/${W}),cy=Math.floor(s.y*h/${H}),ks=autour(cx,cy,w,h,${RAYON}),wet=cls.map((c)=>c?ks.some((k)=>c[k]!==255&&c[k]>0):null);
 const de=ims.map((x)=>x[0]),a=ims.map((x)=>x[1]),to=a[a.length-1],av=averse(wet,de,a),first=de[0];
@@ -193,7 +194,7 @@ const[gras,petit,sous]=phrases(s.nom,s.de,v,fin,pv,pv?at(pv[1],pv[2]):NaN,pv?at(
 t.textContent=gras;cr.textContent=sous||"";cr.hidden=!sous;nt.replaceChildren(...petit.map((x)=>typeof x==="string"?x:Object.assign(document.createElement("a"),{href:x[1],textContent:x[0]})))};
 sel.addEventListener("change",()=>{try{localStorage.setItem("cumuls-lieu",sel.value)}catch(e){}choix=null;show()});
 cu.querySelectorAll("[name=cud]").forEach((r)=>r.addEventListener("change",()=>{choix=r.value;show()}));
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change",show);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",show);document.addEventListener("theme",show);
 fetch(${inScript(CUMULS_PATH)}).then((r)=>{if(!r.ok)throw 0;return r.json()}).then((d)=>{const r=d.radar;if(!r||!r.entrees.length)throw 0;w=r.w;h=r.h;cv.width=w;cv.height=h;
 for(const e of r.entrees){if("trou"in e){ims.push([Date.parse(e.de),Date.parse(e.a),null]);cls.push(null);continue}const[c,mm]=decode(e),f=Date.parse(e.fin);ims.push([f-3e5,f,mm]);cls.push(c)}
 if(d.heures)for(const o of[...sel.options])if(!d.heures.st.some((x)=>x.id===o.value&&x.rr.some((v)=>v!=null)))o.remove();

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-03T08:57:00+04:00", texte: "Thème clair ou sombre au choix, en tête du menu, gardé d'une visite à l'autre\u00a0; le thème clair a de nouvelles couleurs, plus nettes." },
   { date: "2026-12-03T08:47:00+04:00", texte: "Météo\u00a0: la pluie sur 7 jours va jusqu'à la dernière mesure, comme celle des 24\u00a0h, et le bouton 24\u00a0h compte bien 24 heures." },
   { date: "2026-12-01T10:47:00+04:00", texte: "Les événements du Département de La Réunion sont de nouveau dans l'agenda, lus sur son site refait." },
   { date: "2026-12-01T07:22:00+04:00", texte: "Événements\u00a0: l'agenda officiel de la Ville de Saint-Denis sur OpenAgenda est lu\u00a0; ses événements s'afficheront dès qu'elle en publiera." },

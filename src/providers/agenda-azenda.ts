@@ -30,8 +30,8 @@ export const SOURCE: SourceInfo = {
   url: "https://azenda.re/feed/",
 };
 export const ID = "azenda";
-/** What each announcement says, as the agreement asks. */
-export const CREDIT = "Source : Azenda.re";
+/** Who each announcement is credited to (the tool's `source`): the pages put « Source : » before it, which gives « Source : Azenda.re », as the agreement asks. */
+export const CREDIT = "Azenda.re";
 const SITE = "https://azenda.re/";
 const HEADERS = { "User-Agent": UA_RUNDATA };
 const TIMEOUT_MS = 15_000;

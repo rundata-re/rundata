@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { AGENDAS, type AgendaStore, PLANIFIES } from "../src/providers/agenda.js";
 import { AZENDA, communeSure, CREDIT, evenements, FICHES, FLUX, type Fiche, lienAzenda, lire, parseFiche, parseFlux } from "../src/providers/agenda-azenda.js";
 import { autorisee } from "../src/providers/autorisations.js";
 import { agenda } from "../src/tools/agenda.js";
+import { agendaPage } from "../src/web/agenda.js";
+import { buildAgenda } from "../src/web/data.js";
 
 // Its feed and the page of one of its announcements, read on 03/12/2026 at 10:13 and 10:16 (the footer's address
 // of its web designer replaced).
@@ -32,7 +34,7 @@ describe("Azenda.re's outings, with its written agreement of 03/12/2026", () => 
   it("is read by the scheduled event once an hour, one request a reading, said « Source : Azenda.re »", () => {
     expect(AGENDAS).toContain(AZENDA);
     expect(autorisee("agenda:azenda")).toBe(true);
-    expect(AZENDA).toMatchObject({ planifie: true, relecture: 3600, requetes: 1, credit: "Source : Azenda.re", faits: true });
+    expect(AZENDA).toMatchObject({ planifie: true, relecture: 3600, requetes: 1, credit: "Azenda.re", faits: true });
   });
 
   it("takes from its feed each announcement's link, title, genres and part of the island, never its text", () => {
@@ -121,8 +123,27 @@ describe("Azenda.re's outings, with its written agreement of 03/12/2026", () => 
     await store.put(PLANIFIES, kept({ "agenda:azenda": kept(evenements([{ ...annonce, lignes }], NOW)) }));
     const out = body(await agenda(new Cache(store, () => NOW.getTime()), undefined, "2026-12-19", "Zoogonès", NOW));
     const e = out.evenements.find((x: { titre: string }) => x.titre === "Christophe Zoogonès");
-    expect(e).toMatchObject({ lieu: "Alidou Culture Bar (Sud)", lien: ZOOGONES, source: `${CREDIT} (site lu le jeudi 03/12 à 10:19)` });
+    expect(e).toMatchObject({ lieu: "Alidou Culture Bar (Sud)", lien: ZOOGONES, source: "Azenda.re (site lu le jeudi 03/12 à 10:19)" });
     expect(e.prix).toBeUndefined();
     expect(e.description).toBeUndefined();
+  });
+
+  it("says « Source : Azenda.re » once on /evenements, as agreed with Azenda.re, not « Source : Source : »", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("pas de réseau");
+    });
+    try {
+      const store = new MemoryStore();
+      const kept = (v: unknown) => ({ value: v, fetchedAt: NOW.getTime() - 60_000 });
+      const concert = { id: "https://azenda.re/musique/tiroule-karaoke/", titre: "Tiroule Karaoké", seances: [{ debut: "2026-12-05T19:30" }], lieu: "Chez Tiroule (Ouest)", categories: ["Musique"], lien: "https://azenda.re/musique/tiroule-karaoke/", publie_par: "Azenda.re" };
+      await store.put(PLANIFIES, kept({ "agenda:azenda": kept([concert]) }));
+      const page = agendaPage("https://rundata.re", { value: await buildAgenda(new Cache(store, () => NOW.getTime()), NOW), fetchedAt: NOW }, NOW);
+      const texte = page.replace(/<wbr>/g, "").replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ");
+      expect(texte).toContain("Tiroule Karaoké");
+      expect(texte).toContain("Source : Azenda.re (site lu le jeudi 03/12 à 10:19)");
+      expect(texte).not.toMatch(/Source : Source/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

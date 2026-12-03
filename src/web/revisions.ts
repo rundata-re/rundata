@@ -58,7 +58,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // An agenda of the scheduled event still served but whose readings fail since, in non_lus (« lue le …, sans succès depuis », 28/11/2026).
   // An agenda whose site answers but whose read failed said apart from one that does not answer (`illisibles`, 01/12/2026).
   // No floor: an older copy without it reads as before, « sans réponse ».
-  agenda: 54,
+  // Azenda.re's outings, with its written agreement of 03/12/2026: « Source : Azenda.re » and the link to each announcement.
+  agenda: 55,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).

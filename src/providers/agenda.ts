@@ -36,6 +36,7 @@ import { SALLES, SOURCE as SALLES_SOURCE, TIMEOUT_MS, tokens } from "./salles.js
 import { SOURCES as SPORT_SOURCES } from "./sport.js";
 import { PROPOSITIONS } from "./agenda-propositions.js";
 import { CONNECTEURS } from "./agenda-connecteurs.js";
+import { AZENDA } from "./agenda-azenda.js";
 import { AUTORISATIONS, autorisee, NON_REPRISES } from "./autorisations.js";
 import { sansLien } from "../liens.js";
 
@@ -180,8 +181,11 @@ export const programmeSportif = (e: Pick<Evenement, "titre">) => PROGRAMME_SPORT
  * Where an agenda keeps its copy: its entry in the bundle of all the agendas (tools/agenda.ts), one read and one write
  * per invocation whatever their number. A `Cache` will do too.
  */
-/** `set`: where the scheduled event keeps what a reading gives besides its events (`news`, `aussi`). */
-export type AgendaStore = Pick<Bundle, "get"> & { set?: Bundle["set"] };
+/**
+ * `set`: where the scheduled event keeps what a reading gives besides its events (`news`, `aussi`); `peek`: what it kept
+ * there at the readings before (Azenda's pages, each read once: agenda-azenda.ts).
+ */
+export type AgendaStore = Pick<Bundle, "get"> & { set?: Bundle["set"]; peek?: Bundle["peek"] };
 
 // Every agenda's copy in one entry of the cache: one read and at most one write per invocation, whatever their number
 // (a read and a write each would take two subrequests per agenda). An isolate looks for another's copies once a minute.
@@ -2071,6 +2075,8 @@ export const LISIBLES: Agenda[] = [
   CIREST_EVENEMENTS,
   TCO,
   DEPARTEMENT_AGENDA,
+  // With its written agreement of 03/12/2026: the facts of each announcement and the link to its page (agenda-azenda.ts).
+  AZENDA,
   openAgenda("cinor", "CINOR", 50316469, NORD),
   openAgenda("oti_nord", "Office de tourisme du Nord", 32570974, NORD),
   SAINT_DENIS_OPENAGENDA,

@@ -243,6 +243,8 @@ export const FICHES: Record<string, Fiche> = {
   agenda_cirest_evenements: { famille: "information_publique", producteurs: ["CIREST"] },
   agenda_tco: { famille: "information_publique", producteurs: ["Territoire de l'Ouest (TCO)"] },
   agenda_departement: { famille: "information_publique", producteurs: ["Département de La Réunion"] },
+  // Taken with its written agreement of 03/12/2026, as the halls are (agenda-azenda.ts).
+  agenda_azenda: { famille: "information_publique", producteurs: ["Azenda.re"] },
   agenda_mairies: { famille: "information_publique", agendas: true },
   agenda_le_port: { famille: "information_publique", agendas: true },
   agenda_sainte_marie: { famille: "information_publique", agendas: true },

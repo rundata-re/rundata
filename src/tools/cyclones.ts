@@ -239,9 +239,21 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
     list = (await systemesDuMoment(cache, now, alerted)).value.filter((s) => s.debut <= now.toISOString());
   } catch (err) {
     console.error(`source ${gdacs.SOURCE.id} indisponible:`, why(err));
-    const a = await alerted;
+    // The RSMC's own bulletins are read without GDACS (providers/cmrs-trace.ts `passage`): the systems they follow are
+    // said beside the error.
+    const [a, suivis] = await Promise.all([alerted, cmrsTrace.suivisKept(now).then((l) => l.map(suiviRow))]);
     return {
-      ...text({ erreur: "Le suivi des systèmes tropicaux (GDACS) ne répond pas pour le moment.", alerte_cyclonique: a?.texte ?? a?.non_lue, injoignable: a?.injoignable, ecoles: a?.ecoles, officiel, consulter: OFFICIAL, sources: credits([gdacs.SOURCE]) }),
+      ...text({
+        erreur: "Le suivi des systèmes tropicaux (GDACS) ne répond pas pour le moment.",
+        resume: suivis.length ? `${suiviPhrase(suivis)} ${officiel}` : undefined,
+        suivi_cmrs: suivis.length ? suivis : undefined,
+        alerte_cyclonique: a?.texte ?? a?.non_lue,
+        injoignable: a?.injoignable,
+        ecoles: a?.ecoles,
+        officiel,
+        consulter: OFFICIAL,
+        sources: credits([gdacs.SOURCE, ...(suivis.length ? [cmrsTrace.SOURCE] : [])]),
+      }),
       isError: true,
     };
   }

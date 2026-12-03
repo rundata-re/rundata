@@ -76,6 +76,15 @@ export const pluvio = (rr: (number | null)[], fin: number, from: number, to: num
 };
 
 /**
+ * The rain gauge's hours for the length `m` chosen: for a number of hours, its own last `m` whole hours, up to its last
+ * published one (`fin`), so that « 24 h » is 24 hours of the gauge whatever the radar's images (the user, 02/12/2026:
+ * the 24 hours said 22, cut at the radar's first image and at the gauge's last hour); since the start of a shower
+ * (« a »), its whole hours within `from` to `to`.
+ */
+export const heuresPluvio = (rr: (number | null)[], fin: number, m: string, from: number, to: number): [number | null, number, number] | null =>
+  m === "a" ? pluvio(rr, fin, from, to) : pluvio(rr, fin, fin - +m * 3_600_000, fin);
+
+/**
  * The block's two lines, the measure first: [the bold one, the small one as texts and [text, link] pairs].
  * `du` the place with its article (« du Port », articles.ts), `v` the radar's mm at the place over the length chosen (NaN where it does not see), `fin` the end of its sentence
  * (« sur la dernière heure »…), `pv` the rain gauge's whole hours (pluvio), `yp` the radar over those same hours and `z`
@@ -94,7 +103,7 @@ export const phrases = (nom: string, du: string, v: number, fin: string, pv: [nu
   if (pv && pv[0] != null) {
     const x = pv[0], hi = Math.max(x, yp), lo = Math.min(x, yp);
     const since = radar && z >= 1 ? ", dont " + mm(z) + " " + span(pv[2], to) + ", après la dernière heure publiée du pluviomètre" : "";
-    const said = radar ? " Le radar de Météo-France estime " + radar + " au même endroit" + fin + since + " : une estimation, pas une mesure."
+    const said = radar ? " Le radar de Météo-France estime " + radar + " au même endroit" + fin + since + " : une estimation du radar, pas la mesure du pluviomètre."
       : " Le radar de Météo-France n'a pas d'estimation au même endroit" + fin + ".";
     const fort = !!since && z >= 5;
     const petit: (string | [string, string])[] = [(fort ? "" : said) + suite];
@@ -155,7 +164,7 @@ export const CUMULS_LOADER = `const cu=document.getElementById("pluie-tombee");i
 if("IntersectionObserver"in window){const io=new IntersectionObserver((e)=>{if(e.some((x)=>x.isIntersecting)){io.disconnect();go()}},{rootMargin:"400px"});io.observe(cu)}else go()}`;
 
 const cumulsJs = () => `(()=>{const cu=document.getElementById("pluie-tombee");cu.querySelector("figure").innerHTML=${inScript(figure())};const sel=document.getElementById("cu-l"),t=cu.querySelector(".cu-t"),nt=cu.querySelector(".cu-n"),cr=cu.querySelector(".cu-r"),cv=cu.querySelector("canvas"),mk=cu.querySelector(".cu-mk");
-const averse=${averse},somme=${somme},pluvio=${pluvio},autour=${autour},phrases=${phrases};
+const averse=${averse},somme=${somme},pluvio=${pluvio},heuresPluvio=${heuresPluvio},autour=${autour},phrases=${phrases};
 const C=${inScript(MM_CHARS)},V=Array.from(C,(_,k)=>${MM_MIN}*${MM_STEP}**k),P=${inScript(PALIERS)},T=${inScript(TEINTES)},NB="\\u00a0";
 const p2=(n)=>String(n).padStart(2,"0"),loc=(ms)=>new Date(ms+144e5),hm=(ms)=>{const x=loc(ms);return p2(x.getUTCHours())+":"+p2(x.getUTCMinutes())};
 const dm=(ms)=>p2(loc(ms).getUTCDate())+"/"+p2(loc(ms).getUTCMonth()+1),day=(ms)=>loc(ms).toISOString().slice(0,10),quand=(ms)=>{const d=day(ms),n=Date.now();return d===day(n)?"aujourd'hui à "+hm(ms):d===day(n-864e5)?"hier à "+hm(ms):"le "+dm(ms)+" à "+hm(ms)};
@@ -176,8 +185,8 @@ const on=av&&to-av.fin<${FINIE_MS};let m=choix??(on?"a":"24");cu.querySelector("
 cu.querySelector("#cud-"+m).checked=true;const from=m==="a"?(av.de??first):Math.max(first,to-(+m)*36e5);
 const[out,miss]=somme(ims,w*h,from,to),v=out[cy*w+cx];
 draw(out);mk.setAttribute("cx",s.x);mk.setAttribute("cy",s.y);
-const fin=m==="a"?(av.de==null?" depuis "+quand(from)+", l'averse avait déjà commencé":" depuis le début de l'averse, "+quand(from)):m==="1"?" sur la dernière heure":" sur les "+m+" dernières heures";
-const hs=D.heures,g=hs&&hs.st.find((x)=>x.id===s.id),pv=(g&&pluvio(g.rr,Date.parse(hs.fin),from,to))||null,at=(a,b)=>somme(ims,w*h,a,b)[0][cy*w+cx];
+const fin=m==="a"?(av.de==null?" depuis "+quand(from)+", l'averse avait déjà commencé":" depuis le début de l'averse, "+quand(from)):" "+span(from,to);
+const hs=D.heures,g=hs&&hs.st.find((x)=>x.id===s.id),gf=hs?Date.parse(hs.fin):0,pv=(g&&heuresPluvio(g.rr,gf,m,from,to))||null,at=(a,b)=>somme(ims,w*h,a,b)[0][cy*w+cx];
 const suite=(m!=="a"&&!av?" Pas de pluie vue par le radar à moins de 2"+NB+"km.":m!=="a"&&!on?" Dernière pluie vue par le radar à moins de 2"+NB+"km "+quand(av.fin)+".":"")+
 (miss>=10?" Il manque "+(miss>=60?Math.floor(miss/60)+NB+"h"+(miss%60?NB+String(miss%60).padStart(2,"0"):""):miss+NB+"min")+" d'images du radar sur cette durée"+NB+": la pluie a pu être plus forte.":"");
 const[gras,petit,sous]=phrases(s.nom,s.de,v,fin,pv,pv?at(pv[1],pv[2]):NaN,pv?at(pv[2],to):NaN,suite,mmTxt,span,to);

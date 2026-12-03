@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Jeudi 3 décembre 2026
+
+- Météo : la pluie sur 7 jours va jusqu'à la dernière mesure, comme celle des 24 h, et le bouton 24 h compte bien 24 heures.
+
 ## Mardi 1 décembre 2026
 
 - Les événements du Département de La Réunion sont de nouveau dans l'agenda, lus sur son site refait.

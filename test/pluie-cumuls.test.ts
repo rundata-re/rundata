@@ -2,7 +2,7 @@ import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as meteofrance from "../src/providers/meteofrance.js";
-import { autour, averse, CUMULS_LOADER, cumulsScript, cumulsScriptPath, cumulsSection, deStation, phrases, pluvio, somme } from "../src/web/pluie-cumuls.js";
+import { autour, averse, CUMULS_LOADER, cumulsScript, cumulsScriptPath, cumulsSection, deStation, heuresPluvio, phrases, pluvio, somme } from "../src/web/pluie-cumuls.js";
 import { site } from "../src/web/site.js";
 
 const H = 3_600_000;
@@ -61,6 +61,21 @@ describe("the rain fallen", () => {
     expect(pluvio([1, null, 3, 4], fin, 6 * H, fin)).toEqual([null, 6 * H, 10 * H]);
   });
 
+  it("takes the gauge's own last 24 hours for « 24 h », not the hours left by the radar's images", () => {
+    // Le Baril, 02/12/2026: the radar from 12:20 the day before, the gauge's last hour 11:00; « 24 h » said 13:00 to 11:00.
+    const fin = 11 * H, to = fin + 80 * 60_000, from = to - 24 * H + 60 * 60_000;
+    const rr = Array.from({ length: 24 }, () => 1);
+    expect(heuresPluvio(rr, fin, "24", from, to)).toEqual([24, fin - 24 * H, fin]);
+    expect(heuresPluvio(rr, fin, "3", from, to)).toEqual([3, fin - 3 * H, fin]);
+    // Since the start of a shower: the whole hours within it, as before.
+    expect(heuresPluvio(rr, fin, "a", fin - 2.5 * H, to)).toEqual(pluvio(rr, fin, fin - 2.5 * H, to));
+    expect(cumulsScript()).toContain("pv=(g&&heuresPluvio(g.rr,gf,m,from,to))||null");
+    expect(cumulsScript()).toContain(`heuresPluvio=${heuresPluvio}`);
+    // The radar's sentence says its window, « du 01/12 à 12:20 au 02/12 à 12:20 », not « sur les 24 dernières heures ».
+    expect(cumulsScript()).toContain(`:" "+span(from,to);`);
+    expect(cumulsScript()).not.toContain("dernières heures");
+  });
+
   it("looks for the shower within a disc of cells, cut by the grid's edge", () => {
     expect(autour(5, 5, 20, 20, 1)).toEqual([85, 104, 105, 106, 125]);
     expect(autour(0, 0, 20, 20, 1)).toEqual([0, 1, 20]);
@@ -98,12 +113,12 @@ describe("the block's lines, the measure first", () => {
   it("says the rain gauge's whole hours in bold, the radar's estimate below, without the gap sentence when they agree", () => {
     const [gras, petit] = phrases("Cilaos", "de Cilaos", 3.2, " sur les 3 dernières heures", [3, 9 * H, 12 * H], 3.1, NaN, "", mm, span);
     expect(gras).toBe("Cilaos : 3 mm mesurés au pluviomètre de 9:00 à 12:00.");
-    expect(petit).toEqual([" Le radar de Météo-France estime 3,2 mm au même endroit sur les 3 dernières heures : une estimation, pas une mesure."]);
+    expect(petit).toEqual([" Le radar de Météo-France estime 3,2 mm au même endroit sur les 3 dernières heures : une estimation du radar, pas la mesure du pluviomètre."]);
   });
 
   it("adds the gap sentence, with the two official links, from 5 mm and twice the other on the same hours, a zero counting", () => {
     const [, petit] = phrases("Cilaos", "de Cilaos", 1, " sur la dernière heure", [0, 11 * H, 12 * H], 6, NaN, " Il manque 15 min d'images.", mm, span);
-    expect(words(petit)).toBe(" Le radar de Météo-France estime 1 mm au même endroit sur la dernière heure : une estimation, pas une mesure. Il manque 15 min d'images." +
+    expect(words(petit)).toBe(" Le radar de Météo-France estime 1 mm au même endroit sur la dernière heure : une estimation du radar, pas la mesure du pluviomètre. Il manque 15 min d'images." +
       " Sur les mêmes heures, le pluviomètre a mesuré 0 mm et le radar estime 6 mm. Le pluviomètre mesure en un point ; le radar estime d'en haut, par carrés d'environ 550 m." +
       " Un chiffre bas ne veut pas dire qu'il n'a pas plu fort tout près : avant de traverser une ravine ou un radier, voyez la vigilance et le niveau des rivières.");
     expect(petit.filter((x) => typeof x !== "string")).toEqual([["vigilance", "/vigilance"], ["niveau des rivières", "/crues"]]);
@@ -124,17 +139,17 @@ describe("the block's lines, the measure first", () => {
     const recent = phrases("Le Port", "du Port", 4, " sur les 3 dernières heures", [0.5, 9 * H, 11 * H], 0.4, 1, "", mm, span, 12 * H);
     expect(recent).toEqual([
       "Le Port : 0,5 mm mesurés au pluviomètre de 9:00 à 11:00.",
-      [" Le radar de Météo-France estime 4 mm au même endroit sur les 3 dernières heures, dont 1 mm de 11:00 à 12:00, après la dernière heure publiée du pluviomètre : une estimation, pas une mesure."],
+      [" Le radar de Météo-France estime 4 mm au même endroit sur les 3 dernières heures, dont 1 mm de 11:00 à 12:00, après la dernière heure publiée du pluviomètre : une estimation du radar, pas la mesure du pluviomètre."],
     ]);
     // Less than 1 mm since: no « dont ».
     expect(phrases("Le Port", "du Port", 4, " sur les 3 dernières heures", [0.5, 9 * H, 11 * H], 0.4, 0.9, "", mm, span, 12 * H)[1])
-      .toEqual([" Le radar de Météo-France estime 4 mm au même endroit sur les 3 dernières heures : une estimation, pas une mesure."]);
+      .toEqual([" Le radar de Météo-France estime 4 mm au même endroit sur les 3 dernières heures : une estimation du radar, pas la mesure du pluviomètre."]);
   });
 
   it("leaves the radar's sentence at normal size, right under the measure, from 5 mm after the gauge's last published hour", () => {
     const [gras, petit, sous] = phrases("Le Port", "du Port", 12, " sur les 3 dernières heures", [0.5, 9 * H, 11 * H], 0.4, 11.5, " Il manque 15 min d'images.", mm, span, 12 * H);
     expect(gras).toBe("Le Port : 0,5 mm mesurés au pluviomètre de 9:00 à 11:00.");
-    expect(sous).toBe("Le radar de Météo-France estime 12 mm au même endroit sur les 3 dernières heures, dont 11,5 mm de 11:00 à 12:00, après la dernière heure publiée du pluviomètre : une estimation, pas une mesure.");
+    expect(sous).toBe("Le radar de Météo-France estime 12 mm au même endroit sur les 3 dernières heures, dont 11,5 mm de 11:00 à 12:00, après la dernière heure publiée du pluviomètre : une estimation du radar, pas la mesure du pluviomètre.");
     expect(petit).toEqual([" Il manque 15 min d'images."]);
     // Just under 5 mm: the radar stays below, in small, and there is no third line.
     expect(phrases("Le Port", "du Port", 6, "", [0.5, 9 * H, 11 * H], 0.4, 4.9, "", mm, span, 12 * H)).toHaveLength(2);

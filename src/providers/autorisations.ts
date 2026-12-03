@@ -152,6 +152,17 @@ export interface LicenceDemandee {
 
 /** By source: `capteurs:<id>` for a network of sensors (providers/capteurs.ts), `meteo:<id>` for a network of stations. */
 export const LICENCES: Record<string, LicenceDemandee> = {
+  "agenda:azenda": {
+    nom: "Azenda.re",
+    organisme: "L'Azenda 974",
+    publie: "les sorties de son agenda",
+    etat: "accordee",
+    demandee_le: "2026-11-24",
+    accordee_le: "2026-12-03",
+    conditions:
+      "le titre, le jour, l'heure, le lieu, la commune et le genre de chaque annonce, avec un lien vers sa page sur Azenda.re et la mention « Source : Azenda.re » avec l'heure de lecture, ni texte ni photo\u00a0; " +
+      "son flux lu une fois par heure au plus, la page de chaque annonce une seule fois\u00a0; tant que rundata.re reste gratuit et n'en tire pas d'argent",
+  },
   "capteurs:sensors_social": {
     nom: "sensors.social",
     organisme: "Robonomics",

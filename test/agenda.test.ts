@@ -101,6 +101,10 @@ function file(url: string, form?: string): string | undefined {
   if (url.includes("tco.re")) return "agenda-tco-2411.html";
   if (url.includes("departement974.fr/agenda/")) return `departement_${url.split("/agenda/")[1]}.html`;
   if (url.endsWith("departement974.fr/agenda")) return "departement_agenda.html";
+  // Azenda.re's feed and the page of one of its announcements, read on 03/12/2026 at 10:13 and 10:16.
+  if (url === "https://azenda.re/feed/") return "azenda-feed.xml";
+  // Its other announcements' pages, not read that day: the same page, so that a reading of the scheduled event lands.
+  if (url.startsWith("https://azenda.re/")) return "azenda-christophe-zoogones.html";
   if (url.includes("50316469")) return "openagenda_cinor.json";
   if (url.includes("32570974")) return "openagenda_otnord.json";
   if (url.includes("88167337")) return "openagenda_saint_denis-3011.json";
@@ -320,7 +324,7 @@ describe("agenda", () => {
       expect(before.indisponible).toBeUndefined();
       expect(before.non_lus).toContain("Ligue réunionnaise de volley-ball : première lecture dans quelques minutes");
       expect(titles(before)).not.toContain(KING);
-      expect(await refreshPlanned(at(), NOW)).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "sportsregions", "luc_donat"], gardes: [], reportes: [], trop_vieilles: [] });
+      expect(await refreshPlanned(at(), NOW)).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "azenda", "lrvb", ...MAIRIES, "sportsregions", "luc_donat"], gardes: [], reportes: [], trop_vieilles: [] });
       expect(urls.filter(isLeague)).toHaveLength(1);
       // Another isolate serves it, with the time it was read.
       const after = body(await agenda(at(), undefined, undefined, "King", NOW));
@@ -433,7 +437,7 @@ describe("agenda", () => {
       t += 2 * 3600_000;
       league = () => new Response("", { status: 503 });
       // 06:00 UTC: the Département's hour, its agenda read again too.
-      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "departement", ...MAIRIES, "luc_donat"], gardes: ["lrvb"], reportes: [], trop_vieilles: [] });
+      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "departement", "azenda", ...MAIRIES, "luc_donat"], gardes: ["lrvb"], reportes: [], trop_vieilles: [] });
       expect(await entry(store)).toEqual(first);
       // Not tried again at each scheduled event: only once its next reading is due, an hour after the failure.
       const tries = urls.filter(isLeague).length;
@@ -442,14 +446,14 @@ describe("agenda", () => {
       expect(urls.filter(isLeague)).toHaveLength(tries);
       t += 5 * 60_000;
       league = () => new Response(JSON.stringify({ events: [] }));
-      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", ...MAIRIES, "luc_donat"], gardes: ["lrvb"], reportes: [], trop_vieilles: [] });
+      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "azenda", ...MAIRIES, "luc_donat"], gardes: ["lrvb"], reportes: [], trop_vieilles: [] });
       expect(await entry(store)).toEqual(first);
       // Finding nothing counts as a failure too: not read again within the hour; past it, read, and the copy replaced.
       t += 30 * 60_000;
       league = () => new Response(bytes("tribe_lrvb.json"));
       expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: [], gardes: [], reportes: [], trop_vieilles: [] });
       t += 30 * 60_000;
-      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "lrvb", ...MAIRIES, "luc_donat"], gardes: [], reportes: [], trop_vieilles: [] });
+      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "azenda", "lrvb", ...MAIRIES, "luc_donat"], gardes: [], reportes: [], trop_vieilles: [] });
       const second = await entry(store);
       expect(second?.fetchedAt).toBe(t);
       // Still failing two days on: the copy, no longer served, is said too old in the scheduled event's log (the clubs'
@@ -458,7 +462,7 @@ describe("agenda", () => {
       // is not read, its copy said too old as well (no scheduled event ran in its four hours since).
       t += 49 * 3600_000;
       league = () => new Response("", { status: 503 });
-      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", ...MAIRIES, "sportsregions", "luc_donat"], gardes: ["lrvb"], reportes: [], trop_vieilles: ["departement", "lrvb"] });
+      expect(await refreshPlanned(at(), new Date(t))).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "azenda", ...MAIRIES, "sportsregions", "luc_donat"], gardes: ["lrvb"], reportes: [], trop_vieilles: ["departement", "lrvb"] });
       expect(await entry(store)).toEqual(second);
     });
 
@@ -584,7 +588,7 @@ describe("agenda", () => {
         count(left() - 5); // what the scheduled event did before: 5 left, KEEP_LEFT 4 of them
         return refreshPlanned(new Cache(store, () => NOW.getTime()), NOW);
       });
-      expect(value).toEqual({ lus: [], gardes: [], reportes: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "sportsregions", "luc_donat"], trop_vieilles: [] });
+      expect(value).toEqual({ lus: [], gardes: [], reportes: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "azenda", "lrvb", ...MAIRIES, "sportsregions", "luc_donat"], trop_vieilles: [] });
       expect(urls).toEqual([]);
       expect(store.puts).toBe(0);
     });
@@ -786,23 +790,23 @@ describe("agenda", () => {
           return super.put(key, e);
         }
       }
-      // 39 left: the bundle's read, Sainte-Marie's, Salazie's, Saint-Louis's and Le Séchoir's agendas, L'Étang-Salé's list
-      // and three of its events' pages, the CIREST's articles and its events', the TCO's agenda, the Département's list and its three events' pages, the
-      // league's page, the mairies' eleven readings, the four pages, the Théâtre Luc Donat's agenda and season, the write,
+      // 40 left: the bundle's read, Sainte-Marie's, Salazie's, Saint-Louis's and Le Séchoir's agendas, L'Étang-Salé's list
+      // and three of its events' pages, the CIREST's articles and its events', the TCO's agenda, the Département's list and its three events' pages, Azenda's
+      // feed, the league's page, the mairies' eleven readings, the four pages, the Théâtre Luc Donat's agenda and season, the write,
       // and KEEP_LEFT (4) still left.
       const run = (n: number) => counted(PAGE_BUDGET, async () => {
         count(left() - n);
         const out = await refreshPlanned(new Cache(new Kv(), () => NOW.getTime()), NOW);
         return { out, left: left() };
       });
-      const both = await run(39);
-      expect(both.value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "sportsregions", "luc_donat"], gardes: [], reportes: [], trop_vieilles: [] });
+      const both = await run(40);
+      expect(both.value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "azenda", "lrvb", ...MAIRIES, "sportsregions", "luc_donat"], gardes: [], reportes: [], trop_vieilles: [] });
       expect(both.value.left).toBe(4);
       // One fewer: the Théâtre Luc Donat, the last, at a later run (its copy served meanwhile).
-      expect((await run(38)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "sportsregions"], gardes: [], reportes: ["luc_donat"], trop_vieilles: [] });
+      expect((await run(39)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "azenda", "lrvb", ...MAIRIES, "sportsregions"], gardes: [], reportes: ["luc_donat"], trop_vieilles: [] });
       // Two fewer: the clubs' calendar at a later run, the theatre's two readings still paid for after it.
       urls = [];
-      expect((await run(37)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "lrvb", ...MAIRIES, "luc_donat"], gardes: [], reportes: ["sportsregions"], trop_vieilles: [] });
+      expect((await run(38)).value.out).toEqual({ lus: ["sainte_marie", "salazie", "saint_louis", "sechoir", "etang_sale", "cirest", "cirest_evenements", "tco", "departement", "azenda", "lrvb", ...MAIRIES, "luc_donat"], gardes: [], reportes: ["sportsregions"], trop_vieilles: [] });
       expect(urls.filter((u) => u.includes("sportsregions"))).toEqual([]);
       vi.mocked(console.log).mockRestore();
     });

@@ -79,6 +79,7 @@ export const FICHES: Record<string, Fiche> = {
   gdacs_cyclones: { famille: "information_publique", producteurs: [MF] },
   // Under Météo-France's written agreement of 02/11/2026, not an open licence: in doubt, not said open.
   meteofrance_cmrs_wtio31: { famille: "information_publique", producteurs: [MF] },
+  region_inforoute: { famille: "information_publique", producteurs: ["Région Réunion"] },
   meteor_oi: { famille: "cc_by_nc", producteurs: ["MétéoR Océan Indien"] },
   ffvl: { famille: "licence_ouverte", producteurs: ["Fédération française de vol libre"] },
   openmeteo: { famille: "cc_by", producteurs: [ECMWF] },

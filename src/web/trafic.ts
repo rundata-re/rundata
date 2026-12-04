@@ -17,6 +17,7 @@ import { script } from "./scripts-declares.js";
 import * as littoral from "../tools/littoral.js";
 import * as accidents from "../routes/accidents.js";
 import * as radars from "../routes/radars.js";
+import * as inforoute from "../inforoute.js";
 import { INFOTRAFIC, alertList, atDay, connectorCta, crumbBar, crumbs, dayOf, describe, enclosShort, jourMois, lienNom, loading, saidNow, sourcesNote, webPage } from "./domains.js";
 // ---------------------------------------------------------------- circulation
 
@@ -38,7 +39,21 @@ const frame=()=>box.querySelector("iframe");
 go.addEventListener("click",()=>{const f=document.createElement("iframe");f.title="Carte Waze en direct : "+cur.textContent;f.src=src(cur);f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";box.replaceChildren(f);box.classList.add("on")});
 document.querySelectorAll(".wz-views a").forEach((a)=>a.addEventListener("click",(e)=>{e.preventDefault();cur.removeAttribute("aria-current");a.setAttribute("aria-current","true");cur=a;open.href=a.href;if(frame())frame().src=src(a)}));})();`;
 
-export function traficPage(origin: string, data: Cached<TraficAnswer> | null, now = new Date(), alerte?: Alerte): string {
+/**
+ * The Région's communiqués in force (src/inforoute.ts), newest first: each text as the Région wrote it, its paragraphs
+ * kept, with its credit and the link to infotrafic.re, never to the mailing. Nothing when none is in force.
+ */
+export function inforouteSection(list: inforoute.Communique[]): string {
+  if (!list.length) return "";
+  return html`<section aria-labelledby="h-inforoute">
+  <div class="sec-h"><p class="eyebrow">Région Réunion</p><h2 id="h-inforoute">Routes fermées et travaux annoncés par la Région</h2></div>
+  ${list.map((c) => html`<article class="card">${brut(icon("car"))}<h3>${c.titre}</h3>
+  ${c.texte.split("\n").map((l) => html`<p>${l}</p>`)}
+  <p class="note">${inforoute.credit(c)}, sur <a href="${lienSur(inforoute.INFOTRAFIC)}" rel="noopener">${brut(adresseCoupable("info\u00ADtrafic.re ↗"))}</a>. Affiché ici jusqu'au ${inforoute.jusquAu(c)}.</p></article>`)}
+</section>`.texte;
+}
+
+export function traficPage(origin: string, data: Cached<TraficAnswer> | null, now = new Date(), alerte?: Alerte, routes: inforoute.Communique[] = []): string {
   const d = data?.value;
   const url = `${origin}/trafic`;
   const first = WAZE_VIEWS[0];
@@ -86,7 +101,7 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
   const official = `<section aria-labelledby="h-officiel">
   <div class="sec-h"><p class="eyebrow">Source officielle</p><h2 id="h-officiel">L'état des routes, par la Région</h2></div>
   <a class="card link-card" href="${INFOTRAFIC}"><h3 aria-label="infotrafic.re ↗">${icon("car")}${adresseCoupable("info\u00ADtrafic.re ↗")}</h3>
-  <p>Le Centre régional de gestion du trafic (CRGT) de la Région Réunion y publie l'état des routes nationales : vitesses entre les panneaux à messages variables, accidents, travaux, routes fermées, radiers, basculement de la route du Littoral, et ses caméras. C'est la référence ; rundata.re n'en reprend rien.</p></a>
+  <p>Le Centre régional de gestion du trafic (CRGT) de la Région Réunion y publie l'état des routes nationales : vitesses entre les panneaux à messages variables, accidents, travaux, routes fermées, radiers, basculement de la route du Littoral, et ses caméras. C'est la référence ; rundata.re n'en reprend que les communiqués Inforoute, plus haut quand il y en a.</p></a>
 </section>`;
 
   const vigilance = html`<div class="card">${brut(icon("alert"))}<h3>Vigilance météo</h3>
@@ -181,7 +196,8 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
     ? describe(announced, describe(announced.replace(" (974)", ""), short))
     : "Circulation à La Réunion (974) : carte officielle des bouchons sur infotrafic.re, route du Littoral selon les médias, retards des bus.";
   // official, why, accidentsSection(), connectorCta(), script(): HTML the site writes itself, without a text read elsewhere.
-  const body = html`${littoralCard}
+  const body = html`${brut(inforouteSection(inforoute.enCours(routes, now)))}
+${littoralCard}
 ${brut(official)}
 ${waze}
 ${ours}

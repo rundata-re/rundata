@@ -1,0 +1,97 @@
+[
+ {
+  "cle": "2026-12-02T08:40|rd4 rte de bois de nefles st paul travaux de pose d une passerelle pietonne",
+  "emis": "2026-12-02T08:40",
+  "titre": "RD4 Saint Paul - Travaux",
+  "routes": [
+   "RD4"
+  ],
+  "communes": [
+   "Saint-Paul"
+  ],
+  "texte": "Le Conseil Departemental informe que sur la RD4 Route de Bois de Nèfles Saint Paul, pour permettre des travaux de pose d'une passerelle piétonne, la route est fermée à la circulation entre les PR 18+510 et 20+100, jusqu'à demain jeudi 3 décembre à 16h.\nUne déviations est mise en place par la RD4, la RD8 Route de FLeurimont - Bernica et la RD4B Route du Bassin Sandrine.",
+  "fin": "2026-12-03T23:59"
+ },
+ {
+  "cle": "2026-12-02T09:25|rn1a st paul travaux de securisation en cours",
+  "emis": "2026-12-02T09:25",
+  "titre": "RN1A Saint Paul - Travaux",
+  "routes": [
+   "RN1A"
+  ],
+  "communes": [
+   "Saint-Paul"
+  ],
+  "texte": "Sur la RN1A à Saint Paul, dans le cadre de la suite des travaux de sécurisation au niveau du Cap Champagne, pour permettre des opérations d'héliportage, des coupures de la circulation de 20 à 30 minutes sont à prévoir ce mercredi 2 décembre jusqu'à 11h.",
+  "fin": "2026-12-02T23:59"
+ },
+ {
+  "cle": "2026-12-03T12:00|rn1a st paul travaux de securisation",
+  "emis": "2026-12-03T12:00",
+  "titre": "RN1A Saint Paul - Travaux",
+  "routes": [
+   "RN1A"
+  ],
+  "communes": [
+   "Saint-Paul"
+  ],
+  "texte": "Sur la RN1A à Saint Paul, dans le cadre de la suite des travaux de sécurisation au niveau du Cap Champagne, pour permettre des opérations d'héliportage, une coupure de la circulation de 40 minutes environ est à prévoir entre 9h et 10h le vendredi 4 décembre.",
+  "fin": "2026-12-04T23:59"
+ },
+ {
+  "cle": "2026-12-03T13:45|rn6 st denis travaux sur boulevard u2",
+  "emis": "2026-12-03T13:45",
+  "titre": "RN6 Saint Denis - Travaux",
+  "routes": [
+   "RN6"
+  ],
+  "communes": [
+   "Saint-Denis"
+  ],
+  "texte": "Sur la RN6 à Saint Denis, pour permettre des travaux de réparation de bordure, de balayage et de nettoyage de passage d’eau, le Boulevard U2 dans le sens descendant sera fermé à la circulation entre 20h et 5h la nuit du jeudi 3 décembre.\nUne déviation sera mise en place par la RD41 et la RN1.",
+  "fin": "2026-12-04T06:00"
+ },
+ {
+  "cle": "2026-12-04T10:30|rn1/rn2 st denis « marche de nuit »",
+  "emis": "2026-12-04T10:30",
+  "titre": "RN1/RN2 Saint Denis - Manifestation",
+  "routes": [
+   "RN1",
+   "RN2"
+  ],
+  "communes": [
+   "Saint-Denis"
+  ],
+  "texte": "La Ville de Saint Denis informe que pour permettre le bon déroulement de sa manifestation intitulée « Marché de nuit », la circulation sera interdite sur les RN1 et RN2 entre le giratoire de la Caserne Lambert et le carrefour Labourdonnais du samedi 5 décembre à 18h au dimanche 6 décembre à 3h du matin.\nLa route sera donc fermée par les services de la mairie avec une déviation par les rues Lucien Gasparin et Labourdonnais dans les deux sens.\nLe Barachois sera de nouveau fermé le dimanche 6 décembre de 14h à 19h.",
+  "fin": "2026-12-06T23:59"
+ },
+ {
+  "cle": "2026-12-04T10:40|trois bassins/le tampon « rallye national bmw ada – rallye le bel »",
+  "emis": "2026-12-04T10:40",
+  "titre": "Trois Bassins/Le Tampon - Manifestation",
+  "routes": [
+   "RD9",
+   "RD14",
+   "RD36"
+  ],
+  "communes": [
+   "Le Tampon",
+   "Les Trois-Bassins"
+  ],
+  "texte": "Le Conseil Départemental informe qu'à Trois Bassins et au Tampon, sur les RD9 Montée Panon, RD14 Chemin Armanette et RD36 Route de Notre Dame de la Paix, pour permettre le bon déroulement de la manifestation automobile intitulée « Rallye National BMW ADA – Rallye Lé Bel », la circulation sera interdite comme suit :\n- samedi 5 décembre : circulation et stationnement interdits dans les deux sens de 11h20 à 23h sur la RD9 Montée Panon et sur la RD14 Chemin Armanette ;\n- dimanche 6 décembre : circulation et stationnement interdits dans les deux sens de 8h à 16h sur la RD36 Route de Notre Dame de la Paix.",
+  "fin": "2026-12-06T23:59"
+ },
+ {
+  "cle": "2026-12-04T11:15|rn2 st andre travaux d enrobe",
+  "emis": "2026-12-04T11:15",
+  "titre": "RN2 Saint André - Travaux",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Saint-André"
+  ],
+  "texte": "Sur la RN2 à Saint André, pour permettre la suite des travaux d'enrobé, la route sera fermée à la circulation dans le sens Est/Nord entre les échangeurs La Balance et Petit Bazar, de 20h à 5h les nuits du lundi 7 au jeudi 10 décembre inclus.\nUne déviation sera mise en place par l'échangeur de la Balance.\nPar ailleurs, les bretelles d’insertion La Cocoteraie et Lagourgue seront également fermées dans le sens Est/Nord.\nSur les chaussées rainurées, la vitesse est ramenée à 70 km/h.",
+  "fin": "2026-12-11T06:00"
+ }
+]

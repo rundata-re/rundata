@@ -83,6 +83,7 @@ import { PERIMEE_MIN, perimeeTexte } from "./electricite.js";
 import { a, ailleurs, credits, de, fourchette, fr, le, notFound, placeBlock, placeWarning, show, text, when as measuredAt } from "./format.js";
 import { coastText, cyclone, cycloneOn, forZone, zoneLevels, zoneShort, zoneText } from "./vigilance.js";
 import { instant, type InfoRow } from "./actualites.js";
+import * as inforoute from "../inforoute.js";
 import { ENDS as LITTORAL_ENDS, forSummary, littoral, NONE as LITTORAL_NONE } from "./littoral.js";
 import { enTete, fit, mieux } from "./representativeness.js";
 import { amateur, natureStation, NETWORKS, OLD_MINUTES, stationCommune } from "./meteo.js";
@@ -109,8 +110,10 @@ export interface ResumeCopies {
   dechets?: Cached<DechetsAnswer> | null;
   courant?: Cached<CourantAnswer> | null;
   volcan?: Cached<VolcanAnswer> | null;
+  /** The Région's road communiqués in force that name the commune (src/inforoute.ts); not a copy of a page. */
+  inforoute?: inforoute.Communique[];
 }
-type Part = Exclude<keyof ResumeCopies, "vigilance">;
+type Part = Exclude<keyof ResumeCopies, "vigilance" | "inforoute">;
 /** A part left out of the summary, why, and the tool that answers it. */
 export interface LeftOut {
   partie: string;
@@ -488,6 +491,8 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
   const news = [...(l.actualites?.value.en_direct ?? []), ...(l.actualites?.value.infos ?? [])]
     .filter((i) => i.communes?.includes(nom) && now.getTime() - Date.parse(instant(i.publie, now)) < NEWS_HOURS * 3600_000);
   const roads = news.filter((i) => i.sujets?.some((s) => ROADS.includes(s)));
+  // The Région's communiqués in force that name the commune: a closure, said in the summary and under `circulation`.
+  const region = inforoute.enCours(l.inforoute ?? [], now);
   const others = news.filter((i) => !roads.includes(i));
   // At either end of the route du Littoral, its announcement of the last hours: from the news already read, none older.
   // A day alone (`instant`) taken as its noon for the comparisons, as the provider dates it.
@@ -601,6 +606,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
         ? `${events.length} événement${events.length > 1 ? "s" : ""} aujourd'hui${eventsSaid ? `, ${eventsSaid}` : ""}`
         : `aucun événement trouvé aujourd'hui dans les agendas lus (incomplets)${sitesSaid}${eventsSaid ? `, ${eventsSaid}` : ""}`
       : "",
+    region.length ? `${region.length} communiqué${region.length > 1 ? "s" : ""} de la Région sur les routes\u00a0: ${region.slice(0, 2).map((c) => `«\u00a0${c.titre}\u00a0»`).join(", ")}` : "",
     roads.length ? `${roads.length} info${roads.length > 1 ? "s" : ""} sur les routes ou des blocages` : "",
     // Every notice of today or later the mairie relays, each with every range of its day (tools/courant.ts, shortOf).
     power.map((x) => shortOf(x, now)).join("\u00a0; "),
@@ -635,6 +641,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
         ])
       : undefined,
     prices ? credits([FUEL_SOURCE]) : undefined,
+    region.length ? credits([inforoute.SOURCE]) : undefined,
     l.coupures?.value.sources, agendaSources(shown, l.agenda?.value.sources), calendrier ? l.calendrier?.value.sources : undefined,
     mairie ? commune_([annuaire.SOURCE.nom]) : undefined, busAlerts ? commune_([transit.SOURCE.nom, rt.SOURCE.nom]) : undefined,
     sites?.length ? l.dechets?.value.sources : undefined, volc ? volcanoSources(l.volcan!.value.sources) : undefined, power.length ? l.courant!.value.sources : undefined, marketSources.length ? credits(marketSources) : undefined, credits([sante.ARS_GARDE]),
@@ -657,6 +664,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     circulation: {
       mesure_des_bouchons: NO_JAMS,
       carte_officielle: "https://www.infotrafic.re/",
+      communiques_region: region.length ? region.map(inforoute.pourOutil) : undefined,
       route_du_littoral: road,
       infos_routes: l.actualites ? roads.slice(0, NEWS_MAX).map(newsRow) : undefined,
       routes_ile: routesIle,
@@ -1045,7 +1053,11 @@ export async function resumeDuJour(cache: Cache, lieu: string, now = new Date(),
     : here.value.prevision || !centre?.value.prevision ? here
     : { ...here, value: { ...here.value, prevision: centre.value.prevision } };
   const meteoDuLieu = !here?.value.meteo ? undefined : meteo === here ? "tout" as const : "mesure" as const;
-  const { copies, leftOut } = await readCopies(cache, commune, place, now, background, vigilance, { meteo });
+  const [{ copies, leftOut }, routes] = await Promise.all([
+    readCopies(cache, commune, place, now, background, vigilance, { meteo }),
+    inforoute.enVigueur(cache, now),
+  ]);
+  copies.inforoute = inforoute.deLaCommune(routes, commune.nom);
   // The place's copy too old, or out of date by its revision: the measure from the island's stations, as meteo_actuelle
   // gives it, and only the forecast left out.
   const gone = copies.meteo ? -1 : leftOut.findIndex((x) => x.partie === METEO_NOM);

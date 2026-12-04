@@ -102,6 +102,22 @@ describe("actualités", () => {
     for (const t of ["La FSU appelle à une nouvelle journée de mobilisation le 5 novembre", "Mobilisation du 24 octobre : ce qui est prévu"]) expect(sujetsOf(t), t).toContain("mobilisation");
   });
 
+  it("says « mobilisation » for a protest, not for a budget's cause named before it (Freedom, 03/12/2026)", () => {
+    // Freedom, 03/12/2026 at 12:54: the home's tile said « mobilisation en cours » above it, the Missions Locales' word on
+    // the State's budget. « Budget 2027 » comes before the word, at the head of the headline.
+    const titre = "Budget 2027 : une première victoire pour les Missions Locales de La Réunion, mais « la mobilisation continue »";
+    const chapeau = " Les quatre Missions Locales de La Réunion saluent une première victoire dans le cadre de l’examen du projet de loi de finances 2027";
+    expect(sujetsOf(titre + chapeau, titre)).not.toContain("mobilisation");
+    for (const t of ["Loi de finances : forte mobilisation des élus pour les communes", "Financement des associations : la mobilisation continue"])
+      expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    // A protest's cause after it, or a word of the streets, keeps it whatever the budget.
+    for (const [t, suite] of [
+      ["Budget 2027 : mobilisation contre la réforme des retraites", ""],
+      ["Budget : mobilisation pour les salaires jeudi", ""],
+      ["Budget 2027 : la mobilisation continue", " Les syndicats appellent à la grève ce jeudi."],
+    ]) expect(sujetsOf(t + suite, t), t).toContain("mobilisation");
+  });
+
   it("says « mobilisation » for a protest, not for a cause people rally to (26/11/2026)", () => {
     // Freedom, 26/11/2026 at 14:03: the home's tile said « mobilisation en cours » above it.
     const orphe = "Chaudron : Monique Orphé salue la mobilisation contre les violences intrafamiliales";

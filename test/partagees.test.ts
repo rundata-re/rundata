@@ -143,12 +143,12 @@ describe("the shared copies after a deploy", () => {
   });
 
   it("keep the agendas' share of an event after a deploy: a copy due only for its version waits past it", async () => {
-    // Seven copies of the previous version, written a minute ago (not due by their rate), 86 subrequests each: six fit
-    // the event's budget beside the agendas' share, the seventh would eat into it (4 left of 680) and waits.
+    // Seven copies of the previous version, written a minute ago (not due by their rate), 92 subrequests each: six fit
+    // the event's budget beside the agendas' share, the seventh would eat into it (2 left of 720) and waits.
     const kv = new FakeKv();
     const now = T0 + 7 * 60_000;
     const edge = new CountedStore();
-    const list = Array.from({ length: 7 }, (_, i) => ({ key: `web:essai-part-${i}`, every: 30, cold: 86, build: async () => (count(86), { at: now }) }) as Shared);
+    const list = Array.from({ length: 7 }, (_, i) => ({ key: `web:essai-part-${i}`, every: 30, cold: 92, build: async () => (count(92), { at: now }) }) as Shared);
     for (const s of list) {
       const entry = { value: {}, fetchedAt: now - 60_000, cost: s.cold, version: "1.0.0" };
       await kv.put(kvKey(s.key), JSON.stringify(entry), { metadata: { fetchedAt: now - 60_000, cost: s.cold, every: 30, version: "1.0.0" } });
@@ -307,8 +307,9 @@ describe("the scheduled refresh of the shared copies", () => {
     // worst day, NOAA not answering: a real day goes back to every hour once the window's granules are read.
     const passes = kv.writes.get(kvKey(viirs.KEY))!;
     expect(passes).toBe(112);
-    // /bus's copy every 5 minutes (288, since 22/11/2026). /evenements's copy every 30 minutes (48, since 03/12/2026).
-    expect(total - passes).toBeLessThanOrEqual(1188 + 49 + 144 + 48 + 289 + 48);
+    // /bus's copy every 5 minutes (288, since 22/11/2026). /evenements's and /enfants's copies every 30 minutes (48 each, since 03/12
+    // and 04/12/2026).
+    expect(total - passes).toBeLessThanOrEqual(1188 + 49 + 144 + 48 + 289 + 48 + 48);
     expect(total - passes).toBeGreaterThanOrEqual(1145 + 49 + 144 + 48 + 285);
   });
 
@@ -524,7 +525,7 @@ describe("the scheduled refresh of the shared copies", () => {
     // checked against the builds (05/11/2026, test/couts-froid.test.ts: /chiffres's 45, not 25) and the budget raised to
     // 550: still far more than the agendas need, no longer the copies of /chiffres built a second time with them. /sport's
     // copy (42 from cold, 20/11/2026) left 78: the budget raised to 600 with it. /evenements's (40 from cold, 03/12/2026)
-    // left 59: raised to 680.
+    // left 59: raised to 680. /enfants's (40 from cold, 04/12/2026) left 70: raised to 720.
     expect(run.value.rest).toBeGreaterThan(100);
     expect(run.used).toBeLessThanOrEqual(SCHEDULED_BUDGET);
   });

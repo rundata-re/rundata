@@ -1423,24 +1423,43 @@ export const ETANG_SALE_PAGE_SECONDS = 7 * 86400;
 const ETANG_SALE_SITE = "https://www.letangsale.fr/";
 const surPeriode = (e: Evenement) => e.lien.startsWith(ETANG_SALE_SITE) && !/\/\d{4}-\d\d-\d\d-\d\d-\d\d$/.test(e.lien) && !e.seances[0]?.fin;
 
+// The scheduled event reads this agenda (`planifie`) through a store whose `get` keeps nothing (tools/agenda.ts
+// `refreshPlanned`): there, the pages read are kept in its bundle under one entry, by link with the time read, as
+// Azenda.re's (`peek`, `set`), the pages of events no longer listed dropped; else (a question, a test) each page has its own
+// entry beside the copy. Until 04/12/2026 the scheduled event read the three pages again at each reading of the list.
+export const ETANG_SALE_LUES = "agenda:etang_sale|pages";
+type PageLue = { fin: string | null; lu: number };
+
 const etangSale: Agenda = {
   id: "etang_sale",
   nom: "Ville de L'Étang-Salé",
   source: ETANG_SALE,
   commune: "L'Étang-Salé",
-  load: (cache, now) => cache.get("agenda:etang_sale", FRESH_SECONDS, async () => {
+  load: (store, now) => store.get("agenda:etang_sale", FRESH_SECONDS, async () => {
     const list = parseEtangSale(await getText(ETANG_SALE.id, `${ETANG_SALE.url}?limit=50`, TIMEOUT_MS, HEADERS), now);
     const lus = list.filter(surPeriode).sort((x, y) => x.seances[0].debut.localeCompare(y.seances[0].debut)).slice(0, ETANG_SALE_PAGES);
     const fins = new Map<string, string>();
+    // The bundle's `peek` and `set` together: a `Cache` has an asynchronous `peek` of its own, and no `set`.
+    const bundle = !!(store.peek && store.set);
+    const avant = ((bundle ? store.peek!(ETANG_SALE_LUES) : undefined)?.value as Record<string, PageLue> | undefined) ?? {};
+    const gardees: Record<string, PageLue> = {};
     await Promise.all(lus.map(async (e) => {
+      const kept = avant[e.lien];
       try {
-        const { value } = await cache.get(`agenda:etang_sale|${e.lien}`, ETANG_SALE_PAGE_SECONDS, async () => ({ fin: finEtangSale(await getText(ETANG_SALE.id, e.lien, TIMEOUT_MS, HEADERS)) ?? null }));
-        if (value.fin && value.fin > e.seances[0].debut.slice(0, 10)) fins.set(e.id, value.fin);
+        const lirePage = async () => ({ fin: finEtangSale(await getText(ETANG_SALE.id, e.lien, TIMEOUT_MS, HEADERS)) ?? null });
+        let fin: string | null;
+        if (!bundle) fin = (await store.get(`agenda:etang_sale|${e.lien}`, ETANG_SALE_PAGE_SECONDS, lirePage)).value.fin;
+        else if (kept && now.getTime() - kept.lu < ETANG_SALE_PAGE_SECONDS * 1000) fin = (gardees[e.lien] = kept).fin;
+        else fin = (gardees[e.lien] = { ...(await lirePage()), lu: now.getTime() }).fin;
+        if (fin && fin > e.seances[0].debut.slice(0, 10)) fins.set(e.id, fin);
       } catch (err) {
-        // Its first day only, as the list gives it; said, without the page's address.
+        // Its first day only, as the list gives it, or the page read before; said, without the page's address.
+        if (kept) gardees[e.lien] = kept;
+        if (kept?.fin && kept.fin > e.seances[0].debut.slice(0, 10)) fins.set(e.id, kept.fin);
         console.error(`source ${ETANG_SALE.id} : fiche non lue, l'événement garde son premier jour (${err instanceof Error ? err.message : String(err)})`);
       }
     }));
+    if (bundle) store.set!(ETANG_SALE_LUES, gardees);
     return list.map((e) => (fins.has(e.id) ? { ...e, seances: [{ ...e.seances[0], fin: fins.get(e.id)! }] } : e));
   }),
 };

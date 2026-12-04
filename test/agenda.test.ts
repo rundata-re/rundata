@@ -1332,7 +1332,14 @@ describe("agenda", () => {
     await refreshPlanned(tc, new Date(u));
     expect((await odyssea()).quand).toBe("du samedi 07/11 à 09:18 au dimanche 08/11");
     expect(read.some((x) => x.includes("letangsale"))).toBe(false);
+    // Three hours after: the list read again, its three pages kept in the scheduled event's bundle, not read again
+    // (they were at each reading of the list until 04/12/2026); a week after, read again.
     u += 3600_000;
+    await refreshPlanned(tc, new Date(u));
+    expect(read.filter((x) => x.includes("letangsale"))).toEqual(["https://www.letangsale.fr/mes-acces-rapides/telechargements/l-agenda-des-manifestations?limit=50"]);
+    expect((await odyssea()).quand).toBe("du samedi 07/11 à 09:18 au dimanche 08/11");
+    u += 7 * 86400_000;
+    read.length = 0;
     await refreshPlanned(tc, new Date(u));
     expect(read.filter((x) => x.includes("letangsale"))).toHaveLength(1 + ETANG_SALE_PAGES);
   });

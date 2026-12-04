@@ -15,7 +15,7 @@ import * as seismes from "../providers/seismes.js";
 import * as onf from "../providers/sentiers.js";
 import * as mf from "../providers/vigilance.js";
 import { why } from "../types.js";
-import { buildActualites, buildAgenda, buildAir, buildBus, buildCalendrier, buildCoupures, buildCourant, buildCrues, buildElectricite, buildSea, buildSport, buildTrafic, buildVolcan, type CruesAnswer, FRESH_SECONDS, type VolcanAnswer } from "./data.js";
+import { buildActualites, buildAgenda, buildAir, buildEnfants, buildBus, buildCalendrier, buildCoupures, buildCourant, buildCrues, buildElectricite, buildSea, buildSport, buildTrafic, buildVolcan, type CruesAnswer, FRESH_SECONDS, type VolcanAnswer } from "./data.js";
 import { airEvery } from "../tools/air.js";
 import { floodRaised } from "./crues.js";
 import { alerteVolcan } from "./volcan-alerte.js";
@@ -63,10 +63,10 @@ export interface Shared {
   alongside?: boolean;
 }
 
-// About 1 620 KV writes a day in all: 48 for /sport, every 30 minutes, 288 for the vigilance, 288 for the news and 288 for /bus, every 5 minutes, 144 for the earthquakes, every 10 minutes, 96 for the rivers, every 15 minutes (288 while a river is in yellow flood vigilance or above), 24 for the ONF's map, 96 for the water cuts, every 15 minutes, 48 a day for each of the four every 30 minutes, 24 for the air (36 at most, while Atmo's forecast of the day is late) and 24 for the counts
+// About 1 670 KV writes a day in all: 48 for /sport, every 30 minutes, 288 for the vigilance, 288 for the news and 288 for /bus, every 5 minutes, 144 for the earthquakes, every 10 minutes, 96 for the rivers, every 15 minutes (288 while a river is in yellow flood vigilance or above), 24 for the ONF's map, 96 for the water cuts, every 15 minutes, 48 a day for each of the four every 30 minutes, 24 for the air (36 at most, while Atmo's forecast of the day is late) and 24 for the counts
 // of /chiffres (4 more for their events, 24 while an agenda does not answer), 12 for the power
 // cuts the mairies relay (48 while the site of one of them does not answer), 8 for the sea, 8 for the satellites' grids (48 while ACSPO lacks a day it should have), 4 for the calendar; the volcano's, every 5 minutes during an alert, adds up to 240 more while it lasts (the banner
-// of every page reads it), and 48 for /evenements, every 30 minutes.
+// of every page reads it), and 48 each for /evenements and /enfants, every 30 minutes.
 // The cold costs: each build measured alone with `wrangler dev` from an empty cache, plus one; since 05/11/2026, checked
 // against each build alone from an empty cache, its sources given their fixtures, then none (test/couts-froid.test.ts),
 // and raised to the cost the Worker writes with the copy in KV when that is higher. The traffic's: about 28
@@ -207,6 +207,14 @@ export const SHARED: Shared[] = [
   // event at the usual rates at 160 subrequests (151 before; 153 at 0, which the hourly agendas take, 165 to 192
   // elsewhere). Beside the others (`alongside`): an agenda's site can be slow.
   { key: "web:agenda", build: buildAgenda, every: 30, cold: 40, cpu: 200, offset: 15, alongside: true },
+  // /enfants and its communes' pages, every 30 minutes: their views built it from the agendas whenever their data center
+  // had no copy, and a person waited for it up to the 4 s a view waits (web/data.ts WAIT_MS), then got the page without
+  // its events. From 01 to 04/12/2026, people waited 4.05 s at the 90th percentile on /enfants/* (58 views, 7 past 3 s,
+  // Worker's logs, « réponse : »). Kept here, every data center reads it from KV when it has none. Its cold cost: the
+  // same agendas as /evenements's, 33 at most in the views' logs over 7 days: 40, as /evenements's. Its CPU: as
+  // /evenements's. At minutes 0 and 30, after the hourly agendas, where the busiest event at the usual rates stays at
+  // 160 (182 to 201 at 5, 10, 15 and 25, 165 at 20); 222 at the shortest rates (214 before). Beside the others.
+  { key: "web:enfants", build: buildEnfants, every: 30, cold: 40, cpu: 200, offset: 0, alongside: true },
   { key: EVENEMENTS_KEY, build: buildEvenements, every: evenementsEvery, cold: 48, cpu: 200, range: { usual: 6 * 60, shortest: 60 }, offset: 30, before: [CHIFFRES] },
 ];
 /**

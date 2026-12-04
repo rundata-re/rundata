@@ -132,6 +132,17 @@ describe("the scheduled event's turn", () => {
     expect(kv.data.size).toBe(0);
   });
 
+  it("GDACS silent without a copy: no system known from it, nothing of Météo-France read, no error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | Request) => {
+      calls.push(typeof url === "string" ? url : url.url);
+      return new Response("", { status: 503 });
+    });
+    expect(await cmrs.passage(cache(LIST_AT), LIST_AT)).toBe("aucun système actif");
+    expect(calls.some((u) => new URL(u).hostname === "www.meteo.fr")).toBe(false);
+  });
+
   it("reads nothing outside its minutes, nor without KV", async () => {
     const calls = stubFetch({ liste: html(LISTE()) });
     expect(await cmrs.passage(cache(LIST_AT), new Date("2026-02-03T08:10:00Z"))).toBe("rien à lire");

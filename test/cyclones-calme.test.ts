@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { withLectures } from "../src/lectures.js";
 
@@ -22,7 +23,7 @@ vi.mock("../src/tools/ecoles.js", async (original) => ({
   ecolesBlock: () => undefined,
   quotidienLine: () => undefined,
 }));
-const { cyclones, CALME_COPIE_MAX_MS, CALME_WAIT_MS } = await import("../src/tools/cyclones.js");
+const { cyclones } = await import("../src/tools/cyclones.js");
 const gdacs = await import("../src/providers/cyclones.js");
 
 const fixture = (f: string) => readFileSync(new URL(`./fixtures/cyclones/${f}`, import.meta.url));
@@ -31,7 +32,7 @@ const LISTE = [
   ...gdacs.parseList(JSON.parse(fixture("liste_page1.json").toString())),
   ...gdacs.parseList(JSON.parse(fixture("liste_page2.json").toString())),
 ];
-// Each page of GDACS's list answering in 1.5 s: longer than CALME_WAIT_MS.
+// Each page of GDACS's list answering in 1.5 s.
 const GDACS_MS = 1500;
 
 /** A cache holding GDACS's list as copied `minutes` ago, `actif` with a system active in it. */
@@ -44,6 +45,14 @@ async function avecCopie(minutes: number, actif = false) {
   return new Cache(store, () => NOW.getTime());
 }
 
+let copies: Record<string, Cache> = {};
+const cache40 = () => copies.c40;
+const cacheActif = () => copies.actif;
+const cache120 = () => copies.c120;
+beforeEach(async () => {
+  copies = { c40: await avecCopie(40), actif: await avecCopie(40, true), c120: await avecCopie(120) };
+});
+
 /** `work` run on the simulated clock, every timer through (GDACS's late read included): its value and its time. */
 async function onClock<T>(work: () => Promise<T>) {
   const t = Date.now();
@@ -53,21 +62,23 @@ async function onClock<T>(work: () => Promise<T>) {
   return { value: await p, took };
 }
 
-const timed = async (cache: Cache) => {
-  const { value, took } = await onClock(() => cyclones(cache, undefined, NOW));
-  return { r: JSON.parse(value.content[0].text), took };
-};
+const GDACS_DOWN = "Le suivi des systèmes tropicaux (GDACS) ne répond pas pour le moment.";
+const timeouts = () => vi.spyOn(AbortSignal, "timeout");
+const asked = (spy: ReturnType<typeof timeouts>) => spy.mock.calls.map(([ms]) => ms);
 
-// A copy 40 minutes old: past the list's freshness (30 min), within CALME_COPIE_MAX_MS.
-describe("cyclones: GDACS's copy when the basin is calm", { timeout: 15_000 }, () => {
+// GDACS's API took 9 to 30 s and more on 01, 03 and 04/12/2026: only the scheduled event reads its list, and waits.
+describe("cyclones: GDACS's list read by the scheduled event only", { timeout: 15_000 }, () => {
+  let lus = 0;
   beforeEach(() => {
-    // The simulated clock: the 1.5 s of GDACS and the CALME_WAIT_MS wait without waiting, steady under load.
+    // The simulated clock: the 1.5 s of GDACS without waiting, steady under load.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     alerte = undefined;
+    lus = 0;
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", async (url: string | Request) => {
       const u = typeof url === "string" ? url : url.url;
-      if (u.includes("geteventlist")) {
+      if (new URL(u).hostname === "www.gdacs.org" && u.includes("geteventlist")) {
+        lus++;
         await new Promise((r) => setTimeout(r, GDACS_MS));
         return new Response(fixture(u.includes("pagenumber=2") ? "liste_page2.json" : "liste_page1.json"));
       }
@@ -80,33 +91,70 @@ describe("cyclones: GDACS's copy when the basin is calm", { timeout: 15_000 }, (
     vi.restoreAllMocks();
   });
 
-  it("gives the copy of the list, its read behind, past CALME_WAIT_MS when no system is active and no alert is up", async () => {
-    const logs = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const cache = await avecCopie(40);
-    const { value: { value, lectures }, took } = await onClock(() => withLectures(() => cyclones(cache, undefined, NOW)));
-    const r = JSON.parse(value.content[0].text);
-    // Noted as a late read of its source: the answer says the copy's time (tools/fraicheur.ts).
-    expect(lectures).toContainEqual(expect.objectContaining({ key: "cyclones:liste", fetchedAt: NOW.getTime() - 40 * 60_000, stale: true, tardive: true, source: "gdacs_cyclones" }));
-    expect(took).toBeGreaterThanOrEqual(CALME_WAIT_MS);
-    expect(took).toBeLessThan(GDACS_MS);
-    expect(r.resume).toContain("Aucun système tropical actif dans le sud-ouest de l'océan Indien.");
-    expect(logs.mock.calls.flat().join("\n")).toContain("lecture trop lente pour la réponse : cyclones:liste, copie du 2026-10-24T05:20:00.000Z servie, aucun système actif");
-  });
-
-  it("waits for GDACS while a system is active in the copy", async () => {
-    const { took } = await timed(await avecCopie(40, true));
-    expect(took).toBeGreaterThanOrEqual(GDACS_MS);
-  });
-
-  it("waits for GDACS while a cyclone alert is up, whatever the copy says", async () => {
+  it("answers a call from the copy without asking GDACS, however old, a system active or a cyclone alert up", async () => {
+    const calme = await onClock(() => withLectures(() => cyclones(cache40(), undefined, NOW)));
+    expect(calme.took).toBeLessThan(GDACS_MS);
+    expect(JSON.parse(calme.value.value.content[0].text).resume).toContain("Aucun système tropical actif dans le sud-ouest de l'océan Indien.");
+    // The answer is as old as the copy (tools/fraicheur.ts).
+    expect(calme.value.lectures).toContainEqual(expect.objectContaining({ key: "cyclones:liste", fetchedAt: NOW.getTime() - 40 * 60_000 }));
+    const actif = await onClock(() => cyclones(cacheActif(), undefined, NOW));
+    expect(JSON.parse(actif.value.content[0].text).systemes_actifs?.length).toBe(1);
     alerte = "Alerte orange cyclonique en cours à La Réunion.";
-    const { took } = await timed(await avecCopie(40));
-    expect(took).toBeGreaterThanOrEqual(GDACS_MS);
+    const old = await onClock(() => cyclones(cache120(), undefined, NOW));
+    expect(old.took).toBeLessThan(GDACS_MS);
+    expect(lus).toBe(0);
   });
 
-  it("waits for GDACS when the copy is older than CALME_COPIE_MAX_MS", async () => {
-    const { took } = await timed(await avecCopie(CALME_COPIE_MAX_MS / 60_000 + 1));
-    expect(took).toBeGreaterThanOrEqual(GDACS_MS);
+  it("asks GDACS for a call only without any copy, and waits 20 s at most", async () => {
+    const spy = timeouts();
+    const { value } = await onClock(() => cyclones(new Cache(new MemoryStore(), () => NOW.getTime()), undefined, NOW));
+    expect(lus).toBeGreaterThan(0);
+    expect(asked(spy)).toContain(gdacs.LIST_TIMEOUT_QUESTION_MS);
+    expect(asked(spy)).not.toContain(gdacs.LIST_TIMEOUT_MS);
+    expect(gdacs.LIST_TIMEOUT_QUESTION_MS).toBe(20_000);
+    expect(JSON.parse(value.content[0].text).resume).toContain("Aucun système tropical actif");
+  });
+
+  it("without any copy and GDACS slower than 20 s, a call gets the error, not a 45 s wait", async () => {
+    vi.stubGlobal("fetch", async (url: string | Request, init?: RequestInit) => {
+      const u = typeof url === "string" ? url : url.url;
+      if (new URL(u).hostname !== "www.gdacs.org") return new Response("", { status: 503 });
+      lus++;
+      // GDACS as on 04/12/2026: 27 s, cut by the call's own timeout.
+      return new Promise<Response>((resolve, reject) => {
+        const t = setTimeout(() => resolve(new Response(fixture("liste_page1.json"))), 27_000);
+        init?.signal?.addEventListener("abort", () => (clearTimeout(t), reject(init.signal!.reason)));
+      });
+    });
+    // AbortSignal.timeout runs on the real clock: here on the simulated one.
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError")), ms);
+      return c.signal;
+    });
+    const { value: r, took } = await (async () => {
+      const t = Date.now();
+      let took = -1;
+      const p = cyclones(new Cache(new MemoryStore(), () => NOW.getTime()), undefined, NOW).then((v) => ((took = Date.now() - t), v));
+      await vi.advanceTimersByTimeAsync(30_000);
+      return { value: await p, took };
+    })();
+    expect(lus).toBe(1);
+    expect(took).toBeGreaterThanOrEqual(20_000);
+    expect(took).toBeLessThan(27_000);
+    expect(r.isError).toBe(true);
+    expect(JSON.parse(r.content[0].text).erreur).toBe(GDACS_DOWN);
+  });
+
+  it("is read by the scheduled event past its freshness, with 45 s", async () => {
+    const spy = timeouts();
+    const { value } = await onClock(() => counted(SCHEDULED_BUDGET, async () => {
+      scheduled();
+      return gdacs.systemes(cache40(), NOW);
+    }));
+    expect(lus).toBeGreaterThan(0);
+    expect(asked(spy)).toContain(45_000);
+    expect(value.value.fetchedAt.getTime()).toBe(NOW.getTime());
   });
 });
 
@@ -146,7 +194,7 @@ describe("cyclones: GDACS's list read by the scheduled event in one data center"
     t = NOW.getTime();
     const { value, took } = await onClock(() => cyclones(centre(), undefined, NOW));
     expect(lus).toBe(parLaTache);
-    expect(took).toBeLessThan(CALME_WAIT_MS);
+    expect(took).toBeLessThan(GDACS_MS);
     expect(JSON.parse(value.content[0].text).resume).toContain("Aucun système tropical actif dans le sud-ouest de l'océan Indien.");
     // Nor the scheduled event's next turn, in a third data center.
     await onClock(() => gdacs.systemes(centre(), NOW));

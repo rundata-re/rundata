@@ -153,6 +153,8 @@ import { enLigne as alertesEnLigne } from "./alertes-drapeau.js";
 import { alertesPage, PATH as ALERTES_PAGE } from "./alertes-page.js";
 import * as espaceClub from "./club.js";
 import { COMMUNIQUE_PATH, communique } from "./communiques.js";
+import { INFOROUTE_PATH, inforoutePost } from "./inforoute.js";
+import * as inforoute from "../inforoute.js";
 import * as formulaires from "./propositions.js";
 import * as dae from "../providers/dae.js";
 import * as traces from "../providers/traces.js";
@@ -823,6 +825,8 @@ async function pages(request: Request, cache: Cache, background: Background, now
   if (path === "/avis") return avisPost(request, now);
   // The events read by the team in organisers' press releases, for the moderation (web/propositions.ts).
   if (path === COMMUNIQUE_PATH) return communique(request, now);
+  // The Région's road communiqués, read by the team in its e-mails, published at once (src/inforoute.ts).
+  if (path === INFOROUTE_PATH) return inforoutePost(request, now);
   // The clubs' and associations' forms (web/propositions.ts), once their page goes out.
   if (formulaires.enLigne()) {
     // The space's page: the agendas' last copy for its proof, and the vigilance's banner.
@@ -952,12 +956,14 @@ async function pages(request: Request, cache: Cache, background: Background, now
   }
   // The traffic page's copy lasts minutes; the media's headlines on the roads are those of the view.
   if (path === "/trafic" || path === "/trafic/") {
-    const [data, a, news] = await Promise.all([
+    // The Région's communiqués in force: read at most every few minutes, never kept in the page's copy.
+    const [data, a, news, routes] = await Promise.all([
       snapshot(cache, "web:trafic", () => buildTrafic(cache, now), background, now, waitFor(request), readerOf(request)),
       alerte(cache, background, now),
       roadNewsNow(cache, background, now),
+      inforoute.enVigueur(cache, now),
     ]);
-    return page(path, (live) => traficPage(origin, live && data ? { ...data, value: withRoadNews(data.value, news, now) } : null, now, a), data, background, [rebuild(cache, "web:trafic", () => buildTrafic(cache, now))]);
+    return page(path, (live) => traficPage(origin, live && data ? { ...data, value: withRoadNews(data.value, news, now) } : null, now, a, routes), data, background, [rebuild(cache, "web:trafic", () => buildTrafic(cache, now))]);
   }
   // The rivers' copy lasts minutes; the headlines on the fords are those of the view, as on /trafic.
   if (path === "/crues" || path === "/crues/") {

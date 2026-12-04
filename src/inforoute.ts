@@ -1,0 +1,184 @@
+/**
+ * The Région Réunion's « COMMUNIQUÉ INFOROUTE »: the road closures and works its traffic centre (CRGT) announces by
+ * e-mail, which the Région sends to rundata.re since 02/12/2026 (agreement of the Région given on 01/12/2026, its
+ * convention to come). A script of the team reads each one without any AI (the mailbox, read only), takes from its
+ * subject the roads and the communes, from its body the day and time it was issued and its text as written, without
+ * the mailing's footer nor any of its tracking links, and the last day its text writes (its end), then sends it here
+ * by POST /trafic/inforoute with the team's token. Published at once, without moderation: a road closed tonight
+ * cannot wait for a reading. An AI reads it again only afterwards, compares it with the e-mail, and warns the team
+ * when something differs: it never writes here.
+ *
+ * Shown on /trafic, by the tool actualites (subject the roads) and in resume_du_jour of each commune it names, until
+ * its end: « D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11h15 », with a link to infotrafic.re,
+ * never to the mailing.
+ *
+ * Kept in the feedback database (AVIS), table `inforoute` (scripts/inforoute.sql), read at most every
+ * FRESH_SECONDS per data center; without the database (Node, the tests), none.
+ */
+import type { Cache } from "./cache.js";
+import { portesAvis } from "./contexte.js";
+import { INSEE } from "./places/insee.js";
+import { normalize } from "./places/resolve.js";
+import type { SourceInfo } from "./types.js";
+
+export const INFOTRAFIC = "https://www.infotrafic.re/";
+
+export const SOURCE = {
+  id: "region_inforoute",
+  nom: "Communiqués Inforoute de la Région Réunion (routes fermées, travaux, déviations)",
+  organisme: "Région Réunion, Centre régional de gestion du trafic (CRGT)",
+  licence: "Repris avec l'accord de la Région Réunion du 01/12/2026 : le texte de chaque communiqué tel quel, son jour et son heure",
+  attribution: "Région Réunion, communiqués Inforoute",
+  url: INFOTRAFIC,
+} satisfies SourceInfo;
+
+/** One communiqué, as written by the route and read back. Times are La Réunion's, « 2026-12-04T11:15 ». */
+export interface Communique {
+  /** The script's key for it (the day and time it was issued and its subject): sent twice, written once. */
+  cle: string;
+  /** When the Région issued it, as its first line writes. */
+  emis: string;
+  /** Its heading, as written (« RN2 Saint André - Travaux »). */
+  titre: string;
+  /** The roads its subject or heading names (« RN2 », « RD4 », « RN1A »). */
+  routes: string[];
+  /** The communes it names, as the island's list writes them; none when it names none. */
+  communes: string[];
+  /** Its text as written, its paragraphs separated by line breaks; never a link (http, https). */
+  texte: string;
+  /** Shown until then: the end of the last day its text writes, or three days after it was issued. */
+  fin: string;
+}
+
+const COMMUNES = Object.keys(INSEE);
+/** How long the list read from the database is kept per data center: a closure shows within it. */
+export const FRESH_SECONDS = 5 * 60;
+/** At most this many communiqués written in a day, all together (the Région sends a few a day). */
+export const PAR_JOUR = 40;
+/** At most this many shown at once, the newest first. */
+export const MAX = 20;
+/** An end further than this after it was issued is refused: the script's dates are wrong, not the Région's. */
+const FIN_MAX_JOURS = 120;
+const KEY = "inforoute:en-vigueur";
+const QUAND = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const ROUTE = /^(?:R[NDF]\d{1,4}[A-Z]?|M\d{1,4})$/;
+
+const local = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 16);
+
+/** What the route accepts, or the names of the fields that do not hold. Never a link in a text shown as the Région's. */
+export function lire(o: unknown, now = new Date()): { communique: Communique } | { erreurs: string[] } {
+  if (!o || typeof o !== "object" || Array.isArray(o)) return { erreurs: ["corps"] };
+  const x = o as Record<string, unknown>;
+  const str = (k: string, max: number) => (typeof x[k] === "string" && x[k].trim().length > 0 && x[k].length <= max ? (x[k] as string) : undefined);
+  const list = (k: string) => (Array.isArray(x[k]) && x[k].every((s) => typeof s === "string") ? (x[k] as string[]) : undefined);
+  const erreurs: string[] = [];
+  const cle = str("cle", 160);
+  const emis = str("emis", 16);
+  const fin = str("fin", 16);
+  const titre = str("titre", 200)?.replace(/\s+/g, " ").trim();
+  const texte = str("texte", 4000)?.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+  const routes = list("routes");
+  const communes = list("communes");
+  if (!cle) erreurs.push("cle");
+  if (!emis || !QUAND.test(emis) || emis > local(now)) erreurs.push("emis");
+  if (!fin || !QUAND.test(fin) || (emis && (fin < emis || Date.parse(`${fin}Z`) - Date.parse(`${emis}Z`) > FIN_MAX_JOURS * 86_400_000))) erreurs.push("fin");
+  if (!titre) erreurs.push("titre");
+  // A site named in words (« sur infotrafic.re ») stays text; a link, which a mailing may make a tracking one, never.
+  if (!texte || /https?:\/\//i.test(texte)) erreurs.push("texte");
+  if (!routes || routes.length > 12 || !routes.every((r) => ROUTE.test(r))) erreurs.push("routes");
+  if (!communes || communes.length > COMMUNES.length || !communes.every((c) => COMMUNES.includes(c))) erreurs.push("communes");
+  if (erreurs.length) return { erreurs };
+  return { communique: { cle: cle!, emis: emis!, titre: titre!, routes: [...new Set(routes)], communes: [...new Set(communes)], texte: texte!, fin: fin! } };
+}
+
+const INSERT = `INSERT INTO inforoute (t, cle, emis, titre, routes, communes, texte, fin)
+SELECT ?, ?, ?, ?, ?, ?, ?, ?
+WHERE (SELECT COUNT(*) FROM inforoute WHERE t > ?) < ?
+ON CONFLICT (cle) DO NOTHING`;
+
+/** Writes it: « ok », « deja » when the same key was written before, « limite », or « indisponible » without the database. */
+export async function enregistrer(c: Communique, now = new Date()): Promise<"ok" | "deja" | "limite" | "indisponible"> {
+  const { run, all } = portesAvis();
+  if (!run || !all) return "indisponible";
+  const t = Math.floor(now.getTime() / 1000);
+  try {
+    const changed = await run(INSERT, t, c.cle, c.emis, c.titre, JSON.stringify(c.routes), JSON.stringify(c.communes), c.texte, c.fin, t - 86400, PAR_JOUR);
+    if (changed > 0) return "ok";
+    return (await all<{ n: number }>("SELECT COUNT(*) AS n FROM inforoute WHERE cle = ?", c.cle))[0]?.n ? "deja" : "limite";
+  } catch (err) {
+    console.error("inforoute : écriture impossible", err instanceof Error ? err.message : String(err));
+    return "indisponible";
+  }
+}
+
+interface Ligne { cle: string; emis: string; titre: string; routes: string; communes: string; texte: string; fin: string }
+
+const parse = (s: string): string[] => {
+  try {
+    const v = JSON.parse(s);
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+/** Those not ended at `now`, newest first, as the database has them; none without it. */
+export async function lus(now: Date): Promise<Communique[]> {
+  const { all } = portesAvis();
+  if (!all) return [];
+  const rows = await all<Ligne>("SELECT cle, emis, titre, routes, communes, texte, fin FROM inforoute WHERE fin >= ? ORDER BY emis DESC, id DESC LIMIT ?", local(now), MAX);
+  return rows.map((r) => ({ ...r, routes: parse(r.routes), communes: parse(r.communes) }));
+}
+
+/** Those in force at `now`, from the copy of the last FRESH_SECONDS; none when the database does not answer. */
+export async function enVigueur(cache: Cache, now = new Date()): Promise<Communique[]> {
+  if (!portesAvis().all) return [];
+  try {
+    const got = await cache.get(KEY, FRESH_SECONDS, () => lus(now));
+    return enCours(got.value, now);
+  } catch (err) {
+    console.error("inforoute : lecture impossible", err instanceof Error ? err.message : String(err));
+    return [];
+  }
+}
+
+/** Not ended at `now`: a copy read minutes ago may hold one that ended since. */
+export const enCours = (list: Communique[], now: Date) => list.filter((c) => c.fin >= local(now));
+
+/** Those that name the commune. */
+export const deLaCommune = (list: Communique[], commune: string) => list.filter((c) => c.communes.includes(commune));
+
+/** Those that name the road (« RN2 », « rn 2 », « N2 »), never another of the same first digits (RN2 is not RN21). */
+export function deLaRoute(list: Communique[], route: string): Communique[] {
+  const m = normalize(route).replace(/\s+/g, "").match(/^(r?[ndf]|m)(\d+[a-z]?)$/);
+  if (!m) return [];
+  const want = `${m[1].length === 1 && m[1] !== "m" ? `r${m[1]}` : m[1]}${m[2]}`.toUpperCase();
+  return list.filter((c) => c.routes.includes(want));
+}
+
+/** « 04/12 à 11h15 », as the Région writes its hours. */
+export function emisLe(c: Pick<Communique, "emis">): string {
+  const [d, t] = c.emis.split("T");
+  const [h, mn] = t.split(":");
+  return `${d.slice(8, 10)}/${d.slice(5, 7)} à ${Number(h)}h${mn === "00" ? "" : mn}`;
+}
+
+/** The credit every reuse carries. */
+export const credit = (c: Pick<Communique, "emis">) => `D'après le communiqué Inforoute de la Région Réunion du ${emisLe(c)}`;
+
+/** « jusqu'au 10/12 », the day it is shown until. */
+export const jusquAu = (c: Pick<Communique, "fin">) => `${c.fin.slice(8, 10)}/${c.fin.slice(5, 7)}`;
+
+/** As the tools give it. */
+export function pourOutil(c: Communique) {
+  return {
+    titre: c.titre,
+    routes: c.routes,
+    communes: c.communes.length ? c.communes : undefined,
+    texte: c.texte,
+    emis: c.emis,
+    affiche_jusqu_au: jusquAu(c),
+    credit: credit(c),
+    lien: INFOTRAFIC,
+  };
+}

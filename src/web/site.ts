@@ -505,6 +505,7 @@ export const DOMAINS: Record<string, { key: string; build: (cache: Cache, now: D
   "/evenements/ce-week-end": { key: "web:agenda", build: buildAgenda, page: weekendPage },
   "/evenements/concerts": { key: "web:agenda", build: buildAgenda, page: concertsPage },
   "/actualites": { key: "web:actualites", build: buildActualites, page: actualitesPage },
+  // Shared as /evenements's (web/partagees.ts): a data center with no copy reads the island's from KV rather than build it.
   "/enfants": { key: "web:enfants", build: buildEnfants, page: enfantsPage },
   "/emploi": { key: "web:emploi", build: buildEmploi, page: emploiPage },
   "/marches-publics": { key: "web:marches-publics", build: buildMarches, page: marchesPage },

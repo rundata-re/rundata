@@ -35,9 +35,10 @@ export const SERVICE_OPS_LIMIT = 1_000;
  * was shared (20/11/2026, 42 from cold): the worst pass at 442, and more than 100 still left to the planned agendas
  * after every copy built from cold (test/partagees.test.ts), as before. 620 since /bus's copy was shared (22/11/2026, 20
  * from cold): the same share left to the planned agendas. 680 since /evenements's copy was shared (03/12/2026, 40 from
- * cold): 59 left to the planned agendas at 620.
+ * cold): 59 left to the planned agendas at 620. 720 since /enfants's copy was shared (04/12/2026, 40 from cold): 70 left
+ * at 680.
  */
-export const SCHEDULED_BUDGET = 680;
+export const SCHEDULED_BUDGET = 720;
 /**
  * A visit or a tool call, the work after its response included: its own reads, and the copies it brings up to date
  * after the response (a page's dearest, about 35 from cold). Lower than the scheduled event's, which does the bulk.

@@ -195,8 +195,8 @@ describe("MétéoR-OI's stations", () => {
     // manifestations » (one request every six hours, 24/11/2026); 488 with Saint-Joseph's notices first looked for in the
     // agendas' bundle (one read of KV, cold only: warm, it replaces the site's request, 27/11/2026); 529 with /evenements's
     // shared copy (40 from cold and its lookup, 03/12/2026); 530 with Azenda.re's agenda (one request an hour, its feed
-    // or one announcement's page, 03/12/2026).
-    expect(worstMain().subrequests).toBeLessThanOrEqual(530);
+    // or one announcement's page, 03/12/2026); 571 with /enfants's shared copy (40 from cold and its lookup, 04/12/2026).
+    expect(worstMain().subrequests).toBeLessThanOrEqual(571);
   });
 
   it("has its own cron, never the minute of the event of every 5 minutes", () => {

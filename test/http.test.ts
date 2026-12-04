@@ -143,6 +143,33 @@ describe("a body that does not come in time", () => {
   });
 });
 
+describe("a site's failure said by Cloudflare itself (52x, 530)", () => {
+  it("says Cloudflare's own error code, which tells why it could not reach the site (1016: the site's name not resolved)", async () => {
+    // As La Possession's agenda, 6 days out of 8 (27/11 to 04/12/2026), its name served by two nameservers only.
+    vi.stubGlobal("fetch", async () => new Response("error code: 1016", { status: 530, headers: { server: "cloudflare" } }));
+    const err = await getText("agenda_la_possession", "https://www.lapossession.re/agenda/rss").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UpstreamError);
+    expect(err).toMatchObject({ status: 530, message: "agenda_la_possession: HTTP 530 (Cloudflare 1016)" });
+  });
+
+  it("says the status alone when Cloudflare gives no code", async () => {
+    vi.stubGlobal("fetch", async () => new Response("<html>Origin unreachable</html>", { status: 530 }));
+    const err = await getText("x", "https://example.org/").catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 530, message: "x: HTTP 530" });
+  });
+
+  it("reads no code in the site's own failures (500), only in Cloudflare's (520 to 530)", async () => {
+    vi.stubGlobal("fetch", async () => new Response("error code: 1016", { status: 500 }));
+    const err = await getText("x", "https://example.org/").catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 500, message: "x: HTTP 500" });
+  });
+
+  it("leaves a page that came (200) as it is", async () => {
+    vi.stubGlobal("fetch", async () => new Response("error code: 1016"));
+    expect(await getText("x", "https://example.org/")).toBe("error code: 1016");
+  });
+});
+
 describe("a link found in a third party's page", () => {
   it("is followed only in https, to one of its site's hosts, and a refusal says the host alone", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

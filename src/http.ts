@@ -231,6 +231,29 @@ export function delai(ms: number): AbortSignal {
   return AbortSignal.any([AbortSignal.timeout(ms), cut]);
 }
 
+/**
+ * Cloudflare's own error number in its 52x and 530 answers (« error code: 1016 »: the site's name could not be resolved),
+ * which says why the site could not be reached: read from the first KB of the body, the number alone kept, nothing else
+ * of the body. La Possession's agenda, 27/11 to 04/12/2026: « HTTP 530 » 6 days out of 8, nothing to tell why.
+ */
+async function cloudflareCode(res: Response): Promise<string | undefined> {
+  const reader = res.body?.getReader();
+  if (!reader) return undefined;
+  const bytes: Uint8Array[] = [];
+  let size = 0;
+  while (size < 1024) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    bytes.push(value);
+    size += value.length;
+  }
+  await reader.cancel().catch(() => {});
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const b of bytes) all.set(b, (at += b.length) - b.length);
+  return /error code: (\d{3,5})\b/.exec(new TextDecoder().decode(all.subarray(0, 1024)))?.[1];
+}
+
 async function get<T>(
   source: string,
   url: string,
@@ -268,8 +291,9 @@ async function get<T>(
     }
     if (!res.ok) {
       const code = errorCode ? await errorCode(res).catch(() => undefined) : undefined;
+      const cloudflare = !errorCode && res.status >= 520 && res.status <= 530 ? await cloudflareCode(res).catch(() => undefined) : undefined;
       await res.body?.cancel().catch(() => {});
-      const failed = new UpstreamError(source, `HTTP ${res.status}`, res.status, code);
+      const failed = new UpstreamError(source, `HTTP ${res.status}${cloudflare ? ` (Cloudflare ${cloudflare})` : ""}`, res.status, code);
       onFailure?.(source, url, failed);
       throw failed;
     }

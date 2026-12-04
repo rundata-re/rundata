@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Vendredi 4 décembre 2026
+
+- Circulation : les routes fermées et les travaux annoncés par la Région s'affichent sur la page Circulation, tels qu'elle les écrit.
+
 ## Jeudi 3 décembre 2026
 
 - Sorties : les concerts et soirées d'Azenda.re, avec le jour, l'heure, la salle et le lien vers chaque annonce.

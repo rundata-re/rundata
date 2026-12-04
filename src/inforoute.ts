@@ -9,7 +9,7 @@
  * when something differs: it never writes here.
  *
  * Shown on /trafic, by the tool actualites (subject the roads) and in resume_du_jour of each commune it names, until
- * its end: « D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11h15 », with a link to infotrafic.re,
+ * its end: « D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11:15 », with a link to infotrafic.re,
  * never to the mailing.
  *
  * Kept in the feedback database (AVIS), table `inforoute` (scripts/inforoute.sql), read at most every
@@ -156,11 +156,10 @@ export function deLaRoute(list: Communique[], route: string): Communique[] {
   return list.filter((c) => c.routes.includes(want));
 }
 
-/** « 04/12 à 11h15 », as the Région writes its hours. */
+/** « 04/12 à 11:15 »: the site's way of writing an hour, not the Région's (« 11h15 »), which stays in its text only. */
 export function emisLe(c: Pick<Communique, "emis">): string {
   const [d, t] = c.emis.split("T");
-  const [h, mn] = t.split(":");
-  return `${d.slice(8, 10)}/${d.slice(5, 7)} à ${Number(h)}h${mn === "00" ? "" : mn}`;
+  return `${d.slice(8, 10)}/${d.slice(5, 7)} à ${t}`;
 }
 
 /** The credit every reuse carries. */

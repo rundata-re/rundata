@@ -121,9 +121,9 @@ describe("the communiqués in force", () => {
     expect(h).toContain("Routes fermées et travaux annoncés par la Région");
     expect(h).toContain("<h3>RN2 Saint André - Travaux</h3>");
     expect(h).toContain("<p>Une déviation sera mise en place par l&#39;échangeur de la Balance.</p>");
-    expect(h).toContain("D&#39;après le communiqué Inforoute de la Région Réunion du 04/12 à 11h15, sur <a href=\"https://www.infotrafic.re/\"");
+    expect(h).toContain("D&#39;après le communiqué Inforoute de la Région Réunion du 04/12 à 11:15, sur <a href=\"https://www.infotrafic.re/\"");
     expect(h).toContain("Affiché ici jusqu'au 11/12.");
-    expect(h).toContain("D&#39;après le communiqué Inforoute de la Région Réunion du 03/12 à 12h,");
+    expect(h).toContain("D&#39;après le communiqué Inforoute de la Région Réunion du 03/12 à 12:00,");
     expect(h).not.toContain("RD4 Saint Paul");
     expect(h).not.toMatch(/mailing|t\.htm|Sendethic/);
     expect(inforouteSection([])).toBe("");
@@ -138,12 +138,12 @@ describe("the communiqués in force", () => {
       const body = async (lieu?: string, sujet?: string) => JSON.parse((await actualites(c, lieu, sujet, undefined, NOW)).content[0].text);
       const ile = await body(undefined, "route");
       expect(ile.communiques_region.map((x: { titre: string }) => x.titre)).toHaveLength(4);
-      expect(ile.resume).toMatch(/^4 communiqués Inforoute de la Région en vigueur, le plus récent du 04\/12 à 11h15 : « RN2 Saint André - Travaux »\./);
+      expect(ile.resume).toMatch(/^4 communiqués Inforoute de la Région en vigueur, le plus récent du 04\/12 à 11:15 : « RN2 Saint André - Travaux »\./);
       expect(ile.sources.map((s: { source: string }) => s.source)).toContain(inforoute.SOURCE.nom);
       const andre = await body("Saint-André", "route");
       expect(andre.communiques_region).toEqual([{
         titre: "RN2 Saint André - Travaux", routes: ["RN2"], communes: ["Saint-André"], texte: ENROBE.texte, emis: "2026-12-04T11:15",
-        affiche_jusqu_au: "11/12", credit: "D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11h15", lien: "https://www.infotrafic.re/",
+        affiche_jusqu_au: "11/12", credit: "D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11:15", lien: "https://www.infotrafic.re/",
       }]);
       expect(andre.resume).toMatch(/^1 communiqué Inforoute de la Région en vigueur à Saint-André/);
       const rn2 = await body("RN2");

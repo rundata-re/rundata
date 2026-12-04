@@ -342,7 +342,12 @@ const WEATHER_WORD = new RegExp(`\\b(?:${WEATHER})\\b`);
 // tool on 26/11/2026) is people rallying to a cause; « réunissant », « rassemblant » or « regroupant » leave it out unless
 // a protest's cause or a figure follows within six words (« réunissant 3 000 personnes », « … contre la réforme »).
 const LUTTE = String.raw`vie chere|salaires?|retraites?|reformes?|prix|carburants?|licenciements?|fermetures?|lois?|projets? de loi|octroi de mer|pouvoir d achat|\d`;
-const MOBILISATION = String.raw`mobilis\w*(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
+// Nor a budget's cause named before it, anywhere: « Budget 2027 : une première victoire pour les Missions Locales de La
+// Réunion, mais « la mobilisation continue » » (Freedom, 03/12/2026, the State's budget), unless a protest's cause follows
+// (« Budget 2027 : mobilisation contre la réforme des retraites ») or a word of the streets says it (MOBILISES).
+const ARGENT = String.raw`budget\w*|loi de finances|financ\w*|subventions?|dotations?|fonds`;
+const CAUSE = String.raw`(?= (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b)`;
+const MOBILISATION = String.raw`mobilis\w*(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
 
 // An accident of the road, not « un accident vasculaire cérébral » nor a day « sans accident » at work (Freedom, 29/10/2026:
 // two articles on health and safety at work under « routes et circulation »). On normalised text.

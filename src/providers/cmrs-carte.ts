@@ -216,7 +216,7 @@ export async function passage(cache: Cache, now = new Date()): Promise<string> {
   const store = magasin();
   if (!store || !quoi) return "rien à lire";
   // GDACS silent without a copy: no system known from it, the RSMC's own bulletins still say whether one is followed.
-  const list = await gdacs.systemes(cache, now).then((l) => l.value, (err) => {
+  const list = await gdacs.systemesDeLaTache(cache, now, "carte du CMRS").catch((err) => {
     console.error("carte du CMRS : liste de GDACS indisponible", why(err));
     return [] as gdacs.Systeme[];
   });

@@ -12,7 +12,7 @@
  * official ones are on Météo-France's site (providers/vigilance.ts, OFFICIEL_CYCLONE). GDACS's winds are 1-minute
  * means, not the RSMC's figures.
  */
-import { isScheduled } from "../budget.js";
+import { isScheduled, scheduled } from "../budget.js";
 import type { Cache, Cached } from "../cache.js";
 import { getJson, httpUrl } from "../http.js";
 import { why, type SourceInfo } from "../types.js";
@@ -197,6 +197,21 @@ export async function systemes(cache: Cache, now = new Date()): Promise<Cached<S
       .filter((s) => !seen.has(s.id) && seen.add(s.id))
       .sort((a, b) => b.fin.localeCompare(a.fin));
   });
+}
+
+/**
+ * The list for the scheduled event's turns (cmrs-carte.ts, cmrs-trace.ts), each run by worker.ts in an invocation of its
+ * own (`counted`), which does not carry the mark of the scheduled event: marked here, else `islandRead` takes it for a
+ * question and serves the copy, however old, without reading GDACS (1.0.1147 to 1.0.1149, 04/12/2026: the list of 08:37
+ * served six hours, a cyclone active). A log line each turn: the list read, kept, or not read and how old its copy is.
+ */
+export async function systemesDeLaTache(cache: Cache, now: Date, qui: string): Promise<Systeme[]> {
+  scheduled();
+  const l = await systemes(cache, now);
+  const min = Math.round((now.getTime() - l.fetchedAt.getTime()) / 60_000);
+  if (l.stale || min * 60 > LIST_FRESH_SECONDS) console.error(`${qui} : liste de GDACS non relue, copie d'il y a ${min} min`);
+  else console.log(`${qui} : liste de GDACS ${min === 0 ? "relue" : `gardée (lue il y a ${min} min)`}, ${l.value.length} systèmes`);
+  return l.value;
 }
 
 export function isActive(s: Systeme, now: Date): boolean {

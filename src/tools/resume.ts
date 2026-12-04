@@ -606,7 +606,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
         ? `${events.length} événement${events.length > 1 ? "s" : ""} aujourd'hui${eventsSaid ? `, ${eventsSaid}` : ""}`
         : `aucun événement trouvé aujourd'hui dans les agendas lus (incomplets)${sitesSaid}${eventsSaid ? `, ${eventsSaid}` : ""}`
       : "",
-    region.length ? `${region.length} communiqué${region.length > 1 ? "s" : ""} de la Région sur les routes\u00a0: ${region.slice(0, 2).map((c) => `«\u00a0${c.titre}\u00a0»`).join(", ")}` : "",
+    region.length ? `${region.length} annonce${region.length > 1 ? "s" : ""} de la Région sur les routes\u00a0: ${inforoute.ordre(region, now).slice(0, 2).map(({ c }) => `«\u00a0${c.titre}\u00a0»`).join(", ")}` : "",
     roads.length ? `${roads.length} info${roads.length > 1 ? "s" : ""} sur les routes ou des blocages` : "",
     // Every notice of today or later the mairie relays, each with every range of its day (tools/courant.ts, shortOf).
     power.map((x) => shortOf(x, now)).join("\u00a0; "),
@@ -664,7 +664,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     circulation: {
       mesure_des_bouchons: NO_JAMS,
       carte_officielle: "https://www.infotrafic.re/",
-      communiques_region: region.length ? region.map(inforoute.pourOutil) : undefined,
+      ...inforoute.pourOutils(region, now),
       route_du_littoral: road,
       infos_routes: l.actualites ? roads.slice(0, NEWS_MAX).map(newsRow) : undefined,
       routes_ile: routesIle,

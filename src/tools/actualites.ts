@@ -265,18 +265,18 @@ export async function actualites(cache: Cache, lieu?: string, sujet?: string, he
   const roadAsked = road || littoral.ENDS.includes(commune ?? "") || /\b(?:routes?|circulation|trafic|littoral|radars?)\b/.test(normalize(sujet ?? ""));
   // The fixed speed cameras, public information, beside the news of the roads: the commune's, or the island's.
   const cameras = roadAsked || /\bradars?\b/.test(normalize(sujet ?? "")) ? radars.forTool(commune, commune && a(commune)) : undefined;
-  // The Région's communiqués in force (src/inforoute.ts), when the roads are asked or a road is: the road's, the
+  // The Région's communiqués and bulletin entries in force (src/inforoute.ts), as /trafic orders them, when the roads are asked or a road is: the road's, the
   // commune's, or the island's; said first in the summary, as a closure matters more than a headline.
   const enVigueur = roadAsked || way ? await inforoute.enVigueur(cache, now) : [];
   const region = way ? enVigueur.filter((c) => way.test(`${c.routes.join(" ")} ${c.titre}`)) : commune ? inforoute.deLaCommune(enVigueur, commune) : enVigueur;
   const regionDit = region.length
-    ? `${region.length} communiqué${region.length > 1 ? "s" : ""} Inforoute de la Région en vigueur${way ? ` sur ${way.nom}` : commune ? ` ${a(commune)}` : ""}, le plus récent du ${inforoute.emisLe(region[0])}\u00a0: « ${region[0].titre} ».`
+    ? `${region.length} annonce${region.length > 1 ? "s" : ""} Inforoute de la Région en vigueur${way ? ` sur ${way.nom}` : commune ? ` ${a(commune)}` : ""}, la plus récente du ${inforoute.emisLe(inforoute.plusRecent(region))}\u00a0: « ${inforoute.plusRecent(region).titre} ».`
     : "";
   return text({
     // A road the gazetteer lacks or takes for another place (« route des Plaines », La Plaine): the road, as asked.
     lieu: way && res?.lieu.type !== "route" ? { demande: lieu, trouve: way.nom.replace(/^la /, ""), type: "route" } : res && lieu ? placeBlock(lieu, res) : said ? { demande: lieu, trouve: null, note: NOM_SEUL } : undefined,
     resume: regionDit ? `${regionDit} ${resume}` : resume,
-    communiques_region: region.length ? region.map(inforoute.pourOutil) : undefined,
+    ...inforoute.pourOutils(region, now),
     route_du_littoral: roadAsked ? littoral.forTool(littoral.littoral(data, now), now) : undefined,
     radars_fixes: cameras,
     periode: `les dernières ${h} heures`,

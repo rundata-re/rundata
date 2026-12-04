@@ -8,7 +8,7 @@ import * as actuSource from "../src/providers/actualites.js";
 import { actualites } from "../src/tools/actualites.js";
 import { resume } from "../src/tools/resume.js";
 import { pageOf } from "../src/web/places.js";
-import { inforouteSection } from "../src/web/trafic.js";
+import { INFOROUTE_OUVERTES as inforouteOuvertes, inforouteSection } from "../src/web/trafic.js";
 import { donnerPropositions } from "./portes-avis.js";
 import { cles } from "./contexte.js";
 
@@ -138,14 +138,14 @@ describe("the communiqués in force", () => {
       const body = async (lieu?: string, sujet?: string) => JSON.parse((await actualites(c, lieu, sujet, undefined, NOW)).content[0].text);
       const ile = await body(undefined, "route");
       expect(ile.communiques_region.map((x: { titre: string }) => x.titre)).toHaveLength(4);
-      expect(ile.resume).toMatch(/^4 communiqués Inforoute de la Région en vigueur, le plus récent du 04\/12 à 11:15 : « RN2 Saint André - Travaux »\./);
+      expect(ile.resume).toMatch(/^4 annonces Inforoute de la Région en vigueur, la plus récente du 04\/12 à 11:15 : « RN2 Saint André - Travaux »\./);
       expect(ile.sources.map((s: { source: string }) => s.source)).toContain(inforoute.SOURCE.nom);
       const andre = await body("Saint-André", "route");
       expect(andre.communiques_region).toEqual([{
         titre: "RN2 Saint André - Travaux", routes: ["RN2"], communes: ["Saint-André"], texte: ENROBE.texte, emis: "2026-12-04T11:15",
         affiche_jusqu_au: "11/12", credit: "D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11:15", lien: "https://www.infotrafic.re/",
       }]);
-      expect(andre.resume).toMatch(/^1 communiqué Inforoute de la Région en vigueur à Saint-André/);
+      expect(andre.resume).toMatch(/^1 annonce Inforoute de la Région en vigueur à Saint-André/);
       const rn2 = await body("RN2");
       expect(rn2.communiques_region.map((x: { titre: string }) => x.titre)).toEqual(["RN2 Saint André - Travaux", "RN1/RN2 Saint Denis - Manifestation"]);
       // Not asked about the roads: not given.
@@ -158,7 +158,7 @@ describe("the communiqués in force", () => {
 
   it("are in resume_du_jour of each commune they name, under circulation and in the summary", () => {
     const tampon = resume(pageOf("le-tampon")!, { inforoute: inforoute.deLaCommune(SEPT, "Le Tampon") } as never, NOW);
-    expect(tampon.resume).toContain("1 communiqué de la Région sur les routes : « Trois Bassins/Le Tampon - Manifestation »");
+    expect(tampon.resume).toContain("1 annonce de la Région sur les routes : « Trois Bassins/Le Tampon - Manifestation »");
     expect(tampon.circulation.communiques_region).toEqual([inforoute.pourOutil(RALLYE)]);
     expect(tampon.sources.map((s) => s.source)).toContain(inforoute.SOURCE.nom);
     // Ended ones are left out, even in the copy given.
@@ -167,5 +167,117 @@ describe("the communiqués in force", () => {
     const cilaos = resume(pageOf("cilaos")!, { inforoute: [] } as never, NOW);
     expect(cilaos.circulation.communiques_region).toBeUndefined();
     expect(cilaos.resume).not.toContain("communiqué");
+  });
+});
+
+// The Région's « Bulletin inforoute » of Friday 4 December 2026 at 13:15, its 18 entries as the team's script reads them
+// (its own tests read the e-mail): what it sends to POST /trafic/inforoute, one by one.
+const BULLETIN: inforoute.Communique[] = JSON.parse(readFileSync(new URL("./fixtures/inforoute/bulletin.json", import.meta.url), "utf8"));
+const entree = (debut: string) => BULLETIN.find((c) => c.titre.startsWith(debut))!;
+// Friday 4 December 2026, 14:00 at La Réunion, after the bulletin.
+const APRES = new Date("2026-12-04T10:00:00Z");
+
+describe("the daily bulletin", () => {
+  beforeEach(() => vi.setSystemTime(APRES));
+
+  it("publishes its entries, each its key; the entry that says a communiqué again ends it, the most recent shown", async () => {
+    for (const c of SEPT) expect((await send(c)).status).toBe(201);
+    const enrobe = entree("RN2 - St André - Travaux d'enrobé");
+    for (const c of BULLETIN) expect((await send(c === enrobe ? { ...c, remplace: ENROBE.cle } : c)).status).toBe(201);
+    const titres = (await inforoute.enVigueur(cache(APRES), APRES)).map((c) => c.titre);
+    expect(titres).toContain(enrobe.titre);
+    expect(titres).not.toContain(ENROBE.titre);
+    expect(titres).toHaveLength(4 - 1 + 18);
+    expect(rows("SELECT COUNT(*) AS n FROM inforoute")).toEqual([{ n: 7 + 18 }]);
+    // Its own key to replace: refused.
+    expect((await send({ ...enrobe, remplace: enrobe.cle })).status).toBe(422);
+  });
+
+  it("updates an entry's row from the next day's bulletin, never from an older one, and shows a moved entry once", async () => {
+    const cabane = entree("RN2002");
+    expect((await send(cabane)).status).toBe(201);
+    // The same issue again: nothing written.
+    expect(await (await send(cabane)).json()).toEqual({ ok: true, deja: true });
+    const samedi = new Date("2026-12-05T10:00:00Z");
+    vi.setSystemTime(samedi);
+    const texte = cabane.texte.replace("jeudi 17 décembre", "vendredi 18 décembre");
+    expect((await send({ ...cabane, emis: "2026-12-05T13:15", texte })).status).toBe(201);
+    expect(rows("SELECT emis, texte FROM inforoute")).toEqual([{ emis: "2026-12-05T13:15", texte }]);
+    expect(await (await send(cabane)).json()).toEqual({ ok: true, deja: true });
+    expect(rows("SELECT emis FROM inforoute")).toEqual([{ emis: "2026-12-05T13:15" }]);
+    // From « travaux à venir » to « chantiers en cours »: a key of its own, the newest only shown.
+    const boissy = entree("RN2 - St Pierre");
+    expect(inforoute.section(boissy)).toBe(1);
+    expect((await send(boissy)).status).toBe(201);
+    expect((await send({ ...boissy, cle: boissy.cle.replace("bulletin|1|", "bulletin|0|"), emis: "2026-12-05T13:15" })).status).toBe(201);
+    const lus = (await inforoute.enVigueur(cache(samedi), samedi)).filter((c) => c.titre === boissy.titre);
+    expect(lus.map((c) => [inforoute.section(c), c.emis])).toEqual([[0, "2026-12-05T13:15"]]);
+  });
+
+  it("is credited as the bulletin, the communiqués as communiqués", () => {
+    expect(inforoute.credit(entree("RN2002"))).toBe("D'après le bulletin Inforoute de la Région Réunion du 04/12 à 13:15");
+    expect(inforoute.credit(ENROBE)).toBe("D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11:15");
+    expect(inforoute.pourOutil(entree("RN2002"))).toMatchObject({ section: "Restrictions permanentes", credit: "D'après le bulletin Inforoute de la Région Réunion du 04/12 à 13:15" });
+    expect(inforoute.pourOutil(ENROBE)).not.toHaveProperty("section");
+  });
+
+  it("orders them: communiqués, works in progress and what ends within 48 hours first, then works to come, permanent restrictions, events", () => {
+    const rangs = inforoute.ordre(inforoute.enCours([...SEPT, ...BULLETIN], APRES), APRES);
+    const groupes = rangs.map((x) => x.groupe ?? -1);
+    expect(groupes).toEqual([...groupes].sort((a, b) => a - b));
+    const premiers = rangs.filter((x) => x.groupe === undefined).map((x) => x.c.titre);
+    expect(premiers).toContain(ENROBE.titre);
+    expect(premiers).toContain("RN2 - St Benoît - Travaux d'aménagement urbain");
+    // The weekend's events end within 48 hours: first.
+    expect(premiers).toContain("Toute l'île - Télétour");
+    expect(premiers).toContain('Manifestation sportive "Diagonale de Am"');
+    expect(rangs.filter((x) => x.groupe === 1).map((x) => x.c.titre)).toEqual(["RN2 - St Pierre - Travaux de réparation d'ouvrage d'art", "RN2 - Ste Suzanne - Travaux d'entretien d'espaces vert"]);
+    expect(rangs.filter((x) => x.groupe === 2).map((x) => x.c.titre.slice(0, 6))).toEqual(["RN2002", "RD5 - "]);
+    expect(rangs.filter((x) => x.groupe === 3)).toEqual([]);
+  });
+
+  it("are on /trafic: four open under their heading, each other one folded on its own, its heading and last day first", () => {
+    const list = inforoute.enCours([...SEPT, ...BULLETIN], APRES);
+    const h = inforouteSection(list, APRES);
+    const [ouvert, plie] = h.split('<details class="pli">');
+    expect(inforouteOuvertes).toBe(4);
+    expect(ouvert.match(/<article class="card">/g)).toHaveLength(4);
+    expect(ouvert).toContain('<p class="eyebrow inforoute-groupe">En cours ou dans les 48 heures</p>');
+    const n = list.length - 4;
+    expect(plie).toContain(`<summary>Les ${n} autres annonces de la Région</summary>`);
+    // No card nested in the fold: one « details » each, its text the whole width.
+    expect(plie).not.toContain('class="card"');
+    expect(plie.match(/<details class="inforoute-pli">/g)).toHaveLength(n);
+    // The first group goes on in the fold: its heading again, then the bulletin's sections.
+    const groupes = [...plie.matchAll(/<p class="eyebrow inforoute-groupe">([^<]+)<\/p>/g)].map((m) => m[1]);
+    expect(groupes).toEqual(["En cours ou dans les 48 heures", "Travaux à venir", "Restrictions permanentes"]);
+    expect(plie).toContain("<summary><strong>RN2002 - St Benoit/La Cabane - Travaux de reconstruction de l&#39;ouvrage de franchissement de la Ravine Harmonie</strong> · jusqu'au 18/03</summary>");
+    expect(h).toContain("D&#39;après le bulletin Inforoute de la Région Réunion du 04/12 à 13:15, sur <a href=\"https://www.infotrafic.re/\"");
+    expect(h).not.toMatch(/mailing|t\.htm|Sendethic|Bonne route/);
+    // Four or fewer: none folded.
+    expect(inforouteSection(SEPT.slice(0, 3), NOW)).not.toContain("<details");
+  });
+
+  it("are in actualites as on the page, ten at most, the others said", async () => {
+    for (const c of [...SEPT, ...BULLETIN]) await inforoute.enregistrer(c, APRES);
+    const c = cache(APRES);
+    await c.get(actuSource.KEY, 3600, async () => ({ infos: [], prefecture: [], indisponible: [] }) as actuSource.Fil);
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    try {
+      const ile = JSON.parse((await actualites(c, undefined, "route", undefined, APRES)).content[0].text);
+      // The page's list: the same read, the same order (web/trafic.ts).
+      const page = inforoute.ordre(await inforoute.enVigueur(c, APRES), APRES).map((x) => x.c.titre);
+      expect(ile.communiques_region.map((x: { titre: string }) => x.titre)).toEqual(page.slice(0, inforoute.OUTIL_MAX));
+      expect(ile.communiques_region_suite).toBe(`${page.length - inforoute.OUTIL_MAX} autres sur https://rundata.re/trafic`);
+      expect(ile.resume.startsWith(`${page.length} annonces Inforoute de la Région en vigueur, la plus récente du 04/12 à 13:15`)).toBe(true);
+      const benoit = JSON.parse((await actualites(c, "Saint-Benoît", "route", undefined, APRES)).content[0].text);
+      expect(benoit.communiques_region.map((x: { titre: string }) => x.titre).sort()).toEqual([
+        "RN2 - St Benoît - Travaux d'aménagement urbain", "RN2 - St Denis/St Benoit - Travaux de balayage mécanique",
+        "RN2002 - St Benoit/La Cabane - Travaux de reconstruction de l'ouvrage de franchissement de la Ravine Harmonie",
+      ]);
+      expect(benoit.communiques_region_suite).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -24,7 +24,7 @@ export async function inforoutePost(request: Request, now = new Date()): Promise
   }
   const read = inforoute.lire(body, now);
   if ("erreurs" in read) return json({ erreurs: read.erreurs }, 422);
-  const issue = await inforoute.enregistrer(read.communique, now);
+  const issue = await inforoute.enregistrer(read.communique, now, read.remplace);
   if (issue === "ok") return json({ ok: true }, 201);
   if (issue === "deja") return json({ ok: true, deja: true }, 200);
   return json({ erreur: issue }, issue === "limite" ? 429 : 503);

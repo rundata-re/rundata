@@ -39,17 +39,42 @@ const frame=()=>box.querySelector("iframe");
 go.addEventListener("click",()=>{const f=document.createElement("iframe");f.title="Carte Waze en direct : "+cur.textContent;f.src=src(cur);f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";box.replaceChildren(f);box.classList.add("on")});
 document.querySelectorAll(".wz-views a").forEach((a)=>a.addEventListener("click",(e)=>{e.preventDefault();cur.removeAttribute("aria-current");a.setAttribute("aria-current","true");cur=a;open.href=a.href;if(frame())frame().src=src(a)}));})();`;
 
+/** How many cards of the Région's are shown open on /trafic, at every width: the others folded, a tap away each. */
+export const INFOROUTE_OUVERTES = 4;
+
+/** The heading of the first ones (`inforoute.ordre`), before the bulletin's sections. */
+export const INFOROUTE_PREMIERS = "En cours ou dans les 48 heures";
+
 /**
- * The Région's communiqués in force (src/inforoute.ts), newest first: each text as the Région wrote it, its paragraphs
- * kept, with its credit and the link to infotrafic.re, never to the mailing. Nothing when none is in force.
+ * The Région's communiqués and the entries of its daily bulletin in force (src/inforoute.ts), in `inforoute.ordre`,
+ * each group under its heading: the first INFOROUTE_OUVERTES as cards (each text as the Région wrote it, its
+ * paragraphs kept, its credit, the day it shows until and a link to infotrafic.re, never to the mailing it came by);
+ * the others folded, each its own « details » (its heading and its last day; its text and credit on a tap), without a
+ * frame of their own, the text the whole width: 390 px wide, the section was 4 773 px tall with 8 cards open and the
+ * cards nested in the fold (04/12/2026).
  */
-export function inforouteSection(list: inforoute.Communique[]): string {
+export function inforouteSection(list: inforoute.Communique[], now = new Date()): string {
   if (!list.length) return "";
+  const rangees = inforoute.ordre(list, now);
+  const titreDe = (g: number | undefined) => html`<p class="eyebrow inforoute-groupe">${g === undefined ? INFOROUTE_PREMIERS : inforoute.SECTIONS[g]}</p>`.texte;
+  const texte = (c: inforoute.Communique) => html`${c.texte.split("\n").map((l) => html`<p>${l}</p>`)}`.texte;
+  const lien = html`<a href="${lienSur(inforoute.INFOTRAFIC)}" rel="noopener">${brut(adresseCoupable("info\u00ADtrafic.re ↗"))}</a>`.texte;
+  const carte = (c: inforoute.Communique) => html`<article class="card">${brut(icon("car"))}<h3>${c.titre}</h3>
+  ${brut(texte(c))}
+  <p class="note">${inforoute.credit(c)}, sur ${brut(lien)}. Affiché ici jusqu'au ${inforoute.jusquAu(c)}.</p></article>`.texte;
+  const pli = (c: inforoute.Communique) => html`<details class="inforoute-pli"><summary><strong>${c.titre}</strong> · jusqu'au ${inforoute.jusquAu(c)}</summary>
+  ${brut(texte(c))}
+  <p class="note">${inforoute.credit(c)}, sur ${brut(lien)}.</p></details>`.texte;
+  // Each group's heading before its first one, open or folded; the fold repeats the heading of a group it continues.
+  const rendu = (debut: number, fin: number, forme: (c: inforoute.Communique) => string) => rangees.slice(debut, fin)
+    .map(({ c, groupe }, k) => (k === 0 || rangees[debut + k - 1].groupe !== groupe ? titreDe(groupe) : "") + forme(c)).join("\n");
+  const reste = rangees.length - INFOROUTE_OUVERTES;
   return html`<section aria-labelledby="h-inforoute">
   <div class="sec-h"><p class="eyebrow">Région Réunion</p><h2 id="h-inforoute">Routes fermées et travaux annoncés par la Région</h2></div>
-  ${list.map((c) => html`<article class="card">${brut(icon("car"))}<h3>${c.titre}</h3>
-  ${c.texte.split("\n").map((l) => html`<p>${l}</p>`)}
-  <p class="note">${inforoute.credit(c)}, sur <a href="${lienSur(inforoute.INFOTRAFIC)}" rel="noopener">${brut(adresseCoupable("info\u00ADtrafic.re ↗"))}</a>. Affiché ici jusqu'au ${inforoute.jusquAu(c)}.</p></article>`)}
+  ${brut(rendu(0, INFOROUTE_OUVERTES, carte))}
+  ${reste > 0 ? html`<details class="pli"><summary>${reste > 1 ? `Les ${reste} autres annonces de la Région` : "Une autre annonce de la Région"}</summary>
+  ${brut(rendu(INFOROUTE_OUVERTES, rangees.length, pli))}
+  </details>` : ""}
 </section>`.texte;
 }
 
@@ -196,7 +221,7 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
     ? describe(announced, describe(announced.replace(" (974)", ""), short))
     : "Circulation à La Réunion (974) : carte officielle des bouchons sur infotrafic.re, route du Littoral selon les médias, retards des bus.";
   // official, why, accidentsSection(), connectorCta(), script(): HTML the site writes itself, without a text read elsewhere.
-  const body = html`${brut(inforouteSection(inforoute.enCours(routes, now)))}
+  const body = html`${brut(inforouteSection(inforoute.enCours(routes, now), now))}
 ${littoralCard}
 ${brut(official)}
 ${waze}

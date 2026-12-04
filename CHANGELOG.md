@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Vendredi 4 décembre 2026
 
+- Circulation : le bulletin Inforoute de la Région s'ajoute à ses communiqués, avec chantiers, travaux à venir, restrictions et événements.
 - Circulation : les routes fermées et les travaux annoncés par la Région s'affichent sur la page Circulation, tels qu'elle les écrit.
 
 ## Jeudi 3 décembre 2026

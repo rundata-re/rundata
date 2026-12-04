@@ -12,6 +12,12 @@
  * its end: « D'après le communiqué Inforoute de la Région Réunion du 04/12 à 11:15 », with a link to infotrafic.re,
  * never to the mailing.
  *
+ * The Région's daily « Bulletin inforoute » too, since 05/12/2026: each of its entries (« RN2 - St Benoît - Travaux
+ * d'aménagement urbain ») sent as one, its key « bulletin|<n° of its section>|<its heading> » without the day, so that
+ * the next day's bulletin that says it again updates the same row (a later issue replaces an earlier one), and the
+ * key tells the credit (« D'après le bulletin Inforoute… ») and its group on /trafic, with no column more. An entry that
+ * says what a communiqué in force says ends it (`remplace`, its key): the most recent of the two is shown.
+ *
  * Kept in the feedback database (AVIS), table `inforoute` (scripts/inforoute.sql), read at most every
  * FRESH_SECONDS per data center; without the database (Node, the tests), none.
  */
@@ -25,10 +31,10 @@ export const INFOTRAFIC = "https://www.infotrafic.re/";
 
 export const SOURCE = {
   id: "region_inforoute",
-  nom: "Communiqués Inforoute de la Région Réunion (routes fermées, travaux, déviations)",
+  nom: "Communiqués et bulletin Inforoute de la Région Réunion (routes fermées, travaux, déviations)",
   organisme: "Région Réunion, Centre régional de gestion du trafic (CRGT)",
-  licence: "Repris avec l'accord de la Région Réunion du 01/12/2026 : le texte de chaque communiqué tel quel, son jour et son heure",
-  attribution: "Région Réunion, communiqués Inforoute",
+  licence: "Repris avec l'accord de la Région Réunion du 01/12/2026 : le texte de chaque communiqué ou bulletin tel quel, son jour et son heure",
+  attribution: "Région Réunion, communiqués et bulletin Inforoute",
   url: INFOTRAFIC,
 } satisfies SourceInfo;
 
@@ -55,8 +61,8 @@ const COMMUNES = Object.keys(INSEE);
 export const FRESH_SECONDS = 5 * 60;
 /** At most this many communiqués written in a day, all together (the Région sends a few a day). */
 export const PAR_JOUR = 40;
-/** At most this many shown at once, the newest first. */
-export const MAX = 20;
+/** At most this many shown at once: the communiqués and the daily bulletin's entries (18 on 04/12/2026). */
+export const MAX = 40;
 /** An end further than this after it was issued is refused: the script's dates are wrong, not the Région's. */
 const FIN_MAX_JOURS = 120;
 const KEY = "inforoute:en-vigueur";
@@ -66,7 +72,7 @@ const ROUTE = /^(?:R[NDF]\d{1,4}[A-Z]?|M\d{1,4})$/;
 const local = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 16);
 
 /** What the route accepts, or the names of the fields that do not hold. Never a link in a text shown as the Région's. */
-export function lire(o: unknown, now = new Date()): { communique: Communique } | { erreurs: string[] } {
+export function lire(o: unknown, now = new Date()): { communique: Communique; remplace?: string } | { erreurs: string[] } {
   if (!o || typeof o !== "object" || Array.isArray(o)) return { erreurs: ["corps"] };
   const x = o as Record<string, unknown>;
   const str = (k: string, max: number) => (typeof x[k] === "string" && x[k].trim().length > 0 && x[k].length <= max ? (x[k] as string) : undefined);
@@ -87,23 +93,35 @@ export function lire(o: unknown, now = new Date()): { communique: Communique } |
   if (!texte || /https?:\/\//i.test(texte)) erreurs.push("texte");
   if (!routes || routes.length > 12 || !routes.every((r) => ROUTE.test(r))) erreurs.push("routes");
   if (!communes || communes.length > COMMUNES.length || !communes.every((c) => COMMUNES.includes(c))) erreurs.push("communes");
+  // The key of a communiqué in force this one says again (an entry of the bulletin, or the reverse): ended once it is written.
+  const remplace = x.remplace === undefined ? undefined : str("remplace", 160);
+  if (x.remplace !== undefined && (!remplace || remplace === cle)) erreurs.push("remplace");
   if (erreurs.length) return { erreurs };
-  return { communique: { cle: cle!, emis: emis!, titre: titre!, routes: [...new Set(routes)], communes: [...new Set(communes)], texte: texte!, fin: fin! } };
+  return { communique: { cle: cle!, emis: emis!, titre: titre!, routes: [...new Set(routes)], communes: [...new Set(communes)], texte: texte!, fin: fin! }, ...(remplace && { remplace }) };
 }
 
 const INSERT = `INSERT INTO inforoute (t, cle, emis, titre, routes, communes, texte, fin)
 SELECT ?, ?, ?, ?, ?, ?, ?, ?
 WHERE (SELECT COUNT(*) FROM inforoute WHERE t > ?) < ?
-ON CONFLICT (cle) DO NOTHING`;
+ON CONFLICT (cle) DO UPDATE SET t = excluded.t, emis = excluded.emis, titre = excluded.titre, routes = excluded.routes,
+  communes = excluded.communes, texte = excluded.texte, fin = excluded.fin
+WHERE excluded.emis > inforoute.emis`;
 
-/** Writes it: « ok », « deja » when the same key was written before, « limite », or « indisponible » without the database. */
-export async function enregistrer(c: Communique, now = new Date()): Promise<"ok" | "deja" | "limite" | "indisponible"> {
+/**
+ * Writes it, or updates the row of the same key from an earlier issue; ends the one it `remplace`. « ok », « deja » when
+ * the same key was written from this issue or a later one, « limite », or « indisponible » without the database.
+ */
+export async function enregistrer(c: Communique, now = new Date(), remplace?: string): Promise<"ok" | "deja" | "limite" | "indisponible"> {
   const { run, all } = portesAvis();
   if (!run || !all) return "indisponible";
   const t = Math.floor(now.getTime() / 1000);
   try {
     const changed = await run(INSERT, t, c.cle, c.emis, c.titre, JSON.stringify(c.routes), JSON.stringify(c.communes), c.texte, c.fin, t - 86400, PAR_JOUR);
-    if (changed > 0) return "ok";
+    if (changed > 0) {
+      // A minute before now: no longer in force (`lus`), kept until the table forgets it.
+      if (remplace) await run("UPDATE inforoute SET fin = ? WHERE cle = ? AND fin > ?", local(new Date(now.getTime() - 60_000)), remplace, local(now));
+      return "ok";
+    }
     return (await all<{ n: number }>("SELECT COUNT(*) AS n FROM inforoute WHERE cle = ?", c.cle))[0]?.n ? "deja" : "limite";
   } catch (err) {
     console.error("inforoute : écriture impossible", err instanceof Error ? err.message : String(err));
@@ -126,8 +144,14 @@ const parse = (s: string): string[] => {
 export async function lus(now: Date): Promise<Communique[]> {
   const { all } = portesAvis();
   if (!all) return [];
-  const rows = await all<Ligne>("SELECT cle, emis, titre, routes, communes, texte, fin FROM inforoute WHERE fin >= ? ORDER BY emis DESC, id DESC LIMIT ?", local(now), MAX);
-  return rows.map((r) => ({ ...r, routes: parse(r.routes), communes: parse(r.communes) }));
+  const rows = await all<Ligne>("SELECT cle, emis, titre, routes, communes, texte, fin FROM inforoute WHERE fin >= ? ORDER BY emis DESC, id DESC LIMIT ?", local(now), 2 * MAX);
+  // An entry of the bulletin moved to another section (« travaux à venir » to « chantiers en cours ») has a key of its
+  // own: the newest only, by its heading.
+  const vus = new Set<string>();
+  return rows
+    .filter((r) => genre(r) === "communique" || (!vus.has(r.titre) && vus.add(r.titre)))
+    .slice(0, MAX)
+    .map((r) => ({ ...r, routes: parse(r.routes), communes: parse(r.communes) }));
 }
 
 /** Those in force at `now`, from the copy of the last FRESH_SECONDS; none when the database does not answer. */
@@ -156,6 +180,34 @@ export function deLaRoute(list: Communique[], route: string): Communique[] {
   return list.filter((c) => c.routes.includes(want));
 }
 
+/** Its kind, from its key: an entry of the daily bulletin, or a communiqué. */
+export const genre = (c: Pick<Communique, "cle">): "bulletin" | "communique" => (c.cle.startsWith("bulletin|") ? "bulletin" : "communique");
+
+/** The bulletin's sections, in its order: an entry's is the number in its key. */
+export const SECTIONS = ["Chantiers en cours", "Travaux à venir", "Restrictions permanentes", "Événements hors chantiers"] as const;
+
+/** An entry's section (0 to 3); undefined for a communiqué, or a key without one. */
+export function section(c: Pick<Communique, "cle">): number | undefined {
+  const m = /^bulletin\|(\d)\|/.exec(c.cle);
+  return m && Number(m[1]) < SECTIONS.length ? Number(m[1]) : undefined;
+}
+
+/**
+ * The order of /trafic and of the tools: first, open, the communiqués, the works in progress and what ends by the
+ * day 48 hours from now; then the bulletin's other sections, in its order (works to come, permanent restrictions, events), each
+ * newest first. `groupe` is that of each: undefined for the first ones.
+ */
+export function ordre(list: Communique[], now: Date): { c: Communique; groupe?: number }[] {
+  // The day 48 hours from now, whole: an event on Sunday is first from Friday afternoon on.
+  const bientot = local(new Date(now.getTime() + 48 * 3600_000)).slice(0, 10);
+  const groupe = (c: Communique) => (genre(c) === "communique" || c.fin.slice(0, 10) <= bientot ? undefined : section(c) === 0 ? undefined : (section(c) ?? 3));
+  const rang = (g: number | undefined) => (g === undefined ? -1 : g);
+  return list
+    .map((c, i) => ({ c, groupe: groupe(c), i }))
+    .sort((a, b) => rang(a.groupe) - rang(b.groupe) || a.i - b.i)
+    .map(({ c, groupe }) => ({ c, ...(groupe !== undefined && { groupe }) }));
+}
+
 /** « 04/12 à 11:15 »: the site's way of writing an hour, not the Région's (« 11h15 »), which stays in its text only. */
 export function emisLe(c: Pick<Communique, "emis">): string {
   const [d, t] = c.emis.split("T");
@@ -163,15 +215,34 @@ export function emisLe(c: Pick<Communique, "emis">): string {
 }
 
 /** The credit every reuse carries. */
-export const credit = (c: Pick<Communique, "emis">) => `D'après le communiqué Inforoute de la Région Réunion du ${emisLe(c)}`;
+export const credit = (c: Pick<Communique, "emis" | "cle">) => `D'après le ${genre(c) === "bulletin" ? "bulletin" : "communiqué"} Inforoute de la Région Réunion du ${emisLe(c)}`;
 
 /** « jusqu'au 10/12 », the day it is shown until. */
 export const jusquAu = (c: Pick<Communique, "fin">) => `${c.fin.slice(8, 10)}/${c.fin.slice(5, 7)}`;
 
+/** At most this many in a tool's answer, in the page's order (`ordre`): the others on /trafic, said. */
+export const OUTIL_MAX = 10;
+
+/** The most recent of a list (`ordre` puts the works in progress before a newer event). */
+export const plusRecent = (list: Communique[]) => list.reduce((a, b) => (b.emis > a.emis ? b : a));
+
+/** The tools' share of `list`, as /trafic orders it: the first OUTIL_MAX, and how many more the page shows. */
+export function pourOutils(list: Communique[], now: Date): { communiques_region?: ReturnType<typeof pourOutil>[]; communiques_region_suite?: string } {
+  if (!list.length) return {};
+  const ordonnes = ordre(list, now).map((x) => x.c);
+  const reste = ordonnes.length - OUTIL_MAX;
+  return {
+    communiques_region: ordonnes.slice(0, OUTIL_MAX).map(pourOutil),
+    ...(reste > 0 && { communiques_region_suite: `${reste} autre${reste > 1 ? "s" : ""} sur https://rundata.re/trafic` }),
+  };
+}
+
 /** As the tools give it. */
 export function pourOutil(c: Communique) {
+  const s = section(c);
   return {
     titre: c.titre,
+    ...(s !== undefined && { section: SECTIONS[s] }),
     routes: c.routes,
     communes: c.communes.length ? c.communes : undefined,
     texte: c.texte,

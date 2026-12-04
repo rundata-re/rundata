@@ -1,0 +1,240 @@
+[
+ {
+  "cle": "bulletin|0|rn2 st benoit travaux d amenagement urbain",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN2 - St Benoît - Travaux d'aménagement urbain",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Saint-Benoît"
+  ],
+  "texte": "Sur la RN2 à St Benoît, pour permettre la suite des travaux d'aménagement, la circulation sera interdite dans les deux sens entre l'échangeur de Beaulieu et le giratoire des Plaines de 20h30 à 5h la nuit du vendredi 4 décembre. Une déviation sera mise en place par la RN2002 centre-ville.",
+  "fin": "2026-12-05T06:00"
+ },
+ {
+  "cle": "bulletin|0|rn1 st leu/st pierre/le tampon travaux de nettoyage de bau et gargouilles",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN1 - St Leu/St Pierre/Le Tampon - Travaux de nettoyage de BAU et gargouilles",
+  "routes": [
+   "RN1",
+   "RN3"
+  ],
+  "communes": [
+   "Le Tampon",
+   "Saint-Leu",
+   "Saint-Pierre"
+  ],
+  "texte": "Sur la RN1 entre le secteur des Colimaçons à St Leu et celui de la Ravine Blanche à St Pierre, et sur la RN3 entre le giratoire des Azalées au Tampon et Casabona à St Pierre, travaux de nettoyage de BAU et gargouilles du lundi 7 au vendredi 11 décembre. Voie neutralisée dans un sens ou dans l'autre en fonction des besoins du chantier mobile de 7h à 15h.",
+  "fin": "2026-12-11T23:59"
+ },
+ {
+  "cle": "bulletin|0|rn2 st andre travaux d enrobe, de creation de gba et d ecran anti bruit",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN2 - St André - Travaux d'enrobé, de création de GBA et d'écran anti bruit",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Saint-André"
+  ],
+  "texte": "Sur la RN2 à St André, pour permettre des travaux d'enrobé, la route sera fermée à la circulation dans le sens Est/Nord entre les échangeurs de La Balance et Petit Bazar de 20h à 5h les nuits du lundi 7 au jeudi 10 décembre inclus.\nUne déviation sera mise en place par l'échangeur de la Balance.\nPar ailleurs, les bretelles d’insertion La Cocoteraie et Lagourgue seront également fermées à la circulation dans le sens Est/Nord. Sur les chaussées rainurées, la vitesse est ramenée à 70 km/h.",
+  "fin": "2026-12-11T06:00"
+ },
+ {
+  "cle": "bulletin|0|rn2 st denis/st benoit travaux de balayage mecanique",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN2 - St Denis/St Benoit - Travaux de balayage mécanique",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Saint-Benoît",
+   "Saint-Denis"
+  ],
+  "texte": "Sur la RN2 de l'échangeur du Chaudron à St Denis à celui de Bourbier à St Benoit, travaux de balayage mécanique les nuits du lundi 7 au jeudi 10 décembre inclus. Voie neutralisée dans un sens ou dans l'autre de 20h à 5h.",
+  "fin": "2026-12-11T06:00"
+ },
+ {
+  "cle": "bulletin|0|rn2 st andre/ste suzanne travaux de prolongement et securisation de la bretelle de sortie la balance",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN2 - St André/Ste Suzanne - Travaux de prolongement et sécurisation de la bretelle de sortie La Balance",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Saint-André",
+   "Sainte-Suzanne"
+  ],
+  "texte": "Sur la RN2 à St André, dans le cadre des travaux de prolongement de la bretelle de sortie La Balance, la circulation se fait sur des voies réduites dans le sens Nord/Est avec une vitesse limitée à 90 km/h entre les échangeurs Petit Bazar et La Balance jusqu’à l’année prochaine. La plus grande prudence est recommandée.",
+  "fin": "2026-12-07T13:15"
+ },
+ {
+  "cle": "bulletin|0|rn1 st leu/st pierre/le tampon travaux de balayage de nuit",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN1 - St Leu/St Pierre/Le Tampon - Travaux de balayage de nuit",
+  "routes": [
+   "RN1",
+   "RN3"
+  ],
+  "communes": [
+   "Le Tampon",
+   "Saint-Leu",
+   "Saint-Pierre"
+  ],
+  "texte": "Sur la RN1 entre l'échangeur de l'Etang Salé et la zone de la Ravine Blanche à St Pierre, et sur la RN3 entre le giratoire des Azalées au Tampon et Casabona à St Pierre, travaux de nettoyage de TPC et de BAU les nuits du lundi 7 au jeudi 10 décembre inclus. Voie neutralisée dans un sens ou dans l'autre de 20h à 5h.",
+  "fin": "2026-12-11T06:00"
+ },
+ {
+  "cle": "bulletin|0|rn1 trois bassins travaux de nettoyage de corniches caniveau",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN1 - Trois Bassins - Travaux de nettoyage de corniches caniveau",
+  "routes": [
+   "RN1"
+  ],
+  "communes": [
+   "Les Trois-Bassins"
+  ],
+  "texte": "Sur la RN1 à Trois Bassins, travaux de nettoyage de corniches caniveau. Voie de droite neutralisée de 20h à 5h sur l'ouvrage de la Grande Ravine, dans le sens Sud/Nord les nuits du lundi 7 au mercredi 9 décembre inclus. Deuxième phase des travaux sur l'ouvrage de la Petite Ravine, avec neutralisation de la voie de droite dans le sens Nord/Sud la nuit du jeudi 10 décembre, et dans le sens Sud/Nord la nuit du vendredi 11 décembre.",
+  "fin": "2026-12-12T06:00"
+ },
+ {
+  "cle": "bulletin|0|rn1 st paul travaux de maintenance des equipements",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN1 - St Paul - Travaux de maintenance des équipements",
+  "routes": [
+   "RN1"
+  ],
+  "communes": [
+   "Saint-Paul"
+  ],
+  "texte": "Sur la RN1 à St Paul, travaux de maintenance des équipements au niveau du Cap Lahoussaye. Voie de gauche et voie médiane neutralisées dans le sens Sud/Nord, de 20h à 5h la nuit du lundi 7 décembre.",
+  "fin": "2026-12-08T06:00"
+ },
+ {
+  "cle": "bulletin|0|rn1a st paul travaux de remplacement de bordures",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN1A - St Paul - Travaux de remplacement de bordures",
+  "routes": [
+   "RN1A"
+  ],
+  "communes": [
+   "Saint-Paul"
+  ],
+  "texte": "Sur la RN1A à St Paul, entre les giratoires de Savannah et l'Étang, suite des travaux de remplacement de bordures. La voie réservée aux bus sera neutralisée et la circulation des bus sera déviée sur la voie principale, de façon permanente, le vendredi 4 décembre puis du lundi 7 au vendredi 11 décembre.\nPar ailleurs, la circulation pourra, au besoin, être alternée entre 9h à 15h.",
+  "fin": "2026-12-11T23:59"
+ },
+ {
+  "cle": "bulletin|1|rn2 st pierre travaux de reparation d ouvrage d art",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN2 - St Pierre - Travaux de réparation d'ouvrage d'art",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Saint-Pierre"
+  ],
+  "texte": "Sur la RN2 à St Pierre, travaux de réparation de l'ouvrage au niveau de l'échangeur Boissy les nuits du lundi 7 au vendredi 11 décembre inclus. Circulation alternée au niveau du passage inférieur de 20h à 5h, et circulation interdite sur le passage supérieur. Déviation vers le giratoire la Cafrine.",
+  "fin": "2026-12-12T06:00"
+ },
+ {
+  "cle": "bulletin|1|rn2 ste suzanne travaux d entretien d espaces vert",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN2 - Ste Suzanne - Travaux d'entretien d'espaces vert",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Sainte-Suzanne"
+  ],
+  "texte": "Sur la RN2 à Ste Suzanne, travaux d'entretien d'espaces vert la nuit du mercredi 9 décembre. VRTC neutralisée dans le sens Est/Nord au niveau de la montée Bel Air, de 20h à 5h.",
+  "fin": "2026-12-10T06:00"
+ },
+ {
+  "cle": "bulletin|2|rn2002 st benoit/la cabane travaux de reconstruction de l ouvrage de franchissement de la ravine harmonie",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN2002 - St Benoit/La Cabane - Travaux de reconstruction de l'ouvrage de franchissement de la Ravine Harmonie",
+  "routes": [
+   "RN2002"
+  ],
+  "communes": [
+   "Saint-Benoît"
+  ],
+  "texte": "Sur la RN2002 à St Benoît, dans le secteur La Cabane, les travaux de reconstruction de l’ouvrage de la Ravine Harmonie se poursuivent jusqu'au jeudi 17 décembre inclus. La route reste fermée à la circulation de façon permanente dans le secteur.\nUne déviation est mise en place par la voirie communale et la RN2.\nPar ailleurs, la circulation sera autorisée sur deux voies en mode provisoire du vendredi 18 décembre au dimanche 17 janvier inclus.\nLa circulation sera de nouveau interdite dans les deux sens du lundi 18 janvier au jeudi 18 mars inclus et déviée par les voiries communales et sur la RN2.\nPour rappel, une passerelle aménagée peut être empruntée par les piétons et cyclistes durant cette fermeture.",
+  "fin": "2027-03-18T23:59"
+ },
+ {
+  "cle": "bulletin|2|rd5 st paul/route de la grande fontaine travaux de remise en l etat de l ouvrage",
+  "emis": "2026-12-04T13:15",
+  "titre": "RD5 - St Paul/Route de la Grande Fontaine - Travaux de remise en l'état de l'ouvrage",
+  "routes": [
+   "RD5"
+  ],
+  "communes": [
+   "Saint-Paul"
+  ],
+  "texte": "Sur la RD5 Route de la Grande Fontaine à St Paul, dans le cadre des travaux de remise en état de l'ouvrage d'art, la circulation est interdite dans le sens montant entre la Chaussée Royale et le carrefour avec le chemin Tour des Roches jusqu’au jeudi 17 décembre. Une déviation sera mise en place par la RN1A Chaussée Royale, la RD6 et le chemin Ravine Bernica.",
+  "fin": "2026-12-17T23:59"
+ },
+ {
+  "cle": "bulletin|3|rn5 manifestation sportive \"la 0 3000\"",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN5 - Manifestation sportive \"La 0-3000\"",
+  "routes": [
+   "RN5"
+  ],
+  "communes": [
+   "Cilaos"
+  ],
+  "texte": "La manifestation sportive \"La 0-3000\" se déroulera le samedi 5 décembre de 6h à 15h30 avec un passage sur la RN5 Route de Cilaos, la plus grande prudence sera recommandée à l'approche des tunnels.",
+  "fin": "2026-12-05T23:59"
+ },
+ {
+  "cle": "bulletin|3|manifestation sportive \"diagonale de am\"",
+  "emis": "2026-12-04T13:15",
+  "titre": "Manifestation sportive \"Diagonale de Am\"",
+  "routes": [],
+  "communes": [],
+  "texte": "La manifestation sportive \"Diagonale de Am\" se déroulera le dimanche 6 décembre sur plusieurs communes de l'île. Les grands axes des routes nationales et départementales seront empruntés par les participants avec un départ donné du Stade de l'Est à St Denis à 7h30 pour un tour de l'île par l'Est et une arrivée à Duparc à Ste Marie en fin de journée.",
+  "fin": "2026-12-06T23:59"
+ },
+ {
+  "cle": "bulletin|3|rn1/rn2 st denis « marche de nuit »",
+  "emis": "2026-12-04T13:15",
+  "titre": "RN1/RN2 - St Denis - « Marché de nuit »",
+  "routes": [
+   "RN1",
+   "RN2"
+  ],
+  "communes": [
+   "Saint-Denis"
+  ],
+  "texte": "La Ville de Saint Denis informe que pour permettre le bon déroulement de sa manifestation intitulée « Marché de nuit », la circulation sera interdite sur les RN1 et RN2 entre le giratoire de la Caserne Lambert et le carrefour Labourdonnais du samedi 5 décembre à 18h au dimanche 6 décembre à 3h du matin.\nLa route sera donc fermée par les services de la mairie avec une déviation par les rues Lucien Gasparin et Labourdonnais dans les deux sens.\nLe Barachois sera de nouveau fermé le dimanche 6 décembre de 14h à 19h",
+  "fin": "2026-12-06T23:59"
+ },
+ {
+  "cle": "bulletin|3|rd9 trois bassins/le tampon « rallye national bmw ada – rallye le bel »",
+  "emis": "2026-12-04T13:15",
+  "titre": "RD9 - Trois Bassins/Le Tampon - « Rallye National BMW ADA – Rallye Lé Bel »",
+  "routes": [
+   "RD9",
+   "RD14",
+   "RD36"
+  ],
+  "communes": [
+   "Le Tampon",
+   "Les Trois-Bassins"
+  ],
+  "texte": "Le Conseil Départemental informe qu'à Trois Bassins et au Tampon, sur les RD9 Montée Panon, RD14 Chemin Armanette, RD36 Route de Notre Dame de la Paix, pour permettre le bon déroulement de la manifestation sportive intitulée « Rallye National BMW ADA – Rallye Lé Bel », la circulation sera interdite comme suit :\n- samedi 5 décembre : circulation et stationnement interdits dans les deux sens de 11h20 à 23h sur la RD9 Montée Panon et sur la RD14 Chemin Armanette ;\n- dimanche 6 décembre : circulation et stationnement interdits dans les deux sens de 8h à 16h sur la RD36 Route de Notre Dame de la Paix.",
+  "fin": "2026-12-06T23:59"
+ },
+ {
+  "cle": "bulletin|3|toute l ile teletour",
+  "emis": "2026-12-04T13:15",
+  "titre": "Toute l'île - Télétour",
+  "routes": [],
+  "communes": [],
+  "texte": "La manifestation sportive intitulée Télétour, se déroulera le samedi 5 décembre sous la forme d'un tour de l'ile cycliste. Le départ sera donné rue Ste Anne à St Denis à 5h15 pour une arrivée au même lieu aux alentours de 17h30. Le peloton se dirigera vers l'est, puis vers le sud et ensuite vers l'ouest. La plus grande prudence sera donc demandée à l'approche des participants et de la caravane qui les accompagne.",
+  "fin": "2026-12-05T23:59"
+ }
+]

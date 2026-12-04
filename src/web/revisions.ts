@@ -257,7 +257,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its news of the roads: not « un accident vasculaire » nor a day « sans accident »; « grévistes » a mobilisation.
   // Its news of the roads: not « le trafic de drogue », nor the dam of Takamaka.
   // Its news of the roads by commune: a headline « Saint-Denis : … » to the communes it names (communesEnTete).
-  trafic: 9,
+  // The Région's daily bulletin beside its communiqués, grouped and folded (inforoute.ts ordre).
+  trafic: 10,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
   velos: 8,
   // « Puis-je monter au volcan ? »: the Enclos' closed trails too, each with the ONF's reason (20/11/2026).

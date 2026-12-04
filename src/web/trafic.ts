@@ -39,17 +39,37 @@ const frame=()=>box.querySelector("iframe");
 go.addEventListener("click",()=>{const f=document.createElement("iframe");f.title="Carte Waze en direct : "+cur.textContent;f.src=src(cur);f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";box.replaceChildren(f);box.classList.add("on")});
 document.querySelectorAll(".wz-views a").forEach((a)=>a.addEventListener("click",(e)=>{e.preventDefault();cur.removeAttribute("aria-current");a.setAttribute("aria-current","true");cur=a;open.href=a.href;if(frame())frame().src=src(a)}));})();`;
 
+/** How many cards of the Région's are shown open on /trafic: the others, under « details », a tap away. */
+export const INFOROUTE_OUVERTES = 8;
+
 /**
- * The Région's communiqués in force (src/inforoute.ts), newest first: each text as the Région wrote it, its paragraphs
- * kept, with its credit and the link to infotrafic.re, never to the mailing. Nothing when none is in force.
+ * The Région's communiqués and the entries of its daily bulletin in force (src/inforoute.ts), in `inforoute.ordre`:
+ * each text as the Région wrote it, its paragraphs kept, its credit, the day it shows until and a link to infotrafic.re
+ * (never to the mailing it came by). The first INFOROUTE_OUVERTES open, the rest folded; the bulletin's sections after
+ * the first ones under their own heading.
  */
-export function inforouteSection(list: inforoute.Communique[]): string {
+export function inforouteSection(list: inforoute.Communique[], now = new Date()): string {
   if (!list.length) return "";
+  const rangees = inforoute.ordre(list, now);
+  const carte = (c: inforoute.Communique) => html`<article class="card">${brut(icon("car"))}<h3>${c.titre}</h3>
+  ${c.texte.split("\n").map((l) => html`<p>${l}</p>`)}
+  <p class="note">${inforoute.credit(c)}, sur <a href="${lienSur(inforoute.INFOTRAFIC)}" rel="noopener">${brut(adresseCoupable("info\u00ADtrafic.re ↗"))}</a>. Affiché ici jusqu'au ${inforoute.jusquAu(c)}.</p></article>`.texte;
+  const titreDe = (g: number) => html`<p class="eyebrow inforoute-groupe">${inforoute.SECTIONS[g]}</p>`.texte;
+  // Each section's heading before its first card, open or folded.
+  const parts = rangees.map(({ c, groupe }, i) =>
+    (groupe !== undefined && rangees[i - 1]?.groupe !== groupe ? titreDe(groupe) : "") + carte(c));
+  const ouvertes = parts.slice(0, INFOROUTE_OUVERTES).join("\n");
+  const reste = parts.slice(INFOROUTE_OUVERTES);
+  // A folded part that starts inside a section repeats its heading.
+  const suite = reste.length && rangees[INFOROUTE_OUVERTES].groupe !== undefined && !reste[0].startsWith('<p class="eyebrow inforoute-groupe"')
+    ? titreDe(rangees[INFOROUTE_OUVERTES].groupe!) + reste.join("\n")
+    : reste.join("\n");
   return html`<section aria-labelledby="h-inforoute">
   <div class="sec-h"><p class="eyebrow">Région Réunion</p><h2 id="h-inforoute">Routes fermées et travaux annoncés par la Région</h2></div>
-  ${list.map((c) => html`<article class="card">${brut(icon("car"))}<h3>${c.titre}</h3>
-  ${c.texte.split("\n").map((l) => html`<p>${l}</p>`)}
-  <p class="note">${inforoute.credit(c)}, sur <a href="${lienSur(inforoute.INFOTRAFIC)}" rel="noopener">${brut(adresseCoupable("info\u00ADtrafic.re ↗"))}</a>. Affiché ici jusqu'au ${inforoute.jusquAu(c)}.</p></article>`)}
+  ${brut(ouvertes)}
+  ${reste.length ? html`<details class="pli"><summary>${reste.length > 1 ? `Les ${reste.length} autres annonces de la Région` : "Une autre annonce de la Région"}</summary>
+  ${brut(suite)}
+  </details>` : ""}
 </section>`.texte;
 }
 
@@ -196,7 +216,7 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
     ? describe(announced, describe(announced.replace(" (974)", ""), short))
     : "Circulation à La Réunion (974) : carte officielle des bouchons sur infotrafic.re, route du Littoral selon les médias, retards des bus.";
   // official, why, accidentsSection(), connectorCta(), script(): HTML the site writes itself, without a text read elsewhere.
-  const body = html`${brut(inforouteSection(inforoute.enCours(routes, now)))}
+  const body = html`${brut(inforouteSection(inforoute.enCours(routes, now), now))}
 ${littoralCard}
 ${brut(official)}
 ${waze}

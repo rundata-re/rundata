@@ -12,6 +12,7 @@
  * official ones are on Météo-France's site (providers/vigilance.ts, OFFICIEL_CYCLONE). GDACS's winds are 1-minute
  * means, not the RSMC's figures.
  */
+import { isScheduled } from "../budget.js";
 import type { Cache, Cached } from "../cache.js";
 import { getJson, httpUrl } from "../http.js";
 import { why, type SourceInfo } from "../types.js";
@@ -27,6 +28,12 @@ export const SOURCE: SourceInfo = {
 
 const API = "https://www.gdacs.org/gdacsapi/api";
 export const LIST_FRESH_SECONDS = 30 * 60;
+/**
+ * The scheduled event can wait: GDACS's API answered in 26 to 28 s on 04/12/2026. A question reads it only without any
+ * copy, and does not wait that long.
+ */
+export const LIST_TIMEOUT_MS = 45_000;
+export const LIST_TIMEOUT_QUESTION_MS = 20_000;
 // An episode's timeline never changes once published; a new advisory is a new episode.
 const TIMELINE_FRESH_SECONDS = 24 * 3600;
 /** A system whose last advisory is older than this is over (one advisory every 6 hours while active). */
@@ -165,22 +172,24 @@ export function seasonOf(d: Date): { nom: string; debut: string } {
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * Every system of the basin since the start of the previous season, newest first. A copy of the island (cache.ts
- * `island`): the scheduled event reads it every 5 minutes (providers/cmrs-trace.ts, cmrs-carte.ts) in one data center,
- * and a question in another one takes that copy from KV. In its data center's cache alone (until 01/12/2026), 202 of the
- * tool's 236 calls from 25/11 to 01/12 read GDACS again, 2.8 s in the middle, while the scheduled event read it 891 times.
+ * Every system of the basin since the start of the previous season, newest first. A copy of the island read by the
+ * scheduled event only (cache.ts `islandRead`; providers/cmrs-trace.ts, cmrs-carte.ts, about every 15 minutes), never
+ * while someone waits unless there is no copy at all: GDACS's API took 9 to 30 s and more on 01, 03 and 04/12/2026, past
+ * the 20 s it was given, and each slow answer made the copy a silent source's. In its data center's cache alone (until
+ * 01/12/2026), 202 of the tool's 236 calls from 25/11 to 01/12 read GDACS again, 2.8 s in the middle.
  */
 export async function systemes(cache: Cache, now = new Date()): Promise<Cached<Systeme[]>> {
   const since = `${Number(seasonOf(now).debut.slice(0, 4)) - 1}-07-01T00:00:00.000Z`;
-  return cache.island("cyclones:liste", LIST_FRESH_SECONDS, async () => {
+  return cache.islandRead("cyclones:liste", LIST_FRESH_SECONDS, async () => {
+    const timeout = isScheduled() ? LIST_TIMEOUT_MS : LIST_TIMEOUT_QUESTION_MS;
     const url = (page: number) =>
       `${API}/events/geteventlist/SEARCH?eventlist=TC&alertlevel=Green;Orange;Red&fromDate=${since.slice(0, 10)}&toDate=${day(now)}${page > 1 ? `&pagenumber=${page}` : ""}`;
-    const first = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(1), 20_000);
+    const first = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(1), timeout);
     let all = first.features ?? [];
     const oldest = all.reduce((m, f) => (f.properties.fromdate < m ? f.properties.fromdate : m), "9999");
     // A full page that does not reach back to the previous season: the rest is on the next one.
     if (all.length >= 100 && utc(oldest) > since) {
-      const second = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(2), 20_000).catch(() => ({ features: [] }));
+      const second = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(2), timeout).catch(() => ({ features: [] }));
       all = [...all, ...(second.features ?? [])];
     }
     const seen = new Set<number>();

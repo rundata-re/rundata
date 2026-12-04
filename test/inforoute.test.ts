@@ -236,20 +236,25 @@ describe("the daily bulletin", () => {
     expect(rangs.filter((x) => x.groupe === 3)).toEqual([]);
   });
 
-  it("are on /trafic: eight open, the others folded under their section, each with its credit", () => {
+  it("are on /trafic: four open under their heading, each other one folded on its own, its heading and last day first", () => {
     const list = inforoute.enCours([...SEPT, ...BULLETIN], APRES);
     const h = inforouteSection(list, APRES);
     const [ouvert, plie] = h.split('<details class="pli">');
-    expect(ouvert.match(/<article class="card">/g)).toHaveLength(inforouteOuvertes);
-    const n = list.length - inforouteOuvertes;
+    expect(inforouteOuvertes).toBe(4);
+    expect(ouvert.match(/<article class="card">/g)).toHaveLength(4);
+    expect(ouvert).toContain('<p class="eyebrow inforoute-groupe">En cours ou dans les 48 heures</p>');
+    const n = list.length - 4;
     expect(plie).toContain(`<summary>Les ${n} autres annonces de la Région</summary>`);
-    expect(plie.match(/<article class="card">/g)).toHaveLength(n);
-    expect(plie).toContain('<p class="eyebrow inforoute-groupe">Travaux à venir</p>');
-    expect(plie).toContain('<p class="eyebrow inforoute-groupe">Restrictions permanentes</p>');
+    // No card nested in the fold: one « details » each, its text the whole width.
+    expect(plie).not.toContain('class="card"');
+    expect(plie.match(/<details class="inforoute-pli">/g)).toHaveLength(n);
+    // The first group goes on in the fold: its heading again, then the bulletin's sections.
+    const groupes = [...plie.matchAll(/<p class="eyebrow inforoute-groupe">([^<]+)<\/p>/g)].map((m) => m[1]);
+    expect(groupes).toEqual(["En cours ou dans les 48 heures", "Travaux à venir", "Restrictions permanentes"]);
+    expect(plie).toContain("<summary><strong>RN2002 - St Benoit/La Cabane - Travaux de reconstruction de l&#39;ouvrage de franchissement de la Ravine Harmonie</strong> · jusqu'au 18/03</summary>");
     expect(h).toContain("D&#39;après le bulletin Inforoute de la Région Réunion du 04/12 à 13:15, sur <a href=\"https://www.infotrafic.re/\"");
-    expect(h).toContain("Affiché ici jusqu'au 18/03.");
     expect(h).not.toMatch(/mailing|t\.htm|Sendethic|Bonne route/);
-    // Eight or fewer: none folded.
+    // Four or fewer: none folded.
     expect(inforouteSection(SEPT.slice(0, 3), NOW)).not.toContain("<details");
   });
 

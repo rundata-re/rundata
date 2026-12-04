@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-04T18:17:00+04:00", texte: "Circulation\u00a0: le bulletin Inforoute de la Région s'ajoute à ses communiqués, avec chantiers, travaux à venir, restrictions et événements." },
   { date: "2026-12-04T12:07:00+04:00", texte: "Circulation\u00a0: les routes fermées et les travaux annoncés par la Région s'affichent sur la page Circulation, tels qu'elle les écrit." },
   { date: "2026-12-03T11:47:00+04:00", texte: "Sorties\u00a0: les concerts et soirées d'Azenda.re, avec le jour, l'heure, la salle et le lien vers chaque annonce." },
   { date: "2026-12-03T09:22:00+04:00", texte: "En thème clair, l'étiquette «\u00a0Prévision\u00a0» passe en bleu\u00a0: le rouge reste aux alertes." },

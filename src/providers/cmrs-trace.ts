@@ -294,7 +294,7 @@ export async function passage(cache: Cache, now = new Date()): Promise<string> {
   // only source of the systems the tool says (tools/cyclones.ts); GDACS's API went silent 4 times on 01-02/12/2026.
   let list: gdacs.Systeme[] = [];
   try {
-    list = (await gdacs.systemes(cache, now)).value;
+    list = await gdacs.systemesDeLaTache(cache, now, "trace du CMRS");
   } catch (err) {
     console.error("trace du CMRS : liste de GDACS indisponible, bulletin lu aux minutes calmes", why(err));
   }

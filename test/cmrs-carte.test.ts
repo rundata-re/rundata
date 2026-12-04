@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BUILD_BUDGET, counted } from "../src/budget.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as cmrs from "../src/providers/cmrs-carte.js";
 import { SOURCE as GDACS } from "../src/providers/cyclones.js";
@@ -141,6 +142,34 @@ describe("the scheduled event's turn", () => {
     });
     expect(await cmrs.passage(cache(LIST_AT), LIST_AT)).toBe("aucun système actif");
     expect(calls.some((u) => new URL(u).hostname === "www.meteo.fr")).toBe(false);
+  });
+
+  // As worker.ts runs it: in an invocation of its own (`counted`), which the event's mark does not reach. From 1.0.1147 to
+  // 1.0.1149 (04/12/2026), GDACS's list of 08:37 was served six hours there, a cyclone active, and never read again.
+  it("reads GDACS's list again past its freshness, in the invocation of its own the Worker gives it, and says so", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = new MemoryStore();
+    await store.put("cyclones:liste", { value: [], fetchedAt: LIST_AT.getTime() - 6 * 3600_000 });
+    const c = new Cache(store, () => LIST_AT.getTime());
+    const calls = stubFetch({ liste: html(liste("202602030722")) });
+    const { value } = await counted(BUILD_BUDGET, () => cmrs.passage(c, LIST_AT));
+    expect(calls.filter((u) => u.includes("geteventlist")).length).toBeGreaterThan(0);
+    expect(value).toBe("dernier bulletin 2026-02-03T07:22:00.000Z");
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^carte du CMRS : liste de GDACS relue, \d+ systèmes$/));
+    // The next turn, the copy fresh: kept, not read again, and said.
+    const lus = calls.length;
+    await counted(BUILD_BUDGET, () => cmrs.passage(c, IMAGE_AT));
+    expect(calls.slice(lus).filter((u) => u.includes("geteventlist"))).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^carte du CMRS : liste de GDACS gardée \(lue il y a 5 min\)/));
+    // GDACS silent: the old copy served, and the line says how old it is.
+    const vieille = new MemoryStore();
+    await vieille.put("cyclones:liste", { value: [], fetchedAt: LIST_AT.getTime() - 6 * 3600_000 });
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    await counted(BUILD_BUDGET, () => cmrs.passage(new Cache(vieille, () => LIST_AT.getTime()), LIST_AT));
+    expect(error).toHaveBeenCalledWith("carte du CMRS : liste de GDACS non relue, copie d'il y a 360 min");
+    log.mockRestore();
+    error.mockRestore();
   });
 
   it("reads nothing outside its minutes, nor without KV", async () => {

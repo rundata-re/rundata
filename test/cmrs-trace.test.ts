@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BUILD_BUDGET, counted } from "../src/budget.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as trace from "../src/providers/cmrs-trace.js";
 import type { Store } from "../src/providers/vigilance-carte.js";
@@ -202,6 +203,19 @@ describe("once Météo-France agrees", () => {
     cartes();
     expect(await trace.passage(cache(AT), AT)).toBe("rien à lire");
     expect(calls.some((u) => u.includes("noaa"))).toBe(false);
+  });
+
+  // As worker.ts runs it, in an invocation of its own: GDACS's list read again past its freshness (04/12/2026, 1.0.1149:
+  // the copy of 08:37 served six hours, a cyclone active).
+  it("reads GDACS's list again past its freshness, in the invocation of its own the Worker gives it", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const store = new MemoryStore();
+    await store.put("cyclones:liste", { value: [], fetchedAt: AT.getTime() - 6 * 3600_000 });
+    const calls = stubFetch(() => new Response(B6));
+    await counted(BUILD_BUDGET, () => trace.passage(new Cache(store, () => AT.getTime()), AT));
+    expect(calls.filter((u) => u.includes("geteventlist")).length).toBeGreaterThan(0);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^trace du CMRS : liste de GDACS relue, \d+ systèmes$/));
+    log.mockRestore();
   });
 
   it("reads the bulletin once a turn, writes only a new position, and keeps the trace when the file fails", async () => {

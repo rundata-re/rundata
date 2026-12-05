@@ -90,6 +90,7 @@ import { amateur, natureStation, NETWORKS, OLD_MINUTES, stationCommune } from ".
 import { BOUEE_MAX_KM, SEA_SOURCES } from "./mer.js";
 import * as candhis from "../providers/candhis.js";
 import { alerteVolcan, releaseDay } from "../web/volcan-alerte.js";
+import { ACCUEIL, NOTE_ACCUEIL } from "../providers/accueils-medias.js";
 
 // How old an announcement of the route du Littoral may be to be told in a summary.
 const LITTORAL_SUMMARY_HOURS = 12;
@@ -427,7 +428,14 @@ const holidayText = (nom: string) => `Aujourd'hui est férié (${nom}) : la mair
 /** « 1,5 km », « 11 km ». */
 const km = (d: number) => (d < 10 ? `${d.toFixed(1).replace(".", ",")}\u00a0km` : `${Math.round(d)}\u00a0km`);
 
-const newsRow = (i: ActualitesAnswer["infos"][number]) => ({ quand: i.quand, media: i.media, titre: i.titre, lien: i.lien });
+// A link to a medium's home page (Freedom, as its terms ask) says so, in the actualites tool's words (lien_accueil).
+const newsRow = (i: ActualitesAnswer["infos"][number]) => ({
+  quand: i.quand,
+  media: i.media,
+  titre: i.titre,
+  lien: i.lien,
+  lien_accueil: ACCUEIL[i.media] === i.lien ? NOTE_ACCUEIL[i.media] : undefined,
+});
 
 /**
  * The sources of the weather shown, never those of what the summary does not say: the network of the station given

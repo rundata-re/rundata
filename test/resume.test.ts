@@ -1154,3 +1154,31 @@ describe("the summary of a holiday full of events", () => {
     expect(full).toBeLessThan(CHECK_MAX);
   });
 });
+
+describe("a medium linked to its home page (Freedom, as its terms ask)", () => {
+  const HOME = "https://freedom.fr/";
+  const NOTE = "Ce lien mène à l'accueil de Freedom, comme le prévoient ses conditions de reprise ; l'article y est sous ce titre";
+  const copies = () => {
+    const actualites = COPIES.actualites.value;
+    const freedom = (i: (typeof actualites.infos)[number]) => ({ ...i, media: "Freedom", lien: HOME });
+    // The commune's road news and its other news, each from Freedom; the market stays Imaz Press's.
+    const infos = [freedom(actualites.infos[0]), actualites.infos[1], freedom({ ...actualites.infos[1], titre: "La médiathèque fête ses dix ans" })];
+    return { ...COPIES, actualites: copy({ ...actualites, infos }) };
+  };
+
+  it("says beside each such link in resume_du_jour, in the actualites tool's words, and nothing beside the others", () => {
+    const r = resume(SAINT_PAUL, copies() as never, NOW);
+    expect(r.circulation.infos_routes!.map((i) => [i.media, i.lien_accueil])).toEqual([["Freedom", NOTE]]);
+    expect(r.actualites!.map((i) => [i.titre, i.lien_accueil])).toEqual([["Le marché forain déplacé", undefined], ["La médiathèque fête ses dix ans", NOTE]]);
+  });
+
+  it("says it on /aujourdhui too, beside the link only", () => {
+    const html = aujourdhuiPage("https://rundata.re", SAINT_PAUL, resume(SAINT_PAUL, copies() as never, NOW), null);
+    const note = NOTE.replaceAll("'", "&#39;");
+    const rows = html.split("<li>").filter((x) => x.includes(`href="${HOME}"`)).map((x) => x.slice(0, x.indexOf("</li>")));
+    expect(rows.length).toBe(2);
+    expect(rows.every((x) => x.includes(` · Freedom · ${note}</span>`))).toBe(true);
+    const market = html.split("<li>").find((x) => x.includes("Le marché forain déplacé"))!;
+    expect(market).not.toContain("accueil de Freedom");
+  });
+});

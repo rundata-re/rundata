@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Samedi 5 décembre 2026
+
+- Freedom : l'accueil, Aujourd'hui et Actualités disent que le lien de ses articles mène à son accueil, comme le prévoient ses conditions.
+
 ## Vendredi 4 décembre 2026
 
 - Circulation : le bulletin Inforoute de la Région s'ajoute à ses communiqués, avec chantiers, travaux à venir, restrictions et événements.

@@ -229,9 +229,11 @@ function carteMonuments(nom: string): Html {
 const card = (ic: string, title: string, body: Html, href?: string, cls = "", sr = "") =>
   html`<div class="card${cls}">${brut(icon(ic))}<h3>${href ? html`<a href="${href}">${title}${sr ? html`<span class="sr"> ${sr}</span>` : ""}</a>` : title}</h3>${body}</div>`;
 // The item's content, without its <li>: a cut notice and an event put their own words before it.
-const entree = (x: { titre: string; lien?: string; quand?: string; media?: string }) =>
-  html`${x.lien ? html`<a href="${lienSur(x.lien)}" rel="noopener"${brut(fenetre(x.lien))}>${x.titre}</a>` : x.titre}${x.quand || x.media ? html` <span class="note">${[x.quand, x.media].filter(Boolean).join(" · ")}</span>` : ""}`;
-const li = (x: { titre: string; lien?: string; quand?: string; media?: string }) => html`<li>${entree(x)}</li>`;
+// `lien_accueil`: a link to a medium's home page (Freedom, as its terms ask) says so, as resume_du_jour does.
+type Entree = { titre: string; lien?: string; quand?: string; media?: string; lien_accueil?: string };
+const entree = (x: Entree) =>
+  html`${x.lien ? html`<a href="${lienSur(x.lien)}" rel="noopener"${brut(fenetre(x.lien))}>${x.titre}</a>` : x.titre}${x.quand || x.media || x.lien_accueil ? html` <span class="note">${[x.quand, x.media, x.lien_accueil].filter(Boolean).join(" · ")}</span>` : ""}`;
+const li = (x: Entree) => html`<li>${entree(x)}</li>`;
 
 /**
  * `mairie`: the office as the commune's copy has it, for its position (« Y aller »), which the summary, also the tool's

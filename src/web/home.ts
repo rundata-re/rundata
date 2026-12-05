@@ -67,6 +67,7 @@ import {
   withTemp,
 } from "./pages.js";
 import { script } from "./scripts-declares.js";
+import { ACCUEIL, NOTE_ACCUEIL } from "../providers/accueils-medias.js";
 
 /** The last copy of each category page, as the home page found it; null or missing when there is none yet. */
 export interface HomeLive {
@@ -325,7 +326,7 @@ function happening(h: HomeLive | null, now: Date): Html | "" {
   if (!shown.length && !news.length) return "";
   const link = (r: InfoRow, text: string) => html`<a href="${lienSur(r.lien)}" rel="noopener"${brut(fenetre(r.lien))}>${text}</a>`;
   const line = (r: InfoRow) =>
-    html`<li><b>${leAt(r.publie)}</b> ${link(r, r.titre)} <span class="note">${r.media}${r.communes?.length ? html` · ${r.communes.join(", ")}` : ""}</span></li>`;
+    html`<li><b>${leAt(r.publie)}</b> ${link(r, r.titre)} <span class="note">${r.media}${r.communes?.length ? html` · ${r.communes.join(", ")}` : ""}${ACCUEIL[r.media] === r.lien ? html` · ${NOTE_ACCUEIL[r.media]}` : ""}</span></li>`;
   // Not how many are left: the copy keeps twelve entries of the day only (data.ts `buildActualites`).
   const follow = more ? html`<li><b>${leAt(more.publie)}</b> ${link(more, "Toutes les entrées du direct")} <span class="note">${more.media}</span></li>` : "";
   return html`${[

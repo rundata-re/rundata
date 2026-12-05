@@ -20,7 +20,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A system as the RSMC's last advisory names it: its stage and the advisory's time, nothing computed. */
 function activeCard(r: NonNullable<CyclonesAnswer["systemes_actifs"]>[number]): string {
-  return html`<article class="card"><h3>${capital(r.nom)}${r.stade ? html` <span class="note">${r.stade}</span>` : ""}</h3><p>Dernier avis du CMRS : ${r.dernier_avis}.</p><p class="note">Bulletins : ${r.centre}, <a href="${lienSur(r.rapport)}" rel="noopener">fiche GDACS</a>.</p></article>`.texte;
+  return html`<article class="card"><h3>${capital(r.nom)}${r.stade ? html` <span class="note">${r.stade}</span>` : ""}</h3><p>Dernier avis du CMRS : ${r.dernier_avis}.${r.avis_a_lire ? html` ${r.avis_a_lire}` : ""}</p><p class="note">Bulletins : ${r.centre}, <a href="${lienSur(r.rapport)}" rel="noopener">fiche GDACS</a>.</p></article>`.texte;
 }
 
 function seasonTable(s: CyclonesAnswer["saison_en_cours"]): string {

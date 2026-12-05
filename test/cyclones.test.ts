@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { advisoryTime, parseList, parseTimeline, seasonOf, systemName } from "../src/providers/cyclones.js";
-import { cyclones, kitAvantOrange, RADIO, SE_PREPARER } from "../src/tools/cyclones.js";
+import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
+import { advisoryTime, parseList, parseTimeline, seasonOf, systemesDeLaTache, systemName } from "../src/providers/cyclones.js";
+import { AVIS_ANCIEN, AVIS_NON_LU, cyclones, kitAvantOrange, RADIO, SE_PREPARER } from "../src/tools/cyclones.js";
 import { SECTIONS } from "../src/web/kit-cyclone.js";
 import { alertePage } from "../src/web/alerte-cyclone.js";
 import { basinMap } from "../src/web/cyclones-bassin.js";
@@ -24,6 +25,14 @@ const FYTIA = new Date("2026-02-03T08:00:00Z");
 const OFFICIEL = "Consulter le site officiel de Météo-France : https://meteofrance.re/fr/cyclone";
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
 const cache = (now: Date) => new Cache(new MemoryStore(), () => now.getTime());
+/** The scheduled event's turn (providers/cmrs-carte.ts, cmrs-trace.ts): the list and the active systems' advisories read and kept. */
+async function prepared(now: Date, c = cache(now)): Promise<Cache> {
+  await counted(SCHEDULED_BUDGET, async () => {
+    scheduled();
+    await systemesDeLaTache(c, now, "test");
+  });
+  return c;
+}
 
 function file(url: string): string | undefined {
   if (url.includes("geteventlist")) return url.includes("pagenumber=2") ? "liste_page2.json" : "liste_page1.json";
@@ -67,7 +76,8 @@ describe("cyclones", () => {
   });
 
   it("names an active system and its stage as the RSMC's last advisory gives them, and nothing computed", async () => {
-    const r = body(await cyclones(cache(FYTIA), undefined, FYTIA));
+    const c = await prepared(FYTIA);
+    const r = body(await cyclones(c, undefined, FYTIA));
     expect(r.systemes_actifs).toEqual([{
       nom: "Fytia",
       stade: "tempête tropicale modérée",
@@ -84,9 +94,71 @@ describe("cyclones", () => {
     expect(r.resume).not.toMatch(/\bkm\b|éloigne|plus près/);
     expect(r.a_savoir).toBe("Nom, stade et heure du dernier avis de chaque système, d'après le CMRS de La Réunion (Météo-France), le centre chargé des cyclones du sud-ouest de l'océan Indien, repris par GDACS toutes les 6 heures : ils peuvent avoir quelques heures de retard. Trajectoire et bulletins officiels : consulter le site officiel de Météo-France. Pour savoir quoi faire, seules comptent l'alerte cyclonique de la préfecture et les bulletins de Météo-France.");
     expect(r.saison_precedente).toBeUndefined();
-    // The list (two pages towards July 2024), then the episode and its timeline: 4 requests.
+    // The scheduled event's turn: the list (two pages towards July 2024), then the episode and its timeline, 4 requests;
+    // the question none.
     expect(calls.filter((u) => u.includes("geteventlist"))).toHaveLength(2);
     expect(calls).toHaveLength(4);
+    expect(r.systemes_actifs[0]).not.toHaveProperty("avis_a_lire");
+  });
+
+  describe("the advisory, read by the scheduled event and never while someone waits", () => {
+    // Fytia is GDACS's event 1001254, episode 24 in the list; Gezani, 1001256.
+    const garde = (store: MemoryStore, id: number, episode: number, stade: string, heure: string) =>
+      store.put(`cyclones:avis-garde:${id}`, { value: { id, episode, avis: { heure, stade } }, fetchedAt: FYTIA.getTime() });
+
+    it("serves the previous advisory of the same system, with its own time, while the new one is not read, and says so", async () => {
+      const read = new MemoryStore();
+      await prepared(FYTIA, new Cache(read, () => FYTIA.getTime()));
+      // The list says episode 24, whose advisory is in no copy; the copy kept is episode 23's, 6 hours before.
+      const store = new MemoryStore();
+      await store.put("cyclones:liste", (await read.get("cyclones:liste"))!);
+      await garde(store, 1001254, 23, "dépression tropicale", "2026-02-03T00:00:00.000Z");
+      // Another system's advisory, newer, never served for Fytia.
+      await garde(store, 1001256, 47, "cyclone tropical intense", "2026-02-03T06:00:00.000Z");
+      calls = [];
+      const c = new Cache(store, () => FYTIA.getTime());
+      const r = body(await cyclones(c, undefined, FYTIA));
+      expect(calls.filter((u) => u.includes("getepisodedata") || u.includes("gettimeline"))).toEqual([]);
+      expect(r.systemes_actifs).toEqual([expect.objectContaining({ nom: "Fytia", stade: "dépression tropicale", dernier_avis: "03/02 à 04:00 (heure de La Réunion)", avis_a_lire: AVIS_ANCIEN })]);
+      expect(r.resume).toContain(`Fytia : dépression tropicale, d'après l'avis du CMRS du 03/02 à 04:00. ${AVIS_ANCIEN}`);
+      const page = cyclonesPage("https://rundata.re", { value: r, fetchedAt: FYTIA, stale: false }, FYTIA).replace(/&#39;/g, "'");
+      expect(page).toContain(`<p>Dernier avis du CMRS : 03/02 à 04:00 (heure de La Réunion). ${AVIS_ANCIEN}</p>`);
+    });
+
+    it("shows a new system without any advisory read with no stage, says so, and does not wait for GDACS", async () => {
+      const read = new MemoryStore();
+      await prepared(FYTIA, new Cache(read, () => FYTIA.getTime()));
+      // Only the list kept: no advisory of Fytia's in any copy (a system new in it), Gezani's only.
+      const store = new MemoryStore();
+      await store.put("cyclones:liste", (await read.get("cyclones:liste"))!);
+      await garde(store, 1001256, 47, "cyclone tropical intense", "2026-02-03T06:00:00.000Z");
+      calls = [];
+      const r = body(await cyclones(new Cache(store, () => FYTIA.getTime()), undefined, FYTIA));
+      expect(calls).toEqual([]);
+      expect(r.systemes_actifs).toEqual([expect.objectContaining({ nom: "Fytia", avis_a_lire: AVIS_NON_LU })]);
+      expect(r.systemes_actifs[0]).not.toHaveProperty("stade");
+      expect(r.resume).toContain(`Fytia : dernier avis du CMRS le 04/02 à 10:00. ${AVIS_NON_LU}`);
+      expect(JSON.stringify(r)).not.toContain("cyclone tropical intense");
+    });
+
+    it("logs the list read in this turn as « relue », even dated a little after the turn's time", async () => {
+      const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+      // The cache's clock 40 s after the turn's `now`: the copy is dated after it.
+      await prepared(FYTIA, new Cache(new MemoryStore(), () => FYTIA.getTime() + 40_000));
+      const lines = log.mock.calls.map((c) => String(c[0]));
+      log.mockRestore();
+      expect(lines.find((l) => l.startsWith("test : liste de GDACS"))).toMatch(/^test : liste de GDACS relue, \d+ systèmes$/);
+      expect(lines).toContain("test : avis 24 de Fytia lu (tempête tropicale modérée)");
+    });
+
+    it("reads in the scheduled event the advisory of a new episode once, then keeps it", async () => {
+      const store = new MemoryStore();
+      await prepared(FYTIA, new Cache(store, () => FYTIA.getTime()));
+      expect(calls.filter((u) => u.includes("getepisodedata"))).toHaveLength(1);
+      calls = [];
+      await prepared(FYTIA, new Cache(store, () => FYTIA.getTime()));
+      expect(calls.filter((u) => u.includes("getepisodedata") || u.includes("gettimeline"))).toEqual([]);
+    });
   });
 
   it("gives the same answer with a place, still accepted from the clients that send one", async () => {
@@ -173,7 +245,7 @@ describe("cyclones", () => {
   });
 
   it("shows on /cyclones no system on a map of ours and no figure of ours, and leads to Météo-France's site for the track", async () => {
-    const value = body(await cyclones(cache(FYTIA), undefined, FYTIA)) as CyclonesAnswer;
+    const value = body(await cyclones(await prepared(FYTIA), undefined, FYTIA)) as CyclonesAnswer;
     const page = cyclonesPage("https://rundata.re", { value, fetchedAt: FYTIA, stale: false }, FYTIA).replace(/&#39;/g, "'");
     expect(page).toContain('<p class="lead">Trajectoire et bulletins officiels : <a href="https://meteofrance.re/fr/cyclone" rel="noopener">consulter le site officiel de Météo-France</a>.</p>');
     // The map of the basin, the same without a system.

@@ -103,3 +103,17 @@ describe("home page, the tile of the news", () => {
     expect(t.detail).not.toContain("fauché");
   });
 });
+
+describe("home page, a medium linked to its home page (Freedom, as its terms ask)", () => {
+  it("says beside its headline, in the actualites tool's words, that the link is its home page, and nothing beside the others", () => {
+    const freedom = article("Magie de Noël à Saint-André : il a neigé sur le parc du Colosse", "Freedom", "https://freedom.fr/", "2026-10-29T05:20:00.000Z", [], ["Saint-André"]);
+    const html = homePage("https://rundata.re", { meteo: null, actualites: { value: answer([freedom, ...INFOS], [], NOW, false), fetchedAt: NOW, stale: false } }, NOW);
+    const tile = /<div class="card[^"]*now-news">[\s\S]*?<\/ul>/.exec(html)![0];
+    const rows = tile.split("<li>").slice(1);
+    const note = "Ce lien mène à l&#39;accueil de Freedom, comme le prévoient ses conditions de reprise\u00a0; l&#39;article y est sous ce titre";
+    const home = rows.filter((r) => r.includes('href="https://freedom.fr/"'));
+    expect(home.length).toBe(1);
+    expect(home[0]).toContain(`Freedom · Saint-André · ${note}</span>`);
+    expect(rows.filter((r) => !r.includes('href="https://freedom.fr/"')).some((r) => r.includes("accueil de Freedom"))).toBe(false);
+  });
+});

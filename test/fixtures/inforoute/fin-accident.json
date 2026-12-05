@@ -1,0 +1,28 @@
+[
+ {
+  "cle": "2026-12-05T09:20|rd27 saint pierre accident",
+  "emis": "2026-12-05T09:20",
+  "titre": "RD27 Saint Pierre - Accident",
+  "routes": [
+   "RD27"
+  ],
+  "communes": [
+   "Saint-Pierre"
+  ],
+  "texte": "Le Conseil Départemental informe que sur la RD27 à Saint Pierre, au niveau du chemin Maurice Thorez, suite à un accident, la route est fermée à la circulation jusqu'à nouvel ordre.\nNous vous tiendrons informés de l'évolution de la situation.",
+  "fin": "2026-12-08T09:20"
+ },
+ {
+  "cle": "2026-12-05T10:30|rd27 saint pierre fin accident",
+  "emis": "2026-12-05T10:30",
+  "titre": "RD27 Saint Pierre - Fin accident",
+  "routes": [
+   "RD27"
+  ],
+  "communes": [
+   "Saint-Pierre"
+  ],
+  "texte": "Le Conseil Départemental informe que sur la RD27 à Saint Pierre, au niveau du chemin Maurice Thorez, l'accident est terminé.\nLa route est rouverte à la circulation.",
+  "fin": "2026-12-08T10:30"
+ }
+]

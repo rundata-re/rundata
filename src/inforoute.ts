@@ -16,7 +16,9 @@
  * d'aménagement urbain ») sent as one, its key « bulletin|<n° of its section>|<its heading> » without the day, so that
  * the next day's bulletin that says it again updates the same row (a later issue replaces an earlier one), and the
  * key tells the credit (« D'après le bulletin Inforoute… ») and its group on /trafic, with no column more. An entry that
- * says what a communiqué in force says ends it (`remplace`, its key): the most recent of the two is shown.
+ * says what a communiqué in force says ends it (`remplace`, its key): the most recent of the two is shown. So does a
+ * communiqué that says one is over (« RD27 Saint Pierre - Fin accident » after « … - Accident », 05/12/2026), also when
+ * it was written before without `remplace`: it is sent again with it.
  *
  * Kept in the feedback database (AVIS), table `inforoute` (scripts/inforoute.sql), read at most every
  * FRESH_SECONDS per data center; without the database (Node, the tests), none.
@@ -107,9 +109,13 @@ ON CONFLICT (cle) DO UPDATE SET t = excluded.t, emis = excluded.emis, titre = ex
   communes = excluded.communes, texte = excluded.texte, fin = excluded.fin
 WHERE excluded.emis > inforoute.emis`;
 
+/** Ends the row `cle` at `c`'s issue, when that row was issued before `c` and not ended yet; never an issue as late or later. */
+const FERMER = "UPDATE inforoute SET fin = ? WHERE cle = ? AND emis < ? AND fin > ?";
+
 /**
- * Writes it, or updates the row of the same key from an earlier issue; ends the one it `remplace`. « ok », « deja » when
- * the same key was written from this issue or a later one, « limite », or « indisponible » without the database.
+ * Writes it, or updates the row of the same key from an earlier issue; ends the one it `remplace`, at the time `c` was
+ * issued, also when `c` itself was already written (sent again with `remplace`). « ok », « deja » when the same key was
+ * written from this issue or a later one, « limite », or « indisponible » without the database.
  */
 export async function enregistrer(c: Communique, now = new Date(), remplace?: string): Promise<"ok" | "deja" | "limite" | "indisponible"> {
   const { run, all } = portesAvis();
@@ -117,12 +123,17 @@ export async function enregistrer(c: Communique, now = new Date(), remplace?: st
   const t = Math.floor(now.getTime() / 1000);
   try {
     const changed = await run(INSERT, t, c.cle, c.emis, c.titre, JSON.stringify(c.routes), JSON.stringify(c.communes), c.texte, c.fin, t - 86400, PAR_JOUR);
+    // Ended at `c`'s issue: no longer in force (`lus`), kept until the table forgets it.
+    const fermer = async () => {
+      if (remplace) await run(FERMER, c.emis, remplace, c.emis, c.emis);
+    };
     if (changed > 0) {
-      // A minute before now: no longer in force (`lus`), kept until the table forgets it.
-      if (remplace) await run("UPDATE inforoute SET fin = ? WHERE cle = ? AND fin > ?", local(new Date(now.getTime() - 60_000)), remplace, local(now));
+      await fermer();
       return "ok";
     }
-    return (await all<{ n: number }>("SELECT COUNT(*) AS n FROM inforoute WHERE cle = ?", c.cle))[0]?.n ? "deja" : "limite";
+    if (!(await all<{ n: number }>("SELECT COUNT(*) AS n FROM inforoute WHERE cle = ?", c.cle))[0]?.n) return "limite";
+    await fermer();
+    return "deja";
   } catch (err) {
     console.error("inforoute : écriture impossible", err instanceof Error ? err.message : String(err));
     return "indisponible";

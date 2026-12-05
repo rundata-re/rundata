@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 5 décembre 2026
 
+- La page /cyclones s'ouvre sans attendre GDACS, et dit quand l'avis du CMRS affiché n'est pas encore le dernier publié.
 - Freedom : l'accueil, Aujourd'hui et Actualités disent que le lien de ses articles mène à son accueil, comme le prévoient ses conditions.
 
 ## Vendredi 4 décembre 2026

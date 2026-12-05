@@ -55,11 +55,14 @@ const COMMON = {
  * An active system as the RSMC's last advisory names it: no position, distance, wind or forecast, which Météo-France's
  * official site gives. No stage when that advisory could not be read.
  */
-export function activeRow(s: gdacs.Systeme, avis: gdacs.Avis | undefined) {
+export function activeRow(s: gdacs.Systeme, avis: gdacs.Avis | undefined, ancien = false) {
   return {
     nom: s.nom,
     stade: avis?.stade,
     dernier_avis: `${at(avis?.heure ?? s.fin)} (heure de La Réunion)`,
+    // The advisory served is not the last one: an earlier one of the same system, or none read yet (providers/cyclones.ts
+    // `actifs`). Said, so that no one takes it for the last.
+    avis_a_lire: ancien ? AVIS_ANCIEN : avis ? undefined : AVIS_NON_LU,
     centre: s.centre,
     rapport: s.rapport,
   };
@@ -77,6 +80,9 @@ export function suiviRow(s: cmrsTrace.Suivi) {
     source: `Météo-France, CMRS de La Réunion, bulletin WTIO31 FMEE n° ${s.numero}`,
   };
 }
+
+export const AVIS_ANCIEN = "Un avis plus récent du CMRS est publié, pas encore lu ici.";
+export const AVIS_NON_LU = "Le stade de son dernier avis n'est pas encore lu ici.";
 
 /** What a stage is, said after it where it could be read as a storm. */
 const STADE_DIT: Record<string, string> = {
@@ -221,7 +227,7 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
 
   const [active, a] = await Promise.all([gdacs.actifs(cache, list, now), alerted]);
   const alerte = a?.texte;
-  const rows = active.map((x) => activeRow(x.systeme, x.avis));
+  const rows = active.map((x) => activeRow(x.systeme, x.avis, x.ancien));
   // GDACS lists a system hours or days after the RSMC follows it: meanwhile, the RSMC's own bulletins say it.
   const suivis = rows.length ? [] : (await cmrsTrace.suivisKept(now)).map(suiviRow);
   // The RSMC's map, kept by the scheduled event while a system is active or followed by the RSMC: only when it follows
@@ -243,6 +249,7 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
       const name = r.nom.charAt(0).toUpperCase() + r.nom.slice(1);
       const when = r.dernier_avis.replace(" (heure de La Réunion)", "");
       parts.push(r.stade ? `${name} : ${r.stade}, d'après l'avis du CMRS du ${when}.` : `${name} : dernier avis du CMRS le ${when}.`);
+      if (r.avis_a_lire) parts.push(r.avis_a_lire);
     }
   } else if (suivis.length) {
     parts.push(suiviPhrase(suivis));

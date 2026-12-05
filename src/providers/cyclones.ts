@@ -208,9 +208,11 @@ export async function systemes(cache: Cache, now = new Date()): Promise<Cached<S
 export async function systemesDeLaTache(cache: Cache, now: Date, qui: string): Promise<Systeme[]> {
   scheduled();
   const l = await systemes(cache, now);
-  const min = Math.round((now.getTime() - l.fetchedAt.getTime()) / 60_000);
+  // Read during this turn, the copy may be dated a little after `now`: « relue », never « il y a -1 min ».
+  const min = Math.max(0, Math.round((now.getTime() - l.fetchedAt.getTime()) / 60_000));
   if (l.stale || min * 60 > LIST_FRESH_SECONDS) console.error(`${qui} : liste de GDACS non relue, copie d'il y a ${min} min`);
   else console.log(`${qui} : liste de GDACS ${min === 0 ? "relue" : `gardée (lue il y a ${min} min)`}, ${l.value.length} systèmes`);
+  await preparerAvis(cache, l.value, now, qui);
   return l.value;
 }
 
@@ -232,12 +234,59 @@ export async function dernierAvis(cache: Cache, s: Systeme): Promise<Cached<Avis
   });
 }
 
-/** The active systems with their last advisory (at most a few: each costs two requests). One that fails has none. */
-export async function actifs(cache: Cache, list: Systeme[], now: Date): Promise<{ systeme: Systeme; avis?: Avis }[]> {
-  const active = list.filter((s) => isActive(s, now)).slice(0, MAX_DETAILED);
-  return Promise.all(active.map(async (systeme) => {
+/**
+ * The last advisory read of a system, whatever its episode, in the durable store (the Worker's KV), under GDACS's
+ * eventid: a view is never served another system's. Written by the scheduled event only, once per new episode.
+ */
+const AVIS_GARDE = (id: number) => `cyclones:avis-garde:${id}`;
+interface AvisGarde {
+  id: number;
+  episode: number;
+  avis?: Avis;
+}
+
+/**
+ * For the scheduled event (`systemesDeLaTache`): the last advisory of each active system read and kept, when its
+ * episode is new. A view used to read it (two requests, 20 s each at most): the first one after each new advisory
+ * waited up to 20 s (04-05/12/2026, 13 views of /cyclones from 1.2 to 20 s).
+ */
+export async function preparerAvis(cache: Cache, list: Systeme[], now: Date, qui: string): Promise<void> {
+  for (const s of list.filter((x) => isActive(x, now)).slice(0, MAX_DETAILED)) {
     try {
-      return { systeme, avis: (await dernierAvis(cache, systeme)).value };
+      const garde = (await cache.kept<AvisGarde>(AVIS_GARDE(s.id)))?.value;
+      if (garde?.id === s.id && garde.episode === s.episode && garde.avis) continue;
+      const avis = (await dernierAvis(cache, s)).value;
+      await cache.keep(AVIS_GARDE(s.id), { id: s.id, episode: s.episode, avis } satisfies AvisGarde);
+      console.log(`${qui} : avis ${s.episode} de ${s.nom} lu${avis ? ` (${avis.stade})` : ", sans stade"}`);
+    } catch (err) {
+      console.error(`${qui} : avis ${s.episode} de ${s.nom} indisponible`, why(err));
+    }
+  }
+}
+
+/** An active system with the advisory a view can give without reading GDACS. */
+export interface Actif {
+  systeme: Systeme;
+  avis?: Avis;
+  /** The advisory served is an earlier episode's of the same system: a newer one is published, not read yet. */
+  ancien?: true;
+}
+
+/**
+ * The active systems (at most a few) with their last advisory read: this episode's, else the previous one of the same
+ * system with its own time (`ancien`), else none, said so. Never read while someone waits (`preparerAvis`); only the
+ * scheduled event reads an advisory missing here.
+ */
+export async function actifs(cache: Cache, list: Systeme[], now: Date): Promise<Actif[]> {
+  const active = list.filter((s) => isActive(s, now)).slice(0, MAX_DETAILED);
+  return Promise.all(active.map(async (systeme): Promise<Actif> => {
+    try {
+      if (isScheduled()) return { systeme, avis: (await dernierAvis(cache, systeme)).value };
+      const ici = await cache.peek<Avis | undefined>(`cyclones:avis:${systeme.id}:${systeme.episode}`);
+      if (ici?.value) return { systeme, avis: ici.value };
+      const garde = (await cache.kept<AvisGarde>(AVIS_GARDE(systeme.id)))?.value;
+      if (garde?.id === systeme.id && garde.avis) return { systeme, avis: garde.avis, ...(garde.episode < systeme.episode && { ancien: true as const }) };
+      return { systeme };
     } catch (err) {
       console.error(`source ${SOURCE.id} : dernier avis de ${systeme.nom} indisponible:`, why(err));
       return { systeme };

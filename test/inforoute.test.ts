@@ -281,3 +281,53 @@ describe("the daily bulletin", () => {
     }
   });
 });
+
+// « RD27 Saint Pierre - Accident » (05/12 09:20, « fermée jusqu'à nouvel ordre », shown three days) and « … - Fin
+// accident » (10:30, « la route est rouverte »), as the script read them: on 05/12 the second was written without
+// `remplace`, and both were shown until 08/12.
+const [ACCIDENT, FIN_ACCIDENT]: inforoute.Communique[] = JSON.parse(readFileSync(new URL("./fixtures/inforoute/fin-accident.json", import.meta.url), "utf8"));
+const MIDI = new Date("2026-12-05T08:00:00Z");
+
+describe("the communiqué that says a closure is over", () => {
+  beforeEach(() => vi.setSystemTime(MIDI));
+
+  it("ends it at its own time, also when sent again with remplace after it was written without", async () => {
+    expect((await send(ACCIDENT)).status).toBe(201);
+    expect((await send(FIN_ACCIDENT)).status).toBe(201);
+    const titres = async () => (await inforoute.enVigueur(cache(MIDI), MIDI)).map((c) => c.titre);
+    expect(await titres()).toEqual(["RD27 Saint Pierre - Fin accident", "RD27 Saint Pierre - Accident"]);
+    // Sent again with `remplace`: the row is already there (« deja »), the accident ends at 10:30.
+    const r = await send({ ...FIN_ACCIDENT, remplace: ACCIDENT.cle });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, deja: true });
+    expect(rows("SELECT titre, fin FROM inforoute ORDER BY emis")).toEqual([
+      { titre: "RD27 Saint Pierre - Accident", fin: "2026-12-05T10:30" },
+      { titre: "RD27 Saint Pierre - Fin accident", fin: "2026-12-08T10:30" },
+    ]);
+    expect(await titres()).toEqual(["RD27 Saint Pierre - Fin accident"]);
+    // The tool says what the page says: the road reopened, never closed.
+    const c = cache(MIDI);
+    await c.get(actuSource.KEY, 3600, async () => ({ infos: [], prefecture: [], indisponible: [] }) as actuSource.Fil);
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    try {
+      const outil = JSON.parse((await actualites(c, "Saint-Pierre", "route", undefined, MIDI)).content[0].text);
+      expect(outil.communiques_region.map((x: { titre: string }) => x.titre)).toEqual(["RD27 Saint Pierre - Fin accident"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("never ends a row issued as late or later, nor lengthens one", async () => {
+    expect((await send(ACCIDENT)).status).toBe(201);
+    expect((await send(FIN_ACCIDENT)).status).toBe(201);
+    // The older one naming the newer: nothing ends, whether written now or sent again.
+    expect((await send({ ...ACCIDENT, remplace: FIN_ACCIDENT.cle })).status).toBe(200);
+    const autre = { ...ACCIDENT, cle: "2026-12-05T09:20|autre" };
+    expect((await send({ ...autre, remplace: FIN_ACCIDENT.cle })).status).toBe(201);
+    expect(rows(`SELECT fin FROM inforoute WHERE cle = '${FIN_ACCIDENT.cle}'`)).toEqual([{ fin: "2026-12-08T10:30" }]);
+    // Ended already earlier than this issue: kept as it is.
+    expect((await send({ ...FIN_ACCIDENT, remplace: ACCIDENT.cle })).status).toBe(200);
+    expect((await send({ ...FIN_ACCIDENT, cle: "2026-12-05T10:30|encore", remplace: ACCIDENT.cle, emis: "2026-12-05T11:00", fin: "2026-12-08T11:00" })).status).toBe(201);
+    expect(rows(`SELECT fin FROM inforoute WHERE cle = '${ACCIDENT.cle}'`)).toEqual([{ fin: "2026-12-05T10:30" }]);
+  });
+});

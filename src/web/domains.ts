@@ -35,6 +35,7 @@ import { FAST_KW, RECHARGEPEI } from "../tools/bornes.js";
 import { AFTER_CUT, ARS_COUPURE, muetPour, NE_PAS_BOIRE, periodeCoupure } from "../tools/coupures.js";
 import { SECTEURS as SECTEURS_RANDO, secteurNamed, type Secteur } from "../traces/secteurs.js";
 import island from "../places/island.json" with { type: "json" };
+import { ACCUEIL, NOTE_ACCUEIL } from "../providers/accueils-medias.js";
 import { esc, fenetre, hikesMap, islandMap, laterMap, type Marker, profile, traceMap, type ZoneLink } from "./map.js";
 import { type Cle, COUNT_COLOR, legende, ROND } from "./carte-legende.js";
 import { arretsAutour } from "./arrets-autour.js";
@@ -2012,9 +2013,14 @@ const newsTime = (r: Pick<NewsRow, "publie" | "il_y_a">) => (r.il_y_a ? leAt(r.p
 
 // The news pages are written with html`…` (web/html.ts): every text read from a medium is escaped by default; brut()
 // marks only the HTML the site writes itself (fenetre(), loading(), ask(), the notes and the scripts).
+// A medium whose terms allow a link to its home page only (Freedom): the row says so, in the words the actualites tool
+// puts beside the same link (`lien_accueil`), else the link to the home page reads as a broken one.
+const accueil = (r: Pick<NewsRow, "media" | "lien">) => (ACCUEIL[r.media] === r.lien ? NOTE_ACCUEIL[r.media] : undefined);
+
 function newsRow(r: NewsRow): Html {
+  const note = accueil(r);
   const small = [r.media + (r.aussi?.length ? ` (aussi ${r.aussi.map((x) => x.media).join(", ")})` : ""), r.communes?.join(", ")].filter(Boolean).join(" · ");
-  return html`<li data-k="${r.lien}" data-c="${(r.communes ?? []).join("|")}" data-s="${(r.sujets ?? []).join("|")}"><span><a href="${lienSur(r.lien)}" rel="noopener"${brut(fenetre(r.lien))}>${r.titre}</a>${r.resume ? html`<small>${r.resume}</small>` : ""} <small>${small}<span class="nt">${small ? " · " : ""}${newsTime(r)}</span></small></span> <span class="q-none">${newsTime(r)}</span></li>`;
+  return html`<li data-k="${r.lien}" data-c="${(r.communes ?? []).join("|")}" data-s="${(r.sujets ?? []).join("|")}"><span><a href="${lienSur(r.lien)}" rel="noopener"${brut(fenetre(r.lien))}>${r.titre}</a>${r.resume ? html`<small>${r.resume}</small>` : ""}${note ? html`<small class="note">${note}.</small>` : ""} <small>${small}<span class="nt">${small ? " · " : ""}${newsTime(r)}</span></small></span> <span class="q-none">${newsTime(r)}</span></li>`;
 }
 
 /** The filter of the news, its communes those the news name. */
@@ -2046,7 +2052,7 @@ export function actualitesPage(origin: string, data: Cached<ActualitesAnswer> | 
   const top = d ? (d.en_direct.length ? d.en_direct : d.infos).slice(0, 6) : [];
   const side = d
     ? html`<figure class="card mapcard"><h2 style="color:var(--on-night)">${d.en_direct.length ? "En direct" : "À la une"}</h2><ul class="plain">${top.map((r) =>
-        html`<li><b style="color:var(--on-night)">${newsTime(r)}</b> <a href="${lienSur(r.lien)}" rel="noopener"${brut(fenetre(r.lien))} style="color:var(--on-night)">${r.titre}</a><span class="note" style="color:var(--on-night-muted)"> · ${r.media}${r.communes?.length ? html` · ${r.communes.join(", ")}` : ""}</span></li>`)}</ul></figure>`
+        html`<li><b style="color:var(--on-night)">${newsTime(r)}</b> <a href="${lienSur(r.lien)}" rel="noopener"${brut(fenetre(r.lien))} style="color:var(--on-night)">${r.titre}</a><span class="note" style="color:var(--on-night-muted)"> · ${r.media}${r.communes?.length ? html` · ${r.communes.join(", ")}` : ""}${accueil(r) ? html` · ${accueil(r)}` : ""}</span></li>`)}</ul></figure>`
     : "";
 
   const list = d

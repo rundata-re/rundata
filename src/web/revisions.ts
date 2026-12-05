@@ -31,7 +31,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // « Rassemblement » no gathering of all ages, party or game: the subjects kept in the copy changed (26/11/2026).
   // A medium whose site answers but whose read failed said apart from one that does not answer (`illisibles`, 01/12/2026).
   // No floor: an older copy without it reads as before, « n'a pas répondu ».
-  actualites: 30,
+  // Freedom's rows say their link is its home page, in the actualites tool's words (05/12/2026).
+  actualites: 31,
   // La veille demandée aux agendas WordPress : un spectacle de ce soir revient (#795).
   // L'agenda de L'Étang-Salé repris avec l'accord écrit de la mairie du 06/11/2026.
   // Le week-end du connecteur compté comme sa page (vendredi dès 17:00, lundi férié), ce qui y commence d'abord.

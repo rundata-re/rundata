@@ -22,6 +22,10 @@ import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { islandMap, type Marker } from "./map.js";
 import { legende } from "./carte-legende.js";
 import { slugify } from "./places.js";
+
+// Webcams of the whole island, by La Réunion 974 en images: their home page, a link only. Never their volcano page,
+// whose alert levels do not follow the ORSEC plan.
+const WEBCAMS_ILE = "https://lareunion.site/";
 import { bathingBlock, ruleTop } from "./baignade.js";
 import { coupable } from "./domains.js";
 import { adressesCoupables, anchorId, chip, connector, credits, dayMonth, deg, DESCRIPTION_MAX, icon, ISLAND, jourDe, layout, leAt, leJour, lesJours, seaName, SITE, thin } from "./pages.js";
@@ -258,6 +262,7 @@ ${swell}
   ${brut(satelliteSection(d?.courbes))}
   <p><a href="/mer/historique">Les années d'avant\u00a0: l'histoire de la mer, ses records et le même jour chaque année →</a></p>
   <p><a href="${lienSur(WEBCAMS_PLAGES.lien)}">${WEBCAMS_PLAGES.texte}</a> (sur le site de l'IRT).</p>
+  <p><a href="${lienSur(WEBCAMS_ILE)}">D'autres webcams de l'île</a>, sur le site de La Réunion 974 en images.</p>
 </section>
 ${brut(bathingBlock(now, undefined, g) + g.feuille)}
 <p class="lead"><a href="/peche">Pêche de loisir\u00a0: langouste, bichiques, capucin nain, ce qui est fermé aujourd'hui →</a></p>

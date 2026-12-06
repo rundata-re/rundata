@@ -139,6 +139,19 @@ describe("actualités", () => {
     ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » for gatherings named as a kind, « de rassemblement(s) » with no article (06/12/2026)", () => {
+    // Freedom, 06/12/2026 at 10:18: the home's tile said « mobilisation en cours » above it, its lead naming the
+    // gatherings where the volunteers give first aid.
+    const titre = "Saint-Denis : les bénévoles de la sécurité civile à la rencontre du public";
+    const chapeau = " Ils interviennent lors des catastrophes naturelles, portent assistance aux victimes d’accidents ou encore assurent des missions de secours lors de rassemblements.";
+    expect(sujetsOf(titre + chapeau, titre)).not.toContain("mobilisation");
+    for (const t of ["Le sport doit rester un espace de rassemblement et de respect", "Le Barachois, point de rassemblement en cas d'évacuation"])
+      expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    // A gathering that happens keeps it, with its article or its number.
+    for (const t of ["Un rassemblement devant la préfecture ce samedi", "Plusieurs rassemblements prévus le samedi 17 octobre", "Rassemblements ce 24 octobre contre la vie chère", "Alors que de nouveaux rassemblements sont annoncés"])
+      expect(sujetsOf(t, t), t).toContain("mobilisation");
+  });
+
   it("says no « mobilisation » for who rallies to a cause, but for a protest's cause, a figure or a word of the streets (27/11/2026)", () => {
     // A text BUILT for this test, after a college's lead seen in the tool on 26/11/2026 under « manifestations » (« une
     // importante mobilisation réunissant… »), whose headline and media are no longer known: not a real article.

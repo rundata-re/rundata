@@ -361,7 +361,11 @@ const BARRAGE = String.raw`(?<!(?:menace\w* par les|menaces? de|matchs? de|match
 // A gathering, not a party: « le Rassemblement national », « le Rassemblement réunionnais » (Clicanoo, 22/11/2026).
 // Nor a gathering of all ages, a party or a game: « un rassemblement intergénérationnel organisé dans le quartier du
 // Chaudron » (Freedom, 26/11/2026, a day against violence in families, under « manifestations et blocages »).
-const RASSEMBLEMENT = String.raw`rassemblement\w*(?! (?:national|reunionnais|pour la republique|intergeneration\w*|festi\w*|familia\w*|convivia\w*|sporti\w*|culturel\w*)\b)`;
+// Nor gatherings named as a kind, « de » with no article before them: « des missions de secours lors de rassemblements »
+// (Freedom, 06/12/2026, the civil protection's volunteers), « un espace de rassemblement », « un point de rassemblement ».
+// One that happens has its article or its number: « un rassemblement devant la préfecture », « de nouveaux
+// rassemblements », « plusieurs rassemblements prévus ».
+const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )rassemblement\w*(?! (?:national|reunionnais|pour la republique|intergeneration\w*|festi\w*|familia\w*|convivia\w*|sporti\w*|culturel\w*)\b)`;
 // The words that say people in the streets or roads blocked wherever they are in the lead; « mobilisation » alone says
 // it in the headline only: « Cette mobilisation s'inscrivait dans le cadre du 37e anniversaire de la Convention
 // internationale des droits de l'enfant » (Freedom, 22/11/2026, 700 children at a day on their rights in Bras-Panon).

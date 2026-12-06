@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Dimanche 6 décembre 2026
+
+- Mer : un lien vers d'autres webcams de l'île, sur le site de La Réunion 974 en images.
+
 ## Samedi 5 décembre 2026
 
 - La page /cyclones s'ouvre sans attendre GDACS, et dit quand l'avis du CMRS affiché n'est pas encore le dernier publié.

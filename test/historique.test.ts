@@ -146,6 +146,8 @@ describe("historique_meteo", () => {
       expect(a.resume).toMatch(/ Indice UV estimé par le modèle Copernicus CAMS, pas mesuré : jusqu'à \d+ \([^)]+\) le \d\d\/10\/2026\.$/);
       expect(JSON.stringify(a.indice_uv_estime)).not.toMatch(/(?<!pas )mesuré|mesure de l'indice UV au/);
       expect(a.sources.map((s: { source: string }) => s.source)).toContain(uv.SOURCE.nom);
+      // Credited by a name that holds for a day gone too: never « prévu ».
+      expect(JSON.stringify(a.sources)).not.toMatch(/UV prévu/);
       // The measures stay what they were.
       expect(a.nature).toBe("mesure");
       expect(a.jours).toHaveLength(14);

@@ -90,7 +90,10 @@ BDTOPO = {
 }
 # Names the rule above leaves out that people ask for (24/11/2026): Sainte-Marie's quartier of Beauséjour, a word alone
 # ranked 5, and Saint-Denis's Bas de la Rivière, a quartier ranked 6.
-KEEP = {"Beauséjour", "les Bas de la Rivière"}
+# And a path of L'Entre-Deux asked by the name of its pool, « Bassin Sassa » (04/12/2026), a named road of the layer
+# whose name does not start with « route »: the only place of the island so named, the pool itself unnamed in the BD
+# TOPO (ALIASES).
+KEEP = {"Beauséjour", "les Bas de la Rivière", "Sentier Bassin Sassa-Cressonnière"}
 ROAD = re.compile(r"^(?:(?:nouvelle|ancienne) )?route\b", re.I)
 # How the BD TOPO ranks a name, 1 the best known: among places of a kind that share a name, the best known comes first,
 # which the resolver keeps when nothing else tells them apart. OSM's places, that have none, are put in the middle.
@@ -117,6 +120,8 @@ RANK = {"commune": 0, "plage": 1, "localite": 2, "sommet": 3, "quartier": 4, "po
 
 # Names people use that OSM does not carry, pointing at a place that is in the gazetteer.
 ALIASES = {
+    # The path, not a pool: the BD TOPO names no pool « Bassin Sassa », only the path to it (KEEP).
+    "Bassin Sassa": "Sentier Bassin Sassa-Cressonnière",
     "Plage de l'Hermitage": "Plage de l'Ermitage-les-Bains",
     "Lagon de l'Hermitage": "Plage de l'Ermitage-les-Bains",
     "L'Hermitage": "Plage de l'Ermitage-les-Bains",
@@ -261,7 +266,7 @@ def bdtopo_places(cache):
             kind = kinds.get((nature, p.get("nature_detaillee") or ""), kinds.get(nature))
             nom = p["toponyme"].strip()
             imp = int(p.get("importance") or IMPORTANCE)
-            if not kind or (kind == "route" and not ROAD.match(nom)) or norm(nom) in GENERIC or not f["geometry"]:
+            if not kind or (kind == "route" and not ROAD.match(nom) and nom not in KEEP) or norm(nom) in GENERIC or not f["geometry"]:
                 continue
             # A name of one word is a common one as often as not (« École », « le Barrage », « la Pente »): taken only
             # when the BD TOPO ranks it well known; and not the small quartiers, named as their residences.

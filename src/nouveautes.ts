@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-07T04:30:00+04:00", texte: "Page trafic\u00a0: les annonces de la Région qui finissent le plus tôt passent avant les chantiers longs, et la fin d'un accident en dernier." },
   { date: "2026-12-06T18:42:00+04:00", texte: "Mer\u00a0: un lien vers d'autres webcams de l'île, sur le site de La Réunion 974 en images." },
   { date: "2026-12-05T18:32:00+04:00", texte: "La page /cyclones s'ouvre sans attendre GDACS, et dit quand l'avis du CMRS affiché n'est pas encore le dernier publié." },
   { date: "2026-12-05T17:07:00+04:00", texte: "Freedom\u00a0: l'accueil, Aujourd'hui et Actualités disent que le lien de ses articles mène à son accueil, comme le prévoient ses conditions." },

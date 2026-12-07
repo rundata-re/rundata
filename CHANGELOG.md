@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Lundi 7 décembre 2026
+
+- Page trafic : les annonces de la Région qui finissent le plus tôt passent avant les chantiers longs, et la fin d'un accident en dernier.
+
 ## Dimanche 6 décembre 2026
 
 - Mer : un lien vers d'autres webcams de l'île, sur le site de La Réunion 974 en images.

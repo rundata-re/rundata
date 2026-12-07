@@ -144,7 +144,7 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // (« 1er étage », « rez-de-chaussée - Bât B »).
   // Its places' names as French writes them (noms.ts): « Collège des 2 Canons », « Église de La Ravine Sèche ».
   // Raised with each weekly Géo'DAE list (scripts/build-dae.py, its PR opened by the Monday timer).
-  dae: 13,
+  dae: 14,
   // With the CASUD's sites and states, and the intercommunalities that did not answer (`absents`, 26/11/2026). No floor: a
   // copy without them is read (`absents?.`), its CASUD sites then said « à vérifier » until it is built again.
   // The TCO's notices that close a déchèterie (`avis`, `avis_non_lus`, 26/11/2026). No floor: a copy without them says none.

@@ -16,7 +16,8 @@ val cleDefinitive: Boolean = cle != null && cleMotDePasse != null
 
 android {
     namespace = "re.rundata.app"
-    compileSdk = 37
+    // 37.1 : les AAR de Compose 1.13 le demandent (targetSdk reste 36).
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "re.rundata.app"

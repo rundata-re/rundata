@@ -892,7 +892,7 @@ overflow-x:auto;scroll-snap-type:x mandatory}
 .day p.range{color:var(--ink)}
 .day p.why{font-size:.8rem;line-height:1.35}
 /* A day's UV index by 3-hour step (avis n° 32): small, under the day's highest. */
-.day p.uvh{font-size:.8rem;line-height:1.35;color:var(--muted)}
+.day p.uvh{font-size:.8rem;line-height:1.35;color:var(--muted)}.day p.uvh span{white-space:nowrap}
 
 .alerte.vg{display:block;border-radius:0;padding:0;font-size:.95rem;font-weight:600}
 .alerte .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .8rem;padding-block:.6rem}

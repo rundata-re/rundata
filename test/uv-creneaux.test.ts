@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as uv from "../src/providers/uv.js";
 import { uvPrevuBlock } from "../src/tools/meteo.js";
 import { placePage } from "../src/web/lieu-page.js";
+import { CSS } from "../src/web/style.js";
 import { pageOf } from "../src/web/places.js";
 
 // Avis n° 32 (07/12/2026): « Indice UV actuel et horaire absent des données météo de Saint-Pierre ». The UV index of
@@ -68,9 +69,28 @@ describe("a place page's forecast", () => {
   };
   const html = placePage("https://rundata.re", pageOf("saint-pierre")!, { value: { prevision }, fetchedAt: NOW, stale: false } as never, NOW);
 
-  it("gives each day's UV index by 3-hour step, under its highest, as prevision_meteo gives it", () => {
-    expect(html).toContain('<p>UV : 11 (extrême)</p><p class="uvh">Par 3 h : 9 h–12 h : 9 ; 12 h–15 h : 11 ; 15 h–18 h : 4</p>');
-    expect(html).toContain('<p>UV : 10 (très élevé)</p><p class="uvh">Par 3 h : 6 h–9 h : 2</p>');
+  it("gives each day's UV index by 3-hour step, under its highest, each step held to its value", () => {
+    // Today from the step under way; 18 h–21 h has no index (below 1).
+    expect(html).toContain(
+      '<p>UV : 11 (extrême)</p><p class="uvh">Par 3\u00a0h : <span>9\u00a0h–12\u00a0h\u00a0: 9</span>\u00a0; <span>12\u00a0h–15\u00a0h\u00a0: 11</span>\u00a0; <span>15\u00a0h–18\u00a0h\u00a0: 4</span></p>',
+    );
+    expect(CSS).toContain(".day p.uvh span{white-space:nowrap}");
+  });
+
+  it("gives no line for a day whose steps stop before 15 h–18 h: the next 24 h end partway through tomorrow", () => {
+    const sunday = html.slice(html.indexOf("<h3>dimanche 25/10</h3>"));
+    expect(sunday.slice(0, sunday.indexOf("</li>"))).toContain("<p>UV : 10 (très élevé)</p>");
+    expect(sunday.slice(0, sunday.indexOf("</li>"))).not.toContain('class="uvh"');
+    // The same day with its four day steps read: its line.
+    const full = placePage("https://rundata.re", pageOf("saint-pierre")!, { value: { prevision: { ...prevision, pas_de_3h: [
+      ...prevision.pas_de_3h,
+      { heures: "dimanche 25/10 9\u00a0h–12\u00a0h", indice_uv: "8 (très élevé)" },
+      { heures: "dimanche 25/10 12\u00a0h–15\u00a0h", indice_uv: "10 (très élevé)" },
+      { heures: "dimanche 25/10 15\u00a0h–18\u00a0h", indice_uv: "4 (modéré)" },
+    ] } }, fetchedAt: NOW, stale: false } as never, NOW);
+    expect(full).toContain(
+      '<p>UV : 10 (très élevé)</p><p class="uvh">Par 3\u00a0h : <span>6\u00a0h–9\u00a0h\u00a0: 2</span>\u00a0; <span>9\u00a0h–12\u00a0h\u00a0: 8</span>\u00a0; <span>12\u00a0h–15\u00a0h\u00a0: 10</span>\u00a0; <span>15\u00a0h–18\u00a0h\u00a0: 4</span></p>',
+    );
   });
 
   it("says nothing more for a copy kept from before the steps", () => {

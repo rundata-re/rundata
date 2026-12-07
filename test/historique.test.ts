@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { counted } from "../src/budget.js";
 import { Cache } from "../src/cache.js";
 import * as climat from "../src/providers/climat.js";
 import { STATIONS_974, VEILLE, type Veille } from "../src/providers/meteofrance-stations.js";
 import * as meteorOi from "../src/providers/meteor-oi.js";
+import * as uv from "../src/providers/uv.js";
 import { LICENCES } from "../src/providers/autorisations.js";
 import { historiqueMeteo, nothing, parseDate, period, TODAY } from "../src/tools/historique.js";
 import { lien } from "../src/tools/citer.js";
@@ -110,6 +111,62 @@ describe("historique_meteo", () => {
     expect(a.mois).toHaveLength(21);
     expect(a.mois[0]).toMatchObject({ mois: "janvier 2025" });
     expect(a.mois[0].pluie_normale_mm).toBeGreaterThan(100);
+  });
+
+  describe("the UV index of the days gone (avis n° 33)", () => {
+    // CAMS's hours from 18 to 26 October 2026 (fixtures/cams_uv.json), the copy `past_days` gives.
+    const cams = readFileSync(new URL("./fixtures/cams_uv.json", import.meta.url), "utf8");
+    const asked: string[] = [];
+    const answer = (ok: boolean) =>
+      vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+        const u = new URL(input instanceof Request ? input.url : String(input));
+        if (u.hostname !== "air-quality-api.open-meteo.com") throw new TypeError(`unexpected ${u.hostname}`);
+        asked.push(u.search);
+        return ok ? new Response(cams, { headers: { "content-type": "application/json" } }) : new Response("", { status: 502 });
+      });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      asked.length = 0;
+    });
+
+    it("gives each day's highest at the place's cell, said an estimate of Copernicus CAMS, never a measure", async () => {
+      plug();
+      answer(true);
+      const a = json(await historiqueMeteo(new Cache(), "Petite-Île", { jours: 14 }, NOW));
+      expect(asked).toHaveLength(1);
+      expect(new URLSearchParams(asked[0]).get("past_days")).toBe(String(uv.PAST_DAYS));
+      const cell = uv.at(uv.parse(JSON.parse(cams)), 55.505, -21.355)!;
+      // The days of the period CAMS has: 18 to 23 October, not today's.
+      expect(a.indice_uv_estime).toEqual({
+        nature: "estimation du modèle, pas une mesure",
+        source_uv: "Copernicus CAMS",
+        jours: ["18", "19", "20", "21", "22", "23"].map((d) => ({ jour: `${d}/10/2026`, indice_uv_max: `${cell.max[`2026-10-${d}`]} (${uv.level(cell.max[`2026-10-${d}`])})` })),
+        a_savoir: "L'indice le plus haut de chaque jour, estimé par le modèle (maille de 45 km), pas mesuré.",
+      });
+      expect(a.resume).toMatch(/ Indice UV estimé par le modèle Copernicus CAMS, pas mesuré : jusqu'à \d+ \([^)]+\) le \d\d\/10\/2026\.$/);
+      expect(JSON.stringify(a.indice_uv_estime)).not.toMatch(/(?<!pas )mesuré|mesure de l'indice UV au/);
+      expect(a.sources.map((s: { source: string }) => s.source)).toContain(uv.SOURCE.nom);
+      // The measures stay what they were.
+      expect(a.nature).toBe("mesure");
+      expect(a.jours).toHaveLength(14);
+    });
+
+    it("says one day's alone, and nothing when CAMS does not answer or the days are older than its copy", async () => {
+      plug();
+      answer(true);
+      const one = json(await historiqueMeteo(new Cache(), "Petite-Île", { du: "22/10/2026" }, NOW));
+      expect(one.indice_uv_estime.jours).toHaveLength(1);
+      expect(one.resume).toMatch(/pas mesuré : \d+ \([^)]+\) le 22\/10\/2026\.$/);
+      asked.length = 0;
+      const old = json(await historiqueMeteo(new Cache(), "Sainte-Marie", { du: "24/10/2006" }, NOW));
+      expect(old.indice_uv_estime).toBeUndefined();
+      expect(asked).toEqual([]);
+      answer(false);
+      const down = json(await historiqueMeteo(new Cache(), "Petite-Île", { jours: 14 }, NOW));
+      expect(down.indice_uv_estime).toBeUndefined();
+      expect(down.jours).toHaveLength(14);
+      expect(down.sources.map((s: { source: string }) => s.source)).not.toContain(uv.SOURCE.nom);
+    });
   });
 
   it("tours the island's climates without a place, in one read", async () => {

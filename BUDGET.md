@@ -278,7 +278,7 @@ Chacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec 
 | transports | l'outil transports | à chaque vue |  | 13 |  |  | 7 | 2 840 |  | 80 | code |
 | cyclones | l'outil cyclones | à chaque vue |  | 20 | 3 | 3 |  |  |  | 70 | mesuré |
 | actualites | l'outil actualites | à chaque vue |  | 10 |  |  |  |  |  | 180 | mesuré |
-| historique_meteo | l'outil historique_meteo | à chaque vue |  | 12 |  |  | 3 | 300 |  | 60 | estimé |
+| historique_meteo | l'outil historique_meteo | à chaque vue |  | 15 |  |  | 3 | 300 |  | 60 | estimé |
 | sentiers_randonnee | l'outil sentiers_randonnee | à chaque vue |  | 14 | 2 | 2 |  |  |  | 60 | mesuré |
 | vigilance_meteo | l'outil vigilance_meteo | à chaque vue |  | 14 | 2 | 2 |  |  |  | 50 | mesuré |
 | coupures_eau | l'outil coupures_eau | à chaque vue |  | 19 | 1 | 1 |  |  |  | 110 | estimé |
@@ -438,7 +438,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | /decheteries | providers/actualites, providers/avis-eau, providers/casud, providers/tco-communiques, providers/tco |
 | /cyclones | providers/actualites, providers/avis-eau, providers/cmrs-carte, providers/cmrs-trace, providers/cyclones, providers/feux, providers/mf-auth, providers/prefecture, providers/vigilance |
 | /crues | providers/actualites, providers/avis-eau, providers/vigicrues |
-| /historique | providers/meteor-oi |
+| /historique | providers/meteor-oi, providers/uv |
 | /mer/historique | connecteurs/helloasso, providers/acspo, providers/actualites, providers/agenda-azenda, providers/agenda, providers/air-mesures, providers/annuaire, providers/arome, providers/arretes-travaux, providers/atmo, providers/avis-eau, providers/baignades, providers/calendrier, providers/candhis, providers/capteurs, providers/carburants, providers/casud, providers/cmrs-carte, providers/cmrs-trace, providers/coraux, providers/coupures-courant, providers/cpf, providers/crw-serie, providers/cyclones, providers/eaupotable, providers/edf, providers/emploi, providers/ensemble, providers/feux, providers/ffck, providers/ffvl, providers/gtfsrt, providers/houle, providers/irve, providers/marches-publics, providers/maregraphes, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/modis, providers/openmeteo, providers/prefecture, providers/radar, providers/salles, providers/seismes, providers/sentiers, providers/sites-hs, providers/sport-avis, providers/sport, providers/tco-communiques, providers/tco, providers/terrain, providers/traces, providers/uv-mesure, providers/uv, providers/velos, providers/vigicrues, providers/vigieau, providers/vigilance, providers/viirs, providers/volcan |
 | /evenements | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffck, providers/salles, providers/sport-avis, providers/sport |
 | /evenements/ce-week-end | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffck, providers/salles, providers/sport-avis, providers/sport |
@@ -459,7 +459,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | transports | providers/actualites, providers/avis-eau, providers/calendrier, providers/gtfsrt |
 | cyclones | providers/actualites, providers/avis-eau, providers/cmrs-carte, providers/cmrs-trace, providers/cyclones, providers/feux, providers/mf-auth, providers/prefecture, providers/vigilance |
 | actualites | providers/actualites, providers/avis-eau |
-| historique_meteo | providers/meteor-oi |
+| historique_meteo | providers/meteor-oi, providers/uv |
 | sentiers_randonnee | providers/feux, providers/sentiers, providers/traces |
 | vigilance_meteo | providers/feux, providers/mf-auth, providers/vigilance |
 | coupures_eau | providers/arretes-travaux, providers/avis-eau, providers/eaupotable |

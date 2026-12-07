@@ -1051,8 +1051,10 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   cyclones: { subrequests: 14, cpuMs: 70, file: "cyclones" },
   actualites: { subrequests: 10, cpuMs: 180, file: "actualites" },
   // 10 measured, and before noon the day before kept by the scheduled event (one read of KV); with a place and a
-  // period since MétéoR-OI's first day kept, its days (one read of KV more, providers/meteor-oi.ts JOURS_KEY).
-  historique_meteo: { subrequests: 12, cpuMs: 60, file: "historique", d1: { d1Calls: 3, d1RowsRead: 300 }, basis: "estimé" },
+  // period since MétéoR-OI's first day kept, its days (one read of KV more, providers/meteor-oi.ts JOURS_KEY). With a
+  // place and days of the last month, CAMS's estimated UV index of those days (providers/uv.ts islandPast, kept six
+  // hours): the copy read, the API, the copy written, 3 more.
+  historique_meteo: { subrequests: 15, cpuMs: 60, file: "historique", d1: { d1Calls: 3, d1RowsRead: 300 }, basis: "estimé" },
   sentiers_randonnee: { subrequests: 10, cpuMs: 60, file: "sentiers" },
   vigilance_meteo: { subrequests: 10, cpuMs: 50, file: "vigilance" },
   // The notices' reads, cold: 5 more since 20/11/2026, one per commune site (providers/avis-eau.ts) and one read of the

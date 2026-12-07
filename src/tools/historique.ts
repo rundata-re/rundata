@@ -24,6 +24,7 @@ import { a, credits, fr, notFound, placeBlock, text } from "./format.js";
 import { fit, mieux, pluieDabord } from "./representativeness.js";
 import { gaugesOf } from "./pluie-commune.js";
 import * as meteorOi from "../providers/meteor-oi.js";
+import * as uv from "../providers/uv.js";
 import { autorisee } from "../providers/autorisations.js";
 import { rienTrouve } from "../vide.js";
 import { meteoPath, pageOf, slugify } from "../web/places.js";
@@ -927,6 +928,40 @@ async function morJours(cache: Cache, place: Place, p: Period) {
   return undefined;
 }
 
+/**
+ * The UV index of the days gone, at the place's cell: the highest of each day in CAMS's estimate (avis n° 33,
+ * 07/12/2026), from yesterday back to uv.PAST_DAYS days. An ESTIMATE of the model, never a measure: there is no open UV
+ * measurement on the island. Nothing for today (meteo_actuelle, prevision_meteo), nor when CAMS does not answer.
+ */
+export const UV_NATURE = "estimation du modèle, pas une mesure";
+async function uvPasse(cache: Cache, place: Place, p: Period, now: Date) {
+  const today = iso(now.getTime() + 4 * 3600_000);
+  const from = iso(Date.parse(today) - uv.PAST_DAYS * DAY_MS);
+  const wanted = [...days(p)].filter((d) => d >= from && d < today);
+  if (!wanted.length) return undefined;
+  let cells;
+  try {
+    cells = (await uv.islandPast(cache)).value;
+  } catch (err) {
+    console.error(`source ${uv.SOURCE.id} indisponible:`, why(err));
+    return undefined;
+  }
+  const cell = uv.at(cells, place.lon, place.lat);
+  const jours = wanted.flatMap((d) => (cell?.max[d] == null ? [] : [{ jour: frDate(d), indice_uv_max: `${cell.max[d]} (${uv.level(cell.max[d])})` }]));
+  if (!jours.length) return undefined;
+  const top = wanted.filter((d) => cell!.max[d] != null).reduce((a, b) => (cell!.max[b] > cell!.max[a] ? b : a));
+  const v = cell!.max[top];
+  return {
+    phrase: `Indice UV estimé par le modèle Copernicus CAMS, pas mesuré : ${jours.length === 1 ? "" : "jusqu'à "}${v} (${uv.level(v)}) le ${frDate(top)}.`,
+    bloc: {
+      nature: UV_NATURE,
+      source_uv: uv.SOURCE_COURTE,
+      jours,
+      a_savoir: `L'indice le plus haut de chaque jour, estimé par le modèle (maille de ${uv.MODEL.maille_km} km), pas mesuré.`,
+    },
+  };
+}
+
 export async function historiqueMeteo(
   cache: Cache,
   lieu: string | undefined,
@@ -1061,6 +1096,7 @@ export async function historiqueMeteo(
   // No measure of the period, at no station near: its days not loaded yet, or none measuring there.
   if (!rain && !temp && !sun && !hh && !veille && !hier) rienTrouve("historique_meteo");
   const mor = await morJours(cache, place, p);
+  const uvp = n <= DAILY_MAX ? await uvPasse(cache, place, p, now) : undefined;
   // The « Repères » of the place's page on /meteo (reperesMois, the same function): when its station is not the one of
   // the records above, given too, so that « le record de novembre à Saint-Pierre » reads here the page's figure as well,
   // each with its station (audit of the AI tools, 20/11/2026). Only with days measured: not hour by hour, not « nothing yet ».
@@ -1092,5 +1128,7 @@ export async function historiqueMeteo(
   };
   // MétéoR-OI's station last, never first nor instead of Météo-France's: its sentence at the end of the summary, its
   // block after everything else, its credit with the sources.
-  return text(mor ? { ...out, resume: `${out.resume} ${mor.phrase}`, sources: [...out.sources, ...credits([meteorOi.SOURCE])], station_amateur: mor.bloc } : out);
+  // CAMS's estimated UV index after the measures, said an estimate, with its source and its credit.
+  const withUv = uvp ? { ...out, resume: `${out.resume} ${uvp.phrase}`, indice_uv_estime: uvp.bloc, sources: [...out.sources, ...credits([uv.SOURCE])] } : out;
+  return text(mor ? { ...withUv, resume: `${withUv.resume} ${mor.phrase}`, sources: [...withUv.sources, ...credits([meteorOi.SOURCE])], station_amateur: mor.bloc } : withUv);
 }

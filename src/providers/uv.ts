@@ -104,6 +104,31 @@ export async function island(cache: Cache): Promise<Cached<UvCell[]>> {
   return cache.island("uv:ile", FRESH_SECONDS, async () => parse(await getJson<AirJson | AirJson[]>(SOURCE.id, url())));
 }
 
+/**
+ * The days gone, CAMS's own estimate of them (avis n° 33, 07/12/2026: « l'indice UV d'hier ? »): the same air-quality
+ * API with `past_days`, its hours since that many days before today. No measure: there is no open UV measurement on
+ * the island; historique_meteo says it an estimate of the model, never a measurement. A day gone does not change: read
+ * again every six hours, for the day that just ended.
+ */
+export const PAST_DAYS = 31;
+const PAST_FRESH_SECONDS = 6 * 60 * 60;
+
+function pastUrl(): string {
+  const q = new URLSearchParams({
+    latitude: CELLS.map((c) => c.lat).join(","),
+    longitude: CELLS.map((c) => c.lon).join(","),
+    hourly: "uv_index",
+    timezone: "Indian/Reunion",
+    past_days: String(PAST_DAYS),
+    forecast_days: "1",
+  });
+  return `${API}?${q}`;
+}
+
+export async function islandPast(cache: Cache): Promise<Cached<UvCell[]>> {
+  return cache.island("uv:passe", PAST_FRESH_SECONDS, async () => parse(await getJson<AirJson | AirJson[]>(SOURCE.id, pastUrl())));
+}
+
 /** The cell over a place. */
 export function at(cells: UvCell[], lon: number, lat: number): UvCell | undefined {
   let best: UvCell | undefined;

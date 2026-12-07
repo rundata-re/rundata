@@ -101,3 +101,9 @@ export interface Veille {
    */
   stations: Record<string, { rr?: number; rr_h?: number[]; tn?: number; tx?: number }>;
 }
+
+/**
+ * A wind or a gust of Météo-France in m/s, in whole km/h: the one conversion of the tools and the pages, so that the
+ * same measure reads the same everywhere (a gust said 33 km/h by historique_meteo and 32 by the place's page, 07/12/2026).
+ */
+export const kmh = (ms: number) => Math.round(ms * 3.6);

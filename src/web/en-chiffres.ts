@@ -20,7 +20,7 @@ import { distanceKm } from "../geo.js";
 import { INSEE } from "../places/insee.js";
 import * as climat from "../providers/climat.js";
 import * as meteofrance from "../providers/meteofrance.js";
-import { VEILLE, type Veille } from "../providers/meteofrance-stations.js";
+import { kmh, VEILLE, type Veille } from "../providers/meteofrance-stations.js";
 import { type Observation, why } from "../types.js";
 import { brut, html } from "./html.js";
 import { inScript } from "./map.js";
@@ -60,8 +60,12 @@ export interface StationChiffres {
   now?: { t: number; at: string };
   /** The hourly package: the end of its newest hour (ISO), and each hour's values. */
   h?: { end: string; t: (number | null)[]; tn: (number | null)[]; tx: (number | null)[]; rr: (number | null)[]; ff: (number | null)[]; raf: (number | null)[]; dd: (number | null)[] };
-  /** Yesterday, 0 h to 24 h at La Réunion: from the archive when it has it, else added up from the hours (provisional). */
-  hier?: { j: string; tn?: number; tx?: number; rr?: number; prov: boolean };
+  /**
+   * Yesterday, 0 h to 24 h at La Réunion: from the archive when it has it, else added up from the hours (provisional).
+   * `raf`, its strongest gust in km/h, from the archive only: Météo-France's value of the day, the one historique_meteo
+   * gives; the hourly readings of the package can miss it by a km/h or two (07/12/2026).
+   */
+  hier?: { j: string; tn?: number; tx?: number; rr?: number; raf?: number; prov: boolean };
   /** The archive's last GARDES days, up to `au` (YYYY-MM-DD). */
   j?: { au: string; tn: (number | null)[]; tx: (number | null)[]; rr: (number | null)[] };
   /** Its normal rain month by month, January first (1991-2020). */
@@ -168,7 +172,7 @@ export function chiffresDe(r: {
     const lastT = series(m?.t).map((v, k) => [v, k] as const).filter(([v]) => v != null).at(-1);
     const nowT = typeof t === "number" ? { t, at: obs!.time.toISOString() } : lastT ? { t: lastT[0]!, at: new Date(end - (meteofrance.HOURS_KEPT - 1 - lastT[1]) * HOUR_MS).toISOString() } : undefined;
     const days = archive?.get(s.id);
-    const fromArchive = days && days.au === yesterday ? { j: yesterday, tn: days.tn.at(-1) ?? undefined, tx: days.tx.at(-1) ?? undefined, rr: days.rr.at(-1) ?? undefined, prov: false } : undefined;
+    const fromArchive = days && days.au === yesterday ? { j: yesterday, tn: days.tn.at(-1) ?? undefined, tx: days.tx.at(-1) ?? undefined, rr: days.rr.at(-1) ?? undefined, raf: days.fxi != null ? kmh(days.fxi) : undefined, prov: false } : undefined;
     const kept = veille?.jour === yesterday ? veille.stations[s.id] : undefined;
     const hier = fromArchive && (fromArchive.tn != null || fromArchive.tx != null) ? fromArchive : kept && (kept.tn != null || kept.tx != null) ? { j: yesterday, tn: kept.tn, tx: kept.tx, rr: kept.rr, prov: true } : undefined;
     const dep = archive?.postes.get(s.id);
@@ -208,7 +212,7 @@ export async function archiveOf(cache: Cache, ids: string[], now: Date) {
   // One query; the year before only while the last GARDES days reach into it.
   const from = ymd(Date.parse(yesterday) - (GARDES + 6) * DAY_MS).slice(0, 4);
   const read = await climat.years(ids, Math.min(year, +from), year);
-  const out = new Map<string, { au: string; tn: (number | null)[]; tx: (number | null)[]; rr: (number | null)[] }>();
+  const out = new Map<string, { au: string; tn: (number | null)[]; tx: (number | null)[]; rr: (number | null)[]; fxi: number | null }>();
   for (const id of ids) {
     const ys = read.get(id);
     if (!ys) continue;
@@ -221,7 +225,7 @@ export async function archiveOf(cache: Cache, ids: string[], now: Date) {
     }
     if (!au) continue;
     const dates = Array.from({ length: GARDES }, (_, k) => new Date(Date.parse(au!) - (GARDES - 1 - k) * DAY_MS).toISOString().slice(0, 10));
-    out.set(id, { au, tn: dates.map((d) => day(d, "TN")), tx: dates.map((d) => day(d, "TX")), rr: dates.map((d) => day(d, "RR")) });
+    out.set(id, { au, tn: dates.map((d) => day(d, "TN")), tx: dates.map((d) => day(d, "TX")), rr: dates.map((d) => day(d, "RR")), fxi: day(au, "FXI") });
   }
   return Object.assign(out, { postes });
 }
@@ -300,7 +304,7 @@ export const dessine = (
   const y = s.hier;
   if (y && (y.tn != null || y.tx != null))
     chips.push(["hier", `Hier, ${dj(y.j)}`, `${t(y.tn, false)} → ${t(y.tx)}`, y.prov ? "provisoire, d'après les relevés horaires" : "mesures du jour, Météo-France",
-      `<b>${t(y.tn)} et ${t(y.tx)}, le ${dj(y.j)} de 0\u00a0h à 24\u00a0h</b><br>${who}<br>${y.prov ? "relevés horaires additionnés, provisoire\u00a0: la valeur du jour arrive d'habitude vers midi" : "mesures du jour, Météo-France"}${y.rr != null ? ` · pluie ${mm(y.rr)}` : ""}`]);
+      `<b>${t(y.tn)} et ${t(y.tx)}, le ${dj(y.j)} de 0\u00a0h à 24\u00a0h</b><br>${who}<br>${y.prov ? "relevés horaires additionnés, provisoire\u00a0: la valeur du jour arrive d'habitude vers midi" : "mesures du jour, Météo-France"}${y.rr != null ? ` · pluie ${mm(y.rr)}` : ""}${y.raf != null ? ` · rafale la plus forte ${v(y.raf)}` : ""}`]);
   else chips.push(["hier", D.figures[1][1], "—", "pas encore lu", `${who}<br>la journée d'hier n'est pas encore lue pour cette station`]);
   const j = s.j;
   const month = j ? +j.au.slice(5, 7) - 1 : -1;

@@ -11,6 +11,7 @@ import {
   archiveOf, type Chiffres, chiffresDe, chiffresScript, CSS_CHIFFRES, chiffresScriptPath, DEFAUT, dessine, dit, enChiffres, FIGURES, KEY, LARGEUR, leadOf, type Reglages,
 } from "../src/web/en-chiffres.js";
 import { placePage } from "../src/web/lieu-page.js";
+import { historiqueMeteo } from "../src/tools/historique.js";
 import { heuresPluvio } from "../src/web/pluie-cumuls.js";
 import { CSS } from "../src/web/style.js";
 import { pageOf } from "../src/web/places.js";
@@ -65,6 +66,20 @@ describe("« <Lieu> en chiffres » (the user, 10/11/2026: « oui, supprime les v
     expect(p.hier).toEqual({ j: "2026-10-24", tn: 21, tx: 29.4, rr: 0.4, prov: true });
     // The amateur station of the page's answer: its last temperature only.
     expect(c.stations.find((s) => s.am)).toMatchObject({ nom: "Bras de Pontho", now: { t: 22.4 }, alt: 520 });
+  });
+
+  it("gives yesterday's strongest gust from the archive, the very value historique_meteo gives for that day", async () => {
+    // At noon on 24/10, the archive has 23/10: the day's gust of Météo-France, not the hourly readings' strongest.
+    const at = new Date("2026-10-24T08:57:00Z");
+    const p = (await figures({ now: at, veille: undefined })).stations[0];
+    expect(p.hier).toMatchObject({ j: "2026-10-23", prov: false });
+    expect(p.hier!.raf).toBeGreaterThan(0);
+    const tool = JSON.parse((await historiqueMeteo(new Cache(), "Saint-Pierre", { du: "2026-10-23", detail: "jour" }, at)).content[0].text);
+    expect(tool.stations[0].station).toBe("Saint-Pierre Pierrefonds (aéroport)");
+    expect(tool.jours[0].rafale_max_kmh).toBe(p.hier!.raf);
+    expect(draw(await figures({ now: at, veille: undefined })).chips).toContain(`rafale la plus forte ${p.hier!.raf}\u00a0km/h`);
+    // Provisional, from the hours: no gust said for the day.
+    expect((await figures()).stations[0].hier!.raf).toBeUndefined();
   });
 
   it("says when the station is far or at another altitude, never « plus frais » nor « plus chaud »", async () => {

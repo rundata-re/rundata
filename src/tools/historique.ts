@@ -16,7 +16,7 @@ import type { Cache } from "../cache.js";
 import { type Place, resolvePlace } from "../places/resolve.js";
 import * as climat from "../providers/climat.js";
 import { type Field, type HourField, type Month, type Poste, type PosteHoraire, type Year } from "../providers/climat.js";
-import { SOURCE as METEOFRANCE, STATIONS_974, VEILLE, type Veille } from "../providers/meteofrance-stations.js";
+import { kmh, SOURCE as METEOFRANCE, STATIONS_974, VEILLE, type Veille } from "../providers/meteofrance-stations.js";
 import { compass } from "../geo.js";
 import type { Station } from "../types.js";
 import { why } from "../types.js";
@@ -262,7 +262,7 @@ function dailyRows(p: Period, rain?: Series, temp?: Series, sun?: Series) {
       tmax: value(temp, "TX", d) ?? undefined,
       soleil_h: inst != null ? round1(inst / 60) : undefined,
       soleil_pct: sun ? (sigmaOn(sun, d) ?? undefined) : undefined,
-      rafale_max_kmh: fxi != null ? Math.round(fxi * 3.6) : undefined,
+      rafale_max_kmh: fxi != null ? kmh(fxi) : undefined,
     };
   });
 }
@@ -347,7 +347,7 @@ function recordsFrom(poste: Poste, r: climat.Records, extra: Map<number, Year> |
     pluie_en_un_jour_mm: best("RR", r.rr, hi),
     rafale_max_kmh: (() => {
       const x = best("FXI", r.fxi, hi);
-      return x && { valeur: Math.round(x.valeur * 3.6), date: x.date };
+      return x && { valeur: kmh(x.valeur), date: x.date };
     })(),
     par_mois: months.length <= 3
       ? months.map((m) => ({
@@ -692,7 +692,7 @@ function dayFacts(day: string, hs: Hour[], rain?: HourSeries, temp?: HourSeries,
     parts.push(sunny.length ? `soleil ${spans(sunny).join(", ")}` : daylight.length ? "pas une heure de vrai soleil" : "");
   }
   if (hot && cold) parts.push(`${fr(cold[1])} °C à ${cold[0]} h, ${fr(hot[1])} °C à ${hot[0]} h`);
-  if (gust) parts.push(`rafale max ${Math.round(gust[1] * 3.6)} km/h vers ${gust[0]} h`);
+  if (gust) parts.push(`rafale max ${kmh(gust[1])} km/h vers ${gust[0]} h`);
   const label = upTo === undefined ? frDate(day).slice(0, 5) : `${frDate(day).slice(0, 5)} (jour incomplet, publié jusqu'à ${upTo} h)`;
   return {
     texte: `${label} : ${parts.filter(Boolean).join("\u00a0; ") || "aucune mesure"}`,
@@ -706,7 +706,7 @@ function dayFacts(day: string, hs: Hour[], rain?: HourSeries, temp?: HourSeries,
       heures_ensoleillees: ins.length ? sunny.length : undefined,
       tmin: cold ? { valeur: cold[1], heure: `${cold[0]} h` } : undefined,
       tmax: hot ? { valeur: hot[1], heure: `${hot[0]} h` } : undefined,
-      rafale_max_kmh: gust ? { valeur: Math.round(gust[1] * 3.6), heure: `${gust[0]} h` } : undefined,
+      rafale_max_kmh: gust ? { valeur: kmh(gust[1]), heure: `${gust[0]} h` } : undefined,
     },
   };
 }
@@ -741,9 +741,9 @@ async function hourly(cache: Cache, place: Place, p: Period, now: Date) {
       pluie_mm: at(rain, "RR1", h) ?? undefined,
       temperature: at(temp, "T", h) ?? undefined,
       humidite_pct: at(temp, "U", h) ?? undefined,
-      vent_kmh: ff != null ? Math.round(ff * 3.6) : undefined,
+      vent_kmh: ff != null ? kmh(ff) : undefined,
       vent_de: dd != null && ff ? compass(dd) : undefined,
-      rafale_kmh: fxi != null ? Math.round(fxi * 3.6) : undefined,
+      rafale_kmh: fxi != null ? kmh(fxi) : undefined,
       soleil_min: at(sun, "INS", h) ?? undefined,
     };
     return Object.values(row).filter((v) => v !== undefined).length > 1 ? row : null;

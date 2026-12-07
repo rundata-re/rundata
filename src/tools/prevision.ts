@@ -389,6 +389,7 @@ function dayBlock(f: Forecast, d: ForecastDay, now: Date, uvOf?: UvOf, confOf?: 
     pluie: dayRain(d, now),
     rafales_max: d.rafales_max_kmh == null ? undefined : `${Math.round(d.rafales_max_kmh)} km/h`,
     indice_uv_max: u == null ? undefined : uvText(u),
+    source_uv: u == null ? undefined : uv.SOURCE_COURTE,
     confiance: c?.niveau,
     confiance_pourquoi: c?.pourquoi,
     modeles: d.modeles,
@@ -446,6 +447,7 @@ function stepBlock(hours: ForecastHour[], mixed: boolean, uvCell?: uv.UvCell) {
     pluie: rain(Math.round(sum * 10) / 10),
     vent: wind,
     indice_uv: u == null || u < 1 ? undefined : uvText(u),
+    source_uv: u == null || u < 1 ? undefined : uv.SOURCE_COURTE,
     modele: mixed ? first.modele?.nom : undefined,
   };
 }

@@ -22,6 +22,11 @@ export const SOURCE: SourceInfo = {
 };
 
 export const MODEL = { nom: "CAMS global", maille_km: 45 };
+/**
+ * Whose forecast the UV index is, said next to each index the tools give (`source_uv`): next to a step's `modele`
+ * (AROME, Météo-France), an assistant read the index as Météo-France's (07/12/2026).
+ */
+export const SOURCE_COURTE = "Copernicus CAMS";
 
 const API = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const FRESH_SECONDS = 60 * 60; // the model runs twice a day

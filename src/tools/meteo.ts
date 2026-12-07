@@ -284,6 +284,7 @@ export function uvPrevuBlock(cells: uv.UvCell[], lon: number, lat: number, now: 
     nature: "prevision",
     heure: h,
     valeur,
+    source: uv.SOURCE_COURTE,
     resume: `Indice UV : aucune de ces stations ne le mesure ; PRÉVISION du service européen Copernicus (CAMS) pour ${h} : ${valeur}. ` +
       "Par créneau de 3 h et le maximum du jour : outil prevision_meteo.",
   };

@@ -246,6 +246,8 @@ export interface PrevisionAnswer {
     confiance?: string;
     confiance_pourquoi?: string;
   }[];
+  /** The next 24 h in 3-hour steps; only what the place page reads (its UV index). */
+  pas_de_3h?: { heures: string; indice_uv?: string }[];
   modele?: { nom: string; maille_km: number; run_du_modele?: string };
   /** In the Hauts: the cloud sea of the coming morning (tools/nuages.ts). */
   mer_de_nuages?: MerDeNuages;

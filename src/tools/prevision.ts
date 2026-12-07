@@ -423,9 +423,15 @@ export function stepSky(hours: ForecastHour[], code: number | null): string | un
   return s && code != null && code >= 1 && code <= 3 && hours.every(nuages.eleves) ? `${s} (nuages élevés)` : s;
 }
 
-/** Three hours: temperature at the start, rain summed, the worst weather and gust. */
-function stepBlock(hours: ForecastHour[], mixed: boolean) {
+/**
+ * Three hours: temperature at the start, rain summed, the worst weather and gust. The UV index, the highest of its
+ * three hours in CAMS's own forecast (avis n° 32, 07/12/2026), said from 1: a night's 0 says nothing.
+ */
+function stepBlock(hours: ForecastHour[], mixed: boolean, uvCell?: uv.UvCell) {
   const first = hours[0];
+  const day = localDate(first.time);
+  const from = localHour(first.time);
+  const u = uv.hoursMax(uvCell, [0, 1, 2].map((i) => uv.hourKey(day, from + i)).filter((k) => Number(k.slice(11)) < 24));
   const end = new Date(first.time.getTime() + hours.reduce((s, h) => s + h.duree_h, 0) * HOUR);
   const sum = hours.reduce((s, h) => s + (h.pluie_mm ?? 0), 0);
   const codes = hours.map((h) => h.code).filter((c): c is number => c != null);
@@ -439,18 +445,19 @@ function stepBlock(hours: ForecastHour[], mixed: boolean) {
     temperature: deg(first.temperature),
     pluie: rain(Math.round(sum * 10) / 10),
     vent: wind,
+    indice_uv: u == null || u < 1 ? undefined : uvText(u),
     modele: mixed ? first.modele?.nom : undefined,
   };
 }
 
 /** Steps of three hours starting on hours 0, 3, 6…, keeping those not over yet. */
-function steps(f: Forecast, keep: (h: ForecastHour) => boolean, now: Date) {
+function steps(f: Forecast, keep: (h: ForecastHour) => boolean, now: Date, uvCell?: uv.UvCell) {
   const out = [];
   for (const h of f.hours) {
     if (localHour(h.time) % 3 !== 0 || !keep(h)) continue;
     const start = h.time.getTime();
     if (start + 3 * HOUR <= now.getTime()) continue;
-    out.push(stepBlock(f.hours.filter((x) => x.time.getTime() >= start && x.time.getTime() < start + 3 * HOUR), Boolean(f.relais)));
+    out.push(stepBlock(f.hours.filter((x) => x.time.getTime() >= start && x.time.getTime() < start + 3 * HOUR), Boolean(f.relais), uvCell));
   }
   return out;
 }
@@ -589,7 +596,7 @@ export function uvWarnings(u: Cached<uv.UvCell[]> | null): string[] {
   if (!u) return [];
   return [
     `Indice UV : PRÉVISION du service européen Copernicus (${uv.MODEL.nom}, maille d'environ ${uv.MODEL.maille_km} km), ` +
-      "nuages compris, au plus fort de la journée (vers midi)\u00a0; pas une mesure. Il est plus fort en altitude, d'environ 10 % " +
+      "nuages compris, pour le plus fort de la journée (vers midi) et pour chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0; pas une mesure. Il est plus fort en altitude, d'environ 10 % " +
       "par 1 000 m. Dès 3, se protéger\u00a0; à 8 et plus, éviter le soleil autour de midi, de 10\u00a0h à 14\u00a0h environ à La Réunion " +
       "(seuils de l'échelle de l'OMS, qui ne fixe pas d'heures).",
     ...(u.stale ? ["Indice UV : service momentanément injoignable, prévision précédente."] : []),
@@ -669,6 +676,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   const { results, uv: u, ens, aromeDown, aromeIllisible, aromeLater } = await forecasts(cache, [r.lieu], starts, now, aromeWaitMs);
   const uvMesure_ = await mesureP;
   const uvOf = uvAt(u, r.lieu, now);
+  const uvCell = u ? uv.at(u.value, r.lieu.lon, r.lieu.lat) : undefined;
   const confOf = confAt(ens, r.lieu, now);
   if (results[0].status === "rejected") {
     console.error("prévision indisponible:", why(results[0].reason));
@@ -694,7 +702,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   let dates: string[];
   if (period.defaut) {
     const horizon = now.getTime() + 24 * HOUR;
-    pas = steps(f, (h) => h.time.getTime() < horizon, now);
+    pas = steps(f, (h) => h.time.getTime() < horizon, now, uvCell);
     const days = f.days.filter((d) => d.date >= today);
     dates = days.map((d) => d.date);
     jours = days.map((d) => dayBlock(f, d, now, uvOf, confOf));
@@ -717,11 +725,11 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
     const days = f.days.filter((d) => inRange.some((s) => s.jour === d.date));
     dates = days.map((d) => d.date);
     jours = days.map((d) => dayBlock(f, d, now, uvOf, confOf));
-    pas = steps(f, (h) => inRange.some((s) => s.jour === localDate(h.time) && localHour(h.time) >= s.de && localHour(h.time) < s.a), now);
+    pas = steps(f, (h) => inRange.some((s) => s.jour === localDate(h.time) && localHour(h.time) >= s.de && localHour(h.time) < s.a), now, uvCell);
     const partial = inRange.some((s) => s.de > 0 || s.a < 24);
     resume = partial && pas.length
       ? `${HEADER} pour ${le(r.lieu.nom)}, ${period.libelle} : ` +
-        pas.map((s) => `${s.heures.split(" ").pop()} ${[s.ciel, s.temperature, s.pluie].filter(Boolean).join(", ")}`).join("\u00a0; ") + "."
+        pas.map((s) => `${s.heures.split(" ").pop()} ${[s.ciel, s.temperature, s.pluie, s.indice_uv && `UV ${s.indice_uv}`].filter(Boolean).join(", ")}`).join("\u00a0; ") + "."
       : days.length === 1
         ? `${HEADER} pour ${le(r.lieu.nom)}, ${period.libelle === dayLabel(days[0].date) ? period.libelle : `${period.libelle} (${dayLabel(days[0].date)})`} : ` +
           `${daySentence(f, days[0], now, uvOf, confOf)}.`
@@ -733,7 +741,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   const mer = hauts ? nuages.merDeNuages(f, r.lieu, now, { jour: cloudDay }) : null;
   const ciel = nightWanted ? nuages.cielDeNuit(f, r.lieu, now, { jour: nightDay }) : null;
 
-  const uvShown = jours.some((j) => j.indice_uv_max) ? u : null;
+  const uvShown = jours.some((j) => j.indice_uv_max) || pas.some((s) => s.indice_uv) ? u : null;
   const ensShown = jours.some((j) => j.confiance) ? ens : null;
   avertissements.push(...uvWarnings(uvShown), ...ensWarnings(ensShown));
   // The measured UV index's error and citation are said once, in its own block (`incertitude`, `citation`) and in

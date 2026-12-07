@@ -8,6 +8,7 @@ import * as metar from "../providers/metar.js";
 import * as ffvl from "../providers/ffvl.js";
 import * as meteorOi from "../providers/meteor-oi.js";
 import * as radar from "../providers/radar.js";
+import * as uv from "../providers/uv.js";
 import { radarAt } from "./radar.js";
 import { recentRainBlock } from "./pluie-recente.js";
 import { pluieCommune } from "./pluie-commune.js";
@@ -15,7 +16,7 @@ import { hasExtremes, todayTemperatureBlock } from "./temperature-du-jour.js";
 import { type Observation, type SourceInfo, type Station, why } from "../types.js";
 import { SITE_URL } from "./citer.js";
 import { fit, mieux, pluieDabord } from "./representativeness.js";
-import { credits, de, fr, notFound, phrases, placeBlock, placeWarning, show, text, when } from "./format.js";
+import { credits, de, fr, heure, notFound, phrases, placeBlock, placeWarning, show, text, when } from "./format.js";
 
 interface Provider {
   source: SourceInfo;
@@ -269,6 +270,26 @@ const LOADED_SKY = /\b(BKN|OVC)\d{3}|(^|\s)[-+]?(DZ|RA|SHRA)\b|\bVCSH\b/;
 export const METEO_ACTUELLE_WAIT_MS = 800;
 
 /**
+ * The UV index: no station of these networks measures it, so the answer gives CAMS's forecast for the hour under way,
+ * said a FORECAST, and sends to prevision_meteo for its 3-hour steps and the day's highest (avis n° 32, 07/12/2026:
+ * « Indice UV actuel et horaire absent »). Missing when CAMS does not answer.
+ */
+export function uvPrevuBlock(cells: uv.UvCell[], lon: number, lat: number, now: Date) {
+  const key = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 13);
+  const v = uv.hoursMax(uv.at(cells, lon, lat), [key]);
+  if (v == null) return undefined;
+  const h = heure(Number(key.slice(11)) * 60);
+  const valeur = `${v} (${uv.level(v)})`;
+  return {
+    nature: "prevision",
+    heure: h,
+    valeur,
+    resume: `Indice UV : aucune de ces stations ne le mesure ; PRÉVISION du service européen Copernicus (CAMS) pour ${h} : ${valeur}. ` +
+      "Par créneau de 3 h et le maximum du jour : outil prevision_meteo.",
+  };
+}
+
+/**
  * The tool meteo_actuelle (server.ts): meteoActuelle with that wait. The place pages' build calls meteoActuelle itself,
  * and waits for its stations as before: a copy it keeps for minutes is never filled with a measure too slow for one call.
  */
@@ -295,8 +316,13 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
   if (!r) return notFound(lieu);
 
   const list = providers();
-  const [{ obs, down }, rain] = await Promise.all([collect(cache, now, list), radarAt(cache, r.lieu, now)]);
-  const sources = credits([...list.map((p) => p.source), ...(rain ? [radar.SOURCE] : [])]);
+  // The UV index forecast for the hour under way, for the tool only: the place pages show the forecast's own.
+  const uvP = recent === true
+    ? uv.island(cache).catch((err) => (console.error(`source ${uv.SOURCE.id} indisponible:`, why(err)), null))
+    : Promise.resolve(null);
+  const [{ obs, down }, rain, uvi] = await Promise.all([collect(cache, now, list), radarAt(cache, r.lieu, now), uvP]);
+  const uvPrevu = uvi ? uvPrevuBlock(uvi.value, r.lieu.lon, r.lieu.lat, now) : undefined;
+  const sources = credits([...list.map((p) => p.source), ...(rain ? [radar.SOURCE] : []), ...(uvPrevu ? [uv.SOURCE] : [])]);
   const indisponibles = down.length ? down : undefined;
 
   const all = obs
@@ -360,7 +386,7 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
       (warnings.length ? `. Attention : ${warnings.join(" ")}` : "")
     : "Aucune mesure disponible pour le moment.";
   // Each piece a sentence: the stations' end with their time in brackets, and « Depuis minuit » starts a new one.
-  const resumeAll = phrases([placeWarning(lieu, r), resume, jour?.resume, rain?.resume, pluie?.resume, commune?.resume]);
+  const resumeAll = phrases([placeWarning(lieu, r), resume, jour?.resume, rain?.resume, pluie?.resume, commune?.resume, uvPrevu?.resume]);
 
   return text({
     lieu: placeBlock(lieu, r),
@@ -375,6 +401,7 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     radar: rain?.bloc,
     pluie_recente: pluie && (({ resume: _, ...block }) => block)(pluie),
     pluie_commune: commune && (({ resume: _, ...block }) => block)(commune),
+    indice_uv_prevu: uvPrevu && (({ resume: _, ...block }) => block)(uvPrevu),
     sources_indisponibles: indisponibles,
     couverture: coverage(toutes(obs).length, true),
     sources,

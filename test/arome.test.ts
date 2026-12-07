@@ -144,6 +144,9 @@ describe("prevision_meteo with AROME", () => {
     // The UV index comes from its own forecast, credited and explained apart.
     expect(r.jours[0].indice_uv_max).toMatch(/^\d+ \((faible|modéré|élevé|très élevé|extrême)\)$/);
     expect(w).toMatch(/Indice UV : PRÉVISION du service européen Copernicus/);
+    // And by 3-hour step, the highest of its three hours in the same forecast (avis n° 32), said in the summary too.
+    expect(r.pas_de_3h.map((s: { indice_uv?: string }) => s.indice_uv)).toEqual(r.pas_de_3h.map(() => expect.stringMatching(/^\d+ \((faible|modéré|élevé|très élevé|extrême)\)$/)));
+    expect(r.resume).toContain(`UV ${r.pas_de_3h[0].indice_uv}`);
     expect(r.sources.map((s: { source: string }) => s.source)).toEqual([arome.SOURCE.nom, openmeteo.SOURCE.nom, uv.SOURCE.nom]);
     // AROME's maxima run low: said beside the days, measured, not among the warnings, and the figures not corrected.
     expect(r.maximales_arome).toBe(MAXIMALES_AROME);

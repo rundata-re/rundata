@@ -1022,8 +1022,9 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   // « <Lieu> en chiffres » (web/en-chiffres.ts) adds 3 to the copy of the place when it is rebuilt: the day before (KV), the
   // stations of the archive (KV, kept 6 h) and their last 30 days (D1, one query, about 5 stations × 30 days) (10/11/2026).
   resume_du_jour: { subrequests: 67, cpuMs: 130, file: "resume", basis: "estimé", d1: { d1Calls: 1, d1RowsRead: 150 } },
-  // Measured 36, and 2 from the code for the FFVL's beacons (providers/ffvl.ts: their file and its redirect).
-  meteo_actuelle: { subrequests: 38, cpuMs: 120, file: "meteo" },
+  // Measured 36, and 2 from the code for the FFVL's beacons (providers/ffvl.ts: their file and its redirect), and 1 for
+  // the UV index forecast of the hour under way (providers/uv.ts, one read for the island; 07/12/2026).
+  meteo_actuelle: { subrequests: 39, cpuMs: 120, file: "meteo" },
   evenements: { subrequests: 33, cpuMs: 190, file: "agenda" },
   sport: { subrequests: 33, cpuMs: 160, file: "sport" },
   // Measured 26, before it read the list of the silent sites, as /volcan; 6 more for two releases' pages, as /volcan.
@@ -1148,6 +1149,8 @@ export const ISLAND_READS: Record<string, number> = {
   "/feux": 2, sentiers_randonnee: 2, "/sentiers": 2, "/sentiers/*": 3, "/randonnees": 2, "/randonnees/*": 2, vigilance_meteo: 2,
   // The UV index, and Open-Meteo's forecast of each place's cell (providers/openmeteo.ts): six for the tour of the island.
   prevision_meteo: 7,
+  // The UV index forecast of the hour under way (providers/uv.ts).
+  meteo_actuelle: 1,
   "web:crues": 3, crues_rivieres: 3, "/crues": 3,
   "web:coupures": 1, coupures_eau: 1, "/coupures-eau": 1, "/coupures-eau/*": 1, qualite_eau: 1, "/eau": 1,
 };

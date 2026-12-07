@@ -308,6 +308,17 @@ describe("station names", () => {
     expect(climat.stationName("x", "ST-LEU")).toBe("Saint-Leu");
     expect(climat.stationName("x", "ILET A VIDOT")).toBe("Ilet à Vidot");
   });
+
+  it("cites the place's weather page for yesterday alone, loaded too: /historique shows no single day", async () => {
+    plug();
+    const loaded = json(await historiqueMeteo(new Cache(), "Saint-Pierre", { jours: 1 }, NOW));
+    expect(loaded.hier_provisoire).toBeUndefined();
+    expect(loaded.resume).not.toMatch(/pas encore|n'est pas disponible/);
+    expect(lien("historique_meteo", loaded)).toBe("https://rundata.re/meteo/saint-pierre?ref=mcp");
+    // A week, or a day before yesterday: /historique as before.
+    expect(lien("historique_meteo", json(await historiqueMeteo(new Cache(), "Saint-Pierre", { jours: 7 }, NOW)))).toBe("https://rundata.re/historique?ref=mcp");
+    expect(lien("historique_meteo", json(await historiqueMeteo(new Cache(), "Saint-Pierre", { du: "2026-10-20", au: "2026-10-20" }, NOW)))).toBe("https://rundata.re/historique?ref=mcp");
+  });
 });
 
 describe("nothing measured", () => {

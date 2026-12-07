@@ -1104,8 +1104,11 @@ export async function historiqueMeteo(
   const reperes = rep && rep.poste !== temp?.poste.poste ? reperesOut(rep) : undefined;
   // Only yesterday's sum of the hourly readings to give (before the daily load of about noon): /historique does not show
   // it, the place's weather page does (« Hier, … provisoire, d'après les relevés horaires »): that page is the one cited
-  // (veille of the site, 01/12/2026: the answer cited /historique, which had nothing of that day).
-  const pageMeteo = veille && !rain && !temp && !hh ? pageOf(slugify(place.nom)) ?? pageOf(slugify(place.commune)) : undefined;
+  // (veille of the site, 01/12/2026: the answer cited /historique, which had nothing of that day). Yesterday alone,
+  // loaded or not, likewise: /historique shows summaries of 7 and 30 days, the place's page shows yesterday (« Hier, »,
+  // web/en-chiffres.ts) with the figures of the answer (veille of the site, 07/12/2026).
+  const yesterdayOnly = p.du === yesterday && p.au === yesterday;
+  const pageMeteo = yesterdayOnly || (veille && !rain && !temp && !hh) ? pageOf(slugify(place.nom)) ?? pageOf(slugify(place.commune)) : undefined;
   const out = {
     lieu: placeBlock(lieu, res),
     ...(pageMeteo ? { page: `${SITE_URL}${meteoPath(pageMeteo.slug)}` } : {}),

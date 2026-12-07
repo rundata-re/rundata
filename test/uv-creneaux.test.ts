@@ -41,6 +41,7 @@ describe("meteo_actuelle's UV index", () => {
       nature: "prevision",
       heure: "12 h",
       valeur: `${v} (${uv.level(v)})`,
+      source: "Copernicus CAMS",
       resume: `Indice UV : aucune de ces stations ne le mesure ; PRÉVISION du service européen Copernicus (CAMS) pour 12 h : ${v} (${uv.level(v)}). ` +
         "Par créneau de 3 h et le maximum du jour : outil prevision_meteo.",
     });

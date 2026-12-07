@@ -88,7 +88,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The linked associations' licence names rundata.re, never « nos données ouvertes » (23/11/2026).
   // Atmo Réunion's site without « www. », which answers by a redirection (24/11/2026).
   // The UV index measured at Moufia among the weather's sources: SolarDB and NASA's ozone (24/11/2026).
-  chiffres: 31,
+  // CAMS's UV source named « Indice UV du modèle… », never « prévu », right for the days gone too (07/12/2026).
+  chiffres: 32,
   // The commune's stops, named as on /bus (« Gare Saint-André », « St Gilles-les-Hauts », « Lastic-La Mare »).
   // Its bus alerts with two quoted stop names joined by a bare comma spaced, as on /bus.
   // The stations of MétéoR Océan Indien besides the others, each with its credit (09/11/2026).
@@ -180,7 +181,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).
   // The hours of the daily load said « vers midi … ou dans l'après-midi quand Météo-France publie plus tard » in `a_savoir` (01/12/2026).
-  historique: 9,
+  // Saint-Denis's hours carry CAMS's estimated UV of the days gone, its source named « Indice UV du modèle… » (07/12/2026).
+  historique: 10,
   // A place said with its article (« Mesures les plus proches du Maïdo », « PRÉVISION … pour le Piton de la Fournaise »).
   // Its sea answer reads the waves of the west and the south from MFWAM, with the main swell (tools/mer.ts).
   // Its sea sentence: the satellite's pass first (« passage de cette nuit à 01:39 »), else « moyenne d'hier, 06/11 ».
@@ -202,7 +204,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The buoys' figures up to their last measurement, and their highest since their first when they measure for less than 7 days (28/11/2026).
   // Each station of the weather's answer without the time zone (said once) and without an empty list of warnings (30/11/2026).
   // The forecast's warnings: AROME or the forecast service answering and not read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  lieu: 41,
+  // CAMS's UV source in the forecast's credits named « Indice UV du modèle… », never « prévu » (07/12/2026).
+  lieu: 42,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   "marches-publics": 6,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.

@@ -93,6 +93,16 @@ describe("a place page's forecast", () => {
     );
   });
 
+  it("gives no line once today's peak is past: at 16:00, the steps left are below the day's highest", () => {
+    const at16 = placePage("https://rundata.re", pageOf("saint-pierre")!, { value: { prevision: { ...prevision, pas_de_3h: [
+      { heures: "samedi 24/10 15\u00a0h–18\u00a0h", indice_uv: "4 (modéré)" },
+      { heures: "samedi 24/10 18\u00a0h–21\u00a0h" },
+      { heures: "dimanche 25/10 6\u00a0h–9\u00a0h", indice_uv: "2 (faible)" },
+    ] } }, fetchedAt: NOW, stale: false } as never, NOW);
+    expect(at16).toContain("<p>UV : 11 (extrême)</p>");
+    expect(at16).not.toContain('class="uvh"');
+  });
+
   it("says nothing more for a copy kept from before the steps", () => {
     const old = placePage("https://rundata.re", pageOf("saint-pierre")!, { value: { prevision: { ...prevision, pas_de_3h: undefined } }, fetchedAt: NOW, stale: false } as never, NOW);
     expect(old).toContain("<p>UV : 11 (extrême)</p>");

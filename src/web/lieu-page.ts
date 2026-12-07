@@ -228,13 +228,17 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   // each step held to its value (the card is 124 px wide). Only for a day whose steps reach 15 h–18 h: the steps
   // cover the next 24 h, so tomorrow's stop partway, and its line would stop below the day's highest without saying so.
   // Today's steps start with the one under way, the hours gone being past.
-  const uvSteps = (jour: string) => {
+  // And only when its strongest step is the day's highest said above it (both rounded alike, providers/uv.ts): today's
+  // steps past the peak, in the evening, would read « UV : 10 » then « 15\u00a0h–18\u00a0h : 4 ».
+  const uvSteps = (jour: string, max?: string) => {
     const of = (f?.pas_de_3h ?? []).filter((s) => s.heures.startsWith(`${jour} `));
     if (!of.some((s) => s.heures.startsWith(`${jour} 15\u00a0h–`))) return [];
-    return of.filter((s) => s.indice_uv).map((s) => `${s.heures.slice(jour.length + 1)}\u00a0: ${s.indice_uv!.split(" ")[0]}`);
+    const said = of.filter((s) => s.indice_uv);
+    if (!max || Math.max(...said.map((s) => parseInt(s.indice_uv!, 10))) !== parseInt(max, 10)) return [];
+    return said.map((s) => `${s.heures.slice(jour.length + 1)}\u00a0: ${s.indice_uv!.split(" ")[0]}`);
   };
-  const uvLine = (jour: string) => {
-    const steps = uvSteps(jour);
+  const uvLine = (jour: string, max?: string) => {
+    const steps = uvSteps(jour, max);
     return steps.length ? html`<p class="uvh">Par 3\u00a0h : ${steps.map((x, i) => html`${i ? "\u00a0; " : ""}<span>${x}</span>`)}</p>` : "";
   };
   const range = (lo?: string, hi?: string) => (lo && hi ? fourchette(lo.replace(/ °C$/, "°"), hi.replace(/ °C$/, "°"), " / ") : "—");
@@ -242,7 +246,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
     ? html`<section aria-labelledby="h-prev"><div class="hb"><h2 id="h-prev">Prévision météo ${p.nom}</h2><span class="badge p">Prévision, pas une mesure</span></div><ul class="days">${
       f.jours.map((j) => html`<li class="card day"><h3>${j.jour}</h3>${j.periode ? html`<p>${j.periode}</p>` : ""}<p class="range">${range(j.temperature_min, j.temperature_max)}</p><p>${
         j.ciel_en_journee ?? "—"}</p><p>Pluie : ${thin(j.pluie ?? "—")}</p><p>Rafales : ${thin(j.rafales_max ?? "—")}</p>${
-        j.indice_uv_max ? html`<p>UV : ${j.indice_uv_max}</p>` : ""}${uvLine(j.jour)}${
+        j.indice_uv_max ? html`<p>UV : ${j.indice_uv_max}</p>` : ""}${uvLine(j.jour, j.indice_uv_max)}${
         j.confiance ? html`<p>Confiance : <b>${j.confiance}</b></p>${whyNot(j.confiance_pourquoi)}` : ""}</li>`)}</ul>${
       confidenceNote ? html`<p class="note">Plus l'échéance est lointaine, moins la prévision est sûre : <a href="/meteo#${CONFIANCE_ANCRE}">comment rundata.re l'indique →</a></p>` : ""}<p class="note">${
       f.modele ? `Modèle ${f.modele.nom}, maille de ${fr(f.modele.maille_km)} km${f.modele.run_du_modele ? `, calcul du ${f.modele.run_du_modele.replace(" ", " à ")}` : ""}. ` : ""}Un modèle ne voit pas tous les microclimats de l'île. Cyclone, fortes pluies : seule compte la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a>.</p></section>`

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Lundi 7 décembre 2026
 
+- Indice UV prévu par créneau de 3 h, sur les pages météo des lieux et dans l'outil IA de prévision ; la météo mesurée y renvoie.
 - Page trafic : les annonces de la Région qui finissent le plus tôt passent avant les chantiers longs, et la fin d'un accident en dernier.
 
 ## Dimanche 6 décembre 2026

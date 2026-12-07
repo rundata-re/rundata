@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Lundi 7 décembre 2026
 
+- Liste des bornes de recharge à jour (base nationale du 07/12) : 17 points de charge que leur opérateur ne déclare plus en sont retirés.
 - Rafale la plus forte de la veille, valeur du jour de Météo-France, dans le chiffre « Hier » des pages météo des lieux.
 - Indice UV des jours passés dans l'outil IA d'historique météo : le plus haut de chaque jour, estimé par Copernicus CAMS, pas mesuré.
 - Indice UV prévu par créneau de 3 h, sur les pages météo des lieux et dans l'outil IA de prévision ; la météo mesurée y renvoie.

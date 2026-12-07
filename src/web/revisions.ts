@@ -68,7 +68,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Atmo Réunion's site without « www. », which answers by a redirection (24/11/2026).
   // A sensor's commune, from its outline, no longer the nearest place's (24/11/2026).
   air: 17,
-  bornes: 5,
+  // The list of 07/12/2026: the stations' roaming ids renumbered by their operator, which the map joins on (07/12/2026).
+  bornes: 6,
   // Stop names, directions and lines' long names written all in capitals, or with a capital on every word, by their
   // network, as people read them (« Gare Saint-André », « Rue des Amphiboles »); an article between two hyphens stays
   // small (« St Gilles-les-Hauts »), and starts a part of the name after « - » or « <> » (« Les Jacarandas - La Plaine »).

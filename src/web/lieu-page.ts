@@ -224,12 +224,15 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   // What the confidence says is said once, on /meteo (« Comment lire cette page »): here, a line and its link
   // (wording validated on 14/11/2026: the same 90 words on every place page).
   const confidenceNote = f?.jours?.some((j) => j.confiance);
+  // A day's UV index by 3-hour step, as prevision_meteo gives it (avis n° 32, 07/12/2026): « 9 h–12 h : 7 ; 12 h–15 h : 10 ».
+  const uvSteps = (jour: string) => (f?.pas_de_3h ?? []).filter((s) => s.indice_uv && s.heures.startsWith(`${jour} `))
+    .map((s) => `${s.heures.slice(jour.length + 1)} : ${s.indice_uv!.split(" ")[0]}`).join(" ; ");
   const range = (lo?: string, hi?: string) => (lo && hi ? fourchette(lo.replace(/ °C$/, "°"), hi.replace(/ °C$/, "°"), " / ") : "—");
   const forecast = f?.jours?.length
     ? html`<section aria-labelledby="h-prev"><div class="hb"><h2 id="h-prev">Prévision météo ${p.nom}</h2><span class="badge p">Prévision, pas une mesure</span></div><ul class="days">${
       f.jours.map((j) => html`<li class="card day"><h3>${j.jour}</h3>${j.periode ? html`<p>${j.periode}</p>` : ""}<p class="range">${range(j.temperature_min, j.temperature_max)}</p><p>${
         j.ciel_en_journee ?? "—"}</p><p>Pluie : ${thin(j.pluie ?? "—")}</p><p>Rafales : ${thin(j.rafales_max ?? "—")}</p>${
-        j.indice_uv_max ? html`<p>UV : ${j.indice_uv_max}</p>` : ""}${
+        j.indice_uv_max ? html`<p>UV : ${j.indice_uv_max}</p>` : ""}${uvSteps(j.jour) ? html`<p class="uvh">Par 3 h : ${uvSteps(j.jour)}</p>` : ""}${
         j.confiance ? html`<p>Confiance : <b>${j.confiance}</b></p>${whyNot(j.confiance_pourquoi)}` : ""}</li>`)}</ul>${
       confidenceNote ? html`<p class="note">Plus l'échéance est lointaine, moins la prévision est sûre : <a href="/meteo#${CONFIANCE_ANCRE}">comment rundata.re l'indique →</a></p>` : ""}<p class="note">${
       f.modele ? `Modèle ${f.modele.nom}, maille de ${fr(f.modele.maille_km)} km${f.modele.run_du_modele ? `, calcul du ${f.modele.run_du_modele.replace(" ", " à ")}` : ""}. ` : ""}Un modèle ne voit pas tous les microclimats de l'île. Cyclone, fortes pluies : seule compte la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a>.</p></section>`

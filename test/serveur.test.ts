@@ -9,6 +9,7 @@ import { listeAllegee, nomDeSource, SERVER_ICONS, SOURCES_COURT, VERSION } from 
 import { citation, citerOf, cite } from "../src/tools/citer.js";
 import { dataDate, fraicheur, instantOf, sourceMuette } from "../src/tools/fraicheur.js";
 import { meteoActuelle } from "../src/tools/meteo.js";
+import { parse as parseUv } from "../src/providers/uv.js";
 import { resolvePlace } from "../src/places/resolve.js";
 import { FAMILLES, FICHES, producteursDe } from "../src/producteurs.js";
 import { MAX_BYTES } from "../src/bin/check-sources.js";
@@ -34,6 +35,8 @@ async function weatherCache(at: number, now = at) {
   const date = new Date(at - 4 * 60_000).toISOString();
   await store.put("metar", { value: JSON.parse(fixture("metar.json")), fetchedAt: at });
   await store.put("ffvl:releves", { value: [{ idbalise: 164, date, vitesseVentMoy: 8, vitesseVentMax: 15, directVentMoy: 112 }], fetchedAt: at });
+  // The UV index forecast that meteo_actuelle gives for the hour under way, read with them.
+  await store.put("uv:ile", { value: parseUv(JSON.parse(fixture("cams_uv.json"))), fetchedAt: at });
   return new Cache(store, () => now);
 }
 
@@ -378,11 +381,12 @@ describe("fraicheur", () => {
     expect(Object.keys(answer).slice(-2)).toEqual(["citer", "lien"]);
     // Each source named from its error (cache.ts) and its card (sources_donnees); every part a copy: no « reste ».
     expect(f.copies_de_secours).toEqual([
+      { source: "Indice UV prévu par le service Copernicus de surveillance de l'atmosphère (CAMS), via Open-Meteo", lue_le: "18/10 20:20" },
       { source: "Observations aéroport (METAR)", lue_le: "18/10 20:20" },
       { source: "Balises météo de la FFVL", lue_le: "18/10 20:20" },
     ]);
     expect(f.avertissement).toBe(
-      "Ces sources n'ont pas répondu à la dernière lecture de rundata.re : « Observations aéroport (METAR) », lue le 18/10 à 20:20\u00a0; « Balises météo de la FFVL », lue le 18/10 à 20:20. Ce qui vient d'elles date de ces lectures.",
+      "Ces sources n'ont pas répondu à la dernière lecture de rundata.re : « Indice UV prévu par le service Copernicus de surveillance de l'atmosphère (CAMS), via Open-Meteo », lue le 18/10 à 20:20\u00a0; « Observations aéroport (METAR) », lue le 18/10 à 20:20\u00a0; « Balises météo de la FFVL », lue le 18/10 à 20:20. Ce qui vient d'elles date de ces lectures.",
     );
   });
 

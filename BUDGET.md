@@ -267,7 +267,7 @@ Chacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec 
 | entrée | ce que c'est | cadence | décalage (UTC) | sous-requêtes | lectures KV | écritures KV | appels D1 | lignes D1 lues | lignes D1 écrites | CPU (ms) | d'où |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | resume_du_jour | l'outil resume_du_jour | à chaque vue |  | 82 | 9 | 6 | 1 | 150 |  | 130 | estimé |
-| meteo_actuelle | l'outil meteo_actuelle | à chaque vue |  | 40 | 2 |  |  |  |  | 120 | mesuré |
+| meteo_actuelle | l'outil meteo_actuelle | à chaque vue |  | 43 | 3 | 1 |  |  |  | 120 | mesuré |
 | evenements | l'outil evenements | à chaque vue |  | 33 |  |  |  |  |  | 190 | mesuré |
 | sport | l'outil sport | à chaque vue |  | 33 |  |  |  |  |  | 160 | mesuré |
 | volcan_seismes | l'outil volcan_seismes | à chaque vue |  | 42 | 3 | 3 | 2 | 21 |  | 90 | mesuré |
@@ -325,7 +325,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | onf:sentiers | providers/sentiers |
 | web:volcan | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ovpf-pdf, providers/prefecture, providers/salles, providers/seismes, providers/sentiers, providers/sport, providers/traces, providers/volcan |
 | web:courant | providers/avis-eau, providers/coupures-courant |
-| web:chiffres | connecteurs/helloasso, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffvl, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/radar, providers/salles, providers/sentiers, providers/sport, providers/velos |
+| web:chiffres | connecteurs/helloasso, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffvl, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/radar, providers/salles, providers/sentiers, providers/sport, providers/uv, providers/velos |
 | web:chiffres:evenements | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffck, providers/salles, providers/sport-avis, providers/sport |
 | ens:ile | providers/ensemble |
 | alertes:etat | providers/feux, providers/mf-auth, providers/vigilance |
@@ -448,7 +448,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | /emploi | providers/cpf, providers/emploi |
 | /marches-publics | providers/marches-publics |
 | resume_du_jour | connecteurs/helloasso, providers/acspo, providers/actualites, providers/agenda-azenda, providers/agenda, providers/air-mesures, providers/annuaire, providers/arome, providers/arretes-travaux, providers/atmo, providers/avis-eau, providers/baignades, providers/calendrier, providers/candhis, providers/capteurs, providers/carburants, providers/casud, providers/cmrs-carte, providers/cmrs-trace, providers/coraux, providers/coupures-courant, providers/cpf, providers/crw-serie, providers/cyclones, providers/eaupotable, providers/edf, providers/emploi, providers/ensemble, providers/feux, providers/ffck, providers/ffvl, providers/gtfsrt, providers/houle, providers/irve, providers/marches-publics, providers/maregraphes, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/modis, providers/openmeteo, providers/prefecture, providers/radar, providers/salles, providers/seismes, providers/sentiers, providers/sites-hs, providers/sport-avis, providers/sport, providers/tco-communiques, providers/tco, providers/terrain, providers/traces, providers/uv-mesure, providers/uv, providers/velos, providers/vigicrues, providers/vigieau, providers/vigilance, providers/viirs, providers/volcan |
-| meteo_actuelle | providers/ffvl, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/radar |
+| meteo_actuelle | providers/ffvl, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/radar, providers/uv |
 | evenements | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffck, providers/salles, providers/sport-avis, providers/sport |
 | sport | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffck, providers/salles, providers/sport-avis, providers/sport |
 | volcan_seismes | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/prefecture, providers/salles, providers/seismes, providers/sentiers, providers/sport, providers/traces, providers/volcan |

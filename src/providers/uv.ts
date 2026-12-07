@@ -34,11 +34,26 @@ interface AirJson {
   hourly: { time: string[]; uv_index: (number | null)[] };
 }
 
-/** One cell: the highest index of each day, by local date ("2026-10-24"). A day whose hours stop before the sun is high is left out. */
+/**
+ * One cell: the highest index of each day, by local date ("2026-10-24"); a day whose hours stop before the sun is high
+ * is left out. And the index of each hour, by local date and hour ("2026-10-24T13"), rounded like the day's: the 3-hour
+ * steps of prevision_meteo and the hour under way of meteo_actuelle (avis n° 32, 07/12/2026). A copy kept from before
+ * has no hours.
+ */
 export interface UvCell {
   lat: number;
   lon: number;
   max: Record<string, number>;
+  heures?: Record<string, number>;
+}
+
+/** The key of an hour in `heures`: « 2026-10-24T13 ». */
+export const hourKey = (date: string, hour: number) => `${date}T${String(hour).padStart(2, "0")}`;
+
+/** The highest index of these hours over a cell, when the cell has them all. */
+export function hoursMax(cell: UvCell | undefined, keys: string[]): number | undefined {
+  const v = keys.map((k) => cell?.heures?.[k]);
+  return keys.length && v.every((x) => typeof x === "number") ? Math.max(...(v as number[])) : undefined;
 }
 
 function url(): string {
@@ -62,11 +77,13 @@ const SUN_HOURS = ["10", "11", "12", "13", "14"];
 export function parse(raw: AirJson | AirJson[]): UvCell[] {
   return (Array.isArray(raw) ? raw : [raw]).map((j) => {
     const max: Record<string, number> = {};
+    const heures: Record<string, number> = {};
     const sun: Record<string, Set<string>> = {};
     j.hourly.time.forEach((t, i) => {
       const v = j.hourly.uv_index[i];
       if (typeof v !== "number") return;
       const day = t.slice(0, 10);
+      heures[t.slice(0, 13)] = Math.round(v);
       max[day] = Math.max(max[day] ?? 0, v);
       if (SUN_HOURS.includes(t.slice(11, 13))) (sun[day] ??= new Set()).add(t.slice(11, 13));
     });
@@ -74,7 +91,7 @@ export function parse(raw: AirJson | AirJson[]): UvCell[] {
       if ((sun[d]?.size ?? 0) < SUN_HOURS.length) delete max[d];
       else max[d] = Math.round(max[d]);
     }
-    return { lat: j.latitude, lon: j.longitude, max };
+    return { lat: j.latitude, lon: j.longitude, max, heures };
   });
 }
 

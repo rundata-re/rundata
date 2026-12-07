@@ -203,19 +203,28 @@ export function section(c: Pick<Communique, "cle">): number | undefined {
   return m && Number(m[1]) < SECTIONS.length ? Number(m[1]) : undefined;
 }
 
+/** A communiqué that says a closure is over (« RD27 Saint Pierre - Fin accident », « … - Fin de travaux »). */
+export const ditLaFin = (c: Pick<Communique, "cle" | "titre">) => genre(c) === "communique" && /\bfin\b/.test(normalize(c.titre));
+
 /**
  * The order of /trafic and of the tools: first, open, the communiqués, the works in progress and what ends by the
  * day 48 hours from now; then the bulletin's other sections, in its order (works to come, permanent restrictions, events), each
- * newest first. `groupe` is that of each: undefined for the first ones.
+ * newest first. `groupe` is that of each: undefined for the first ones. Within the first ones: the communiqués of a
+ * closure issued in the last 24 hours, newest first; then the others, the one that ends first first; then the
+ * communiqués that say a closure is over. In arrival order, the weekend's events of the bulletin of 04/12/2026 (Marché de nuit, Rallye,
+ * Diagonale de Am) were folded under works lasting until 11/12, and a « Fin accident » held an open place three days.
  */
 export function ordre(list: Communique[], now: Date): { c: Communique; groupe?: number }[] {
   // The day 48 hours from now, whole: an event on Sunday is first from Friday afternoon on.
   const bientot = local(new Date(now.getTime() + 48 * 3600_000)).slice(0, 10);
   const groupe = (c: Communique) => (genre(c) === "communique" || c.fin.slice(0, 10) <= bientot ? undefined : section(c) === 0 ? undefined : (section(c) ?? 3));
   const rang = (g: number | undefined) => (g === undefined ? -1 : g);
+  const hier = local(new Date(now.getTime() - 24 * 3600_000));
+  const place = (c: Communique) => (ditLaFin(c) ? 2 : genre(c) === "communique" && c.emis >= hier ? 0 : 1);
+  const premiers = (a: Communique, b: Communique) => place(a) - place(b) || (place(a) === 1 ? a.fin.localeCompare(b.fin) : 0);
   return list
     .map((c, i) => ({ c, groupe: groupe(c), i }))
-    .sort((a, b) => rang(a.groupe) - rang(b.groupe) || a.i - b.i)
+    .sort((a, b) => rang(a.groupe) - rang(b.groupe) || (a.groupe === undefined ? premiers(a.c, b.c) : 0) || a.i - b.i)
     .map(({ c, groupe }) => ({ c, ...(groupe !== undefined && { groupe }) }));
 }
 
@@ -255,7 +264,8 @@ export function pourOutil(c: Communique) {
     titre: c.titre,
     ...(s !== undefined && { section: SECTIONS[s] }),
     routes: c.routes,
-    communes: c.communes.length ? c.communes : undefined,
+    // Every commune: an entry « Toute l'île » or « plusieurs communes », written so by the script for the filter by commune.
+    ...(c.communes.length === COMMUNES.length ? { zone: "toute l'île" } : { communes: c.communes.length ? c.communes : undefined }),
     texte: c.texte,
     emis: c.emis,
     affiche_jusqu_au: jusquAu(c),

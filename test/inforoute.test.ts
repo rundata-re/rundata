@@ -7,6 +7,7 @@ import * as inforoute from "../src/inforoute.js";
 import * as actuSource from "../src/providers/actualites.js";
 import { actualites } from "../src/tools/actualites.js";
 import { resume } from "../src/tools/resume.js";
+import { INSEE } from "../src/places/insee.js";
 import { pageOf } from "../src/web/places.js";
 import { INFOROUTE_OUVERTES as inforouteOuvertes, inforouteSection } from "../src/web/trafic.js";
 import { donnerPropositions } from "./portes-avis.js";
@@ -234,6 +235,35 @@ describe("the daily bulletin", () => {
     expect(rangs.filter((x) => x.groupe === 1).map((x) => x.c.titre)).toEqual(["RN2 - St Pierre - Travaux de réparation d'ouvrage d'art", "RN2 - Ste Suzanne - Travaux d'entretien d'espaces vert"]);
     expect(rangs.filter((x) => x.groupe === 2).map((x) => x.c.titre.slice(0, 6))).toEqual(["RN2002", "RD5 - "]);
     expect(rangs.filter((x) => x.groupe === 3)).toEqual([]);
+  });
+
+  it("puts first the communiqués of the last 24 hours, then what ends first, and last the communiqué that says a closure is over", () => {
+    // 04/12 14:00: the weekend's events of the bulletin were folded under works lasting until 11/12, in arrival order.
+    const [accident, finAccident] = [ACCIDENT, FIN_ACCIDENT].map((c) => ({ ...c, emis: c.emis.replace("12-05", "12-04") }));
+    const list = inforoute.enCours([finAccident, ...BULLETIN, accident, ...SEPT], APRES);
+    const premiers = inforoute.ordre(list, APRES).filter((x) => x.groupe === undefined).map((x) => x.c);
+    const recents = premiers.filter((c) => inforoute.genre(c) === "communique" && !inforoute.ditLaFin(c) && c.emis >= "2026-12-03T14:00");
+    expect(premiers.slice(0, recents.length)).toEqual(recents);
+    expect(recents.map((c) => c.titre)).toContain(accident.titre);
+    const suite = premiers.slice(recents.length, -1);
+    expect(suite.map((c) => c.fin)).toEqual(suite.map((c) => c.fin).sort());
+    expect(suite.map((c) => c.titre)).toContain("RN1A Saint Paul - Travaux");
+    expect(premiers.at(-1)!.titre).toBe("RD27 Saint Pierre - Fin accident");
+    expect(inforoute.ditLaFin(finAccident)).toBe(true);
+    expect(inforoute.ditLaFin(accident)).toBe(false);
+    expect(inforoute.ditLaFin(entree("Toute l'île"))).toBe(false);
+    // On /trafic: the weekend's events now open, the works until 11/12 folded.
+    const ouverts = inforouteSection(list, APRES).split('<details class="pli">')[0];
+    expect(ouverts).not.toContain("Travaux d&#39;enrobé, de création de GBA");
+  });
+
+  it("gives the tools « toute l'île » for an entry that names every commune, never the list of 24", () => {
+    const tele = { ...entree("Toute l'île"), communes: Object.keys(INSEE) };
+    expect(inforoute.pourOutil(tele)).toMatchObject({ zone: "toute l'île" });
+    expect(inforoute.pourOutil(tele)).not.toHaveProperty("communes");
+    expect(inforoute.deLaCommune([tele], "Saint-Denis")).toEqual([tele]);
+    expect(inforoute.pourOutil(RALLYE)).toMatchObject({ communes: ["Le Tampon", "Les Trois-Bassins"] });
+    expect(inforoute.pourOutil(RALLYE)).not.toHaveProperty("zone");
   });
 
   it("are on /trafic: four open under their heading, each other one folded on its own, its heading and last day first", () => {

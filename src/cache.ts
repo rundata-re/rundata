@@ -281,6 +281,8 @@ export interface Bundle {
 interface BundleState {
   entries: Record<string, CacheEntry>;
   syncedAt: number;
+  /** Its read of the store under way: a second caller meanwhile waits for it rather than getting the bundle empty. */
+  syncing?: Promise<void>;
 }
 
 export class Cache {
@@ -512,11 +514,24 @@ export class Cache {
       this.bundles.set(key, state);
       if (this.bundles.size > MAX_BUNDLES) this.bundles.delete(this.bundles.keys().next().value!);
     }
-    if (this.now() - state.syncedAt >= syncSeconds * 1000) {
-      state.syncedAt = this.now();
-      const stored = (await store.get(key))?.value as Record<string, CacheEntry> | undefined;
-      for (const [k, e] of Object.entries(stored ?? {})) {
-        if (!state.entries[k] || e.fetchedAt > state.entries[k].fetchedAt) state.entries[k] = e;
+    // On a fresh isolate, a second caller while the first waited for the store got the bundle empty: the scheduled
+    // event building /evenements beside other copies had none of its agendas (03/12/2026). It now waits for that read.
+    // The first caller awaits the store itself, as before: an extra step there reorders the subrequests of questions
+    // short of them (test/budget.test.ts, the ECMWF's cold forecast at 40).
+    if (state.syncing) await state.syncing;
+    else if (this.now() - state.syncedAt >= syncSeconds * 1000) {
+      const s = state;
+      s.syncedAt = this.now();
+      let synced!: () => void;
+      s.syncing = new Promise<void>((resolve) => (synced = resolve));
+      try {
+        const stored = (await store.get(key))?.value as Record<string, CacheEntry> | undefined;
+        for (const [k, e] of Object.entries(stored ?? {})) {
+          if (!s.entries[k] || e.fetchedAt > s.entries[k].fetchedAt) s.entries[k] = e;
+        }
+      } finally {
+        s.syncing = undefined;
+        synced();
       }
     }
     const s = state;

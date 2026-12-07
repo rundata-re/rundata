@@ -39,3 +39,16 @@ describe("places asked by name that the gazetteer did not have", () => {
     }
   });
 });
+
+describe("« Bassin Sassa » (asked of sentiers_randonnee, 04/12/2026)", () => {
+  it("is the path of L'Entre-Deux at the BD TOPO's point, not a pool", () => {
+    for (const q of ["Bassin Sassa", "bassin sassa", "Bassin Sassa, Entre-Deux"]) {
+      const r = resolvePlace(q)!;
+      expect(r?.lieu.commune, q).toBe("Entre-Deux");
+      expect(r.correspondance, q).toBe("exacte");
+      expect(r.lieu.type, q).toBe("route");
+      expect(Math.abs(r.lieu.lat - -21.2522), q).toBeLessThan(0.003);
+      expect(Math.abs(r.lieu.lon - 55.4686), q).toBeLessThan(0.003);
+    }
+  });
+});

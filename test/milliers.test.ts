@@ -23,7 +23,8 @@ describe("the thousands and the hours as the kit writes them", () => {
     expect(hours.filter((h) => /\d h|\d\u00a0h \d|\s–|–\s/.test(h))).toEqual([]);
     // One way of writing per station: with its minutes everywhere or nowhere.
     expect(hours.filter((h) => /\d:\d\d/.test(h) && /\d\u00a0h\b(?!\/)/.test(h))).toEqual([]);
-    expect(hours).toContain("du lundi au samedi 09:15–18:45");
-    expect(hours).toContain("tous les jours 8\u00a0h–18\u00a0h");
+    // Both ways are in the list: hours with their minutes, and round hours.
+    expect(hours.some((h) => /\b\d\d:\d\d–\d\d:\d\d\b/.test(h))).toBe(true);
+    expect(hours.some((h) => /\b\d{1,2}\u00a0h–\d{1,2}\u00a0h\b/.test(h))).toBe(true);
   });
 });

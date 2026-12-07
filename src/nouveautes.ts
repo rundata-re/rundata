@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-07T16:12:00+04:00", texte: "Liste des bornes de recharge à jour (base nationale du 07/12)\u00a0: 17 points de charge que leur opérateur ne déclare plus en sont retirés." },
   { date: "2026-12-07T15:37:00+04:00", texte: "Rafale la plus forte de la veille, valeur du jour de Météo-France, dans le chiffre «\u00a0Hier\u00a0» des pages météo des lieux." },
   { date: "2026-12-07T10:02:00+04:00", texte: "Indice UV des jours passés dans l'outil IA d'historique météo\u00a0: le plus haut de chaque jour, estimé par Copernicus CAMS, pas mesuré." },
   { date: "2026-12-07T04:47:00+04:00", texte: "Indice UV prévu par créneau de 3\u00a0h, sur les pages météo des lieux et dans l'outil IA de prévision\u00a0; la météo mesurée y renvoie." },

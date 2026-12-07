@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { IDS, KV_KEY as IRVE_KEY, parseLive, refresh, refreshDue, STATIONS, timeOf, type Live } from "../src/providers/irve.js";
-import { bornesRecharge, etatDe, lastChange, pointState, since } from "../src/tools/bornes.js";
+import { bornesRecharge, etatDe, FAST_KW, lastChange, pointState, since } from "../src/tools/bornes.js";
 import { dataDate } from "../src/tools/fraicheur.js";
 import { localTime } from "../src/geo.js";
 import { bornesLive, bornesPage } from "../src/web/domains.js";
@@ -80,8 +80,10 @@ describe("bornes de recharge", () => {
     expect(r.resume).not.toContain("en ce moment");
     const c0 = r.communes[0].commune;
     expect(r.communes[0]).toEqual({ commune: c0, stations: STATIONS.filter((s) => s.commune === c0).length, points: POINTS.filter((p) => p.commune === c0).length, libres: POINTS.filter((p) => p.commune === c0 && libre(p.id)).length });
-    // The 15 stations of 50 kW and more in the fixture, the best state first: an empty list would pass « every ».
-    expect(r.recharge_rapide).toHaveLength(15);
+    // Every station of 50 kW and more in the list, the best state first: an empty list would pass « every ».
+    const rapides = STATIONS.filter((s) => Math.max(...s.points.map((p) => p.kw)) >= FAST_KW).length;
+    expect(rapides).toBeGreaterThan(5);
+    expect(r.recharge_rapide).toHaveLength(rapides);
     expect(r.recharge_rapide[0]).toMatchObject({ station: "Total Réunion, N1, Le Port", puissance_max_kw: 160 });
     expect(r.recharge_rapide.every((s: { puissance_max_kw: number }) => s.puissance_max_kw >= 50)).toBe(true);
   });

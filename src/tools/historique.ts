@@ -957,7 +957,7 @@ async function uvPasse(cache: Cache, place: Place, p: Period, now: Date) {
       nature: UV_NATURE,
       source_uv: uv.SOURCE_COURTE,
       jours,
-      a_savoir: `L'indice le plus haut de chaque jour, estimé par le modèle (maille de ${uv.MODEL.maille_km} km) : aucune mesure de l'indice UV n'est ouverte sur l'île.`,
+      a_savoir: `L'indice le plus haut de chaque jour, estimé par le modèle (maille de ${uv.MODEL.maille_km} km), pas mesuré.`,
     },
   };
 }

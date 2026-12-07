@@ -141,10 +141,10 @@ describe("historique_meteo", () => {
         nature: "estimation du modèle, pas une mesure",
         source_uv: "Copernicus CAMS",
         jours: ["18", "19", "20", "21", "22", "23"].map((d) => ({ jour: `${d}/10/2026`, indice_uv_max: `${cell.max[`2026-10-${d}`]} (${uv.level(cell.max[`2026-10-${d}`])})` })),
-        a_savoir: "L'indice le plus haut de chaque jour, estimé par le modèle (maille de 45 km)\u00a0: aucune mesure de l'indice UV n'est ouverte sur l'île.",
+        a_savoir: "L'indice le plus haut de chaque jour, estimé par le modèle (maille de 45 km), pas mesuré.",
       });
       expect(a.resume).toMatch(/ Indice UV estimé par le modèle Copernicus CAMS, pas mesuré : jusqu'à \d+ \([^)]+\) le \d\d\/10\/2026\.$/);
-      expect(JSON.stringify(a.indice_uv_estime)).not.toMatch(/mesuré|mesure de l'indice UV au/);
+      expect(JSON.stringify(a.indice_uv_estime)).not.toMatch(/(?<!pas )mesuré|mesure de l'indice UV au/);
       expect(a.sources.map((s: { source: string }) => s.source)).toContain(uv.SOURCE.nom);
       // The measures stay what they were.
       expect(a.nature).toBe("mesure");

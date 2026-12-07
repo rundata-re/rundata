@@ -438,7 +438,7 @@ describe("place pages", () => {
     expect(built).toContain("Prévision, pas une mesure");
     // The UV index of each day, from its own forecast (CAMS), credited with the others.
     expect(built).toMatch(/<p>UV : \d+ \((faible|modéré|élevé|très élevé|extrême)\)<\/p>/);
-    expect(built).toContain("Indice UV prévu par le service Copernicus");
+    expect(built).toContain("Indice UV du modèle du service Copernicus");
     const warm = await serve(isolate(edge), "/meteo/cilaos");
     // Its copy, the vigilance, the hikers' page's copy for the state of the hikes around, and the volcano's banner.
     expect(warm.used).toBeLessThanOrEqual(4);

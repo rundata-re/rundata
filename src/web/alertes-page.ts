@@ -12,7 +12,7 @@
  * comes from push/abonnements.ts's TTL_S. A change of either changes this page in the same PR.
  */
 import type { Alerte } from "./data.js";
-import { crumbBar } from "./domains.js";
+import { crumbBar, crumbs, webPage } from "./domains.js";
 import { inScript } from "./map.js";
 import { layout } from "./pages.js";
 import { script } from "./scripts-declares.js";
@@ -95,5 +95,5 @@ export function alertesPage(origin: string, alerte?: Alerte): string {
   <p><a href="/confidentialite#alertes">Ce qui est gardé, et comment l'effacer</a></p>
 </section>
 ${script(SCRIPT)}`;
-  return layout(origin, { title: TITLE, description: DESCRIPTION, path: PATH, jsonld: [], sansPartage: true, alerte }, band, body);
+  return layout(origin, { title: TITLE, description: DESCRIPTION, path: PATH, jsonld: [crumbs(origin, TITLE, PATH), webPage(origin, PATH, TITLE, DESCRIPTION, null)], sansPartage: true, alerte }, band, body);
 }

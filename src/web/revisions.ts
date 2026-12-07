@@ -205,7 +205,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each station of the weather's answer without the time zone (said once) and without an empty list of warnings (30/11/2026).
   // The forecast's warnings: AROME or the forecast service answering and not read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   // CAMS's UV source in the forecast's credits named « Indice UV du modèle… », never « prévu » (07/12/2026).
-  lieu: 42,
+  // « Hier » with the day's strongest gust from Météo-France's archive, the value historique_meteo gives (07/12/2026).
+  lieu: 43,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   "marches-publics": 6,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.

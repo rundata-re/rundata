@@ -13,7 +13,7 @@ import { getText } from "../http.js";
 import { noteLecture } from "../lectures.js";
 import type { Observation, Reading, Station } from "../types.js";
 import { download, held, session, type Session } from "./mf-auth.js";
-import { SOURCE, STATIONS_974, VEILLE, type Veille } from "./meteofrance-stations.js";
+import { kmh, SOURCE, STATIONS_974, VEILLE, type Veille } from "./meteofrance-stations.js";
 
 export { SOURCE, VEILLE, type Veille } from "./meteofrance-stations.js";
 
@@ -87,8 +87,6 @@ export function parseCsv(csv: string): Row[] {
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const celsius = (k: number) => r1(k - 273.15);
-const kmh = (ms: number) => Math.round(ms * 3.6);
-
 export function observation(row: Row, rain1h: number | null): Observation | null {
   const s = STATIONS.get(row.id);
   if (!s) return null; // a station opened after the list was taken: no name or altitude to show

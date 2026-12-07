@@ -298,6 +298,40 @@ describe("Cache", () => {
     await Promise.all([cache.get("k", 300, load), cache.get("k", 300, load)]);
     expect(calls).toBe(2);
   });
+
+  it("gives a second caller of a bundle, while the store is read for the first, the stored entries", async () => {
+    // A fresh isolate: the bundle is in the store, not yet in memory, and the store answers late.
+    const store = new MemoryStore();
+    await store.put("paquet", { value: { run: { value: "2026-12-07T00", fetchedAt: Date.now() } }, fetchedAt: Date.now() });
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const slow = new (class extends MemoryStore {
+      async get(key: string) {
+        await gate;
+        return store.get(key);
+      }
+    })();
+    const cache = new Cache(slow);
+    const first = cache.bundle("paquet", 60).then((b) => b.peek("run")?.value);
+    // What the second caller sees when it gets its bundle, before the first has its own: it used to be empty.
+    const second = cache.bundle("paquet", 60).then((b) => b.peek("run")?.value);
+    open();
+    expect(await second).toBe("2026-12-07T00");
+    expect(await first).toBe("2026-12-07T00");
+  });
+
+  it("lets a second caller of a bundle go on when the store's read fails for the first", async () => {
+    const failing = new (class extends MemoryStore {
+      async get(): Promise<undefined> {
+        throw new Error("store down");
+      }
+    })();
+    const cache = new Cache(failing);
+    const first = cache.bundle("paquet", 60);
+    const second = cache.bundle("paquet", 60);
+    await expect(first).rejects.toThrow("store down");
+    expect((await second).has("run")).toBe(false);
+  });
 });
 
 describe("TieredStore", () => {

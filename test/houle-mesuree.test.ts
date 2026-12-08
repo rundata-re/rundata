@@ -5,7 +5,7 @@ import { MAX_BYTES } from "../src/bin/check-sources.js";
 import * as candhis from "../src/providers/candhis.js";
 import { coastwatch, parseAscii } from "./sst.js";
 import { BOUEE_MAX_KM, COVERAGE, coverage, SATELLITES, TOUR, temperatureMer } from "../src/tools/mer.js";
-import { buildSea } from "../src/web/data.js";
+import { buildSea, seaWithBuoys } from "../src/web/data.js";
 import { seaPage } from "../src/web/mer-page.js";
 import { dansLeWorker, horsWorker } from "./contexte.js";
 
@@ -123,6 +123,31 @@ describe("the waves measured by the Candhis buoys", () => {
     dansLeWorker({ [candhis.KEY]: async () => placed }, { candhis: KEY });
     const ile = body(await temperatureMer(await withSea(), undefined, NOW));
     expect(ile.houle_mesuree.map((b: { bouee: string }) => b.bouee)).toEqual(["Sainte-Marie"]);
+  });
+
+  it("are on /mer as the tool reads them at the view, though the page's copy was made before the last measurement", async () => {
+    // The copy of /mer made 30 minutes ago, with the buoy at 09:20 (08/12/2026: the page said 06:20, the tool 06:50).
+    dansLeWorker({ [candhis.KEY]: async () => KEPT }, { candhis: KEY });
+    const copy = { value: await buildSea(await withSea(), NOW), fetchedAt: new Date(NOW.getTime() - 30 * 60_000), stale: false };
+    expect(copy.value.bouees![0]).toMatchObject({ t: AT, mesuree_a: "22/10 09:20" });
+    // The scheduled event has kept the next measurement since.
+    const next = { ...KEPT, mesures: { "97410": { ...mesure("97410", AT + 30 * 60_000), hauteur: 0.9 } } };
+    dansLeWorker({ [candhis.KEY]: async () => next }, { candhis: KEY });
+    const cache = await withSea();
+    const tool = body(await temperatureMer(cache, undefined, NOW));
+    const seen = (await seaWithBuoys(cache, copy, NOW))!;
+    expect(seen.value.bouees).toEqual([{ t: AT + 30 * 60_000, ...tool.houle_mesuree[0] }]);
+    expect(tool.houle_mesuree[0]).toMatchObject({ mesuree_a: "22/10 09:50", hauteur_significative: "0,9 m" });
+    expect(seen.fetchedAt).toBe(copy.fetchedAt);
+    const page = seaPage("https://rundata.re", seen, NOW);
+    expect(page).toContain("Mesurée le 22/10 à 09:50</b> à la bouée de Saint-Pierre (large)");
+    expect(page).not.toContain("à 09:20</b>");
+    // A state older than the copy's buoys (a data center that read it before): the copy as it is.
+    dansLeWorker({ [candhis.KEY]: async () => KEPT }, { candhis: KEY });
+    const newer = { ...copy, value: { ...copy.value, bouees: seen.value.bouees } };
+    expect(await seaWithBuoys(await withSea(), newer, NOW)).toBe(newer);
+    // No copy: none.
+    expect(await seaWithBuoys(await withSea(), null, NOW)).toBeNull();
   });
 
   it("end the curves on the measurement said at the top, though the series was completed before it", async () => {

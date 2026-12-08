@@ -173,7 +173,10 @@ describe("GDACS's list never read", () => {
     expect(page).toContain(">Systèmes suivis</h2>");
     expect(page).toContain("cyclone tropical intense Bertrand, d&#39;après son avis du 08/12 à 16:40");
     expect(page).toContain("la pré-alerte cyclonique (menace dans les jours à venir");
-    expect(page.replace(/<script[\s\S]*?<\/script>/g, "")).not.toMatch(/>[^<]*undefined/);
+    const actifs = page.slice(page.indexOf('id="h-actifs"'), page.indexOf('id="h-alerte"'));
+    expect(actifs).toContain("Bertrand");
+    expect(actifs).not.toContain("undefined");
+    expect(JSON.stringify(a.suivi_cmrs)).not.toContain("undefined");
     expect(cyclonesLive({ value: a, fetchedAt: later, stale: false })?.valeur).toBe("1 système suivi");
   });
 

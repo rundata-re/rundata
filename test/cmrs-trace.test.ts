@@ -365,10 +365,10 @@ describe("a system the RSMC follows before GDACS lists it", () => {
     await trace.passage(cache(NOV6), new Date("2026-11-06T07:25:00Z"));
     const r = await cyclones(cache(NOV6), undefined, NOV6);
     const b = JSON.parse(r.content[0].text);
-    const SAID = "1 système suivi par le CMRS de La Réunion\u00a0: zone perturbée n° 2, d'après son avis du 06/11 à 10:54 (heure de La Réunion). Une zone perturbée est le stade le plus faible\u00a0: ce n'est pas une tempête.";
+    const SAID = "1 système suivi par le CMRS de La Réunion\u00a0: zone perturbée n° 2, d'après son avis du 06/11 à 10:00 (heure de La Réunion). Une zone perturbée est le stade le plus faible\u00a0: ce n'est pas une tempête.";
     expect(b.resume).toContain(SAID);
     expect(b.resume).not.toContain("Aucun système tropical actif");
-    expect(b.suivi_cmrs).toEqual([{ systeme: "zone perturbée n° 2", stade: "zone perturbée", dernier_avis: "06/11 à 10:54 (heure de La Réunion)", source: "Météo-France, CMRS de La Réunion, bulletin WTIO31 FMEE n° 2" }]);
+    expect(b.suivi_cmrs).toEqual([{ systeme: "zone perturbée n° 2", stade: "zone perturbée", dernier_avis: "06/11 à 10:00 (heure de La Réunion)", source: "Météo-France, CMRS de La Réunion, bulletin WTIO31 FMEE n° 2" }]);
     expect(b.systemes_actifs).toBeUndefined();
     expect(b.sources.map((x: { source: string }) => x.source).join(" ")).toContain("WTIO31");
     // Neither its position, its movement nor its pressure.
@@ -448,9 +448,9 @@ describe("GDACS silent, without a copy", () => {
     expect(r.isError).toBe(true);
     const b = JSON.parse(r.content[0].text);
     expect(b.erreur).toBe(GDACS_DOWN);
-    expect(b.resume).toMatch(/^1 système suivi par le CMRS de La Réunion : zone perturbée n° 2, d'après son avis du 06\/11 à 10:54 \(heure de La Réunion\)\. Une zone perturbée est le stade le plus faible : ce n'est pas une tempête\. /);
+    expect(b.resume).toMatch(/^1 système suivi par le CMRS de La Réunion : zone perturbée n° 2, d'après son avis du 06\/11 à 10:00 \(heure de La Réunion\)\. Une zone perturbée est le stade le plus faible : ce n'est pas une tempête\. /);
     expect(b.resume).toContain(b.officiel);
-    expect(b.suivi_cmrs).toEqual([{ systeme: "zone perturbée n° 2", stade: "zone perturbée", dernier_avis: "06/11 à 10:54 (heure de La Réunion)", source: "Météo-France, CMRS de La Réunion, bulletin WTIO31 FMEE n° 2" }]);
+    expect(b.suivi_cmrs).toEqual([{ systeme: "zone perturbée n° 2", stade: "zone perturbée", dernier_avis: "06/11 à 10:00 (heure de La Réunion)", source: "Météo-France, CMRS de La Réunion, bulletin WTIO31 FMEE n° 2" }]);
     expect(b.sources.map((x: { source: string }) => x.source).join(" ")).toContain("WTIO31");
     expect(JSON.stringify(b)).not.toMatch(/13\.3|56\.6/);
   });

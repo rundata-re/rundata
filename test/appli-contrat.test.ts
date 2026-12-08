@@ -165,8 +165,8 @@ describe("cyclones", () => {
     const actif = activeRow({ nom: "Fytia", fin: "2026-02-03T06:00:00Z" } as Parameters<typeof activeRow>[0], { heure: "2026-02-03T06:00:00Z", stade: "tempête tropicale modérée" });
     expect(actif).toMatchObject({ nom: "Fytia", stade: "tempête tropicale modérée" });
     expect(actif.dernier_avis.split(" (")[0]).toMatch(JOUR_HEURE);
-    const suivi = suiviRow({ systeme: 2, saison: "20262027", stade: "zone perturbée", numero: 3, emis: "2026-11-22T12:00:00Z" });
+    const suivi = suiviRow({ systeme: 2, saison: "20262027", stade: "zone perturbée", numero: 3, heure: "2026-11-22T12:00:00Z", emis: "2026-11-22T12:50:00Z" });
     expect(suivi.systeme).toBe("zone perturbée n° 2");
-    expect(suivi.dernier_avis.split(" (")[0]).toMatch(JOUR_HEURE);
+    expect(suivi.dernier_avis).toBe("22/11 à 16:00 (heure de La Réunion)");
   });
 });

@@ -5,8 +5,8 @@ import * as gdacs from "../src/providers/cyclones.js";
 import * as trace from "../src/providers/cmrs-trace.js";
 import type { Store } from "../src/providers/vigilance-carte.js";
 import { activeRow, AVIS_ANCIEN, cyclones, memeSysteme } from "../src/tools/cyclones.js";
-import { cyclonesPage } from "../src/web/cyclones.js";
-import type { CyclonesAnswer } from "../src/web/data.js";
+import { cyclonesLive, cyclonesPage } from "../src/web/cyclones.js";
+import { buildCyclones, type CyclonesAnswer } from "../src/web/data.js";
 import { cartes } from "./contexte.js";
 
 // 08/12/2026: GDACS's list went unread from the Worker for an hour and more (its reads past their time), the page still
@@ -154,5 +154,35 @@ describe("GDACS's list read in two", () => {
     const [a24, a20, x] = gdacs.parseList({ features: [feature(1, "BERTRAND-27", 24, "2026-12-08T06:00:00"), feature(1, "BERTRAND-27", 20, "2026-12-07T06:00:00"), feature(2, "AGUEDA-27", 9, "2026-11-20T06:00:00")] as never });
     expect(gdacs.fusionne([a24], [a20, x]).map((s) => [s.id, s.episode])).toEqual([[1, 24], [2, 9]]);
     expect(gdacs.fusionne([a20], [a24, x]).map((s) => [s.id, s.episode])).toEqual([[1, 24], [2, 9]]);
+  });
+});
+
+describe("GDACS's list never read", () => {
+  it("builds /cyclones from the RSMC's bulletin, as the tool says it", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    await kv.put("cmrs:trace", JSON.stringify(etat([{ ...bertrand("2026-12-08T12:00:00.000Z", "cyclone tropical intense"), emis: "2026-12-08T12:40:00.000Z" }])));
+    const later = new Date("2026-12-08T12:50:00Z");
+    const cache = new Cache(new MemoryStore(), () => later.getTime());
+    const tool = await cyclones(cache, undefined, later);
+    expect(tool.isError).toBe(true);
+    expect(JSON.parse(tool.content[0].text).resume).toContain("cyclone tropical intense Bertrand, d'après son avis du 08/12 à 16:40");
+
+    const a = await buildCyclones(cache, later);
+    expect(a.suivi_cmrs?.map((s) => s.systeme)).toEqual(["cyclone tropical intense Bertrand"]);
+    const page = cyclonesPage("https://rundata.re", { value: a, fetchedAt: later, stale: false }, later);
+    expect(page).toContain(">Systèmes suivis</h2>");
+    expect(page).toContain("cyclone tropical intense Bertrand, d&#39;après son avis du 08/12 à 16:40");
+    expect(page).toContain("la pré-alerte cyclonique (menace dans les jours à venir");
+    const actifs = page.slice(page.indexOf('id="h-actifs"'), page.indexOf('id="h-alerte"'));
+    expect(actifs).toContain("Bertrand");
+    expect(actifs).not.toContain("undefined");
+    expect(JSON.stringify(a.suivi_cmrs)).not.toContain("undefined");
+    expect(cyclonesLive({ value: a, fetchedAt: later, stale: false })?.valeur).toBe("1 système suivi");
+  });
+
+  it("still fails the page when the RSMC follows nothing either", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    const cache = new Cache(new MemoryStore(), () => NOW.getTime());
+    await expect(buildCyclones(cache, NOW)).rejects.toThrow("aucune donnée pour la page cyclones");
   });
 });

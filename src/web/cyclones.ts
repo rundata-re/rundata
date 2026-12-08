@@ -23,7 +23,7 @@ function activeCard(r: NonNullable<CyclonesAnswer["systemes_actifs"]>[number]): 
   return html`<article class="card"><h3>${capital(r.nom)}${r.stade ? html` <span class="note">${r.stade}</span>` : ""}</h3><p>${r.d_apres ? "Dernier bulletin du CMRS" : "Dernier avis du CMRS"} : ${r.dernier_avis}.${r.avis_a_lire ? html` ${r.avis_a_lire}` : ""}</p><p class="note">Bulletins : ${r.centre}, <a href="${lienSur(r.rapport)}" rel="noopener">fiche GDACS</a>.</p></article>`.texte;
 }
 
-function seasonTable(s: CyclonesAnswer["saison_en_cours"]): string {
+function seasonTable(s: NonNullable<CyclonesAnswer["saison_en_cours"]>): string {
   return s.systemes.length
     ? html`<div class="card table-wrap"><table class="drought"><caption class="sr">${`Saison ${s.nom}`}</caption><thead><tr><th>Système</th><th>Dates</th></tr></thead><tbody>${s.systemes.map((x) =>
         html`<tr><th scope="row"><a href="${lienSur(x.rapport)}" rel="noopener">${capital(x.nom)}</a></th><td>${x.du} – ${x.au}</td></tr>`)}</tbody></table></div>`.texte
@@ -141,7 +141,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
   <div class="card"><h3>Alerte cyclonique</h3>${brut(CYCLONE_SCALE)}
   <p class="note">Les consignes officielles et les arrêtés sont ceux de la <a href="https://www.reunion.gouv.fr/">préfecture de La Réunion</a>. ${RADIO}</p></div>
 </section>
-${d ? html`<section aria-labelledby="h-saison">
+${d?.saison_en_cours ? html`<section aria-labelledby="h-saison">
   <div class="sec-h"><p class="eyebrow">Juillet à juin</p><h2 id="h-saison">Saison ${d.saison_en_cours.nom}</h2><p>${d.saison}</p></div>
   ${brut(seasonTable(d.saison_en_cours))}
 </section>` : ""}
@@ -172,6 +172,7 @@ export function cyclonesLive(data: Cached<CyclonesAnswer> | null): Live | undefi
   }
   const suivis = d.suivi_cmrs ?? [];
   if (suivis.length) return { valeur: `${suivis.length} système${suivis.length > 1 ? "s" : ""} suivi${suivis.length > 1 ? "s" : ""}`, detail: `${echappe(suivis[0].systeme)}, d'après le CMRS${plan}` };
+  if (!d.saison_en_cours) return undefined;
   const last = d.saison_en_cours.systemes[0] ?? d.saison_precedente?.systemes[0];
   return { valeur: "aucun système actif", detail: `saison ${echappe(d.saison_en_cours.nom)}${last ? ` ; dernier : ${echappe(capital(last.nom))} (${echappe(last.du)} – ${echappe(last.au)})` : ""}` };
 }

@@ -109,3 +109,61 @@ export const NOMBRE = GARDEES.size;
 
 /** Whether a page of the site is one of the sitemap (the validated list of 24/11/2026). */
 export const gardee = (path: string) => GARDEES.has(path);
+
+/**
+ * Pages of the list left out of the sitemap from 08/12/2026, without noindex, still online and linked: thin pages
+ * Google explored and did not index. Google judged the site's quality page by page at each new reading; on 08/12/2026
+ * it had indexed 51 of the 251 pages, and none of those it read since 20/11 but the home page. A smaller part of pages
+ * of one model is one of the two levers (the other: links from other sites). A page seen in Google's results in the
+ * 28 days before (one impression or one click) stays, whatever its state (VUES).
+ */
+export const MINCES_LE = "2026-12-08";
+
+/** Seen in Google's results in the 28 days to MINCES_LE (Search Console, performance by page, 08/11 to 06/12/2026): kept in the sitemap. */
+const VUES = new Set<string>([
+  "/coupures-eau/entre-deux", "/coupures-eau/le-tampon", "/sentiers/parking-textor-piton-de-l-eau",
+  "/sentiers/route-forestiere-du-puits-arabe-rf34", "/sentiers/sentier-berenice",
+  "/sentiers/sentier-d-ilet-alcipe-par-bois-de-sans-soucis",
+  "/sentiers/sentier-d-interpretation-de-la-pointe-de-la-table", "/sentiers/sentier-de-bras-plat-ancien-gr-r2",
+  "/sentiers/sentier-de-diore", "/sentiers/sentier-de-duvernay", "/sentiers/sentier-de-l-eden-liberia",
+  "/sentiers/sentier-de-la-cage-aux-lions", "/sentiers/sentier-de-la-onzieme-ligne",
+  "/sentiers/sentier-de-montplaisir", "/sentiers/sentier-mollaret", "/sentiers/sentier-piton-fougeres",
+  // Not seen, but a head page of the daily search check: kept.
+  "/coupures-eau/les-avirons",
+]);
+
+/** The ONF's trails Google had not indexed on MINCES_LE (URL inspection of 07/12/2026) and never showed in 28 days. */
+const SENTIERS_MINCES = new Set([
+  "acces-a-l-aire-d-accueil-du-tour-du-rond", "chemin-charrette", "chemin-haut-diore", "la-nouvelle-col-des-boeufs",
+  "la-nouvelle-fond-mafate", "la-porte-aurere", "le-belier-grand-sable", "le-bloc-piton-des-neiges",
+  "nez-de-boeuf-roche-plate", "parcours-de-sante-de-l-etang-sale", "parcours-sportif-du-plateau-des-chenes",
+  "piste-forestiere-de-la-plaine-des-merles-rf21", "roche-ancree-grand-place",
+  "route-forestiere-de-bebour-belouve-rf02", "route-forestiere-de-l-eden-rf80",
+  "route-forestiere-du-piton-textor-rf46", "route-forestiere-laverdure-rf42", "sentier-bassin-fouquet",
+  "sentier-bayonne", "sentier-d-interpretation-de-bon-accueil", "sentier-de-l-ecole-normale",
+  "sentier-de-la-canalisation-des-orangers", "sentier-de-la-cascade-biberon",
+  "sentier-de-la-decouverte-de-bon-accueil", "sentier-de-la-providence-mercure", "sentier-de-la-reine-des-tamarins",
+  "sentier-de-takamaka", "sentier-des-citernes", "sentier-des-mares-et-des-bois-de-couleur", "sentier-des-porteurs",
+  "sentier-des-rampes-de-la-montagne", "sentier-du-bras-des-merles", "sentier-du-bras-mapou",
+  "sentier-du-cap-bouteille", "sentier-du-cimetiere-de-cayenne", "sentier-du-cratere-dolomieu",
+  "sentier-du-malbar-mort-et-de-la-piece-jeanne", "sentier-du-piton-hyacinthe", "sentier-du-quai-de-l-eglise",
+  "sentier-farfouille", "sentier-kapor", "sentier-mario",
+  "sentier-panoramique-de-bois-rouge-ancien-sentier-bassin-bleu", "sentier-scout", "sentier-tapage",
+  "terre-plate-source-manouilh", "tour-du-grand-etang", "vaudeville-grand-benare-sentier-de-la-glaciere",
+].map((x) => `/sentiers/${x}`).filter((u) => !VUES.has(u)));
+
+/** Whether a page of the list stays out of the sitemap as thin: a trail of SENTIERS_MINCES. */
+export const mince = (path: string) => SENTIERS_MINCES.has(path);
+
+/**
+ * Whether a commune's water cuts page stays out of the sitemap: its copy of the island's notices (web:coupures)
+ * names no cut in force, to come or undated for it, and no water not to drink, and Google never showed it in 28 days.
+ * Without the copy, it stays: an unknown is never « no cut ». `avecCoupure`: the slugs of the communes the copy names that way.
+ */
+export const coupureSansCours = (path: string, avecCoupure: Set<string> | undefined) => {
+  const m = /^\/coupures-eau\/([^/]+)$/.exec(path);
+  return !!m && !!avecCoupure && !VUES.has(path) && !avecCoupure.has(m[1]);
+};
+
+export const NOMBRE_MINCES = SENTIERS_MINCES.size;
+

@@ -8,8 +8,8 @@ const EDF: PanneConnue = { point: "electricite", motif: "production d'il y a ", 
 const RETARD = { point: "electricite", motif: "production d'il y a 62,1 h (seuil 3 h)" };
 
 describe("the known breakdowns upstream of the check of the sources", () => {
-  it("has a list whose every entry can be used: point, motif, why, dates, 7 days at most", () => {
-    expect(LISTE.length).toBeGreaterThan(0);
+  it("has a list whose every entry can be used: point, motif, why, dates, 7 days at most (empty once the source is back)", () => {
+    expect(Array.isArray(LISTE)).toBe(true);
     expect(trierPannes([], LISTE, new Date("2026-11-23T03:11:00Z")).echecs).toEqual([]);
   });
 

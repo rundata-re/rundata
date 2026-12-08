@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { alertesPage } from "../src/web/alertes-page.js";
 import { bathingPage } from "../src/web/baignade.js";
 import { collectePage } from "../src/web/collecte.js";
 import { coupuresCommunePage } from "../src/web/coupures.js";
@@ -28,8 +29,8 @@ const city = (slug: string) => {
 };
 
 describe("the structured data of the pages", () => {
-  it("say a WebPage on the pages that only had their breadcrumb: /baignade, /presse, /confidentialite, /conditions", () => {
-    const pages = [bathingPage(O, NOW), pressePage(O, []), legalPage(O, "confidentialite"), legalPage(O, "conditions")];
+  it("say a WebPage on the pages that only had their breadcrumb, or none: /baignade, /presse, /confidentialite, /conditions, /alertes", () => {
+    const pages = [bathingPage(O, NOW), pressePage(O, []), legalPage(O, "confidentialite"), legalPage(O, "conditions"), alertesPage(O)];
     for (const html of pages) {
       const url = canonical(html);
       const [page, ...more] = of(html, "WebPage");

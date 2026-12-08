@@ -209,6 +209,43 @@ describe("traces GPS", () => {
     expect((await buildTrail(cache(), t, NOW)).hors_carte).toBeUndefined();
   });
 
+  it("tells each trail's course in words of its own: profile, communes and places, the ONF's map, the trails around with their state, the reception areas", async () => {
+    // 08/12/2026: two trails' pages shared 92 % of their words, about 30 words of each being its own.
+    shut = /^Le Bloc - Mare à Joseph$/;
+    const c = cache();
+    const page = await (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), c)).text();
+    const sec = page.slice(page.indexOf('<section aria-labelledby="h-parcours">'), page.indexOf("</section>", page.indexOf('aria-labelledby="h-parcours"')));
+    const text = sec.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Le parcours en détail");
+    // Spaces as read (« \s » takes the no-break ones too).
+    expect(text).toMatch(/Le sentier part à 1 372 m d&#39;altitude, son point le plus bas, et arrive à 3 065 m, son point le plus haut\./);
+    expect(text).toMatch(/En 7,6 km, il monte de 1 699 m et descend de 10 m au total\./);
+    expect(text).toMatch(/Le kilomètre le plus raide, du km 0 au km 1, monte de 527 m, soit 52 % en moyenne\./);
+    expect(text).toContain("Au fil du parcours : 1 372 m au départ, 1 898 m au km 1, 2 246 m au km 2, 2 606 m au km 3, 2 843 m au km 4, 3 065 m à l&#39;arrivée.");
+    expect(sec).toContain('<a href="/communes/cilaos">Cilaos</a>');
+    expect(text).toMatch(/Il traverse 3 communes, dans cet ordre : Cilaos , Saint-Benoît et Salazie \./);
+    expect(text).toMatch(/En chemin, il passe près de .*Caverne Dufour \(2 480 m\)/);
+    expect(text).toMatch(/Sur la carte de l&#39;ONF du \d\d\/\d\d, il est ouvert sur toute sa longueur\./);
+    // The trails around: their state on the same map, the one closed said so, each linked to its page.
+    expect(text).toMatch(/À moins de 2 km de la trace, 14 autres sentiers suivis par l&#39;ONF, dont 1 fermé sur la carte du \d\d\/\d\d ; les 12 plus proches :/);
+    expect(sec).toMatch(/<a href="\/sentiers\/le-bloc-mare-a-joseph">Le Bloc - Mare à Joseph<\/a>, à moins de 100 m, fermé/);
+    expect(sec).not.toContain('href="/sentiers/le-bloc-piton-des-neiges"');
+    expect(text).toContain("Aires d&#39;accueil de l&#39;ONF à moins de 300 m : Cilaos - RD241 - Le Bloc (à moins de 100 m), Cilaos - Le Bloc - La Dalle (à 0,1 km)");
+    // The tool, asked the trail by its name: the same communes, places and trails around, from the same trace and map.
+    const b = body(await sentiersRandonnee(c, sentier("le-bloc-piton-des-neiges")!.nom, NOW));
+    const pc = b.sentiers_nommes[0].parcours;
+    expect(pc.communes).toEqual(["Cilaos", "Saint-Benoît", "Salazie"]);
+    expect(pc.lieux_proches.lieux).toHaveLength(10);
+    for (const x of pc.lieux_proches.lieux as { nom: string; altitude_m?: number }[]) expect(text).toContain(`${x.nom.replace(/'/g, "&#39;")} (${x.altitude_m!.toLocaleString("fr-FR").replace(/\s/g, " ")} m)`);
+    expect(pc.sentiers_autour).toMatchObject({ a_moins_de_km: 2, nombre: 14, fermes: 1 });
+    expect(pc.sentiers_autour.plus_proches[0]).toEqual({ sentier: "Le Bloc - Mare à Joseph", distance_km: 0, etat: "fermé", page: "https://rundata.re/sentiers/le-bloc-mare-a-joseph" });
+    expect(pc.sentiers_autour.plus_proches).toHaveLength(12);
+    // A hike: the same course, as an itinerary, without the trails around (they are its own, listed above).
+    const hike = await (await handle(new Request("https://rundata.re/randonnees/sentier-du-piton-des-neiges", BOT), cache())).text();
+    expect(hike).toMatch(/L&#39;itinéraire part (et revient )?à/);
+    expect(hike).not.toContain("sentiers suivis par l&#39;ONF");
+  });
+
   it("builds a trail's page from a small index of the ONF's map, its date and the trails gone from it, never from the whole map", async () => {
     gone = /déviation par RF Fleurs Jaunes/;
     const c = cache();

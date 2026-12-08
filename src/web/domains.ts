@@ -41,6 +41,7 @@ import { type Cle, COUNT_COLOR, legende, ROND } from "./carte-legende.js";
 import { arretsAutour } from "./arrets-autour.js";
 import { anneeSection, filieresSection, installationsLegend, installationsList, installationsMap, installationsReplay, productionChart } from "./electricite-carte.js";
 import { cloudSeaLink, type Summit, weatherForTrace } from "./liens.js";
+import { parcoursSection } from "./parcours.js";
 import { LINE as BAIGNADE_LINE } from "./baignade.js";
 import { T as FERRY } from "../tools/ferries.js";
 import { BUILT as DAE_BUILT, DAES } from "../providers/dae.js";
@@ -1534,6 +1535,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
 </div>`;
 
   const body = html`${profileBlock}
+${d ? parcoursSection(kind, d) : ""}
 ${stateBlock}
 <section aria-labelledby="h-savoir">
   <div class="sec-h"><h2 id="h-savoir">Avant de partir</h2>

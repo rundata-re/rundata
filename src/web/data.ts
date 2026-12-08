@@ -393,6 +393,21 @@ async function serieMerGardee(cache: Cache, now: Date): Promise<Cached<crwSerie.
   }
 }
 
+/**
+ * The copy of /mer with the buoys as temperature_mer reads them at this view (the island's state the scheduled event
+ * writes every 30 minutes, kept 2 minutes in memory), when newer than the copy's. The copy is rebuilt every few hours
+ * for the satellites and the forecast; on 08/12/2026 at 07:41 the page still said the buoy of Saint-Pierre at 06:20,
+ * where the tool gave 06:50.
+ */
+export async function seaWithBuoys(cache: Cache, data: Cached<SeaData> | null, now = new Date()): Promise<Cached<SeaData> | null> {
+  if (!data) return data;
+  const buoys = await boueesLues(cache, now);
+  const had = Math.max(0, ...(data.value.bouees ?? []).map((b) => b.t));
+  if (!buoys.length || Math.max(...buoys.map((b) => b.t)) <= had) return data;
+  const sources = data.value.sources.some((s) => s.source === candhis.SOURCE.nom) ? data.value.sources : [...data.value.sources, credit(candhis.SOURCE)];
+  return { ...data, value: { ...data.value, bouees: buoys.map((b) => ({ t: b.t, ...releveBlock(b) })), sources } };
+}
+
 export async function buildSea(cache: Cache, now = new Date()): Promise<SeaData> {
   const [t, tide, w, reef, buoys, serie, crw] = await Promise.all([seaTour(cache, now, BEACHES), gauges(cache, now), wavesNow(cache), corauxGardes(cache, now), boueesLues(cache, now), serieLue(cache), serieMerGardee(cache, now)]);
   const curves = courbesMer(serie, crw?.value, w ? previsionAu(w.value, now) : undefined, now);

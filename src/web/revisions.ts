@@ -233,7 +233,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each station of the island's tour without the time zone (said once) and without an empty list of warnings (30/11/2026).
   meteo: 15,
   // The communes of the hikes' trails, from their outlines (24/11/2026).
-  randonnees: 16,
+  // « Le parcours en détail »: the places, communes, trails and reception areas along a trace (`parcours`, 08/12/2026).
+  randonnees: 17,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
@@ -245,7 +246,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its copy keeps the middle of each forest road closed to traffic (web/data.ts routes_points), for the home page's map.
   // A trail's copy says when the ONF's map of the day no longer lists it (hors_carte), never « ouvert » (24/11/2026).
   // The communes of the trails and the forest roads, from their outlines (24/11/2026).
-  sentiers: 25,
+  // « Le parcours en détail » of each trail's page (`parcours`, 08/12/2026).
+  sentiers: 26,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.
@@ -370,7 +372,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   "onf:sentiers": 1,
   // The index of that map for the trails' pages (tools/sentiers.ts `repere`): it keeps `horsCarte`'s sentence, so a
   // change of that sentence raises it.
-  "onf:sentiers:repere": 1,
+  // The trails closed and those without a state (`fermes`, `sans_etat`), for the trails around a trail's page.
+  "onf:sentiers:repere": 2,
   // The trace of one trail (onf:trace:<slug>), its notice parted by « · » too (parseTrace, Sentier Bayonne).
   onf: 1,
   // CAMS's UV index: a day without its hours of 10 h to 14 h kept without an index, never « UV 0 » (10/11/2026).

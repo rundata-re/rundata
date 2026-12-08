@@ -5,6 +5,7 @@ import * as feux from "../providers/feux.js";
 import * as onf from "../providers/sentiers.js";
 import * as traces from "../providers/traces.js";
 import * as aires from "../traces/aires.js";
+import { AIRES_KM, AUTOUR_KM, LIEUX_KM, parcoursOf } from "./parcours.js";
 import { secteurNamed } from "../traces/secteurs.js";
 import * as canyons from "../vie/canyons.js";
 import * as marmailles from "../vie/marmailles.js";
@@ -60,7 +61,8 @@ export const fits = (f: Filtre | undefined, km: number, dp?: number) =>
 const PROPOSALS_MAX = 15;
 // The ONF's reception areas said with a zone or a trail: the nearest, at most this many; along a trail, this close.
 const AIRES_MAX = 10;
-const AIRES_TRAIL_KM = 0.3;
+// The same distance as the page's « Le parcours en détail » (tools/parcours.ts).
+const AIRES_TRAIL_KM = AIRES_KM;
 
 /**
  * The hiking areas of the island, for a list of its trails: the three cirques, the volcano, then the rest by communes.
@@ -152,6 +154,28 @@ export interface RepereCarte {
   lue: string;
   /** By the trail's name in the bundle, those off the map (`horsCarte`). */
   hors: Record<string, HorsCarte>;
+  /**
+   * The slugs of the bundle's trails closed on the same map (no section of them open), closed in part (a section closed,
+   * another open: « en partie fermé », as their own page says it), and listed without a state (outside the ONF's
+   * management): what « the trails around » of a trail's page says of each (tools/parcours.ts), the others on the map
+   * being open. About 2 Ko. Missing from an index built before them.
+   */
+  fermes?: string[];
+  en_partie?: string[];
+  sans_etat?: string[];
+}
+
+/**
+ * « Le parcours en détail » of a trail's page, for the tool (tools/parcours.ts, the same function): the communes and
+ * places it passes, the ONF trails around it with their state on the same map. Its reception areas are `aires_accueil`.
+ */
+function parcoursOut(lines: [number, number][][], nom: string, etats: RepereCarte | null) {
+  const p = parcoursOf(lines, nom, traces.SENTIERS[nom]?.slug, etats);
+  return {
+    communes: p.communes,
+    lieux_proches: { a_moins_de_km: LIEUX_KM, lieux: p.lieux.map((x) => (x.alt != null ? { nom: x.nom, altitude_m: x.alt } : { nom: x.nom })) },
+    ...(p.autour && { sentiers_autour: { a_moins_de_km: AUTOUR_KM, nombre: p.autour_nombre, fermes: p.autour_fermes, en_partie_fermes: p.autour_en_partie, plus_proches: p.autour.map((x) => ({ sentier: x.nom, distance_km: x.km, etat: x.etat, page: `${SITE_URL}/sentiers/${x.slug}` })) } }),
+  };
 }
 
 export const REPERE_KEY = "onf:sentiers:repere";
@@ -165,7 +189,16 @@ export function repereOf(carte: onf.Carte, lue: Date): RepereCarte {
     const h = horsCarte(nom, t, carte);
     if (h) hors[nom] = h;
   }
-  return { ...(carte.mise_a_jour && { mise_a_jour: carte.mise_a_jour }), lue: lue.toISOString(), hors };
+  const fermes: string[] = [];
+  const enPartie: string[] = [];
+  const sansEtat: string[] = [];
+  for (const t of Object.values(traces.SENTIERS)) {
+    const segs = carte.sentiers.filter((s) => t.onf.includes(s.nom));
+    const open = segs.some((s) => s.statut === "ouvert");
+    if (segs.some((s) => s.statut === "fermé")) (open ? enPartie : fermes).push(t.slug);
+    else if (segs.length && !open) sansEtat.push(t.slug);
+  }
+  return { ...(carte.mise_a_jour && { mise_a_jour: carte.mise_a_jour }), lue: lue.toISOString(), hors, fermes, en_partie: enPartie, sans_etat: sansEtat };
 }
 
 /** The index of the ONF's map for the trails' pages, from this data center's copy of the map. */
@@ -733,13 +766,22 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   }
   // One row per trail, as its page says it: the ONF's map cuts some in several sections (« Piste DFCI de la Glacière »,
   // 2.4 km open and 1.8 km closed, was two trails of the same name; its page, one of 4.2 km, closed in part).
+  // The state of every trail on this map, for the trails around a trail asked by its name, as its page says them.
+  const etats = named.length ? repereOf(carte, now) : null;
+  // Each named trail's own trace when its page read it (the same lines as « Le parcours en détail »), else its sections on
+  // the map: never a read of the ONF more for the tool.
+  const lignesDe = new Map(await Promise.all(unique(named.map((s) => s.nom)).map(async (nom) => {
+    const slug = traces.SENTIERS[nom]?.slug;
+    const kept = slug ? await cache.peek<traces.TraceOnf>(`onf:trace:${slug}`).catch(() => undefined) : undefined;
+    return [nom, kept?.value.troncons.map((x) => x.points.map((p) => [p.lon, p.lat] as [number, number]))] as const;
+  })));
   const namedTrails = unique(named.map((s) => s.nom)).map((nom) => {
     const all = named.filter((x) => x.nom === nom);
     const closed = all.filter((x) => x.statut === "fermé");
     const partly = closed.length > 0 && all.some((x) => x.statut === "ouvert");
     const closedKm = Math.round(closed.reduce((t, x) => t + x.longueur_km, 0) * 10) / 10;
     const s = closed[0] ?? all.find((x) => x.statut === "ouvert") ?? all[0];
-    return { s, partly, row: { ...trailRow(s, undefined, now), longueur_km: trailKm(nom, all) || undefined, ...(partly ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}) } };
+    return { s, partly, row: { ...trailRow(s, undefined, now), longueur_km: trailKm(nom, all) || undefined, ...(partly ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}), parcours: parcoursOut(lignesDe.get(nom) ?? all.map((x) => x.points), nom, etats) } };
   });
   if (namedTrails.length) {
     const shut = namedTrails.filter((t) => t.s.statut === "fermé");

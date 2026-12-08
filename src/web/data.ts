@@ -59,6 +59,7 @@ import { COMMON as EAU_COMMON } from "../tools/eau.js";
 import { credits } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
+import { parcoursOf, type Parcours } from "../tools/parcours.js";
 import { communesOf, type HorsCarte, horsGestion, repere, routeRow, secteur, SECTEURS, sentiersRandonnee, trailKm, trailPlace } from "../tools/sentiers.js";
 import { pathOf } from "./map.js";
 import { MESURES, mesure } from "./mesure.js";
@@ -1075,6 +1076,8 @@ export interface TraceAnswer {
   /** When rundata.re read the ONF's map (ISO), said beside the map's own date: « relue le 04/11 à 14:05 ». */
   carte_lue?: string;
   sources: Credit[];
+  /** « Le parcours en détail » (web/parcours.ts); missing from a copy built before it. */
+  parcours?: Parcours;
 }
 
 /**
@@ -1150,6 +1153,7 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
       carte_mise_a_jour: carte?.mise_a_jour,
       carte_lue: carte?.lue,
       sources: credits([onf.SOURCE, traces.SOURCES.ign]),
+      parcours: parcoursOf(pieces.map((x) => x.map((y) => [y.lon, y.lat] as [number, number])), t.nom, t.slug, carte),
     };
   }
   if (!tr) throw new Error(`trace absente : ${t.nom}`);
@@ -1180,6 +1184,7 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
     carte_mise_a_jour: carte?.mise_a_jour,
     carte_lue: carte?.lue,
     sources: credits([onf.SOURCE, traces.SOURCES.ign]),
+    parcours: parcoursOf(pieces.map((x) => x.map((y) => [y.lon, y.lat] as [number, number])), t.nom, t.slug, carte),
   };
 }
 
@@ -1226,6 +1231,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
     carte_mise_a_jour: carte?.mise_a_jour,
     carte_lue: read?.fetchedAt.toISOString(),
     sources: credits([traces.SOURCES.osm, onf.SOURCE, traces.SOURCES.ign]),
+    parcours: parcoursOf(pieces.map((x) => x.map((y) => [y.lon, y.lat] as [number, number])), r.nom),
   };
 }
 

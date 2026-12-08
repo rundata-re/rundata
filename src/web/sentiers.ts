@@ -12,7 +12,7 @@ import { faqPage, texteStable, type Faq } from "./texte-stable.js";
 import * as onf from "../providers/sentiers.js";
 import * as fire from "../tools/feux.js";
 import * as feux from "../providers/feux.js";
-import { closedTrails, connectorCta, describe, etatOnf, hikeCrumbBar, hikeCrumbs, loading, onfCarte, onfDay, onfDot, onfRead, sectorLinks, sourcesNote, warnings, webPage } from "./domains.js";
+import { closedTrails, connectorCta, describe, etatOnf, hikeCrumbBar, hikeCrumbs, loading, onfCarte, onfDay, onfDot, onfLien, onfRead, sectorLinks, sourcesNote, warnings, webPage } from "./domains.js";
 
 /**
  * The hot spots seen by satellite, on the island's map: a brown-red triangle (charter of the maps), its shape saying
@@ -83,7 +83,7 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
 
   const status = !d
     ? brut(loading("L'état des sentiers"))
-    : html`<div class="now"><span class="big">${closed}</span><p>sentier${closed > 1 ? "s" : ""} fermé${closed > 1 ? "s" : ""} sur <b>${d.suivis}</b> suivis par l'ONF${d.carte_mise_a_jour ? html`, d'après sa carte mise à jour le ${d.carte_mise_a_jour.replace(" (ONF)", "")}` : ""}.</p></div>`;
+    : html`<div class="now"><span class="big">${closed}</span><p>sentier${closed > 1 ? "s" : ""} fermé${closed > 1 ? "s" : ""} sur <b>${d.suivis}</b> suivis par l'ONF${d.carte_mise_a_jour ? html`, d'après ${brut(onfLien(`sa carte mise à jour le ${d.carte_mise_a_jour.replace(" (ONF)", "")}`))}` : ""}.</p></div>`;
 
   const markers = [...closedMarkers(d), ...fireMarkers(d?.feux, now)];
   // A trail across two communes is listed under each: the map leads to the first.

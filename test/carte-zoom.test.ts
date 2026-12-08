@@ -3,6 +3,7 @@ import { SECTEURS } from "../src/traces/secteurs.js";
 import { DOUBLE_SCRIPT, DOUBLE_STEP, DOUBLE_WAIT_MS, HIKES_REACH, MAX_ZOOM, MOTS, REACH_PX, WHEEL_SCRIPT, WHEEL_STEP, zoomControls } from "../src/web/carte-zoom.js";
 import type { RandonneesAnswer } from "../src/web/data.js";
 import { NOT_ON_ONF, onfDay, onfRead, randonneesPage, tracePage, traceSource } from "../src/web/domains.js";
+import { SOURCE as ONF } from "../src/providers/sentiers.js";
 import { sentiersPage } from "../src/web/sentiers.js";
 import { OUVERT_ONF } from "../src/web/data.js";
 import { CSS } from "../src/web/style.js";
@@ -209,6 +210,9 @@ describe("a trail's map", () => {
   });
 });
 
+// The ONF's map linked to its public page, as our other links to a source.
+const onfA = (texte: string) => `<a href="${ONF.url}" rel="noopener">${texte}\u00a0↗</a>`;
+
 describe("the source under a map of trails", () => {
   // The ONF's map edited at 02:15 on 31/10 in La Réunion.
   const edited = "2026-10-30T22:15:00.000Z";
@@ -216,11 +220,11 @@ describe("the source under a map of trails", () => {
     ({ value: { nom: "x", slug: "x", genre, km: 2, etat: "Ouvert", ferme: false, troncons: [], lignes: [{ etat: genre === "sentier" ? "ouvert" : "", points: [[55.452, -20.885], [55.465, -20.895]] }], profil: [], randonnees: [], fermes: [], inconnus: [], carte_mise_a_jour, sources: [] }, fetchedAt: NOW, stale: false }) as any;
 
   it("dates the ONF's map in La Réunion, and names OpenStreetMap where its hikes are drawn", () => {
-    expect(traceSource(edited, true)).toBe(`<span class="mls">Carte de l'ONF du 31/10\u00a0; itinéraires d'OpenStreetMap.</span>`);
-    expect(traceSource(edited, false)).toBe(`<span class="mls">Carte de l'ONF du 31/10.</span>`);
-    // Without the date (an old copy, or the ONF's metadata not read), the map is still named.
-    expect(traceSource(undefined, false)).toBe(`<span class="mls">Carte de l'ONF.</span>`);
-    expect(traceSource("pas une date", true)).toBe(`<span class="mls">Carte de l'ONF\u00a0; itinéraires d'OpenStreetMap.</span>`);
+    expect(traceSource(edited, true)).toBe(`<span class="mls">${onfA("Carte de l&#39;ONF du 31/10")}\u00a0; itinéraires d'OpenStreetMap.</span>`);
+    expect(traceSource(edited, false)).toBe(`<span class="mls">${onfA("Carte de l&#39;ONF du 31/10")}.</span>`);
+    // Without the date (an old copy, or the ONF's metadata not read), the map is still named, and linked.
+    expect(traceSource(undefined, false)).toBe(`<span class="mls">${onfA("Carte de l&#39;ONF")}.</span>`);
+    expect(traceSource("pas une date", true)).toBe(`<span class="mls">${onfA("Carte de l&#39;ONF")}\u00a0; itinéraires d'OpenStreetMap.</span>`);
   });
 
   it("goes on its own line after the legend, under the hikes' map, a sector's and a trace", () => {
@@ -244,7 +248,7 @@ describe("the one formula of the trails' state", () => {
     expect(onfDay("27/10/2026 (ONF)")).toBe("27/10");
     expect(onfRead(edited, read)).toBe("Carte de l'ONF du 27/10, relue le 04/11 à 14:05");
     expect(onfRead(undefined, undefined)).toBe("Carte de l'ONF");
-    expect(traceSource(edited, true, read)).toBe(`<span class="mls">Carte de l'ONF du 27/10, relue le 04/11 à 14:05\u00a0; itinéraires d'OpenStreetMap.</span>`);
+    expect(traceSource(edited, true, read)).toBe(`<span class="mls">${onfA("Carte de l&#39;ONF du 27/10")}, relue le 04/11 à 14:05\u00a0; itinéraires d'OpenStreetMap.</span>`);
   });
 
   it("dates the pill, the hook and the count of /randonnees and its sectors", () => {
@@ -266,7 +270,7 @@ describe("the one formula of the trails' state", () => {
     const trace = (genre: "sentier" | "randonnee", etat: string, troncons: object[]) =>
       ({ value: { nom: "x", slug: "x", genre, km: 2, etat, ferme: false, troncons, lignes: [], profil: [], randonnees: [], fermes: [], inconnus: [], carte_mise_a_jour: edited, carte_lue: read, sources: [] }, fetchedAt: NOW, stale: false }) as never;
     const open = tracePage(O, "sentier", "x", "X", trace("sentier", OUVERT_ONF, [{ etat: "ouvert" }]), NOW);
-    expect(open).toContain('<p class="lead">Ouvert d&#39;après la carte de l&#39;ONF du 27/10</p>');
+    expect(open).toContain(`<p class="lead">Ouvert d'après ${onfA("la carte de l&#39;ONF du 27/10")}</p>`);
     expect(open).toContain('<p class="hook">La trace à télécharger et l&#39;état du sentier d&#39;après la carte de l&#39;ONF du 27/10, avant de partir.</p>');
     const alone = tracePage(O, "randonnee", "x", "X", trace("randonnee", "État non suivi par l'ONF", []), NOW);
     expect(alone).toContain(`<p class="hook">${esc(NOT_ON_ONF)}</p>`);

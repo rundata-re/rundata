@@ -25,7 +25,7 @@ import { meteoPage } from "../src/web/meteo-page.js";
 import { CSS, FONT_PATH, STYLE_PATH } from "../src/web/style.js";
 import { PAGES, pageOf, PRINCIPAL } from "../src/web/places.js";
 import { htmlFor, isReader, site } from "../src/web/site.js";
-import { NOMBRE as SITEMAP_NOMBRE } from "../src/web/sitemap-gardees.js";
+import { NOMBRE as SITEMAP_NOMBRE, NOMBRE_MINCES } from "../src/web/sitemap-gardees.js";
 import { unzip } from "../src/zip.js";
 import { RANDONNEES, SENTIERS } from "../src/providers/traces.js";
 import { SECTEURS as SECTEURS_RANDO } from "../src/traces/secteurs.js";
@@ -573,15 +573,15 @@ describe("what crawlers and previews fetch", () => {
     // Only the pages of the validated list of 24/11/2026 (web/sitemap-gardees.ts, counted in test/sitemap-liste.test.ts):
     // the head pages, the 24 communes, their water where the page is indexable, and the trails, hikes and places people
     // look for. Less /feux, with no FIRMS key here, and /alertes while the alerts are closed. No weather station's page,
-    // no stop's.
-    expect(map.match(/<loc>/g)).toHaveLength(SITEMAP_NOMBRE - 1 - (alertesEnLigne() ? 0 : 1));
+    // no stop's. Nor, from 08/12/2026, the thin trails Google did not index.
+    expect(map.match(/<loc>/g)).toHaveLength(SITEMAP_NOMBRE - 1 - (alertesEnLigne() ? 0 : 1) - NOMBRE_MINCES);
     expect(map).not.toContain("<loc>https://rundata.re/meteo/station/97418110</loc>");
     expect(map).not.toContain("<loc>https://rundata.re/bus/arret/");
     expect(map).toContain("<loc>https://rundata.re/enfants</loc>");
     expect(map).toContain("<loc>https://rundata.re/sites-sans-reponse</loc>");
     expect(map).toContain("<loc>https://rundata.re/chiffres</loc>");
     expect(map).toContain("<loc>https://rundata.re/randonnees/mafate</loc>");
-    expect(map).toContain("<loc>https://rundata.re/sentiers/le-bloc-piton-des-neiges</loc>");
+    expect(map).toContain("<loc>https://rundata.re/sentiers/chemin-de-la-riviere-des-remparts</loc>");
     expect(map).toContain("<loc>https://rundata.re/communes</loc>");
     expect(map).toContain("<loc>https://rundata.re/communes/saint-paul</loc>");
     expect(map).toContain("<loc>https://rundata.re/meteo</loc>");

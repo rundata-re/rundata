@@ -2,14 +2,14 @@ import { enLigne } from "../src/web/alertes-drapeau.js";
 import { describe, expect, it } from "vitest";
 import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { gardee, NOMBRE } from "../src/web/sitemap-gardees.js";
+import { coupureSansCours, gardee, mince, MINCES_LE, NOMBRE, NOMBRE_MINCES } from "../src/web/sitemap-gardees.js";
 import { lien } from "../src/tools/citer.js";
 import { resolvePlace } from "../src/places/resolve.js";
 
 const O = "https://rundata.re";
 const get = (path: string) => new Request(`${O}${path}`, { headers: { accept: "text/html" } });
-async function sitemap(): Promise<string[]> {
-  const xml = await (await handle(get("/sitemap.xml"), new Cache(new MemoryStore()))).text();
+async function sitemap(store = new MemoryStore()): Promise<string[]> {
+  const xml = await (await handle(get("/sitemap.xml"), new Cache(store))).text();
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].slice(O.length) || "/");
 }
 
@@ -25,14 +25,16 @@ describe("the sitemap from 24/11/2026, the validated list of that day", () => {
     // only once they are open; 251 (29/11/2026): the CIVIS's six.
     expect(NOMBRE).toBe(251);
     expect(urls).not.toContain("/sentiers/sentier-du-trou-de-fer-deviation-par-rf-fleurs-jaunes");
-    expect(urls).toHaveLength(NOMBRE - 1 - (enLigne() ? 0 : 1));
+    // Less, from 08/12/2026, the 48 thin trails (below).
+    expect(urls).toHaveLength(NOMBRE - 1 - (enLigne() ? 0 : 1) - NOMBRE_MINCES);
     expect(urls).not.toContain("/feux");
     expect(urls.filter((u) => !gardee(u))).toEqual([]);
     expect(new Set(urls).size).toBe(urls.length);
     // The home page, the head pages, the 24 communes, the water cuts whose page is indexable, and what people look for.
-    for (const u of ["/", "/meteo", "/communes/les-avirons", "/coupures-eau/les-avirons", "/coupures-eau/petite-ile", "/meteo/maido", "/meteo/saint-gilles-les-bains", "/collecte/saint-paul", "/enfants/saint-leu", "/randonnees/mafate", "/sentiers/le-bloc-piton-des-neiges", "/terrain", "/en"]) expect(urls, u).toContain(u);
+    for (const u of ["/", "/meteo", "/communes/les-avirons", "/coupures-eau/les-avirons", "/coupures-eau/petite-ile", "/meteo/maido", "/meteo/saint-gilles-les-bains", "/collecte/saint-paul", "/enfants/saint-leu", "/randonnees/mafate", "/sentiers/chemin-de-la-riviere-des-remparts", "/terrain", "/en"]) expect(urls, u).toContain(u);
     expect(urls.filter((u) => u.startsWith("/communes/"))).toHaveLength(24);
-    // 23 since 24/11/2026: Saint-Joseph, its notices read; L'Entre-Deux alone left out.
+    // 23 since 24/11/2026: Saint-Joseph, its notices read; L'Entre-Deux alone left out. All of them without the copy of
+    // the notices: an unknown is never « no cut » (below).
     expect(urls.filter((u) => u.startsWith("/coupures-eau/"))).toHaveLength(23);
     // No stop, no event's page, no elections, no past cyclone, no day of a commune.
     expect(urls.filter((u) => /^\/(bus|evenements|cyclones|aujourdhui)\/|\/elections$/.test(u))).toEqual([]);
@@ -62,5 +64,41 @@ describe("the sitemap from 24/11/2026, the validated list of that day", () => {
     // The tools still know the place, and give the page the address leads to.
     expect(resolvePlace("L'Hermitage")).toBeTruthy();
     expect(lien("meteo_actuelle", { lieu: { trouve: "L'Hermitage", commune: "Saint-Paul" } })).toBe(`${O}/meteo/saint-gilles-les-bains?ref=mcp`);
+  });
+});
+
+describe("the thin pages Google did not index, out of the sitemap from 08/12/2026 without noindex", () => {
+  it("leaves out the 48 trails not indexed and never shown in 28 days, keeps those seen or indexed, and the pages online", async () => {
+    const urls = await sitemap();
+    expect(MINCES_LE).toBe("2026-12-08");
+    expect(NOMBRE_MINCES).toBe(48);
+    expect(urls.filter((u) => u.startsWith("/sentiers/"))).toHaveLength(97 - 48);
+    // Not indexed, no impression: out. The only trail clicked in 28 days, indexed; one seen 1 to 3 times, not indexed: in.
+    for (const u of ["/sentiers/sentier-mario", "/sentiers/sentier-tapage", "/sentiers/sentier-du-cratere-dolomieu"]) {
+      expect(mince(u), u).toBe(true);
+      expect(urls, u).not.toContain(u);
+      const r = await handle(get(u), new Cache(new MemoryStore()));
+      expect(r.status, u).toBe(200);
+      expect(r.headers.get("x-robots-tag") ?? "", u).not.toContain("noindex");
+      expect(await r.text(), u).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
+    }
+    for (const u of ["/sentiers/sentier-de-la-cage-aux-lions", "/sentiers/sentier-berenice", "/sentiers/chemin-de-la-riviere-des-remparts"]) expect(urls, u).toContain(u);
+    // The hikes, the communes and the head pages as before.
+    expect(urls.filter((u) => u.startsWith("/randonnees/"))).toHaveLength(18);
+  });
+
+  it("leaves out a commune's water cuts page when the copy of the notices names no cut for it, but for those seen", async () => {
+    // The copy of the notices: a cut in force at Saint-Paul, one over at Saint-Leu, water not to drink at Salazie.
+    const store = new MemoryStore();
+    const cut = (communes: string[], etat: string) => ({ communes, coupure: { etat } });
+    await store.put("web:coupures", { value: { avis: [cut(["Saint-Paul"], "en cours"), cut(["Saint-Leu"], "terminée")], ne_pas_boire: ["Salazie"], communes_suivies: [] }, fetchedAt: Date.now() });
+    const urls = (await sitemap(store)).filter((u) => u.startsWith("/coupures-eau/"));
+    // Saint-Paul and Salazie by the copy; L'Entre-Deux (left out before, noindex) stays out; Le Tampon, seen in
+    // Google's results, and Les Avirons, a head page of the search check, whatever the copy says.
+    expect(urls.sort()).toEqual(["/coupures-eau/le-tampon", "/coupures-eau/les-avirons", "/coupures-eau/saint-paul", "/coupures-eau/salazie"]);
+    expect(coupureSansCours("/coupures-eau/saint-leu", new Set(["saint-paul"]))).toBe(true);
+    expect(coupureSansCours("/coupures-eau/saint-leu", undefined)).toBe(false);
+    expect(coupureSansCours("/coupures-eau/entre-deux", new Set())).toBe(false);
+    expect(coupureSansCours("/communes/saint-leu", new Set())).toBe(false);
   });
 });

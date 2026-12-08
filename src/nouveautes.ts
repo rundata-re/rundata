@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-08T09:02:00+04:00", texte: "Lien vers la carte officielle des sentiers de l'ONF, là où /sentiers et les pages de chaque sentier la citent." },
   { date: "2026-12-08T07:42:00+04:00", texte: "Page trafic\u00a0: une annonce de la Région qui dit l'accident terminé ferme l'annonce de cet accident et s'affiche «\u00a0terminé\u00a0», le jour même." },
   { date: "2026-12-07T16:12:00+04:00", texte: "Liste des bornes de recharge à jour (base nationale du 07/12)\u00a0: 17 points de charge que leur opérateur ne déclare plus en sont retirés." },
   { date: "2026-12-07T15:37:00+04:00", texte: "Rafale la plus forte de la veille, valeur du jour de Météo-France, dans le chiffre «\u00a0Hier\u00a0» des pages météo des lieux." },

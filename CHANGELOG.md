@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 8 décembre 2026
 
+- Lien vers la carte officielle des sentiers de l'ONF, là où /sentiers et les pages de chaque sentier la citent.
 - Page trafic : une annonce de la Région qui dit l'accident terminé ferme l'annonce de cet accident et s'affiche « terminé », le jour même.
 
 ## Lundi 7 décembre 2026

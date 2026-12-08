@@ -1040,6 +1040,9 @@ export function onfDay(miseAJour: string | undefined): string {
 /** « la carte de l'ONF du 27/10 », the one formula of the trails' state (UX review of 04/11/2026): never « aujourd'hui » nor « ce matin ». */
 export const onfCarte = (miseAJour: string | undefined) => `la carte de l'ONF${onfDay(miseAJour) ? ` du ${onfDay(miseAJour)}` : ""}`;
 
+/** `text` linked to the ONF's public page of its map (the reader reads its API, never shown), « ↗ » as our other links to a source. */
+export const onfLien = (text: string) => html`<a href="${lienSur(onf.SOURCE.url)}" rel="noopener">${text}\u00a0↗</a>`.texte;
+
 /** « Carte de l'ONF du 27/10, relue le 04/11 à 14:05 »: the map's date and when rundata.re read it. */
 export function onfRead(miseAJour: string | undefined, lue: string | undefined): string {
   const at = lue && Number.isFinite(Date.parse(lue)) ? localTime(new Date(lue)).split(" ") : undefined;
@@ -1069,7 +1072,8 @@ export const onfPill = (miseAJour: string | undefined) => (onfDay(miseAJour) ? `
  * it was read, then OpenStreetMap when the map draws its hikes.
  */
 export function traceSource(miseAJour: string | undefined, osm: boolean, lue?: string): string {
-  return html`<span class="mls">${brut(onfRead(miseAJour, lue))}${osm ? html`\u00a0; itinéraires d'OpenStreetMap` : ""}.</span>`.texte;
+  const carte = onfRead(miseAJour, undefined);
+  return html`<span class="mls">${brut(onfLien(carte))}${onfRead(miseAJour, lue).slice(carte.length)}${osm ? html`\u00a0; itinéraires d'OpenStreetMap` : ""}.</span>`.texte;
 }
 
 /**
@@ -1425,7 +1429,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
     ? html`<dl class="facts"><div><dt>${d.boucle ? "En boucle" : "Longueur"}</dt><dd>${kmFr(d.km)} km</dd></div>${d.dplus != null ? html`<div><dt>Dénivelé positif</dt><dd>${meters(d.dplus)}</dd></div><div><dt>Dénivelé négatif</dt><dd>${meters(d.dmoins ?? 0)}</dd></div>` : ""}${d.alt_max != null ? html`<div><dt>Altitudes</dt><dd>${nombre(d.alt_min ?? 0)} – ${meters(d.alt_max)}</dd></div>` : ""}</dl>`
     : brut(loading("La trace"));
 
-  const etat = d?.etat === OUVERT_ONF ? `Ouvert d'après ${onfCarte(d.carte_mise_a_jour)}` : d?.etat;
+  const etat = d?.etat === OUVERT_ONF ? brut(`Ouvert d'après ${onfLien(onfCarte(d.carte_mise_a_jour))}`) : d?.etat;
   // Off the ONF's map of the day: its sentence, the main trail of a deviation and the official map linked.
   const hc = d?.hors_carte;
   const horsCarte = hc

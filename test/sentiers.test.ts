@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { motifs, nuance, ouvertWeekEnd, parseRoads, parseTrails, raison } from "../src/providers/sentiers.js";
+import { motifs, nuance, ouvertWeekEnd, parseRoads, parseTrails, raison, SOURCE } from "../src/providers/sentiers.js";
 import { sentiersRandonnee, trailKm, trailsNamed, warning } from "../src/tools/sentiers.js";
-import { buildRandonnees, buildSentiers, type SentiersAnswer } from "../src/web/data.js";
+import { buildRandonnees, buildSentiers, OUVERT_ONF, type SentiersAnswer, type TraceAnswer } from "../src/web/data.js";
 import { communeHikes } from "../src/web/liens.js";
 import { pageOf, slugify } from "../src/web/places.js";
 import { communeAt } from "../src/places/resolve.js";
 import { citerOf } from "../src/tools/citer.js";
 import { routesIn } from "../src/web/randonnees.js";
 import { SECTEURS as PAGES_SECTEURS } from "../src/traces/secteurs.js";
-import { closedTrails, randonneesLive, randonneesPage } from "../src/web/domains.js";
+import { closedTrails, randonneesLive, randonneesPage, tracePage, traceSource } from "../src/web/domains.js";
 import { sentiersPage } from "../src/web/sentiers.js";
 import { mapPoints, tabStops } from "./cartes.js";
 
@@ -402,5 +402,24 @@ describe("the count of closed trails on the pages", () => {
     expect(html).not.toMatch(/\b3 sentiers fermés/);
     expect(randonneesLive(copy)?.valeur).toBe("2 sentiers fermés");
     expect(closedTrails(answer)).toBe(2);
+  });
+});
+
+describe("the ONF's map, linked where a page cites it", () => {
+  const LIEN = `<a href="${SOURCE.url}" rel="noopener">`;
+  const LIEN_RE = LIEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  it("/sentiers links the map it counts from, with its date", () => {
+    const answer = { resume: "", fermes_par_commune: [], routes_forestieres_fermees: [], a_savoir: [], sources: [], suivis: 351, randonnees: [], points: [], carte_mise_a_jour: "07/12/2026 (ONF)" } as unknown as SentiersAnswer;
+    const html = sentiersPage("https://rundata.re", { value: answer, fetchedAt: NOW, stale: false }, NOW);
+    expect(html).toContain(`d'après ${LIEN}sa carte mise à jour le 07/12/2026 ↗</a>.`);
+  });
+
+  it("a trail's page links it in its state and under its map", () => {
+    const d = { nom: "Sentier X", slug: "sentier-x", genre: "sentier", km: 3, etat: OUVERT_ONF, ferme: false, troncons: [], lignes: [], profil: [], randonnees: [], fermes: [], inconnus: [], sources: [], carte_mise_a_jour: "07/12/2026 (ONF)" } as unknown as TraceAnswer;
+    const html = tracePage("https://rundata.re", "sentier", d.slug, d.nom, { value: d, fetchedAt: NOW, stale: false }, NOW);
+    expect(html).toMatch(new RegExp(`Ouvert d'après ${LIEN_RE}la carte de l(?:'|&#39;)ONF du 07/12 ↗</a>`));
+    const source = traceSource("07/12/2026 (ONF)", false, "2026-12-08T06:05:00Z");
+    expect(source).toMatch(new RegExp(`^<span class="mls">${LIEN_RE}Carte de l(?:'|&#39;)ONF du 07/12 ↗</a>, relue le 08/12 à 10:05\\.</span>$`));
   });
 });

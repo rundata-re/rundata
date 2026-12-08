@@ -172,31 +172,63 @@ export function seasonOf(d: Date): { nom: string; debut: string } {
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * Every system of the basin since the start of the previous season, newest first. A copy of the island read by the
+ * How far back the frequent read goes (`systemes`): the systems active now and those over lately, one page of a few
+ * kilobytes. The whole two seasons (two pages, 240 KB) took more than the 45 s given on 08/12/2026, one read in three or
+ * so from the Worker, while the same request answered in 3 s elsewhere and the last 15 days in 1 s.
+ */
+export const RECENT_DAYS = 15;
+/** The two seasons' list, for their tables only: a system over does not change, read again every 6 hours. */
+export const SEASON_FRESH_SECONDS = 6 * 3600;
+
+async function lireListe(since: string, now: Date, pages: boolean): Promise<Systeme[]> {
+  const timeout = isScheduled() ? LIST_TIMEOUT_MS : LIST_TIMEOUT_QUESTION_MS;
+  const url = (page: number) =>
+    `${API}/events/geteventlist/SEARCH?eventlist=TC&alertlevel=Green;Orange;Red&fromDate=${since.slice(0, 10)}&toDate=${day(now)}${page > 1 ? `&pagenumber=${page}` : ""}`;
+  const first = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(1), timeout);
+  let all = first.features ?? [];
+  const oldest = all.reduce((m, f) => (f.properties.fromdate < m ? f.properties.fromdate : m), "9999");
+  // A full page that does not reach back to the previous season: the rest is on the next one.
+  if (pages && all.length >= 100 && utc(oldest) > since) {
+    const second = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(2), timeout).catch(() => ({ features: [] }));
+    all = [...all, ...(second.features ?? [])];
+  }
+  const seen = new Set<number>();
+  return parseList({ features: all }).filter((s) => !seen.has(s.id) && seen.add(s.id));
+}
+
+/** The recent list's systems over the season's: each system once, its newest episode, newest advisory first. */
+export function fusionne(recents: Systeme[], saison: Systeme[]): Systeme[] {
+  const par = new Map<number, Systeme>();
+  for (const s of [...saison, ...recents]) {
+    const avant = par.get(s.id);
+    if (!avant || s.episode >= avant.episode) par.set(s.id, s);
+  }
+  return [...par.values()].sort((a, b) => b.fin.localeCompare(a.fin));
+}
+
+/**
+ * Every system of the basin since the start of the previous season, newest first. Copies of the island read by the
  * scheduled event only (cache.ts `islandRead`; providers/cmrs-trace.ts, cmrs-carte.ts, about every 15 minutes), never
- * while someone waits unless there is no copy at all: GDACS's API took 9 to 30 s and more on 01, 03 and 04/12/2026, past
- * the 20 s it was given, and each slow answer made the copy a silent source's. In its data center's cache alone (until
- * 01/12/2026), 202 of the tool's 236 calls from 25/11 to 01/12 read GDACS again, 2.8 s in the middle.
+ * while someone waits unless there is no copy of the recent one (the seasons', never): the last RECENT_DAYS every LIST_FRESH_SECONDS (`cyclones:liste`,
+ * the copy the answers' freshness and the team's alert follow), the two seasons every SEASON_FRESH_SECONDS
+ * (`cyclones:saison`); a season not read leaves the recent list alone. GDACS's API took 9 to 30 s and more on 01, 03
+ * and 04/12/2026, more than 45 s on 08/12. In its data center's cache alone (until 01/12/2026), 202 of the tool's 236
+ * calls from 25/11 to 01/12 read GDACS again, 2.8 s in the middle.
  */
 export async function systemes(cache: Cache, now = new Date()): Promise<Cached<Systeme[]>> {
   const since = `${Number(seasonOf(now).debut.slice(0, 4)) - 1}-07-01T00:00:00.000Z`;
-  return cache.islandRead("cyclones:liste", LIST_FRESH_SECONDS, async () => {
-    const timeout = isScheduled() ? LIST_TIMEOUT_MS : LIST_TIMEOUT_QUESTION_MS;
-    const url = (page: number) =>
-      `${API}/events/geteventlist/SEARCH?eventlist=TC&alertlevel=Green;Orange;Red&fromDate=${since.slice(0, 10)}&toDate=${day(now)}${page > 1 ? `&pagenumber=${page}` : ""}`;
-    const first = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(1), timeout);
-    let all = first.features ?? [];
-    const oldest = all.reduce((m, f) => (f.properties.fromdate < m ? f.properties.fromdate : m), "9999");
-    // A full page that does not reach back to the previous season: the rest is on the next one.
-    if (all.length >= 100 && utc(oldest) > since) {
-      const second = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(2), timeout).catch(() => ({ features: [] }));
-      all = [...all, ...(second.features ?? [])];
-    }
-    const seen = new Set<number>();
-    return parseList({ features: all })
-      .filter((s) => !seen.has(s.id) && seen.add(s.id))
-      .sort((a, b) => b.fin.localeCompare(a.fin));
-  });
+  const recent = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
+  const [recents, saison] = await Promise.all([
+    cache.islandRead("cyclones:liste", LIST_FRESH_SECONDS, () => lireListe(recent, now, false)),
+    // A question never reads the seasons: their copy, however old, or none.
+    isScheduled()
+      ? cache.islandRead("cyclones:saison", SEASON_FRESH_SECONDS, () => lireListe(since, now, true)).catch((err) => {
+          console.error(`source ${SOURCE.id} : saisons non lues`, why(err));
+          return undefined;
+        })
+      : cache.peek<Systeme[]>("cyclones:saison").catch(() => undefined),
+  ]);
+  return { ...recents, value: fusionne(recents.value, saison?.value ?? []) };
 }
 
 /**

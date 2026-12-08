@@ -261,7 +261,8 @@ describe("once Météo-France agrees", () => {
     expect(page).toContain('<g class="cur"><path d="M');
     expect(page).toContain('<text class="cn"');
     expect(page).toContain(">Opale</text>");
-    expect(page).toContain("En trait plein, le chemin déjà parcouru : les positions du système aux avis du CMRS, la dernière plus grande, avec son nom. <b>Opale</b> : tempête tropicale modérée, position du 03/02 à 10:00 (heure de La Réunion) au dernier avis du CMRS.");
+    // Opale, followed by the RSMC, is not GDACS's Fytia of that day: said beside it, the caption says « chaque système ».
+    expect(page).toContain("En trait plein, le chemin déjà parcouru : les positions de chaque système aux avis du CMRS, la dernière plus grande, avec son nom. <b>Opale</b> : tempête tropicale modérée, position du 03/02 à 10:00 (heure de La Réunion) au dernier avis du CMRS.");
     expect(page).not.toContain(">tempête tropicale modérée, 03/02");
     expect(page).toContain("Aucune prévision ici : la trajectoire prévue est sur la carte officielle de Météo-France.");
     expect(page).toContain(" Opale : le chemin commence à l'avis n° 6, le premier lu par rundata.re.</p>");
@@ -424,7 +425,7 @@ describe("a system the RSMC follows before GDACS lists it", () => {
     expect(later.suivi_cmrs).toBeUndefined();
     const e = trace.ajoute({ traces: [] }, trace.parse(AGUEDA_FIN)!, new Date("2026-10-23T13:00:00Z"));
     expect(trace.suivis(e, new Date("2026-10-23T14:00:00Z"))).toEqual([]);
-    expect(trace.suivis(trace.ajoute({ traces: [] }, trace.parse(ZP2)!, NOV6), NOV6)).toEqual([{ systeme: 2, saison: "20262027", stade: "zone perturbée", numero: 2, emis: "2026-11-06T06:54:00.000Z" }]);
+    expect(trace.suivis(trace.ajoute({ traces: [] }, trace.parse(ZP2)!, NOV6), NOV6)).toEqual([{ systeme: 2, saison: "20262027", stade: "zone perturbée", numero: 2, heure: "2026-11-06T06:00:00.000Z", emis: "2026-11-06T06:54:00.000Z" }]);
   });
 });
 

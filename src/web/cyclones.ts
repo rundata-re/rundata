@@ -20,7 +20,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A system as the RSMC's last advisory names it: its stage and the advisory's time, nothing computed. */
 function activeCard(r: NonNullable<CyclonesAnswer["systemes_actifs"]>[number]): string {
-  return html`<article class="card"><h3>${capital(r.nom)}${r.stade ? html` <span class="note">${r.stade}</span>` : ""}</h3><p>Dernier avis du CMRS : ${r.dernier_avis}.${r.avis_a_lire ? html` ${r.avis_a_lire}` : ""}</p><p class="note">Bulletins : ${r.centre}, <a href="${lienSur(r.rapport)}" rel="noopener">fiche GDACS</a>.</p></article>`.texte;
+  return html`<article class="card"><h3>${capital(r.nom)}${r.stade ? html` <span class="note">${r.stade}</span>` : ""}</h3><p>${r.d_apres ? "Dernier bulletin du CMRS" : "Dernier avis du CMRS"} : ${r.dernier_avis}.${r.avis_a_lire ? html` ${r.avis_a_lire}` : ""}</p><p class="note">Bulletins : ${r.centre}, <a href="${lienSur(r.rapport)}" rel="noopener">fiche GDACS</a>.</p></article>`.texte;
 }
 
 function seasonTable(s: CyclonesAnswer["saison_en_cours"]): string {
@@ -85,12 +85,13 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
   const d = data?.value;
   const url = `${origin}/cyclones`;
   const active = d?.systemes_actifs ?? [];
-  const suivis = active.length ? [] : d?.suivi_cmrs ?? [];
+  // The systems the RSMC follows that GDACS does not list (yet), beside those it lists.
+  const suivis = d?.suivi_cmrs ?? [];
 
   // loading(): HTML the site writes itself.
   const status = !d
     ? brut(loading("Le suivi des cyclones"))
-    : suivis.length
+    : suivis.length && !active.length
     ? html`<div class="now"><span class="big">${suivis.length}</span><p>${suiviPhrase(suivis, false)}</p></div>`
     : html`<div class="now"><span class="big">${active.length}</span><p>système${active.length > 1 ? "s" : ""} tropica${active.length > 1 ? "ux" : "l"} actif${active.length > 1 ? "s" : ""} dans le sud-ouest de l'océan Indien.</p></div>`;
   // No track of ours: the official map is on Météo-France's site, and above the basin's map while a system is active.
@@ -121,7 +122,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
   const shown = active.length + suivis.length;
   // resumeHtml(), activeCard(), carteHtml(), basinFigure(), CYCLONE_SCALE, seasonTable(), sourcesNote(), connectorCta(): HTML the site writes itself.
   const body = html`${d && !shown ? "" : html`<section aria-labelledby="h-actifs">
-  <div class="sec-h"><p class="eyebrow">En ce moment</p><h2 id="h-actifs">${suivis.length ? "Systèmes suivis" : "Systèmes actifs"}</h2>
+  <div class="sec-h"><p class="eyebrow">En ce moment</p><h2 id="h-actifs">${suivis.length && !active.length ? "Systèmes suivis" : "Systèmes actifs"}</h2>
   <p>${d ? brut(resumeHtml(d.resume)) : ""}</p></div>
   ${d ? active.map((r) => brut(activeCard(r))) : html`<p class="card">Le suivi se charge : rechargez la page dans quelques secondes.</p>`}
   ${shown ? brut(carteHtml(d?.carte, now) + basinFigure(d, shown)) : ""}

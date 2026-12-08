@@ -73,16 +73,16 @@ export function profilDit(sujet: string, d: { km: number; dplus?: number; dmoins
     }
   }
   // The profile in words, what its drawing shows to those who do not see it: the altitude at each kilometre (every 2 or
-  // more on a long trace, 15 at most), read at the point of the profile nearest to it.
+  // more on a long trace: 12 altitudes at most with the start and the end), read at the point of the profile nearest to it.
   const len = p[last].km - p[0].km;
   if (len >= 1) {
-    const step = Math.max(1, Math.ceil(len / 15));
+    const step = Math.max(1, Math.ceil(len / 10));
     const at: string[] = [];
     for (let k = step; k < len - step / 2; k += step) {
       const x = p.reduce((b, y) => (Math.abs(y.km - k) < Math.abs(b.km - k) ? y : b));
       at.push(`${m(x.ele)} au km ${k}`);
     }
-    if (at.length) out.push(`Au fil du parcours : ${m(p[0].ele)} au départ, ${at.join(", ")}, ${m(p[last].ele)} à l'arrivée.`);
+    if (at.length) out.push(`Altitude au fil du parcours : ${m(p[0].ele)} au départ, ${at.join(", ")}, ${m(p[last].ele)} à l'arrivée.`);
   }
   return out.join(" ");
 }

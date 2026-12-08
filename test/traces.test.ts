@@ -221,7 +221,7 @@ describe("traces GPS", () => {
     expect(text).toMatch(/Le sentier part à 1 372 m d&#39;altitude, son point le plus bas, et arrive à 3 065 m, son point le plus haut\./);
     expect(text).toMatch(/En 7,6 km, il monte de 1 699 m et descend de 10 m au total\./);
     expect(text).toMatch(/Le kilomètre le plus raide, du km 0 au km 1, monte de 527 m, soit 52 % en moyenne\./);
-    expect(text).toContain("Au fil du parcours : 1 372 m au départ, 1 898 m au km 1, 2 246 m au km 2, 2 606 m au km 3, 2 843 m au km 4, 3 065 m à l&#39;arrivée.");
+    expect(text).toContain("Altitude au fil du parcours : 1 372 m au départ, 1 898 m au km 1, 2 246 m au km 2, 2 606 m au km 3, 2 843 m au km 4, 3 065 m à l&#39;arrivée.");
     expect(sec).toContain('<a href="/communes/cilaos">Cilaos</a>');
     expect(text).toMatch(/Il traverse 3 communes, dans cet ordre : Cilaos , Saint-Benoît et Salazie \./);
     expect(text).toMatch(/En chemin, il passe près de .*Caverne Dufour \(2 480 m\)/);

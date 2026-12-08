@@ -13,6 +13,7 @@ import { voisins } from "../traces/voisins.js";
 /** The state of the bundle's trails on one map of the ONF: the slugs closed, those without a state, the names gone. */
 export interface EtatsCarte {
   fermes?: string[];
+  en_partie?: string[];
   sans_etat?: string[];
   hors: Record<string, unknown>;
 }
@@ -42,10 +43,11 @@ export interface Parcours {
    * The ONF trails, open or closed on the same map, within AUTOUR_KM of the trace, the nearest first, at most AUTOUR_MAX;
    * missing when the map's index was not read.
    */
-  autour?: { nom: string; slug: string; km: number; etat: "ouvert" | "fermé" }[];
+  autour?: { nom: string; slug: string; km: number; etat: "ouvert" | "fermé" | "en partie fermé" }[];
   /** How many there are within AUTOUR_KM, and how many of them closed, the list being cut. */
   autour_nombre?: number;
   autour_fermes?: number;
+  autour_en_partie?: number;
   /** The ONF's reception areas within AIRES_KM, the nearest first, at most AIRES_MAX. */
   aires: { nom: string; km: number }[];
 }
@@ -88,12 +90,13 @@ function lieuxOf(points: [number, number][], nom: string): Parcours["lieux"] {
  */
 function autourOf(slug: string, index: EtatsCarte & { fermes: string[]; sans_etat: string[] }) {
   const fermes = new Set(index.fermes);
+  const enPartie = new Set(index.en_partie);
   const sans = new Set(index.sans_etat);
   const horsSlugs = new Set(Object.keys(index.hors).map((n) => traces.SENTIERS[n]?.slug));
   const near = voisins(slug)
     .filter((v) => v.km <= AUTOUR_KM && !sans.has(v.slug) && !horsSlugs.has(v.slug) && traces.sentier(v.slug))
-    .map((v) => ({ nom: traces.sentier(v.slug)!.nom, slug: v.slug, km: v.km, etat: fermes.has(v.slug) ? ("fermé" as const) : ("ouvert" as const) }));
-  return { autour: near.slice(0, AUTOUR_MAX), autour_nombre: near.length, autour_fermes: near.filter((x) => x.etat === "fermé").length };
+    .map((v) => ({ nom: traces.sentier(v.slug)!.nom, slug: v.slug, km: v.km, etat: fermes.has(v.slug) ? ("fermé" as const) : enPartie.has(v.slug) ? ("en partie fermé" as const) : ("ouvert" as const) }));
+  return { autour: near.slice(0, AUTOUR_MAX), autour_nombre: near.length, autour_fermes: near.filter((x) => x.etat === "fermé").length, autour_en_partie: near.filter((x) => x.etat === "en partie fermé").length };
 }
 
 /**
@@ -108,7 +111,7 @@ export function parcoursOf(lines: [number, number][][], nom: string, slug?: stri
     communes,
     lieux: lieuxOf(points, nom),
     // An index built before the states were kept in it: the trails around are not said.
-    ...(slug && index?.fermes && index.sans_etat ? autourOf(slug, { ...index, fermes: index.fermes, sans_etat: index.sans_etat }) : {}),
+    ...(slug && index?.fermes && index.en_partie && index.sans_etat ? autourOf(slug, { ...index, fermes: index.fermes, sans_etat: index.sans_etat }) : {}),
     aires: aires.along(points, AIRES_KM).slice(0, AIRES_MAX).map((x) => ({ nom: x.nom, km: x.distance_km })),
   };
 }

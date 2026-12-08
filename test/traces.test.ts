@@ -28,11 +28,16 @@ describe("traces GPS", () => {
   let weekendFin: boolean;
   // The ONF trails taken off the map of the day.
   let gone: RegExp | undefined;
+  // The ONF trails closed on a second section of theirs, the first open: closed in part.
+  let partly: RegExp | undefined;
   const map = () => {
     const m = JSON.parse(fixture("onf/sentiers.json"));
     if (gone) m.features = m.features.filter((f: { attributes: { WS_NomIti: string } }) => !gone!.test(f.attributes.WS_NomIti));
     for (const f of m.features) {
       if (shut?.test(String(f.attributes.WS_NomIti))) Object.assign(f.attributes, { WS_Statut: "Sentier fermé", WS_InfCaus: "Éboulement", WS_InfDate: "Réouverture prévue le 15/11/2026" });
+    }
+    for (const f of m.features.filter((x: { attributes: { WS_NomIti: string } }) => partly?.test(x.attributes.WS_NomIti))) {
+      m.features.push({ ...f, attributes: { ...f.attributes, WS_Statut: "Sentier fermé", WS_InfCaus: "Éboulement" } });
     }
     return JSON.stringify(m);
   };
@@ -43,6 +48,7 @@ describe("traces GPS", () => {
     weekend = false;
     weekendFin = false;
     gone = undefined;
+    partly = undefined;
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
       // The ONF's and the IGN's requests only: work an earlier file left running in this process asks its own sources
       // meanwhile, such as the FFVL's or Météo-France's (24/11/2026, a loaded machine).
@@ -212,6 +218,8 @@ describe("traces GPS", () => {
   it("tells each trail's course in words of its own: profile, communes and places, the ONF's map, the trails around with their state, the reception areas", async () => {
     // 08/12/2026: two trails' pages shared 92 % of their words, about 30 words of each being its own.
     shut = /^Le Bloc - Mare à Joseph$/;
+    // Closed on one section of two: « en partie fermé », as its own page says it, never « fermé ».
+    partly = /^Sentier des Sources$/;
     const c = cache();
     const page = await (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), c)).text();
     const sec = page.slice(page.indexOf('<section aria-labelledby="h-parcours">'), page.indexOf("</section>", page.indexOf('aria-labelledby="h-parcours"')));
@@ -227,8 +235,9 @@ describe("traces GPS", () => {
     expect(text).toMatch(/En chemin, il passe près de .*Caverne Dufour \(2 480 m\)/);
     expect(text).toMatch(/Sur la carte de l&#39;ONF du \d\d\/\d\d, il est ouvert sur toute sa longueur\./);
     // The trails around: their state on the same map, the one closed said so, each linked to its page.
-    expect(text).toMatch(/À moins de 2 km de la trace, 14 autres sentiers suivis par l&#39;ONF, dont 1 fermé sur la carte du \d\d\/\d\d ; les 12 plus proches :/);
+    expect(text).toMatch(/À moins de 2 km de la trace, 14 autres sentiers suivis par l&#39;ONF, dont 1 fermé et 1 en partie fermé sur la carte du \d\d\/\d\d ; les 12 plus proches :/);
     expect(sec).toMatch(/<a href="\/sentiers\/le-bloc-mare-a-joseph">Le Bloc - Mare à Joseph<\/a>, à moins de 100 m, fermé/);
+    expect(sec).toContain('<a href="/sentiers/sentier-des-sources">Sentier des Sources</a>, à\u00a01,6\u00a0km, en partie fermé</li>');
     expect(sec).not.toContain('href="/sentiers/le-bloc-piton-des-neiges"');
     expect(text).toContain("Aires d&#39;accueil de l&#39;ONF à moins de 300 m : Cilaos - RD241 - Le Bloc (à moins de 100 m), Cilaos - Le Bloc - La Dalle (à 0,1 km)");
     // The tool, asked the trail by its name: the same communes, places and trails around, from the same trace and map.
@@ -237,7 +246,8 @@ describe("traces GPS", () => {
     expect(pc.communes).toEqual(["Cilaos", "Saint-Benoît", "Salazie"]);
     expect(pc.lieux_proches.lieux).toHaveLength(10);
     for (const x of pc.lieux_proches.lieux as { nom: string; altitude_m?: number }[]) expect(text).toContain(`${x.nom.replace(/'/g, "&#39;")} (${x.altitude_m!.toLocaleString("fr-FR").replace(/\s/g, " ")} m)`);
-    expect(pc.sentiers_autour).toMatchObject({ a_moins_de_km: 2, nombre: 14, fermes: 1 });
+    expect(pc.sentiers_autour).toMatchObject({ a_moins_de_km: 2, nombre: 14, fermes: 1, en_partie_fermes: 1 });
+    expect(pc.sentiers_autour.plus_proches).toContainEqual({ sentier: "Sentier des Sources", distance_km: 1.6, etat: "en partie fermé", page: "https://rundata.re/sentiers/sentier-des-sources" });
     expect(pc.sentiers_autour.plus_proches[0]).toEqual({ sentier: "Le Bloc - Mare à Joseph", distance_km: 0, etat: "fermé", page: "https://rundata.re/sentiers/le-bloc-mare-a-joseph" });
     expect(pc.sentiers_autour.plus_proches).toHaveLength(12);
     // A hike: the same course, as an itinerary, without the trails around (they are its own, listed above).

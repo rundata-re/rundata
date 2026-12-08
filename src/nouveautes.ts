@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-08T19:37:00+04:00", texte: "Fiches sentier\u00a0: le parcours en détail, avec le profil décrit, les communes et lieux traversés, les sentiers autour et leur état." },
   { date: "2026-12-08T13:02:00+04:00", texte: "Cyclones\u00a0: quand GDACS est en retard, le stade et l'heure viennent du dernier bulletin du CMRS, et un nouveau système suivi s'affiche." },
   { date: "2026-12-08T09:02:00+04:00", texte: "Lien vers la carte officielle des sentiers de l'ONF, là où /sentiers et les pages de chaque sentier la citent." },
   { date: "2026-12-08T07:42:00+04:00", texte: "Page trafic\u00a0: une annonce de la Région qui dit l'accident terminé ferme l'annonce de cet accident et s'affiche «\u00a0terminé\u00a0», le jour même." },

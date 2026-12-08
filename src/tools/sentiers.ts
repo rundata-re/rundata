@@ -155,11 +155,13 @@ export interface RepereCarte {
   /** By the trail's name in the bundle, those off the map (`horsCarte`). */
   hors: Record<string, HorsCarte>;
   /**
-   * The slugs of the bundle's trails closed on the same map (a section of them closed), and of those it lists without a
-   * state (outside the ONF's management): what « the trails around » of a trail's page says of each (web/parcours.ts),
-   * the others on the map being open. About 2 Ko. Missing from an index built before them.
+   * The slugs of the bundle's trails closed on the same map (no section of them open), closed in part (a section closed,
+   * another open: « en partie fermé », as their own page says it), and listed without a state (outside the ONF's
+   * management): what « the trails around » of a trail's page says of each (tools/parcours.ts), the others on the map
+   * being open. About 2 Ko. Missing from an index built before them.
    */
   fermes?: string[];
+  en_partie?: string[];
   sans_etat?: string[];
 }
 
@@ -172,7 +174,7 @@ function parcoursOut(lines: [number, number][][], nom: string, etats: RepereCart
   return {
     communes: p.communes,
     lieux_proches: { a_moins_de_km: LIEUX_KM, lieux: p.lieux.map((x) => (x.alt != null ? { nom: x.nom, altitude_m: x.alt } : { nom: x.nom })) },
-    ...(p.autour && { sentiers_autour: { a_moins_de_km: AUTOUR_KM, nombre: p.autour_nombre, fermes: p.autour_fermes, plus_proches: p.autour.map((x) => ({ sentier: x.nom, distance_km: x.km, etat: x.etat, page: `${SITE_URL}/sentiers/${x.slug}` })) } }),
+    ...(p.autour && { sentiers_autour: { a_moins_de_km: AUTOUR_KM, nombre: p.autour_nombre, fermes: p.autour_fermes, en_partie_fermes: p.autour_en_partie, plus_proches: p.autour.map((x) => ({ sentier: x.nom, distance_km: x.km, etat: x.etat, page: `${SITE_URL}/sentiers/${x.slug}` })) } }),
   };
 }
 
@@ -188,13 +190,15 @@ export function repereOf(carte: onf.Carte, lue: Date): RepereCarte {
     if (h) hors[nom] = h;
   }
   const fermes: string[] = [];
+  const enPartie: string[] = [];
   const sansEtat: string[] = [];
   for (const t of Object.values(traces.SENTIERS)) {
     const segs = carte.sentiers.filter((s) => t.onf.includes(s.nom));
-    if (segs.some((s) => s.statut === "fermé")) fermes.push(t.slug);
-    else if (segs.length && !segs.some((s) => s.statut === "ouvert")) sansEtat.push(t.slug);
+    const open = segs.some((s) => s.statut === "ouvert");
+    if (segs.some((s) => s.statut === "fermé")) (open ? enPartie : fermes).push(t.slug);
+    else if (segs.length && !open) sansEtat.push(t.slug);
   }
-  return { ...(carte.mise_a_jour && { mise_a_jour: carte.mise_a_jour }), lue: lue.toISOString(), hors, fermes, sans_etat: sansEtat };
+  return { ...(carte.mise_a_jour && { mise_a_jour: carte.mise_a_jour }), lue: lue.toISOString(), hors, fermes, en_partie: enPartie, sans_etat: sansEtat };
 }
 
 /** The index of the ONF's map for the trails' pages, from this data center's copy of the map. */

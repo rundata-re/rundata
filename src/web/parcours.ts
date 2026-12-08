@@ -122,7 +122,10 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
     const n = pc.autour_nombre;
     const k = pc.autour_fermes ?? 0;
     const autres = n > 1 ? `${n} autres sentiers suivis par l'ONF` : "1 autre sentier suivi par l'ONF";
-    const etats = n > 1 ? (k ? `dont ${k} ${k > 1 ? "fermés" : "fermé"}` : "tous ouverts") : k ? "fermé" : "ouvert";
+    // Closed in part said apart, as each trail's own page says it: « dont 2 fermés et 1 en partie fermé ».
+    const e = pc.autour_en_partie ?? 0;
+    const dont = [k ? `${k} ${k > 1 ? "fermés" : "fermé"}` : "", e ? `${e} en partie ${e > 1 ? "fermés" : "fermé"}` : ""].filter(Boolean);
+    const etats = n > 1 ? (dont.length ? `dont ${dont.join(" et ")}` : "tous ouverts") : k ? "fermé" : e ? "en partie fermé" : "ouvert";
     const carte = jour ? `sur la carte du ${jour}` : "sur la même carte";
     autour = n
       ? html`<p>À moins de ${AUTOUR_KM} km de la trace, ${autres}, ${etats} ${carte}${n > pc.autour.length ? html` ; les ${pc.autour.length} plus proches` : ""} :</p>

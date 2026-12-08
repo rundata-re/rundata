@@ -61,8 +61,9 @@ export function inforouteSection(list: inforoute.Communique[], now = new Date())
   const lien = html`<a href="${lienSur(inforoute.INFOTRAFIC)}" rel="noopener">${brut(adresseCoupable("info\u00ADtrafic.re ↗"))}</a>`.texte;
   const carte = (c: inforoute.Communique) => html`<article class="card">${brut(icon("car"))}<h3>${c.titre}</h3>
   ${brut(texte(c))}
-  <p class="note">${inforoute.credit(c)}, sur ${brut(lien)}. Affiché ici jusqu'au ${inforoute.jusquAu(c)}.</p></article>`.texte;
-  const pli = (c: inforoute.Communique) => html`<details class="inforoute-pli"><summary><strong>${c.titre}</strong> · jusqu'au ${inforoute.jusquAu(c)}</summary>
+  <p class="note">${inforoute.credit(c)}, sur ${brut(lien)}. ${brut(inforoute.ditLaFin(c) ? "Terminé, d'après ce communiqué\u00a0; affiché" : "Affiché")} ici jusqu'au ${inforoute.jusquAu(c)}.</p></article>`.texte;
+  // A communiqué that says the closure is over reads « terminé », never as a road closed until a date.
+  const pli = (c: inforoute.Communique) => html`<details class="inforoute-pli"><summary><strong>${c.titre}</strong> · ${brut(inforoute.ditLaFin(c) ? "terminé" : `jusqu'au ${inforoute.jusquAu(c)}`)}</summary>
   ${brut(texte(c))}
   <p class="note">${inforoute.credit(c)}, sur ${brut(lien)}.</p></details>`.texte;
   // Each group's heading before its first one, open or folded; the fold repeats the heading of a group it continues.

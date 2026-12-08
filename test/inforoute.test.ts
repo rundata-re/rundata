@@ -257,6 +257,26 @@ describe("the daily bulletin", () => {
     expect(ouverts).not.toContain("Travaux d&#39;enrobé, de création de GBA");
   });
 
+  it("reads a communiqué whose text says the accident is over as a fin: last, « terminé », never a road closed until a date", () => {
+    // 08/12/2026: « RD6 Route de Plateau Caillou - Accident » at 06:35 (route coupée), then the same title at 07:20.
+    const base = { routes: ["RD6"], communes: ["Saint-Paul"], titre: "RD6 Route de Plateau Caillou - Accident" };
+    const coupee: inforoute.Communique = { ...base, cle: "2026-12-08T06:35|rd6 route de plateau caillou accident", emis: "2026-12-08T06:35", fin: "2026-12-11T06:35",
+      texte: "Le Conseil Départemental informe que sur la RD6 Route de Plateau Caillou à Saint Paul, suite à un accident qui s’est produit dans le sens montant de la pente 11%, la route est coupée à la circulation." };
+    const terminee: inforoute.Communique = { ...base, cle: "2026-12-08T07:20|rd6 route de plateau caillou accident", emis: "2026-12-08T07:20", fin: "2026-12-08T23:59",
+      texte: "Le Conseil Départemental informe que sur la RD6 Route de Plateau Caillou à Saint Paul, l’accident qui s’est produit dans le sens montant de la pente 11% est terminé, la circulation est rétablie dans le secteur." };
+    expect(inforoute.ditLaFin(terminee)).toBe(true);
+    expect(inforoute.ditLaFin(coupee)).toBe(false);
+    expect(inforoute.ditLaFin({ ...coupee, texte: "Les travaux seront terminés le jeudi 10 décembre, la circulation sera rétablie à 5h." })).toBe(false);
+    const now = new Date("2026-12-08T04:00:00Z");
+    expect(inforoute.ordre([terminee, ...SEPT.map((c) => ({ ...c, fin: "2026-12-09T23:59" }))], now).at(-1)!.c).toBe(terminee);
+    expect(inforoute.pourOutil(terminee)).toMatchObject({ termine: true, affiche_jusqu_au: "08/12" });
+    expect(inforoute.pourOutil(coupee)).not.toHaveProperty("termine");
+    expect(inforouteSection([terminee], now)).toContain("Terminé, d'après ce communiqué\u00a0; affiché ici jusqu'au 08/12.");
+    const plie = inforouteSection([...Array.from({ length: inforouteOuvertes }, () => coupee), terminee], now);
+    expect(plie).toContain("<strong>RD6 Route de Plateau Caillou - Accident</strong> · terminé</summary>");
+    expect(plie).not.toContain("· jusqu'au 08/12");
+  });
+
   it("gives the tools « toute l'île » for an entry that names every commune, never the list of 24", () => {
     const tele = { ...entree("Toute l'île"), communes: Object.keys(INSEE) };
     expect(inforoute.pourOutil(tele)).toMatchObject({ zone: "toute l'île" });

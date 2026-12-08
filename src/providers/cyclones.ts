@@ -13,7 +13,7 @@
  * means, not the RSMC's figures.
  */
 import { isScheduled, scheduled } from "../budget.js";
-import type { Cache, Cached } from "../cache.js";
+import { breakerMs, type Cache, type Cached } from "../cache.js";
 import { getJson, httpUrl } from "../http.js";
 import { why, type SourceInfo } from "../types.js";
 
@@ -206,6 +206,27 @@ export function fusionne(recents: Systeme[], saison: Systeme[]): Systeme[] {
   return [...par.values()].sort((a, b) => b.fin.localeCompare(a.fin));
 }
 
+/** How long the seasons' read is left alone after a failure without a copy: as the cache's breaker does with one (`breakerMs`). */
+export const SEASON_RETRY_SECONDS = breakerMs(SEASON_FRESH_SECONDS) / 1000;
+const SEASON_FAILED = "cyclones:saison:echec";
+
+/**
+ * The seasons, for the scheduled event. With a copy, a failure is written in it and the cache's breaker holds for every
+ * invocation; without one, only the isolate remembered it, and each scheduled event 5 minutes later waited GDACS's whole
+ * delay again (45 s, 13:16 then 13:21 on 08/12/2026). The failure is then kept in the durable store, and the seasons
+ * are not asked again for as long as that breaker.
+ */
+async function saisons(cache: Cache, since: string, now: Date): Promise<Cached<Systeme[]> | undefined> {
+  const copie = await cache.peek<Systeme[]>("cyclones:saison").catch(() => undefined);
+  const echec = copie ? undefined : await cache.kept<string>(SEASON_FAILED).catch(() => undefined);
+  if (echec && now.getTime() - echec.fetchedAt.getTime() < SEASON_RETRY_SECONDS * 1000) return undefined;
+  return cache.islandRead("cyclones:saison", SEASON_FRESH_SECONDS, () => lireListe(since, now, true)).catch(async (err) => {
+    console.error(`source ${SOURCE.id} : saisons non lues`, why(err));
+    await cache.keep(SEASON_FAILED, now.toISOString()).catch(() => undefined);
+    return undefined;
+  });
+}
+
 /**
  * Every system of the basin since the start of the previous season, newest first. Copies of the island read by the
  * scheduled event only (cache.ts `islandRead`; providers/cmrs-trace.ts, cmrs-carte.ts, about every 15 minutes), never
@@ -221,12 +242,7 @@ export async function systemes(cache: Cache, now = new Date()): Promise<Cached<S
   const [recents, saison] = await Promise.all([
     cache.islandRead("cyclones:liste", LIST_FRESH_SECONDS, () => lireListe(recent, now, false)),
     // A question never reads the seasons: their copy, however old, or none.
-    isScheduled()
-      ? cache.islandRead("cyclones:saison", SEASON_FRESH_SECONDS, () => lireListe(since, now, true)).catch((err) => {
-          console.error(`source ${SOURCE.id} : saisons non lues`, why(err));
-          return undefined;
-        })
-      : cache.peek<Systeme[]>("cyclones:saison").catch(() => undefined),
+    isScheduled() ? saisons(cache, since, now) : cache.peek<Systeme[]>("cyclones:saison").catch(() => undefined),
   ]);
   return { ...recents, value: fusionne(recents.value, saison?.value ?? []) };
 }

@@ -96,7 +96,8 @@ export function suiviRow(s: cmrsTrace.Suivi) {
   return {
     systeme: s.nom ? `${s.stade} ${s.nom}` : `${s.stade} n° ${s.systeme}`,
     stade: s.stade,
-    dernier_avis: `${at(s.emis)} (heure de La Réunion)`,
+    // The advisory's time (its position's), as for the systems GDACS lists (activeRow), not the bulletin's issue.
+    dernier_avis: `${at(s.heure)} (heure de La Réunion)`,
     source: `Météo-France, CMRS de La Réunion, bulletin WTIO31 FMEE n° ${s.numero}`,
   };
 }
@@ -110,7 +111,7 @@ const STADE_DIT: Record<string, string> = {
 };
 
 /**
- * « 1 système suivi par le CMRS de La Réunion : zone perturbée n° 2, d'après son avis du 06/11 à 10:54 (heure de La
+ * « 1 système suivi par le CMRS de La Réunion : zone perturbée n° 2, d'après son avis du 06/11 à 10:00 (heure de La
  * Réunion). Une zone perturbée est… »; without its count, for the page, whose figure says it.
  */
 export function suiviPhrase(rows: ReturnType<typeof suiviRow>[], compte = true): string {

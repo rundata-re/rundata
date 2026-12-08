@@ -203,8 +203,13 @@ export function section(c: Pick<Communique, "cle">): number | undefined {
   return m && Number(m[1]) < SECTIONS.length ? Number(m[1]) : undefined;
 }
 
-/** A communiqué that says a closure is over (« RD27 Saint Pierre - Fin accident », « … - Fin de travaux »). */
-export const ditLaFin = (c: Pick<Communique, "cle" | "titre">) => genre(c) === "communique" && /\bfin\b/.test(normalize(c.titre));
+/**
+ * A communiqué that says a closure is over: « RD27 Saint Pierre - Fin accident », « … - Fin de travaux », or a title without
+ * « Fin » whose text says it (« RD6 Route de Plateau Caillou - Accident » of 08/12/2026 at 07:20: « l'accident … est terminé,
+ * la circulation est rétablie »). Never a text in the future (« seront terminés le 10 décembre »).
+ */
+export const ditLaFin = (c: Pick<Communique, "cle" | "titre" | "texte">) =>
+  genre(c) === "communique" && (/\bfin\b/.test(normalize(c.titre)) || /\b(?:est|sont) termine(?:e|s|es)?\b|\bcirculation (?:est )?retablie\b/.test(normalize(c.texte)));
 
 /**
  * The order of /trafic and of the tools: first, open, the communiqués, the works in progress and what ends by the
@@ -268,6 +273,8 @@ export function pourOutil(c: Communique) {
     ...(c.communes.length === COMMUNES.length ? { zone: "toute l'île" } : { communes: c.communes.length ? c.communes : undefined }),
     texte: c.texte,
     emis: c.emis,
+    // A communiqué that says the closure is over: said, not left to read as a road closed.
+    ...(ditLaFin(c) && { termine: true }),
     affiche_jusqu_au: jusquAu(c),
     credit: credit(c),
     lien: INFOTRAFIC,

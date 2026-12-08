@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Cache, MemoryStore } from "../src/cache.js";
+import { counted, scheduled, SCHEDULED_BUDGET } from "../src/budget.js";
+import * as gdacs from "../src/providers/cyclones.js";
+import * as trace from "../src/providers/cmrs-trace.js";
+import type { Store } from "../src/providers/vigilance-carte.js";
+import { activeRow, AVIS_ANCIEN, cyclones, memeSysteme } from "../src/tools/cyclones.js";
+import { cyclonesPage } from "../src/web/cyclones.js";
+import type { CyclonesAnswer } from "../src/web/data.js";
+import { cartes } from "./contexte.js";
+
+// 08/12/2026: GDACS's list went unread from the Worker for an hour and more (its reads past their time), the page still
+// at the RSMC's advisory of 04:00 while its bulletin of 10:00 was read. Bertrand here: GDACS's last advisory read is
+// that of 00:00 UTC, the RSMC's bulletin n° 19 that of 06:00 UTC.
+const NOW = new Date("2026-12-08T08:40:00Z");
+const BERTRAND = 1001234;
+
+const feature = (eventid: number, name: string, episode: number, todate: string, lon = 81.35, lat = -6.54) => ({
+  type: "Feature",
+  geometry: { type: "Point", coordinates: [lon, lat] },
+  properties: { eventid, episodeid: episode, eventname: name, fromdate: "2026-11-30T00:00:00", todate, alertlevel: "Red", source: "RSMC", url: { report: `https://www.gdacs.org/report.aspx?eventid=${eventid}` } },
+});
+
+class FakeKv implements Store {
+  data = new Map<string, string | ArrayBuffer>();
+  async json(key: string) {
+    const v = this.data.get(key);
+    return typeof v === "string" ? JSON.parse(v) : null;
+  }
+  async bytes() {
+    return null;
+  }
+  async put(key: string, value: string | ArrayBuffer) {
+    this.data.set(key, value);
+  }
+}
+
+const point = (numero: number, heure: string, stade: string) => ({ numero, heure, lon: 81.3, lat: -6.5, stade });
+const etat = (traces: trace.Trace[]): trace.Etat => ({ traces, lu: "2026-12-08T08:35:00.000Z" });
+const bertrand = (heure: string, stade: string): trace.Trace => ({ saison: "20262027", systeme: 4, nom: "Bertrand", points: [point(19, heure, stade)], emis: "2026-12-08T06:50:00.000Z" });
+
+function stubGdacs(features: unknown[]) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string | Request) => {
+    const u = typeof url === "string" ? url : url.url;
+    calls.push(u);
+    if (new URL(u).hostname === "www.gdacs.org" && u.includes("geteventlist")) return new Response(JSON.stringify({ features }));
+    return new Response("", { status: 503 });
+  });
+  return calls;
+}
+
+let kv: FakeKv;
+beforeEach(() => {
+  kv = new FakeKv();
+  trace.ouvrir(true);
+  cartes(kv);
+});
+afterEach(() => {
+  cartes();
+  trace.ouvrir(trace.ACCORD !== null);
+  vi.unstubAllGlobals();
+});
+
+async function answer(traces: trace.Trace[], features = [feature(BERTRAND, "BERTRAND-27", 23, "2026-12-08T00:00:00")], garde = { heure: "2026-12-08T00:00:00.000Z", stade: "cyclone tropical" }) {
+  stubGdacs(features);
+  await kv.put("cmrs:trace", JSON.stringify(etat(traces)));
+  const cache = new Cache(new MemoryStore(), () => NOW.getTime());
+  await cache.keep(`cyclones:avis-garde:${BERTRAND}`, { id: BERTRAND, episode: 23, avis: garde });
+  const r = await cyclones(cache, undefined, NOW);
+  return JSON.parse(r.content[0].text) as CyclonesAnswer;
+}
+
+describe("the RSMC's bulletin newer than GDACS's last advisory", () => {
+  it("gives its stage and time, said as the bulletin's, in the tool and on /cyclones", async () => {
+    const a = await answer([bertrand("2026-12-08T06:00:00.000Z", "cyclone tropical intense")]);
+    const [r] = a.systemes_actifs!;
+    expect(r.stade).toBe("cyclone tropical intense");
+    expect(r.dernier_avis).toBe("08/12 à 10:00 (heure de La Réunion)");
+    expect(r.d_apres).toBe("bulletin du CMRS de La Réunion (Météo-France), WTIO31 FMEE n° 19");
+    expect(r.avis_a_lire).toBeUndefined();
+    expect(a.resume).toContain("Bertrand : cyclone tropical intense, d'après le bulletin du CMRS du 08/12 à 10:00.");
+    expect(JSON.stringify(a.sources)).toContain(trace.SOURCE.nom);
+    expect(a.suivi_cmrs).toBeUndefined();
+
+    const page = cyclonesPage("https://rundata.re", { value: a, fetchedAt: NOW, stale: false }, NOW);
+    expect(page).toContain("Dernier bulletin du CMRS : 08/12 à 10:00 (heure de La Réunion).");
+    expect(page).toContain("cyclone tropical intense, d&#39;après le bulletin du CMRS du 08/12 à 10:00");
+  });
+
+  it("leaves GDACS's advisory when the bulletin is the same advisory or an older one", async () => {
+    for (const heure of ["2026-12-08T00:00:00.000Z", "2026-12-07T18:00:00.000Z"]) {
+      const a = await answer([bertrand(heure, "forte tempête tropicale")]);
+      const [r] = a.systemes_actifs!;
+      expect(r.stade).toBe("cyclone tropical");
+      expect(r.d_apres).toBeUndefined();
+      expect(a.resume).toContain("Bertrand : cyclone tropical, d'après l'avis du CMRS du 08/12 à 04:00.");
+    }
+  });
+
+  it("says a newer advisory is out when GDACS lists one past the bulletin", async () => {
+    const s = gdacs.parseList({ features: [feature(BERTRAND, "BERTRAND-27", 25, "2026-12-08T12:00:00")] as never })[0];
+    const r = activeRow(s, { heure: "2026-12-08T00:00:00.000Z", stade: "cyclone tropical" }, true, { systeme: 4, saison: "20262027", nom: "Bertrand", stade: "cyclone tropical intense", numero: 19, heure: "2026-12-08T06:00:00.000Z", emis: "2026-12-08T06:50:00.000Z" });
+    expect(r.stade).toBe("cyclone tropical intense");
+    expect(r.avis_a_lire).toBe(AVIS_ANCIEN);
+  });
+});
+
+describe("a system the RSMC follows that GDACS does not list", () => {
+  it("is said beside the systems GDACS lists, on the tool and on /cyclones", async () => {
+    const celia: trace.Trace = { saison: "20262027", systeme: 5, nom: "système n° 5 (non baptisé)", points: [point(1, "2026-12-08T06:00:00.000Z", "zone perturbée")], emis: "2026-12-08T07:10:00.000Z" };
+    const a = await answer([bertrand("2026-12-08T06:00:00.000Z", "cyclone tropical intense"), celia]);
+    expect(a.systemes_actifs).toHaveLength(1);
+    expect(a.suivi_cmrs?.map((s) => s.systeme)).toEqual(["zone perturbée n° 5"]);
+    expect(a.resume).toContain("1 système suivi par le CMRS de La Réunion : zone perturbée n° 5");
+    const page = cyclonesPage("https://rundata.re", { value: a, fetchedAt: NOW, stale: false }, NOW);
+    expect(page).toContain("zone perturbée n° 5");
+    expect(page).toContain(">Systèmes actifs</h2>");
+  });
+
+  it("is matched to GDACS's system by its name, or its number while GDACS has no name", () => {
+    const [named, unnamed] = gdacs.parseList({ features: [feature(1, "BERTRAND-27", 1, "2026-12-08T06:00:00"), feature(2, "05-20262027-27", 1, "2026-12-08T06:00:00")] as never });
+    const b = { systeme: 4, saison: "20262027", stade: "cyclone tropical", numero: 1, heure: "", emis: "" };
+    expect(memeSysteme(named, { ...b, nom: "Bertrand" })).toBe(true);
+    expect(memeSysteme(named, { ...b, nom: "Célia" })).toBe(false);
+    expect(memeSysteme(unnamed, { ...b, systeme: 5 })).toBe(true);
+    expect(memeSysteme(unnamed, { ...b, systeme: 5, nom: "Célia" })).toBe(true);
+    expect(memeSysteme(unnamed, b)).toBe(false);
+  });
+});
+
+describe("GDACS's list read in two", () => {
+  it("reads the last 15 days on one page every 30 min, the two seasons apart, and keeps the recent one when the seasons fail", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | Request) => {
+      const u = typeof url === "string" ? url : url.url;
+      calls.push(u);
+      if (u.includes("fromDate=2026-11-23")) return new Response(JSON.stringify({ features: [feature(BERTRAND, "BERTRAND-27", 24, "2026-12-08T06:00:00")] }));
+      return new Response("", { status: 503 });
+    });
+    const cache = new Cache(new MemoryStore(), () => NOW.getTime());
+    const { value: l } = await counted(SCHEDULED_BUDGET, async () => {
+      scheduled();
+      return gdacs.systemesDeLaTache(cache, NOW, "test");
+    });
+    expect(l.map((s) => [s.nom, s.episode])).toEqual([["Bertrand", 24]]);
+    const recent = calls.filter((u) => u.includes("fromDate=2026-11-23"));
+    expect(recent).toHaveLength(1);
+    expect(recent[0]).not.toContain("pagenumber");
+    expect(calls.some((u) => u.includes("fromDate=2025-07-01"))).toBe(true);
+  });
+
+  it("merges each system once, its newest episode first", () => {
+    const [a24, a20, x] = gdacs.parseList({ features: [feature(1, "BERTRAND-27", 24, "2026-12-08T06:00:00"), feature(1, "BERTRAND-27", 20, "2026-12-07T06:00:00"), feature(2, "AGUEDA-27", 9, "2026-11-20T06:00:00")] as never });
+    expect(gdacs.fusionne([a24], [a20, x]).map((s) => [s.id, s.episode])).toEqual([[1, 24], [2, 9]]);
+    expect(gdacs.fusionne([a20], [a24, x]).map((s) => [s.id, s.episode])).toEqual([[1, 24], [2, 9]]);
+  });
+});

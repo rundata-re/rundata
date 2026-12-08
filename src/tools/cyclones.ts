@@ -51,25 +51,45 @@ const COMMON = {
   saison: "La saison cyclonique va de novembre à avril\u00a0; des systèmes se forment parfois hors saison.",
 };
 
+const plat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Whether the RSMC's bulletin `b` is about GDACS's system `s`: the same name, or the same number while GDACS has no name. */
+export function memeSysteme(s: gdacs.Systeme, b: cmrsTrace.Suivi): boolean {
+  const n = /^système n° (\d+) \(non baptisé\)$/.exec(s.nom);
+  return n ? Number(n[1]) === b.systeme : !!b.nom && plat(b.nom) === plat(s.nom);
+}
+
 /**
  * An active system as the RSMC's last advisory names it: no position, distance, wind or forecast, which Météo-France's
- * official site gives. No stage when that advisory could not be read.
+ * official site gives. No stage when that advisory could not be read. `bulletin`: the RSMC's own bulletin on it
+ * (providers/cmrs-trace.ts), read without GDACS; when its advisory is newer than GDACS's, its stage and time are given,
+ * said as the bulletin's (`d_apres`): GDACS's list went unread for an hour or more on 08/12/2026, the RSMC's newer advisory
+ * already out.
  */
-export function activeRow(s: gdacs.Systeme, avis: gdacs.Avis | undefined, ancien = false) {
+export function activeRow(s: gdacs.Systeme, avis: gdacs.Avis | undefined, ancien = false, bulletin?: cmrsTrace.Suivi) {
+  const b = bulletin && bulletin.heure > (avis?.heure ?? "") ? bulletin : undefined;
   return {
     nom: s.nom,
-    stade: avis?.stade,
-    dernier_avis: `${at(avis?.heure ?? s.fin)} (heure de La Réunion)`,
+    stade: b?.stade ?? avis?.stade,
+    dernier_avis: `${at(b?.heure ?? avis?.heure ?? s.fin)} (heure de La Réunion)`,
+    ...(b && { d_apres: `bulletin du CMRS de La Réunion (Météo-France), WTIO31 FMEE n° ${b.numero}` }),
     // The advisory served is not the last one: an earlier one of the same system, or none read yet (providers/cyclones.ts
     // `actifs`). Said, so that no one takes it for the last.
-    avis_a_lire: ancien ? AVIS_ANCIEN : avis ? undefined : AVIS_NON_LU,
+    avis_a_lire: b ? (b.heure < s.fin ? AVIS_ANCIEN : undefined) : ancien ? AVIS_ANCIEN : avis ? undefined : AVIS_NON_LU,
     centre: s.centre,
     rapport: s.rapport,
   };
 }
 
+/** « Bertrand : cyclone tropical intense, d'après le bulletin du CMRS du 08/12 à 10:00. », as the tool and the page say it. */
+export function activePhrase(r: ReturnType<typeof activeRow>): string {
+  const name = r.nom.charAt(0).toUpperCase() + r.nom.slice(1);
+  const when = r.dernier_avis.replace(" (heure de La Réunion)", "");
+  return r.stade ? `${name} : ${r.stade}, d'après ${r.d_apres ? "le bulletin" : "l'avis"} du CMRS du ${when}.` : `${name} : dernier avis du CMRS le ${when}.`;
+}
+
 /**
- * A system the RSMC follows while GDACS has none (providers/cmrs-trace.ts): « zone perturbée n° 2 », or its stage and
+ * A system the RSMC follows that GDACS does not list yet (providers/cmrs-trace.ts): « zone perturbée n° 2 », or its stage and
  * name once named, and its bulletin's time and number. Never its position nor its forecast (agreement of 02/11/2026).
  */
 export function suiviRow(s: cmrsTrace.Suivi) {
@@ -225,11 +245,18 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
     };
   }
 
-  const [active, a] = await Promise.all([gdacs.actifs(cache, list, now), alerted]);
+  const [active, a, bulletins] = await Promise.all([gdacs.actifs(cache, list, now), alerted, cmrsTrace.suivisKept(now)]);
   const alerte = a?.texte;
-  const rows = active.map((x) => activeRow(x.systeme, x.avis, x.ancien));
-  // GDACS lists a system hours or days after the RSMC follows it: meanwhile, the RSMC's own bulletins say it.
-  const suivis = rows.length ? [] : (await cmrsTrace.suivisKept(now)).map(suiviRow);
+  const lies = new Set<cmrsTrace.Suivi>();
+  const rows = active.map((x) => {
+    const b = bulletins.find((y) => memeSysteme(x.systeme, y));
+    if (b) lies.add(b);
+    return activeRow(x.systeme, x.avis, x.ancien, b);
+  });
+  // GDACS lists a system hours or days after the RSMC follows it, and its list may go unread: meanwhile, the RSMC's own
+  // bulletins say it, beside the systems GDACS lists.
+  const suivis = bulletins.filter((b) => !lies.has(b)).map(suiviRow);
+  const parBulletin = suivis.length > 0 || rows.some((r) => r.d_apres);
   // The RSMC's map, kept by the scheduled event while a system is active or followed by the RSMC: only when it follows
   // the newest bulletin.
   const carte = rows.length || suivis.length ? carteOfficielle(await cmrs.kept()) : undefined;
@@ -246,14 +273,12 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
   if (rows.length) {
     parts.push(`${rows.length} système${rows.length > 1 ? "s" : ""} tropical${rows.length > 1 ? "aux" : ""} actif${rows.length > 1 ? "s" : ""} dans le sud-ouest de l'océan Indien.`);
     for (const r of rows) {
-      const name = r.nom.charAt(0).toUpperCase() + r.nom.slice(1);
-      const when = r.dernier_avis.replace(" (heure de La Réunion)", "");
-      parts.push(r.stade ? `${name} : ${r.stade}, d'après l'avis du CMRS du ${when}.` : `${name} : dernier avis du CMRS le ${when}.`);
+      parts.push(activePhrase(r));
       if (r.avis_a_lire) parts.push(r.avis_a_lire);
     }
-  } else if (suivis.length) {
-    parts.push(suiviPhrase(suivis));
-  } else {
+  }
+  if (suivis.length) parts.push(suiviPhrase(suivis));
+  if (!rows.length && !suivis.length) {
     parts.push("Aucun système tropical actif dans le sud-ouest de l'océan Indien.");
     parts.push(
       thisSeason.length
@@ -284,6 +309,6 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
     ...COMMON,
     officiel,
     consulter: OFFICIAL,
-    sources: credits([gdacs.SOURCE, ...(suivis.length ? [cmrsTrace.SOURCE] : []), ...(alerte ? [mf.SOURCE] : [])]),
+    sources: credits([gdacs.SOURCE, ...(parBulletin ? [cmrsTrace.SOURCE] : []), ...(alerte ? [mf.SOURCE] : [])]),
   });
 }

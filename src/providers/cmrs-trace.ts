@@ -210,6 +210,8 @@ export interface Suivi {
   nom?: string;
   stade: string;
   numero: number;
+  /** The advisory's time (its position's, the synoptic hour GDACS gives too), ISO, UTC. */
+  heure: string;
   /** The bulletin's own time, ISO, UTC. */
   emis: string;
 }
@@ -222,7 +224,7 @@ export function suivis(e: Etat, now: Date): Suivi[] {
     .filter((t) => t.points.length && !t.fin && t.emis && now.getTime() - Date.parse(t.emis) < SUIVI_HOURS * HOUR)
     .map((t) => {
       const last = t.points[t.points.length - 1];
-      return { systeme: t.systeme, saison: t.saison, ...(!UNNAMED.test(t.nom) && { nom: t.nom }), stade: last.stade, numero: last.numero, emis: t.emis! };
+      return { systeme: t.systeme, saison: t.saison, ...(!UNNAMED.test(t.nom) && { nom: t.nom }), stade: last.stade, numero: last.numero, heure: last.heure, emis: t.emis! };
     })
     .sort((a, b) => b.emis.localeCompare(a.emis));
 }

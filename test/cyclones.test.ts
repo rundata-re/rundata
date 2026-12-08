@@ -94,10 +94,10 @@ describe("cyclones", () => {
     expect(r.resume).not.toMatch(/\bkm\b|éloigne|plus près/);
     expect(r.a_savoir).toBe("Nom, stade et heure du dernier avis de chaque système, d'après le CMRS de La Réunion (Météo-France), le centre chargé des cyclones du sud-ouest de l'océan Indien, repris par GDACS toutes les 6 heures : ils peuvent avoir quelques heures de retard. Trajectoire et bulletins officiels : consulter le site officiel de Météo-France. Pour savoir quoi faire, seules comptent l'alerte cyclonique de la préfecture et les bulletins de Météo-France.");
     expect(r.saison_precedente).toBeUndefined();
-    // The scheduled event's turn: the list (two pages towards July 2024), then the episode and its timeline, 4 requests;
-    // the question none.
-    expect(calls.filter((u) => u.includes("geteventlist"))).toHaveLength(2);
-    expect(calls).toHaveLength(4);
+    // The scheduled event's turn: the last 15 days (one page) and the two seasons (two pages towards July 2024), then the
+    // episode and its timeline, 5 requests; the question none.
+    expect(calls.filter((u) => u.includes("geteventlist"))).toHaveLength(3);
+    expect(calls).toHaveLength(5);
     expect(r.systemes_actifs[0]).not.toHaveProperty("avis_a_lire");
   });
 
@@ -180,7 +180,8 @@ describe("cyclones", () => {
   });
 
   it("says plainly that nothing is active out of season, with the last system and the season before, by name and dates only", async () => {
-    const r = body(await cyclones(cache(OCTOBER), undefined, OCTOBER));
+    // The two seasons read by the scheduled event (a question reads only the last 15 days).
+    const r = body(await cyclones(await prepared(OCTOBER, cache(OCTOBER)), undefined, OCTOBER));
     expect(r.systemes_actifs).toBeUndefined();
     expect(r.resume).toMatch(/^Aucun système tropical actif dans le sud-ouest de l'océan Indien\. Saison 2026-2027 : aucun système pour le moment\. Dernier système : Indusa, du 01\/04\/2026 au 05\/04\/2026\. Consulter le site officiel de Météo-France : https:\/\/meteofrance\.re\/fr\/cyclone$/);
     expect(r.saison_precedente.nom).toBe("2025-2026");

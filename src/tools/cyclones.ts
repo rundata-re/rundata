@@ -237,6 +237,7 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
         alerte_cyclonique: a?.texte ?? a?.non_lue,
         injoignable: a?.injoignable,
         ecoles: a?.ecoles,
+        ...COMMON,
         officiel,
         consulter: OFFICIAL,
         sources: credits([gdacs.SOURCE, ...(suivis.length ? [cmrsTrace.SOURCE] : [])]),

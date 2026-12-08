@@ -1484,7 +1484,8 @@ export interface CyclonesAnswer {
   carte?: cmrs.Carte;
   /** The page's own: the path travelled by each active system, from the RSMC's bulletins, once Météo-France agrees (providers/cmrs-trace.ts). */
   parcours?: cmrsTrace.Parcours[];
-  saison_en_cours: { nom: string; systemes: ReturnType<typeof seasonRow>[] };
+  /** Absent while GDACS's list was never read: the page is then built from the RSMC's bulletins alone (`buildCyclones`). */
+  saison_en_cours?: { nom: string; systemes: ReturnType<typeof seasonRow>[] };
   saison_precedente?: { nom: string; systemes: ReturnType<typeof seasonRow>[] };
   a_savoir: string;
   phases_alerte: string;
@@ -1551,7 +1552,11 @@ export async function buildHistorique(cache: Cache, now = new Date()): Promise<H
 
 /** The tool's answer for the island. */
 export async function buildCyclones(cache: Cache, now = new Date()): Promise<CyclonesAnswer> {
-  const a = needed<CyclonesAnswer>(await cyclones(cache, undefined, now), "cyclones");
+  // GDACS's list never read (no copy, its API silent): the tool's error still says the systems the RSMC follows, from
+  // its bulletins; the page says them too rather than failing.
+  const r = await cyclones(cache, undefined, now);
+  const repli = "isError" in r && r.isError ? (JSON.parse(r.content[0].text) as Partial<CyclonesAnswer>) : undefined;
+  const a = repli?.suivi_cmrs?.length ? (repli as CyclonesAnswer) : needed<CyclonesAnswer>(r, "cyclones");
   const active = !!a.systemes_actifs?.length;
   // The RSMC's map while a system is active or followed by the RSMC; the path travelled, only while GDACS has one.
   const [carte, parcours] = await Promise.all([

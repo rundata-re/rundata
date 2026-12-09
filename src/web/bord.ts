@@ -6,8 +6,11 @@
  *
  * The key is the address reduced to what the page reads: a query string added to get past the copy changes nothing.
  * Only a GET's 200 is kept; the copy carries its own lifetime for the edge, and gives back the page's own
- * Cache-Control to the browser. Without the Cache API (Node, the tests) or when it fails, each request is built.
+ * Cache-Control to the browser, its durations less the copy's age (keptFor). Without the Cache API (Node, the tests)
+ * or when it fails, each request is built.
  */
+import { keptFor } from "../http.js";
+
 /** How long the edge keeps the answer of `url`, in seconds, and the address it is kept under; undefined: not kept. */
 export function gardeDe(url: URL): { secondes: number; cle: string } | undefined {
   const path = url.pathname;
@@ -44,7 +47,15 @@ export async function lire(request: Request): Promise<Response | undefined> {
     headers.delete(CACHE_CONTROL);
     if (cc) headers.set("cache-control", cc);
     else headers.delete("cache-control");
-    return new Response(r.body, { status: r.status, headers });
+    const copie = new Response(r.body, { status: r.status, headers });
+    // The page's durations, less the time the copy has already spent at the edge: given whole, a copy kept 50 s
+    // would tell the browser to keep it its full minute again.
+    const duree = (nom: string) => {
+      const m = new RegExp(`(?:^|[,\\s])${nom}=(\\d+)`, "i").exec(cc ?? "");
+      return m ? Number(m[1]) : undefined;
+    };
+    const maxAge = duree("max-age");
+    return maxAge === undefined ? copie : keptFor(copie, maxAge, duree("s-maxage"));
   } catch {
     return undefined; // a cache problem must never cost an answer
   }

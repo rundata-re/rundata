@@ -42,6 +42,24 @@ describe("the answers kept at the edge", () => {
     expect(await lire(new Request(trip, { method: "HEAD" }))).toBeUndefined();
   });
 
+  it("give the browser what is left of the page's durations, not the whole of them again", async () => {
+    const kept = edge();
+    const trip = "https://rundata.re/bus/trajet/citalis/12/T-9_1";
+    await garder(new Request(trip), new Response("<p>trajet</p>", { headers: { "cache-control": "public, max-age=60, s-maxage=50" } }));
+    // The copy as the edge gives it back 45 s later: its age said, and the zone's browser duration in place of the one it was put with.
+    const put = kept.get(trip)!;
+    const headers = new Headers(put.headers);
+    headers.set("age", "45");
+    headers.set("cache-control", "max-age=14400");
+    kept.set(trip, new Response(await put.text(), { headers }));
+    const r = await lire(new Request(trip));
+    expect(await r?.text()).toBe("<p>trajet</p>");
+    expect(r?.headers.get("cache-control")).toBe("public, max-age=15, s-maxage=5");
+    headers.set("age", "300");
+    kept.set(trip, new Response("<p>trajet</p>", { headers }));
+    expect((await lire(new Request(trip)))?.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=0");
+  });
+
   it("build each answer when the Cache API is missing or fails", async () => {
     const url = "https://rundata.re/bus/trajet/citalis/12/T-9_1";
     expect(await lire(new Request(url))).toBeUndefined();

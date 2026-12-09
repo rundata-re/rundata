@@ -4,7 +4,7 @@
  * state on the map, the ONF's reception areas near it. Computed from the trace, the gazetteer, the distances between
  * trails (traces/voisins.ts) and the ONF's map, never written by hand.
  */
-import { distanceKm } from "../geo.js";
+import { distanceKm, toLineM } from "../geo.js";
 import { communeAt, normalize, placesNear } from "../places/resolve.js";
 import * as traces from "../providers/traces.js";
 import * as aires from "../traces/aires.js";
@@ -95,31 +95,107 @@ export function reliefOf(pieces: traces.Point[][], ecarts_km: number[] = []): Re
   return out;
 }
 
-/** The gaps between a hike's pieces, in their order (OpenStreetMap's): its portions point into them, they are not reordered. */
-export const ecartsOf = (pieces: traces.Point[][]) =>
-  pieces.slice(1).map((p, i) => {
-    const a = pieces[i][pieces[i].length - 1];
-    return a && p[0] ? distanceKm(a.lon, a.lat, p[0].lon, p[0].lat) : 0;
-  });
+/**
+ * A hike's trace as its profile and figures follow it. The bundle gives its pieces longest first (scripts/build-traces.py
+ * chain()), not in the order one walks them: end to end (traces.enChaine), in the direction OpenStreetMap gives its
+ * longest piece. Two pieces still more than ECART_MAX_KM apart (6 hikes of 41 on 09/12/2026): first a piece lying on a
+ * longer one is left out (Sentier du Trou de Fer, 550 m), then a shorter piece that leaves the longest one and comes
+ * back or stops (a spur of 20 m, a variant of 1.85 km). `principal`: the pieces kept, in order; `doublons`: the
+ * bundle's indices of the pieces lying on another; `variantes_km`: the lengths of the spurs and variants left out.
+ */
+export interface TraceRandonnee {
+  principal: traces.Point[][];
+  ecarts_km: number[];
+  doublons: number[];
+  variantes_km: number[];
+}
+
+/** A piece within this of another is on it: a duplicate when most of its points are, a variant when one of its ends is. */
+const SUR_M = 30;
+/** A piece is a duplicate of a longer one when this share of its points lies on it. */
+const DOUBLON_PART = 0.8;
+/** The spurs and variants left out are said when they are more than this share of the hike (the Trou de Fer's, 31 %). */
+const PARTIEL_PART = 0.1;
+
+const longueur = (p: traces.Point[]) => p.slice(1).reduce((s, x, i) => s + distanceKm(p[i].lon, p[i].lat, x.lon, x.lat), 0);
+const ligne = (p: traces.Point[]) => p.map((x) => [x.lon, x.lat] as [number, number]);
+
+function enOrdreRando(xs: { points: traces.Point[]; k: number }[]): { chaine: { points: traces.Point[]; k: number }[]; ecarts_km: number[] } {
+  const c = traces.enChaine(xs);
+  // The direction OpenStreetMap gives the longest piece kept (the GR R2 from Saint-Denis), never the lower end's.
+  const first = Math.min(...xs.map((x) => x.k));
+  const own = xs.find((x) => x.k === first)!.points[0];
+  const there = c.chaine.find((x) => x.k === first)!.points[0];
+  const turned = own.lon !== there.lon || own.lat !== there.lat;
+  return turned ? { chaine: c.chaine.reverse().map((x) => ({ ...x, points: [...x.points].reverse() })), ecarts_km: c.ecarts_km.reverse() } : c;
+}
+
+const TRACES = new Map<string, TraceRandonnee>();
+export function traceRandonnee(r: traces.Randonnee): TraceRandonnee {
+  const known = TRACES.get(r.slug);
+  if (known) return known;
+  let kept = traces.routePieces(r).map((points, k) => ({ points, k })).filter((x) => x.points.length);
+  let c = enOrdreRando(kept);
+  const casse = () => c.ecarts_km.some((e) => e > ECART_MAX_KM);
+  const doublons: number[] = [];
+  const variantes_km: number[] = [];
+  if (kept.length > 1 && casse()) {
+    const km = new Map(kept.map((x) => [x.k, longueur(x.points)]));
+    for (const x of kept) {
+      const on = kept.filter((y) => y.k !== x.k && (km.get(y.k)! > km.get(x.k)! || (km.get(y.k) === km.get(x.k) && y.k < x.k)) && !doublons.includes(y.k));
+      const sur = x.points.filter((q) => on.some((y) => toLineM(q.lon, q.lat, ligne(y.points)) <= SUR_M)).length;
+      if (on.length && sur / x.points.length >= DOUBLON_PART) doublons.push(x.k);
+    }
+    kept = kept.filter((x) => !doublons.includes(x.k));
+    c = enOrdreRando(kept);
+    if (kept.length > 1 && casse()) {
+      const main = kept.reduce((a, b) => (km.get(b.k)! > km.get(a.k)! ? b : a));
+      const line = ligne(main.points);
+      const off = kept.filter((x) => x !== main && [x.points[0], x.points[x.points.length - 1]].some((q) => toLineM(q.lon, q.lat, line) <= SUR_M));
+      variantes_km.push(...off.map((x) => km.get(x.k)!));
+      kept = kept.filter((x) => !off.includes(x));
+      c = enOrdreRando(kept);
+    }
+  }
+  const out: TraceRandonnee = { principal: c.chaine.map((x) => x.points), ecarts_km: c.ecarts_km, doublons: doublons.sort((a, b) => a - b), variantes_km };
+  TRACES.set(r.slug, out);
+  return out;
+}
+
+// « 4,0 km »: one decimal always, as the reviewed sentence says it.
+const km1 = (n: number) => n.toFixed(1).replace(".", ",");
+/**
+ * The words said beside a hike's profile and in the tool when its figures leave out more than PARTIEL_PART of it
+ * (reviewed words, 09/12/2026): « Profil et dénivelé du tracé principal (4,0 km), sans la variante de 1,9 km. »
+ */
+export function partielDit(t: TraceRandonnee): string | undefined {
+  const off = t.variantes_km.reduce((s, x) => s + x, 0);
+  const main = t.principal.reduce((s, p) => s + longueur(p), 0);
+  if (!off || off <= (main + off) * PARTIEL_PART) return undefined;
+  const sans = t.variantes_km.length > 1 ? `sans les variantes (${km1(off)}\u00a0km)` : `sans la variante de ${km1(off)}\u00a0km`;
+  return `Profil et dénivelé du tracé principal (${km1(main)}\u00a0km), ${sans}.`;
+}
 
 const RELIEFS = new Map<string, Relief | undefined>();
-/** A hike's relief, from its pieces of the bundle: the same for its page and the tool, computed once. */
+/** A hike's relief, from its main trace (traceRandonnee): the same for its page and the tool, computed once. */
 export function reliefRandonnee(r: traces.Randonnee): Relief | undefined {
   if (!RELIEFS.has(r.slug)) {
-    const pieces = traces.routePieces(r);
-    RELIEFS.set(r.slug, reliefOf(pieces, ecartsOf(pieces)));
+    const t = traceRandonnee(r);
+    RELIEFS.set(r.slug, reliefOf(t.principal, t.ecarts_km));
   }
   return RELIEFS.get(r.slug);
 }
 
 /**
  * A hike's figures as its page says them (web/data.ts buildRoute) and the tool gives them: those of its relief, none
- * when its pieces are broken, else the bundle's.
+ * when its pieces are broken, else the bundle's. `profil_partiel`: the sentence that says they leave a variant out.
  */
-export function chiffresRandonnee(r: traces.Randonnee): { dplus?: number; dmoins?: number; alt_min?: number; alt_max?: number; profil_casse?: Relief["casse"] } {
+export function chiffresRandonnee(r: traces.Randonnee): { dplus?: number; dmoins?: number; alt_min?: number; alt_max?: number; profil_casse?: Relief["casse"]; profil_partiel?: string } {
   const x = reliefRandonnee(r);
   if (!x) return { dplus: r.dplus, dmoins: r.dmoins, alt_min: r.alt_min, alt_max: r.alt_max };
-  return x.casse ? { profil_casse: x.casse } : { dplus: x.dplus, dmoins: x.dmoins, alt_min: x.alt_min, alt_max: x.alt_max };
+  if (x.casse) return { profil_casse: x.casse };
+  const partiel = partielDit(traceRandonnee(r));
+  return { dplus: x.dplus, dmoins: x.dmoins, alt_min: x.alt_min, alt_max: x.alt_max, ...(partiel && { profil_partiel: partiel }) };
 }
 
 /** What the copy keeps of a trace's surroundings (web/data.ts buildTrail, buildRoute; the tool for a trail asked by its name). */

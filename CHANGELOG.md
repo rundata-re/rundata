@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 9 décembre 2026
 
+- Randonnées : GR R2, PR4, Trou de Fer et 3 autres retrouvent leur profil et leur dénivelé, pièces de trace remises dans l'ordre.
 - Fiches sentier : dénivelé écrit « 1 926 m » comme sur la page, et avis de la carte de l'ONF entre guillemets français.
 - Page trafic : un communiqué qui dit « la circulation est totalement rétablie » ou « la route est rouverte » est affiché comme terminé.
 - Fiches sentier : profil et dénivelé justes, tronçons remis dans l'ordre, rien pour une trace cassée, lieux à moins de 300 m.

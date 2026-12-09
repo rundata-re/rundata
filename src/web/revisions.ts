@@ -237,7 +237,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A hike's figures from its profile's series, none when its pieces are broken (`profil_casse`); places within 300 m and
   // 150 m of its altitude (09/12/2026).
   // A notice of the ONF's map quoted between « … », never “…” (09/12/2026).
-  randonnees: 19,
+  // Its profile, figures and start from its pieces end to end, without a duplicate or a variant; `profil_partiel` (09/12/2026).
+  randonnees: 20,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».

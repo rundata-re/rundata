@@ -211,8 +211,9 @@ export function section(c: Pick<Communique, "cle">): number | undefined {
 const PLUTOT = "(?:(?:totalement|entierement|completement|desormais|enfin|bien|de nouveau|a nouveau) )?";
 /** « est terminé », « la circulation est (totalement) rétablie » (RN6 Boulevard U2, 08/12/2026 at 18:30), « la route est rouverte ». */
 const FIN_DANS_LE_TEXTE = new RegExp(
-  `\\b(?:est|sont) ${PLUTOT}termine(?:e|s|es)?\\b|\\b(?:circulation|route|voie|bretelle|chaussee) (?:est )?${PLUTOT}(?:retablie|rouverte|reouverte)\\b` +
-    `|\\b(?:route|voie|bretelle|chaussee) (?:est )?(?:de nouveau|a nouveau) ouverte\\b`,
+  // « est » required for a road: « fermée de 9 h à 16 h, route rouverte à 16 h » announces the end, it does not say it.
+  `\\b(?:est|sont) ${PLUTOT}termine(?:e|s|es)?\\b|\\bcirculation (?:est )?${PLUTOT}retablie\\b` +
+    `|\\b(?:routes?|voies?|bretelles?|chaussees?) (?:est|sont) (?:${PLUTOT}(?:rouverte|reouverte)|(?:de nouveau|a nouveau) ouverte)s?\\b`,
 );
 export const ditLaFin = (c: Pick<Communique, "cle" | "titre" | "texte">) =>
   genre(c) === "communique" && (/\bfin\b/.test(normalize(c.titre)) || FIN_DANS_LE_TEXTE.test(normalize(c.texte)));

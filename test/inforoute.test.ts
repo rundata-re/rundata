@@ -284,9 +284,9 @@ describe("the daily bulletin", () => {
       texte: "Sur la RN6 à Saint Denis au niveau de la montée U2, le véhicule en panne a pu quitter les lieux. La circulation est totalement rétablie dans le secteur." };
     expect(inforoute.ditLaFin(retablie)).toBe(true);
     expect(inforouteSection([retablie], new Date("2026-12-08T15:00:00Z"))).toContain("Terminé, d'après ce communiqué");
-    for (const texte of ["La route est rouverte à la circulation.", "La bretelle est de nouveau ouverte.", "La circulation est entièrement rétablie.", "Les travaux sont désormais terminés."])
+    for (const texte of ["La route est rouverte à la circulation.", "La bretelle est de nouveau ouverte.", "Les voies sont rouvertes.", "La circulation est entièrement rétablie.", "Les travaux sont désormais terminés."])
       expect(inforoute.ditLaFin({ ...retablie, texte }), texte).toBe(true);
-    for (const texte of ["La route sera rouverte à 18h.", "La circulation n'est pas encore rétablie.", "La circulation sera totalement rétablie demain.", "Les travaux ne sont pas terminés."])
+    for (const texte of ["La route sera rouverte à 18h.", "La circulation n'est pas encore rétablie.", "La circulation sera totalement rétablie demain.", "Les travaux ne sont pas terminés.", "Route fermée de 9h à 16h, route rouverte à 16h.", "La route est ouverte aux seuls riverains."])
       expect(inforoute.ditLaFin({ ...retablie, texte }), texte).toBe(false);
   });
 

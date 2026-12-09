@@ -24,7 +24,7 @@ import { MAIRIES } from "../providers/coupures-courant.js";
 import { PERIMEE_MIN, perimeeTexte } from "../tools/electricite.js";
 import { copieAncienne, copieAncienneCourte, VOIR_COURANT, VOIR_EAU } from "../tools/copie-ancienne.js";
 import { casse } from "../tools/casse.js";
-import { a, de, delai, enumeration, fr, heure, heuresDites, nombre } from "../tools/format.js";
+import { a, de, delai, entreGuillemets, enumeration, fr, heure, heuresDites, nombre } from "../tools/format.js";
 import { climb, relief } from "../tools/sentiers.js";
 import { COMMUNES as BIKE_COMMUNES } from "../tools/velos.js";
 import { lienJeux } from "./transport-donnees.js";
@@ -1374,7 +1374,7 @@ export function stateHead(d: TraceAnswer, now = new Date()): string | undefined 
     if (!noted) return undefined;
     // The section named as the hike: its title names it already, the notice keeps the room.
     const where = noted.sentier === d.nom ? "Hors gestion ONF\u00a0;" : `${noted.sentier} (hors gestion ONF),`;
-    return `${where} sur la carte de l'ONF\u00a0: “${noted.cause ?? noted.precision}”`;
+    return `${where} sur la carte de l'ONF\u00a0: ${entreGuillemets((noted.cause ?? noted.precision)!)}`;
   }
   const shut = d.troncons.filter((t) => t.etat === "fermé");
   const open = d.troncons.some((t) => t.etat === "ouvert");
@@ -1388,7 +1388,7 @@ export function stateHead(d: TraceAnswer, now = new Date()): string | undefined 
   if (open) return undefined;
   const x = d.troncons.find((t) => t.cause || t.precision);
   const notice = x?.cause ?? x?.precision;
-  return notice ? `Hors gestion ONF\u00a0; sur la carte de l'ONF\u00a0: “${notice}”` : undefined;
+  return notice ? `Hors gestion ONF\u00a0; sur la carte de l'ONF\u00a0: ${entreGuillemets(notice)}` : undefined;
 }
 
 /** A sentence's end, once: a state the ONF ends with a full stop (« …de la Rivière de l'Est. ») gets no second one. */

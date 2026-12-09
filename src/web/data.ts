@@ -56,7 +56,7 @@ import { ile, type Ile } from "../eau/ile.js";
 import * as baignadesSource from "../providers/baignades.js";
 import * as eauPotableSource from "../providers/eaupotable.js";
 import { COMMON as EAU_COMMON } from "../tools/eau.js";
-import { credits } from "../tools/format.js";
+import { credits, entreGuillemets } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
 import { chiffresRandonnee, parcoursOf, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
@@ -1124,7 +1124,7 @@ const HORS_CARTE = (h: HorsCarte) => /la carte de l'ONF(?: du \d\d\/\d\d)?/.exec
 export function noticeOf(troncons: { cause?: string; info?: string }[]): string | undefined {
   const x = troncons.find((t) => t.cause || t.info);
   const said = x && [x.cause, x.info].filter((v): v is string => !!v).join(" · ");
-  return said ? `Hors gestion ONF\u00a0; sur la carte de l'ONF\u00a0: “${said}”` : undefined;
+  return said ? `Hors gestion ONF\u00a0; sur la carte de l'ONF\u00a0: ${entreGuillemets(said)}` : undefined;
 }
 
 /**

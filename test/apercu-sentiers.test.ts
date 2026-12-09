@@ -32,7 +32,7 @@ describe("aperçu d'un sentier fermé", () => {
   });
 
   it("la cause entière quand elle tient, l'état court sinon", () => {
-    expect(traceDescription(LAVES, LAVES.nom, "Volcan, La Réunion", "repli")).toBe("Fermé : Sentier traversé par la coulée de lave de 2026. Sentier des Laves (Volcan, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
+    expect(traceDescription(LAVES, LAVES.nom, "Volcan, La Réunion", "repli")).toBe("Fermé : Sentier traversé par la coulée de lave de 2026. Sentier des Laves (Volcan, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
     // Kapor's notice is long: it stays whole, the figures go.
     expect(traceDescription(KAPOR, KAPOR.nom, "Volcan, La Réunion", "repli")).toBe("Fermé : Éruption en cours (Sentier instable pour cause d'éruption récente, risques d'intoxication et de brulures). Sentier Kapor (La Réunion).");
     // Longer: the notice alone, the page's title names the trail.
@@ -40,7 +40,7 @@ describe("aperçu d'un sentier fermé", () => {
     expect(traceDescription(longer, KAPOR.nom, "Volcan, La Réunion", "repli")).toBe(`${longer.etat}.`);
     // Longer than a preview: « Fermé » alone, then the name and the figures.
     const longest = { ...KAPOR, etat: `${longer.etat}, puis d'autres encore, assez pour dépasser la place d'un aperçu` };
-    expect(traceDescription(longest, KAPOR.nom, "Volcan, La Réunion", "repli")).toBe("Fermé. Sentier Kapor (Volcan, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
+    expect(traceDescription(longest, KAPOR.nom, "Volcan, La Réunion", "repli")).toBe("Fermé. Sentier Kapor (Volcan, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
   });
 
   it("fermé sur un tronçon et ouvert sur un autre : « En partie fermé »", () => {
@@ -71,7 +71,7 @@ describe("aperçu d'un sentier fermé", () => {
   it("l'avis du week-end passé sa date : fermé comme sur la carte, plus jamais « ouvert le samedi et le dimanche »", () => {
     expect(stateHead(montplaisir, AFTER)).toBe("Fermé sur la carte de l'ONF");
     expect(traceDescription(montplaisir, montplaisir.nom, "Ouest, La Réunion", "repli", AFTER))
-      .toBe("Fermé sur la carte de l'ONF. Sentier de Montplaisir (Ouest, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
+      .toBe("Fermé sur la carte de l'ONF. Sentier de Montplaisir (Ouest, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
     const said = page(montplaisir, new Date("2026-11-06T07:00:00Z"));
     expect(said).toMatch(/^Fermé sur la carte de l'ONF\./);
     expect(said).not.toMatch(/ouvert|samedi|dimanche|week-end/i);
@@ -117,10 +117,10 @@ describe("aperçu d'un sentier fermé", () => {
     expect(cause).toBe("Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs");
     const troncons = [{ etat: "hors gestion ONF", cause, info: undefined }];
     const etat = noticeOf(troncons)!;
-    expect(etat).toBe("Hors gestion ONF ; sur la carte de l'ONF : “Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs”");
+    expect(etat).toBe("Hors gestion ONF ; sur la carte de l'ONF : « Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs »");
     const d = trail("Sentier Bayonne", "sentier-bayonne", etat, troncons.map(({ etat, cause, info }) => ({ etat, cause, precision: info })));
     const said = page(d);
-    expect(said).toMatch(/^Hors gestion ONF ; sur la carte de l'ONF : “Fermé le 02\/06\/26/);
+    expect(said).toMatch(/^Hors gestion ONF ; sur la carte de l'ONF : « Fermé le 02\/06\/26/);
     expect(said).toBe(`${etat}.`);
     expect(said).not.toContain("état non connu");
     expect(said.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
@@ -174,12 +174,38 @@ describe("la forme de l'état d'un sentier fermé", () => {
   it("une cause qui finit par un point n'en reçoit pas un second", () => {
     const cause = "Fermé suite aux éboulis au niveau du Cassé de la Rivière de l'Est.";
     const d = trail("Sentier des Citernes", "sentier-des-citernes", closedState(cause, undefined, false), [{ etat: "fermé", cause }]);
-    expect(traceDescription(d, d.nom, "Volcan, La Réunion", "repli")).toBe("Fermé suite aux éboulis au niveau du Cassé de la Rivière de l'Est. Sentier des Citernes (Volcan, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
+    expect(traceDescription(d, d.nom, "Volcan, La Réunion", "repli")).toBe("Fermé suite aux éboulis au niveau du Cassé de la Rivière de l'Est. Sentier des Citernes (Volcan, La Réunion) : 6,4 km, 412 m de dénivelé positif.");
     expect(page(d)).not.toContain("..");
   });
 
   it("un même nom, en capitales différentes, a ses deux pages distinguées", () => {
     expect(twinOf("sentier", "Sentier de l'École Normale")).toBe("sentier ONF");
     expect(twinOf("randonnee", "Sentier de l'École normale")).toBe("itinéraire");
+  });
+});
+
+// Seen in the previews on 09/12/2026: « 1926 m » where the page says « 1 926 m », and the ONF's map quoted
+// between “…”. The preview writes numbers and quotes as the page does.
+describe("aperçu d'un sentier : nombres et guillemets de la page", () => {
+  it("le dénivelé avec l'espace des milliers, comme la page (Cage aux Lions)", () => {
+    const d = trail("Sentier de la Cage aux Lions", "sentier-de-la-cage-aux-lions", "Ouvert d'après l'ONF", [{ etat: "ouvert" }], { km: 3.2, dplus: 1926, dmoins: 0 });
+    const said = page(d);
+    expect(said).toContain("1 926 m de dénivelé positif");
+    expect(said).not.toMatch(/\d{4}\s?m\b/);
+    // The same figure as the page's facts.
+    const html = tracePage("https://rundata.re", "sentier", d.slug, d.nom, { value: d, fetchedAt: DAY, stale: false }, DAY);
+    expect(html).toContain("<dd>1 926 m</dd>");
+    expect(traceDescription({ ...d, dplus: 100, dmoins: 1336, alt_min: 1205, alt_max: 1380 }, d.nom, "La Réunion", "repli")).toContain("de 1 205 à 1 380 m d'altitude");
+  });
+
+  it("l'avis de la carte de l'ONF entre guillemets français, même s'il en porte d'anglais (Eden Libéria)", () => {
+    const troncons = [{ etat: "hors gestion ONF", cause: "Voir l'arrêté “Sentiers du littoral” de la commune" }];
+    const etat = noticeOf(troncons)!;
+    expect(etat).toBe("Hors gestion ONF ; sur la carte de l'ONF : « Voir l'arrêté « Sentiers du littoral » de la commune »");
+    const d = trail("Sentier Eden Libéria", "sentier-eden-liberia", etat, troncons);
+    for (const said of [page(d), stateHead({ ...d, troncons: [{ etat: "hors gestion ONF", cause: "“Fermé le 02/06/26”" }] })!]) {
+      expect(said).not.toMatch(/[“”]/);
+      expect(said).toMatch(/« .* »/);
+    }
   });
 });

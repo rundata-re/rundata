@@ -5,7 +5,7 @@ import * as feux from "../providers/feux.js";
 import * as onf from "../providers/sentiers.js";
 import * as traces from "../providers/traces.js";
 import * as aires from "../traces/aires.js";
-import { AIRES_KM, AUTOUR_KM, LIEUX_KM, parcoursOf } from "./parcours.js";
+import { AIRES_KM, AUTOUR_KM, chiffresRandonnee, LIEUX_KM, parcoursOf, type Pt, type Relief, reliefOf } from "./parcours.js";
 import { secteurNamed } from "../traces/secteurs.js";
 import * as canyons from "../vie/canyons.js";
 import * as marmailles from "../vie/marmailles.js";
@@ -169,7 +169,7 @@ export interface RepereCarte {
  * « Le parcours en détail » of a trail's page, for the tool (tools/parcours.ts, the same function): the communes and
  * places it passes, the ONF trails around it with their state on the same map. Its reception areas are `aires_accueil`.
  */
-function parcoursOut(lines: [number, number][][], nom: string, etats: RepereCarte | null) {
+function parcoursOut(lines: Pt[][], nom: string, etats: RepereCarte | null) {
   const p = parcoursOf(lines, nom, traces.SENTIERS[nom]?.slug, etats);
   return {
     communes: p.communes,
@@ -308,13 +308,15 @@ export function routeRow(r: traces.Randonnee, carte: onf.Carte, now = new Date()
   });
   const closed = states.filter((s) => s.etat === "fermé");
   const notices = states.filter((s) => s.etat !== "fermé" && s.etat !== "ouvert" && (s.cause || s.precision)).map((s) => `${s.sentier} (hors gestion ONF), ${horsGestion(s)}`);
+  // Its figures as its page says them (tools/parcours.ts chiffresRandonnee): none when its pieces are broken.
+  const c = chiffresRandonnee(r);
   return {
     randonnee: r.nom,
     longueur_km: r.km,
-    denivele_positif_m: r.dplus,
-    denivele_negatif_m: r.dmoins,
-    altitude_min_m: r.alt_min,
-    altitude_max_m: r.alt_max,
+    denivele_positif_m: c.dplus,
+    denivele_negatif_m: c.dmoins,
+    altitude_min_m: c.alt_min,
+    altitude_max_m: c.alt_max,
     boucle: r.boucle || undefined,
     // Never « ouvert » for the whole hike: a notice of a trail outside the ONF's management follows the open ones.
     etat: [closed.length
@@ -364,7 +366,8 @@ export function warning(rows: RouteRow[], trails: onf.Sentier[] = [], now = new 
 /** A hike in a list: its figures, its state, its trace. */
 const routeBrief = (r: traces.Randonnee, carte: onf.Carte, now = new Date()) => {
   const row = routeRow(r, carte, now);
-  return { randonnee: r.nom, longueur_km: r.km, denivele_positif_m: r.dplus, denivele_negatif_m: r.dmoins, boucle: row.boucle, etat: row.etat, trace_gpx: row.trace_gpx, page: row.page };
+  const c = chiffresRandonnee(r);
+  return { randonnee: r.nom, longueur_km: r.km, denivele_positif_m: c.dplus, denivele_negatif_m: c.dmoins, boucle: row.boucle, etat: row.etat, trace_gpx: row.trace_gpx, page: row.page };
 };
 
 /** The hikes of OpenStreetMap that pass within `km` of a point. */
@@ -664,7 +667,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
 
   if (!lieu?.trim() && filtering(filtre)) {
     // A hike of a given length or climb anywhere: the full routes first, then the ONF trails, open ones only.
-    const routes = traces.RANDONNEES.filter((r) => fits(filtre, r.km, climb(r))).slice(0, PROPOSALS_MAX);
+    const routes = traces.RANDONNEES.filter((r) => fits(filtre, r.km, climb(chiffresRandonnee(r)))).slice(0, PROPOSALS_MAX);
     const rows = routes.map((r) => routeRow(r, carte, now));
     const open = unique(carte.sentiers.filter((x) => x.statut === "ouvert").map((x) => x.nom))
       .map((nom) => ({ nom, t: traces.SENTIERS[nom] }))
@@ -753,7 +756,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   const center = zone ? cirque ?? (res ? { lon: res.lieu.lon, lat: res.lieu.lat, km: res.lieu.type === "commune" ? 6 : NEAR_KM } : null) : null;
   // A cirque's hikes are those of its page (routesOfSecteur), never one of the next cirque passing within its radius.
   const around = center && !hikes.length
-    ? (cirque ? routesOfSecteur(cirque.secteur) : routesNear(center.lon, center.lat, center.km)).filter((r) => fits(filtre, r.km, climb(r))).slice(0, ROUTES_MAX)
+    ? (cirque ? routesOfSecteur(cirque.secteur) : routesNear(center.lon, center.lat, center.km)).filter((r) => fits(filtre, r.km, climb(chiffresRandonnee(r)))).slice(0, ROUTES_MAX)
     : [];
   const warn = warning([...hikes, ...around].map((r) => routeRow(r, carte, now)), named, now);
   // A fire seen near the place goes first, before the closures.
@@ -773,15 +776,22 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   const lignesDe = new Map(await Promise.all(unique(named.map((s) => s.nom)).map(async (nom) => {
     const slug = traces.SENTIERS[nom]?.slug;
     const kept = slug ? await cache.peek<traces.TraceOnf>(`onf:trace:${slug}`).catch(() => undefined) : undefined;
-    return [nom, kept?.value.troncons.map((x) => x.points.map((p) => [p.lon, p.lat] as [number, number]))] as const;
+    if (!kept) return [nom, undefined] as const;
+    // In the order one walks it, and its relief from the same series, as its page (web/data.ts enOrdre).
+    const { chaine, ecarts_km } = traces.enChaine(kept.value.troncons, kept.value.troncons[0]?.points[0]);
+    const lignes = chaine.map((x) => x.points.map((p): Pt => (p.ele != null ? [p.lon, p.lat, p.ele] : [p.lon, p.lat])));
+    return [nom, { lignes, relief: reliefOf(chaine.map((x) => x.points), ecarts_km) }] as const;
   })));
+  // Its figures as its page says them: those of its relief, none when its trace is broken, else the bundle's.
+  const reliefOut = (r: Relief | undefined) => (!r ? {} : r.casse ? { denivele_positif_m: undefined, denivele_negatif_m: undefined, altitude_max_m: undefined } : { denivele_positif_m: r.dplus, denivele_negatif_m: r.dmoins, altitude_max_m: r.alt_max });
   const namedTrails = unique(named.map((s) => s.nom)).map((nom) => {
     const all = named.filter((x) => x.nom === nom);
     const closed = all.filter((x) => x.statut === "fermé");
     const partly = closed.length > 0 && all.some((x) => x.statut === "ouvert");
     const closedKm = Math.round(closed.reduce((t, x) => t + x.longueur_km, 0) * 10) / 10;
     const s = closed[0] ?? all.find((x) => x.statut === "ouvert") ?? all[0];
-    return { s, partly, row: { ...trailRow(s, undefined, now), longueur_km: trailKm(nom, all) || undefined, ...(partly ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}), parcours: parcoursOut(lignesDe.get(nom) ?? all.map((x) => x.points), nom, etats) } };
+    const kept = lignesDe.get(nom);
+    return { s, partly, row: { ...trailRow(s, undefined, now), ...reliefOut(kept?.relief), longueur_km: trailKm(nom, all) || undefined, ...(partly ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}), parcours: parcoursOut(kept?.lignes ?? all.map((x) => x.points), nom, etats) } };
   });
   if (namedTrails.length) {
     const shut = namedTrails.filter((t) => t.s.statut === "fermé");

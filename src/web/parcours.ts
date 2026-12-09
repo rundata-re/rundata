@@ -7,7 +7,7 @@
  * The words were reviewed for the site on 08/12/2026. A sentence whose data is missing is left out, never filled with a guess.
  */
 import { de, enumeration, nombre } from "../tools/format.js";
-import { AIRES_KM, AUTOUR_KM, LIEUX_KM, type Parcours } from "../tools/parcours.js";
+import { AIRES_KM, AUTOUR_KM, LIEUX_ALT_M, LIEUX_KM, type Parcours } from "../tools/parcours.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { PAGES } from "./places.js";
 
@@ -56,7 +56,11 @@ export function profilDit(sujet: string, d: { km: number; dplus?: number; dmoins
     const startSaid = at("depart");
     out.push(`${sujet} part à ${m(p[0].ele)} d'altitude${startSaid ? `${startSaid},` : ""} et arrive à ${m(p[last].ele)}${at("fin")}${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);
   }
-  if (d.dplus != null && d.dmoins != null) out.push(`En ${km1(d.km)} km, il monte de ${m(d.dplus)} et descend de ${m(d.dmoins)} au total.`);
+  // A trace that only climbs or only descends says the one it does, never « descend de 0 m ».
+  if (d.dplus != null && d.dmoins != null && (d.dplus > 0 || d.dmoins > 0)) {
+    const sens = [d.dplus > 0 ? `monte de ${m(d.dplus)}` : "", d.dmoins > 0 ? `descend de ${m(d.dmoins)}` : ""].filter(Boolean).join(" et ");
+    out.push(`En ${km1(d.km)} km, il ${sens} au total.`);
+  }
   // The steepest kilometre: from each point, the first at least 1 km further; the largest climb or descent over it.
   if (p[last].km - p[0].km >= 1) {
     let best: { a: number; b: number; d: number; pente: number } | undefined;
@@ -114,7 +118,8 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
       : `Il traverse la commune ${de(pc.communes[0]).replace(echappe(pc.communes[0]), communeLink(pc.communes[0]))}.`
     : "";
   // Each with its altitude from the gazetteer (IGN, OpenStreetMap), when it has one: « Caverne Dufour (2 478 m) ».
-  const lieux = pc.lieux.length ? html`En chemin, il passe près de ${enumeration(pc.lieux.map((x) => (x.alt != null ? `${x.nom} (${m(x.alt)})` : x.nom)))}.`.texte : "";
+  // « près d'Ilet Alcipe », « près du Bloc »: the first name with its article (de), the others as they are.
+  const lieux = pc.lieux.length ? html`En chemin, il passe près ${enumeration(pc.lieux.map((x, i) => { const n = i ? x.nom : de(x.nom); return x.alt == null ? n : n.endsWith(")") ? `${n.slice(0, -1)}, ${m(x.alt)})` : `${n} (${m(x.alt)})`; }))}.`.texte : "";
   const onf = onfDit(d);
   const jour = jourCarte(d.carte_mise_a_jour);
   let autour: Html | "" = "";
@@ -137,7 +142,7 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
     : "";
   const lieuxP = [communes, lieux].filter(Boolean).join(" ");
   return html`<section aria-labelledby="h-parcours"><div class="sec-h"><p class="eyebrow">D'après la trace, l'IGN et l'ONF</p><h2 id="h-parcours">Le parcours en détail</h2></div>
-  <div class="card">${profil ? html`<p>${profil}</p>` : ""}${lieuxP ? html`<p>${brut(lieuxP)}</p><p class="note soft">Communes : contours de geo.api.gouv.fr. Lieux : lieux-dits d'OpenStreetMap et de l'IGN à moins de ${LIEUX_KM} km de la trace.</p>` : ""}${onf ? html`<p>${onf}</p>` : ""}${autour}${airesDit}</div></section>`;
+  <div class="card">${profil ? html`<p>${profil}</p>` : ""}${lieuxP ? html`<p>${brut(lieuxP)}</p><p class="note soft">Communes : contours de geo.api.gouv.fr. Lieux : lieux-dits d'OpenStreetMap et de l'IGN à moins de ${nombre(LIEUX_KM * 1000)} m de la trace et de ${LIEUX_ALT_M} m de son altitude.</p>` : ""}${onf ? html`<p>${onf}</p>` : ""}${autour}${airesDit}</div></section>`;
 }
 
 // ---------------------------------------------------------------- a trail's title and description

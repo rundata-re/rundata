@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { KV_KEEP_SECONDS, type KvBinding, KvStore } from "../src/kv.js";
-import { ALTI_SECONDS, decode, gpx, measure, portionsOf, RANDONNEES, routePieces, SENTIERS, sentier, traceOnf } from "../src/providers/traces.js";
+import { ALTI_SECONDS, decode, enChaine, gpx, measure, portionsOf, RANDONNEES, routePieces, SENTIERS, sentier, traceOnf } from "../src/providers/traces.js";
 import { REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
 import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
-import { buildTrail, trailGpx } from "../src/web/data.js";
+import { buildRoute, buildTrail, trailGpx } from "../src/web/data.js";
 import { descriptionSentier, titreSentier } from "../src/web/parcours.js";
+import { reliefOf } from "../src/tools/parcours.js";
 import { SECTEURS as SECTEURS_RANDO } from "../src/traces/secteurs.js";
 
 // The ONF's map on 24/10/2026 (test/fixtures/onf), one trail of it at full resolution (one point in twenty kept) with
@@ -31,6 +32,12 @@ describe("traces GPS", () => {
   let gone: RegExp | undefined;
   // The ONF trails closed on a second section of theirs, the first open: closed in part.
   let partly: RegExp | undefined;
+  // The Bloc's trace as the ONF's layer gave the Cage aux Lions' (09/12/2026): in three sections, out of order, the
+  // middle one backwards; « écart »: its second half moved 1 km east, a trace that is not one walk.
+  let sections: "melangees" | "ecart" | undefined;
+  // The IGN's altitude of each point of the Bloc's trace, by its coordinates: the same ground whatever the order asked.
+  const BLOC = JSON.parse(fixture("traces/onf_le-bloc-piton-des-neiges.json")).features[0].geometry.paths[0] as [number, number][];
+  const ALT = new Map<string, number>(BLOC.map(([lon, lat], i) => [`${lon.toFixed(6)}|${lat.toFixed(6)}`, JSON.parse(fixture("traces/ign_le-bloc-piton-des-neiges.json")).elevations[i] as number]));
   const map = () => {
     const m = JSON.parse(fixture("onf/sentiers.json"));
     if (gone) m.features = m.features.filter((f: { attributes: { WS_NomIti: string } }) => !gone!.test(f.attributes.WS_NomIti));
@@ -48,6 +55,7 @@ describe("traces GPS", () => {
     shut = undefined;
     weekend = false;
     weekendFin = false;
+    sections = undefined;
     gone = undefined;
     partly = undefined;
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
@@ -56,12 +64,24 @@ describe("traces GPS", () => {
       if (url.includes("geopf.fr") || url.includes("/query")) asked.push(url);
       if (down?.test(url)) return new Response("", { status: 503 });
       if (url.includes("geopf.fr")) {
-        expect(JSON.parse(String(init?.body)).resource).toBe("ign_rge_alti_wld");
-        return new Response(fixture("traces/ign_le-bloc-piton-des-neiges.json"));
+        const asked = JSON.parse(String(init?.body)) as { resource: string; lon: string; lat: string };
+        expect(asked.resource).toBe("ign_rge_alti_wld");
+        if (!sections) return new Response(fixture("traces/ign_le-bloc-piton-des-neiges.json"));
+        const lats = asked.lat.split("|");
+        // A point moved 1 km east keeps its ground's altitude: only the gap breaks the trace.
+        return new Response(JSON.stringify({ elevations: asked.lon.split("|").map((lon, i) => ALT.get(`${lon}|${lats[i]}`) ?? ALT.get(`${(Number(lon) - 0.01).toFixed(6)}|${lats[i]}`) ?? -99999) }));
       }
       if (url.includes("/5/query") && url.includes("WS_NomIti+IN")) {
         if (gone?.test(decodeURIComponent(url.replace(/\+/g, " ")))) return new Response(JSON.stringify({ features: [] }));
         const t = JSON.parse(fixture("traces/onf_le-bloc-piton-des-neiges.json"));
+        if (sections) {
+          const [f] = t.features;
+          const p = f.geometry.paths[0] as [number, number][];
+          const part = (a: number, b: number, back = false) => ({ ...f, geometry: { paths: [back ? p.slice(a, b).reverse() : p.slice(a, b)] } });
+          t.features = sections === "melangees"
+            ? [part(40, 61), part(0, 21), part(20, 41, true)]
+            : [part(0, 31), { ...f, geometry: { paths: [p.slice(30).map(([lon, lat]) => [Math.round((lon + 0.01) * 1e6) / 1e6, lat])] } }];
+        }
         for (const f of t.features) if (weekend) Object.assign(f.attributes, { WS_Statut: "Sentier fermé", WS_InfCaus: "Fermé du lundi au vendredi, ouvert le week-end", WS_InfDate: "02/01/27" });
         for (const f of t.features) if (weekendFin) Object.assign(f.attributes, { WS_Statut: "Sentier fermé", WS_InfCaus: "Travaux d'exploitation forestière", WS_InfDate: "Fermé jusqu'au 30/10/26 inclus - Sentier ouvert les samedis et dimanches durant cette période" });
         return new Response(JSON.stringify(t));
@@ -105,6 +125,26 @@ describe("traces GPS", () => {
     expect(g).toContain(`<copyright author="© les contributeurs d'OpenStreetMap"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright>`);
     expect(g).toContain(`<trkpt lat="-21.1" lon="55.5"><ele>1200.5</ele></trkpt>\n<trkpt lat="-21.11" lon="55.51"></trkpt>`);
     expect(g).toContain(`<bounds minlat="-21.11" minlon="55.5" maxlat="-21.1" maxlon="55.51"/>`);
+  });
+
+  it("gives a hike's climb, descent and altitudes as its page says them, and none for a hike whose pieces are apart", async () => {
+    const say = async (slug: string, asked: string) => {
+      const r = RANDONNEES.find((x) => x.slug === slug)!;
+      const page = await buildRoute(cache(), r, NOW);
+      const tool = body(await sentiersRandonnee(cache(), asked, NOW)).randonnees.find((x: { randonnee: string }) => x.randonnee === r.nom);
+      return { page, tool };
+    };
+    const { page, tool } = await say("sentier-du-piton-des-neiges", "la trace du Piton des Neiges");
+    expect(page.profil_casse).toBeUndefined();
+    expect(tool).toMatchObject({ denivele_positif_m: page.dplus, denivele_negatif_m: page.dmoins, altitude_min_m: page.alt_min, altitude_max_m: page.alt_max });
+    // Of one series, the profile's: climb minus descent is the arrival minus the start.
+    expect(Math.abs(page.dplus! - page.dmoins! - (page.profil[page.profil.length - 1].ele - page.profil[0].ele))).toBeLessThanOrEqual(10);
+    // The GR R2 of OpenStreetMap, in pieces more than 200 m apart: no profile on its page, no figure in the tool.
+    const gr = await say("gr-r2", "le GR R2");
+    expect(gr.page).toMatchObject({ profil_casse: "écart", profil: [] });
+    expect(gr.page.dplus).toBeUndefined();
+    expect(gr.tool).toBeTruthy();
+    for (const k of ["denivele_positif_m", "denivele_negatif_m", "altitude_min_m", "altitude_max_m"]) expect(gr.tool[k]).toBeUndefined();
   });
 
   it("finds a hike by its name and gives its trace, its climb and the state of its trails", async () => {
@@ -228,7 +268,8 @@ describe("traces GPS", () => {
     expect(text).toContain("Le parcours en détail");
     // Spaces as read (« \s » takes the no-break ones too).
     expect(text).toMatch(/Le sentier part à 1 372 m d&#39;altitude, son point le plus bas, et arrive à 3 065 m, son point le plus haut\./);
-    expect(text).toMatch(/En 7,6 km, il monte de 1 699 m et descend de 10 m au total\./);
+    // Climb, descent and the ends from one series, the profile's: climb minus descent is the arrival minus the start.
+    expect(text).toMatch(/En 7,6 km, il monte de 1 693 m au total\./);
     expect(text).toMatch(/Le kilomètre le plus raide, du km 0 au km 1, monte de 527 m, soit 52 % en moyenne\./);
     expect(text).toContain("Altitude au fil du parcours : 1 372 m au départ, 1 898 m au km 1, 2 246 m au km 2, 2 606 m au km 3, 2 843 m au km 4, 3 065 m à l&#39;arrivée.");
     expect(sec).toContain('<a href="/communes/cilaos">Cilaos</a>');
@@ -245,7 +286,11 @@ describe("traces GPS", () => {
     const b = body(await sentiersRandonnee(c, sentier("le-bloc-piton-des-neiges")!.nom, NOW));
     const pc = b.sentiers_nommes[0].parcours;
     expect(pc.communes).toEqual(["Cilaos", "Saint-Benoît", "Salazie"]);
-    expect(pc.lieux_proches.lieux).toHaveLength(10);
+    // Within 300 m and 150 m of its altitude, without lodgings, trails nor the reception areas (said apart).
+    expect(pc.lieux_proches).toEqual({ a_moins_de_km: 0.3, lieux: [{ nom: "Ravine des Prunes", altitude_m: 1718 }, { nom: "Caverne Dufour", altitude_m: 2480 }, { nom: "Sommet Nord PN", altitude_m: 3052 }] });
+    expect(text).toContain("En chemin, il passe près de la Ravine des Prunes (1 718 m), Caverne Dufour (2 480 m) et Sommet Nord PN (3 052 m).");
+    // Its figures as its page says them.
+    expect(b.sentiers_nommes[0]).toMatchObject({ denivele_positif_m: 1693, denivele_negatif_m: 0, altitude_max_m: 3065 });
     for (const x of pc.lieux_proches.lieux as { nom: string; altitude_m?: number }[]) expect(text).toContain(`${x.nom.replace(/'/g, "&#39;")} (${x.altitude_m!.toLocaleString("fr-FR").replace(/\s/g, " ")} m)`);
     expect(pc.sentiers_autour).toMatchObject({ a_moins_de_km: 2, nombre: 14, fermes: 1, en_partie_fermes: 1 });
     expect(pc.sentiers_autour.plus_proches).toContainEqual({ sentier: "Sentier des Sources", distance_km: 1.6, etat: "en partie fermé", page: "https://rundata.re/sentiers/sentier-des-sources" });
@@ -440,7 +485,7 @@ describe("traces GPS", () => {
     const page = async () => (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), cache())).text();
     const open = await page();
     expect(open).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km</title>");
-    expect(open).toContain(`<meta name="description" content="Le Bloc - Piton des Neiges, Cilaos\u00a0: 7,6\u00a0km de 1\u202f372 à\u00a03\u202f064\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
+    expect(open).toContain(`<meta name="description" content="Le Bloc - Piton des Neiges, Cilaos\u00a0: 7,6\u00a0km de 1\u202f372 à\u00a03\u202f065\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
     // Open: no state in its title, which a search engine keeps for days; closed: its title says so, and its preview keeps saying it first, without offering its trace.
     weekendFin = true;
     const shut = await page();
@@ -464,12 +509,65 @@ describe("traces GPS", () => {
     expect(descriptionSentier({ ...d, troncons: [{ etat: "fermé" }] }, "Sentier Mario", "Sud", 160)).toBeUndefined();
   });
 
+  it("tells a trace given in sections out of order as one walk, and says nothing of a broken one's climb", async () => {
+    const page = async () => (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), cache())).text();
+    const said = (h: string) => h.slice(h.indexOf('aria-labelledby="h-parcours"')).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const whole = said(await page());
+    // Out of order and backwards: the same walk, its sections chained, the same words as from the one section.
+    sections = "melangees";
+    const mixed = await page();
+    for (const s of ["Le sentier part à 1 372 m d&#39;altitude, son point le plus bas, et arrive à 3 065 m, son point le plus haut.", "En 7,6 km, il monte de 1 693 m au total.", "1 372 m au départ, 1 898 m au km 1"]) {
+      expect(whole).toContain(s);
+      expect(said(mixed)).toContain(s);
+    }
+    expect(mixed).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km</title>");
+    // Its GPX: the sections in the same order, from the same start.
+    const gpx = await (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges.gpx"), cache())).text();
+    expect(gpx.indexOf('lat="-21.123471" lon="55.483276"')).toBeLessThan(gpx.indexOf("<ele>"));
+    // Broken by a gap: no profile, no climb in its title, its header or its preview; never a figure said wrong.
+    sections = "ecart";
+    const broken = await page();
+    expect(said(broken)).not.toMatch(/part à|monte de|Altitude au fil/);
+    expect(broken).not.toContain('<svg class="profile"');
+    expect(broken).toMatch(/<title>Le Bloc - Piton des Neiges \(Cilaos\)\u00a0: \d+,\d\u00a0km<\/title>/);
+    // (The download's note still credits the IGN for « dénivelés »: a source, not a figure.)
+    expect(broken).not.toMatch(/m de dénivelé|de montée|d&#39;altitude/);
+  });
+
+  it("chains the ONF's sections and keeps their relief to one series, on the traces of six trails read on 09/12/2026", () => {
+    // Each as rundata.re served its GPX on 09/12/2026, its sections in the order the ONF's layer gave them.
+    const cases = JSON.parse(fixture("traces/profils-2997.json")) as Record<string, [number, number, number][][]>;
+    const got = Object.fromEntries(Object.entries(cases).map(([nom, secs]) => {
+      const { chaine, ecarts_km } = enChaine(secs.map((p) => ({ points: p.map(([lon, lat, ele]) => ({ lon, lat, ele })) })), { lon: secs[0][0][0], lat: secs[0][0][1] });
+      const pts = chaine.flatMap((x) => x.points);
+      const r = reliefOf(chaine.map((x) => x.points), ecarts_km)!;
+      // Climb minus descent is the arrival minus the start, within the 10 m a turn counts from.
+      expect(Math.abs(r.dplus - r.dmoins - (pts[pts.length - 1].ele! - pts[0].ele!))).toBeLessThanOrEqual(10);
+      return [nom, { ...r, depart: Math.round(pts[0].ele!), arrivee: Math.round(pts[pts.length - 1].ele!) }];
+    }));
+    expect(got["Sentier de la Cage aux Lions"]).toEqual({ dplus: 1926, dmoins: 0, alt_min: 98, alt_max: 2030, depart: 98, arrivee: 2030 });
+    expect(got["Sentier de Duvernay"]).toMatchObject({ depart: 1406, arrivee: 1904, alt_min: 1368, alt_max: 1904 });
+    expect(got["Sentier Mollaret"]).toMatchObject({ depart: 703, arrivee: 1648 });
+    expect(got["Sentier d'Ilet Alcipe"]).toMatchObject({ depart: 1340, arrivee: 1519 });
+    for (const nom of ["Sentier de la Cage aux Lions", "Sentier de Duvernay", "Sentier Mollaret", "Sentier d'Ilet Alcipe"]) expect(got[nom].casse).toBeUndefined();
+    // Two of its six sections 440 and 590 m from the others: not one walk.
+    expect(got["Sentier d'interprétation de la Pointe de la Table"].casse).toBe("écart");
+    // Eight sections, two of them 255 m and 1,1 km from the rest (its title said 286 m of climb, its profile a 2 890 m top
+    // at km 9 beside a 2 147 m low at km 8,9).
+    expect(got["Sentier du Grand Bord"].casse).toBe("écart");
+    // The checks themselves: a jump between two points, a kilometre steeper than 60 %.
+    const line = (eles: number[], step_km: number) => [eles.map((ele, i) => ({ lon: 55.5 + (i * step_km) / 100, lat: -21.1, ele }))];
+    expect(reliefOf(line([1000, 1005, 1200, 1205], 0.02))!.casse).toBe("saut");
+    expect(reliefOf(line([1000, 1350, 1700], 0.5))!.casse).toBe("pente");
+    expect(reliefOf(line([1000, 1250, 1500], 0.5))!.casse).toBeUndefined();
+  });
+
   it("says a trail's sector in its title, its trail and its first sentence", async () => {
     const page = await (await handle(new Request("https://rundata.re/sentiers/aurere-ilet-a-malheur", BOT), cache())).text();
-    // Its own title names the commune its trace starts in (every trace of this file is the Bloc's, at Cilaos); its
-    // description, the sector.
-    expect(page).toContain("<title>Aurère - Îlet à Malheur (Cilaos)\u00a0: 1,9\u00a0km, 222\u00a0m de montée</title>");
-    expect(page).toContain(`<meta name="description" content="Aurère - Îlet à Malheur, Mafate\u00a0: 1,9\u00a0km de 705 à\u00a0917\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
+    // Its own title names the commune its trace starts in, its climb and altitudes those of its trace's profile (every
+    // trace of this file is the Bloc's, at Cilaos); its description, the sector.
+    expect(page).toContain("<title>Aurère - Îlet à Malheur (Cilaos)\u00a0: 1,9\u00a0km, 1\u202f693\u00a0m de montée</title>");
+    expect(page).toContain(`<meta name="description" content="Aurère - Îlet à Malheur, Mafate\u00a0: 1,9\u00a0km de 1\u202f372 à\u00a03\u202f065\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
     expect(page).toContain(`<li><a href="/randonnees/mafate">Mafate</a></li><li aria-current="page">Aurère - Îlet à Malheur</li>`);
     expect(page).toMatch(/<p class="lead part-of">Sentier de l'ONF à Mafate, sur le <a href="\/randonnees\/gr-r2">GR R2<\/a> et le <a href="\/randonnees\/gr-r3">GR R3<\/a>\./);
   });

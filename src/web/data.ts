@@ -59,7 +59,7 @@ import { COMMON as EAU_COMMON } from "../tools/eau.js";
 import { credits } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
-import { parcoursOf, type Parcours } from "../tools/parcours.js";
+import { chiffresRandonnee, parcoursOf, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
 import { communesOf, type HorsCarte, horsGestion, repere, routeRow, secteur, SECTEURS, sentiersRandonnee, trailKm, trailPlace } from "../tools/sentiers.js";
 import { pathOf } from "./map.js";
 import { MESURES, mesure } from "./mesure.js";
@@ -1064,6 +1064,11 @@ export interface TraceAnswer {
   troncons: { sentier?: string; etat: string; cause?: string; precision?: string; page?: string }[];
   lignes: ReturnType<typeof lineOf>[];
   profil: { km: number; ele: number }[];
+  /**
+   * Why its climb, descent and profile are not said (tools/parcours.ts reliefOf): a trace broken by a gap, a jump or a
+   * kilometre too steep. Its figures and its profile are then left out, never said wrong.
+   */
+  profil_casse?: Relief["casse"];
   /** The other trace: the hikes an ONF trail is part of, or nothing. */
   randonnees: { nom: string; slug: string }[];
   /** A hike's ONF trails closed now, and those whose state is not known. */
@@ -1122,6 +1127,28 @@ export function noticeOf(troncons: { cause?: string; info?: string }[]): string 
   return said ? `Hors gestion ONF\u00a0; sur la carte de l'ONF\u00a0: “${said}”` : undefined;
 }
 
+/**
+ * An ONF trail's sections in the order one walks them (traces.enChaine), from the end nearest to where its first section
+ * starts, and their relief: the profile, the figures and the GPX all come from this one series.
+ */
+export function enOrdre(tr: traces.TraceOnf): { troncons: traces.Troncon[]; relief?: Relief } {
+  const { chaine, ecarts_km } = traces.enChaine(tr.troncons, tr.troncons[0]?.points[0]);
+  return { troncons: chaine, relief: reliefOf(chaine.map((x) => x.points), ecarts_km) };
+}
+
+/**
+ * The figures of a trace: from its relief when its altitudes were read (the series of its profile, so that climb minus
+ * descent is its arrival minus its start), none when that series is broken, else those of the bundle.
+ */
+function chiffres(bundle: { dplus?: number; dmoins?: number; alt_min?: number; alt_max?: number }, relief: Relief | undefined) {
+  if (!relief) return { dplus: bundle.dplus, dmoins: bundle.dmoins, alt_min: bundle.alt_min, alt_max: bundle.alt_max };
+  if (relief.casse) return { profil_casse: relief.casse };
+  return { dplus: relief.dplus, dmoins: relief.dmoins, alt_min: relief.alt_min, alt_max: relief.alt_max };
+}
+
+/** A trace's points for its surroundings (tools/parcours.ts), with their altitude. */
+export const ptsOf = (pieces: traces.Point[][]): Pt[][] => pieces.map((x) => x.map((y): Pt => (y.ele != null ? [y.lon, y.lat, y.ele] : [y.lon, y.lat])));
+
 /** An ONF trail: its line and state read from the ONF, its altitudes from the IGN. */
 export async function buildTrail(cache: Cache, t: { nom: string } & traces.SentierStats, now = new Date()): Promise<TraceAnswer> {
   // Of the whole map only its index (tools/sentiers.ts `repere`): its date, and whether this trail is still on it. Its
@@ -1134,22 +1161,21 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
   if (got instanceof Error && !hors) throw got;
   const tr = got instanceof Error ? null : (got as traces.TraceOnf);
   if (hors) {
-    const pieces = tr ? tr.troncons.map((x) => x.points) : [];
+    const ordre = tr ? enOrdre(tr) : undefined;
+    const pieces = ordre ? ordre.troncons.map((x) => x.points) : [];
     const m = traces.measure(pieces);
+    const c = chiffres({ dplus: t.dplus ?? m.dplus, dmoins: t.dmoins ?? m.dmoins, alt_min: t.alt_min ?? m.alt_min, alt_max: t.alt_max ?? m.alt_max }, ordre?.relief);
     return {
       nom: t.nom,
       slug: t.slug,
       genre: "sentier",
       km: t.km || m.km,
-      dplus: t.dplus ?? m.dplus,
-      dmoins: t.dmoins ?? m.dmoins,
-      alt_min: t.alt_min ?? m.alt_min,
-      alt_max: t.alt_max ?? m.alt_max,
+      ...c,
       etat: `Plus sur ${HORS_CARTE(hors)}\u00a0: état non connu`,
       ferme: false,
       troncons: [],
       lignes: pieces.map((x) => lineOf(x, "inconnu")),
-      profil: tr ? profileOf(pieces) : [],
+      profil: tr && !c.profil_casse ? profileOf(pieces) : [],
       randonnees: hikesThrough(t.nom),
       fermes: [],
       inconnus: [],
@@ -1157,12 +1183,14 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
       carte_mise_a_jour: carte?.mise_a_jour,
       carte_lue: carte?.lue,
       sources: credits([onf.SOURCE, traces.SOURCES.ign]),
-      parcours: parcoursOf(pieces.map((x) => x.map((y) => [y.lon, y.lat] as [number, number])), t.nom, t.slug, carte),
+      parcours: parcoursOf(ptsOf(pieces), t.nom, t.slug, carte),
     };
   }
   if (!tr) throw new Error(`trace absente : ${t.nom}`);
-  const pieces = tr.troncons.map((x) => x.points);
+  const ordre = enOrdre(tr);
+  const pieces = ordre.troncons.map((x) => x.points);
   const m = traces.measure(pieces);
+  const c = chiffres({ dplus: t.dplus ?? m.dplus, dmoins: t.dmoins ?? m.dmoins, alt_min: t.alt_min ?? m.alt_min, alt_max: t.alt_max ?? m.alt_max }, ordre.relief);
   const shut = tr.troncons.filter((x) => x.statut === "fermé");
   const open = tr.troncons.some((x) => x.statut === "ouvert");
   const states = [...new Map(tr.troncons.map((x) => [`${x.statut}|${x.cause ?? ""}`, { etat: x.statut, cause: x.cause, precision: x.info }])).values()];
@@ -1171,24 +1199,21 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
     slug: t.slug,
     genre: "sentier",
     km: t.km || m.km,
-    dplus: t.dplus ?? m.dplus,
-    dmoins: t.dmoins ?? m.dmoins,
-    alt_min: t.alt_min ?? m.alt_min,
-    alt_max: t.alt_max ?? m.alt_max,
+    ...c,
     etat: shut.length
       ? onf.nuance(shut[0], now) ? `${onf.motifs(shut[0], now).join(" · ")}${open ? ", en partie" : ""}` : closedState(shut[0].cause, shut[0].info, open)
       : open ? OUVERT_ONF : noticeOf(tr.troncons) ?? "Hors gestion ONF : état non connu",
     ferme: shut.length > 0,
     troncons: states,
-    lignes: tr.troncons.map((x) => lineOf(x.points, x.statut)),
-    profil: profileOf(pieces),
+    lignes: ordre.troncons.map((x) => lineOf(x.points, x.statut)),
+    profil: c.profil_casse ? [] : profileOf(pieces),
     randonnees: hikesThrough(t.nom),
     fermes: [],
     inconnus: [],
     carte_mise_a_jour: carte?.mise_a_jour,
     carte_lue: carte?.lue,
     sources: credits([onf.SOURCE, traces.SOURCES.ign]),
-    parcours: parcoursOf(pieces.map((x) => x.map((y) => [y.lon, y.lat] as [number, number])), t.nom, t.slug, carte),
+    parcours: parcoursOf(ptsOf(pieces), t.nom, t.slug, carte),
   };
 }
 
@@ -1198,6 +1223,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
   const carte = read?.value ?? null;
   const row = carte ? routeRow(r, carte, now) : null;
   const pieces = traces.routePieces(r);
+  const c = chiffresRandonnee(r);
   const slugOf = (nom: string) => traces.SENTIERS[nom]?.slug;
   const troncons = (row?.troncons_onf ?? r.sentiers_onf.map((sentier) => ({ sentier, etat: "inconnu" as const, cause: undefined, precision: undefined })))
     .map((x) => ({ sentier: x.sentier, etat: x.etat as string, cause: x.cause, precision: x.precision, page: slugOf(x.sentier) && `/sentiers/${slugOf(x.sentier)}` }));
@@ -1211,10 +1237,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
     slug: r.slug,
     genre: "randonnee",
     km: r.km,
-    dplus: r.dplus,
-    dmoins: r.dmoins,
-    alt_min: r.alt_min,
-    alt_max: r.alt_max,
+    ...c,
     boucle: r.boucle,
     etat: row ? row.etat.charAt(0).toUpperCase() + row.etat.slice(1) : "État des sentiers de l'ONF indisponible pour le moment",
     ferme: !!row?.troncons_onf?.some((x) => x.etat === "fermé"),
@@ -1224,7 +1247,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
       ...pieces.map((p) => ({ etat: "", points: p.map((x) => [x.lon, x.lat] as [number, number]) })),
       ...fermes.flatMap((f) => traces.portionsOf(r, f.sentier, pieces).map((p) => lineOf(p, "fermé"))),
     ],
-    profil: profileOf(pieces),
+    profil: c.profil_casse ? [] : profileOf(pieces),
     randonnees: [],
     fermes: fermes.map(({ sentier, cause, precision, page }) => ({ sentier, cause, precision, page })),
     inconnus: troncons.filter((x) => x.etat !== "fermé" && x.etat !== "ouvert").map(({ sentier, page }) => ({ sentier: sentier!, page })),
@@ -1235,7 +1258,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
     carte_mise_a_jour: carte?.mise_a_jour,
     carte_lue: read?.fetchedAt.toISOString(),
     sources: credits([traces.SOURCES.osm, onf.SOURCE, traces.SOURCES.ign]),
-    parcours: parcoursOf(pieces.map((x) => x.map((y) => [y.lon, y.lat] as [number, number])), r.nom),
+    parcours: parcoursOf(ptsOf(pieces), r.nom),
   };
 }
 
@@ -1264,17 +1287,19 @@ export function closedState(cause: string | undefined, info: string | undefined,
 /** An ONF trail's GPX: its state when downloaded in the description, the ONF as author. */
 export async function trailGpx(cache: Cache, origin: string, t: { nom: string } & traces.SentierStats, now = new Date()): Promise<string> {
   const tr = (await traces.traceOnf(cache, t)).value;
-  const shut = tr.troncons.filter((x) => x.statut === "fermé");
+  // The sections and the figures of the page: in the order one walks them, the figures of their relief.
+  const ordre = enOrdre(tr);
+  const shut = ordre.troncons.filter((x) => x.statut === "fermé");
   const etat = shut.length
     ? onf.nuance(shut[0], now) ? onf.motifs(shut[0], now).join(" · ") : `FERMÉ${shut[0].cause ? ` (${shut[0].cause})` : ""}${shut[0].info ? `, ${shut[0].info}` : ""}`
     : tr.troncons.some((x) => x.statut === "ouvert") ? "ouvert" : "hors gestion ONF, état non connu";
   return traces.gpx({
     nom: t.nom,
-    description: `${t.nom}, sentier de l'ONF à La Réunion : ${figures(t)}. État d'après la carte de l'ONF le ${stamp(now)} : ${etat}. ` +
+    description: `${t.nom}, sentier de l'ONF à La Réunion : ${figures({ km: t.km, ...chiffres(t, ordre.relief) })}. État d'après la carte de l'ONF le ${stamp(now)} : ${etat}. ` +
       "Trace : ONF La Réunion. Altitudes : IGN, RGE ALTI (Licence Ouverte). Un sentier fermé est interdit\u00a0; vérifier son état et la vigilance météo avant de partir.",
     page: `${origin}/sentiers/${t.slug}`,
     auteur: "ONF La Réunion",
-    pieces: tr.troncons.map((x) => x.points),
+    pieces: ordre.troncons.map((x) => x.points),
     waypoints: shut.map((x) => closedPoint(t.nom, x.cause, x.info, x.points[0], now)),
     now,
   });

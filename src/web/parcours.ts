@@ -24,7 +24,7 @@ const communeLink = (c: string) => {
   return p ? html`<a href="/communes/${p.slug}">${c}</a>`.texte : html`${c}`.texte;
 };
 /** « 08/12 » of the ONF map's date, in La Réunion's time. */
-const jourCarte = (iso?: string) => {
+export const jourCarte = (iso?: string) => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isFinite(t) ? new Date(t + 4 * 3600_000).toISOString().slice(5, 10).split("-").reverse().join("/") : undefined;
 };
@@ -138,4 +138,42 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
   const lieuxP = [communes, lieux].filter(Boolean).join(" ");
   return html`<section aria-labelledby="h-parcours"><div class="sec-h"><p class="eyebrow">D'après la trace, l'IGN et l'ONF</p><h2 id="h-parcours">Le parcours en détail</h2></div>
   <div class="card">${profil ? html`<p>${profil}</p>` : ""}${lieuxP ? html`<p>${brut(lieuxP)}</p><p class="note soft">Communes : contours de geo.api.gouv.fr. Lieux : lieux-dits d'OpenStreetMap et de l'IGN à moins de ${LIEUX_KM} km de la trace.</p>` : ""}${onf ? html`<p>${onf}</p>` : ""}${autour}${airesDit}</div></section>`;
+}
+
+// ---------------------------------------------------------------- a trail's title and description
+
+/** « ouvert », « fermé », « en partie fermé » from the ONF's map; `undefined` for a trail it does not follow. */
+export function etatCourt(troncons: { etat: string }[]): string | undefined {
+  const shut = troncons.some((t) => t.etat === "fermé");
+  const open = troncons.some((t) => t.etat === "ouvert");
+  return shut ? (open ? "en partie fermé" : "fermé") : open ? "ouvert" : undefined;
+}
+
+/**
+ * A trail's own title (reviewed words, 08/12/2026): « Sentier Mario (Les Avirons) : 0,3 km, 52 m de montée, ouvert ». Within
+ * `max` characters, the climb, then the commune give way; a part whose data is missing is left out (no state for a trail
+ * the ONF does not follow, no climb for a trace that only descends). `undefined` when even the shortest does not fit: the page keeps its former title.
+ */
+export function titreSentier(d: { km: number; dplus?: number; troncons: { etat: string }[]; parcours?: Parcours }, nom: string, max: number, twin?: string): string | undefined {
+  // Never two brackets in a row: « Chemin route forestière de Bois Blanc (RF18) » keeps its name without the commune.
+  const commune = /\)$/.test(nom) && !twin ? undefined : d.parcours?.communes[0];
+  const etat = etatCourt(d.troncons);
+  const say = (withCommune: boolean, withClimb: boolean) => {
+    const paren = [twin, withCommune ? commune : undefined].filter(Boolean).join(", ");
+    const facts = [`${km1(d.km)} km`, withClimb && d.dplus != null && Math.round(d.dplus) > 0 ? `${m(d.dplus)} de montée` : "", etat ?? ""].filter(Boolean).join(", ");
+    return `${nom}${paren ? ` (${paren})` : ""} : ${facts}`;
+  };
+  return [say(true, true), say(true, false), say(false, true), say(false, false)].find((t) => t.length <= max);
+}
+
+/**
+ * A trail's own description (reviewed words, 08/12/2026): « Sentier Mario, Les Avirons : 0,3 km de 120 à 172 m, trace GPX de
+ * l'ONF et état du sentier d'après la carte de l'ONF du 08/12. » Only for a trail the ONF says open: a closed one keeps the
+ * preview that says so first and never offers its trace. `undefined` when a datum is missing or it does not fit in `max`.
+ */
+export function descriptionSentier(d: { genre: string; km: number; alt_min?: number; alt_max?: number; troncons: { etat: string }[]; carte_mise_a_jour?: string }, nom: string, secteur: string | undefined, max: number): string | undefined {
+  const jour = jourCarte(d.carte_mise_a_jour);
+  if (d.genre !== "sentier" || etatCourt(d.troncons) !== "ouvert" || !secteur || d.alt_min == null || d.alt_max == null || !jour) return undefined;
+  const t = `${nom}, ${secteur} : ${km1(d.km)} km de ${nombre(Math.round(d.alt_min))} à ${m(d.alt_max)}, trace GPX de l'ONF et état du sentier d'après la carte de l'ONF du ${jour}.`;
+  return t.length <= max ? t : undefined;
 }

@@ -289,12 +289,12 @@ describe("volcano", () => {
 });
 
 describe("the OVPF's cameras", () => {
-  it("are linked in the answer and on /volcan, their pictures never shown", async () => {
+  it("are linked in the answer and on /volcan, a picture never taken from the observatory's site by the page", async () => {
     const lien = "https://www.ipgp.fr/volcanoweb/reunion/html_static_webcam/cameras-ovpf.html";
     const r = JSON.parse((await volcanSeismes(cacheWith(), NOW)).content[0].text);
     expect(r.cameras_ovpf).toEqual({ texte: "Les caméras de l'OVPF en direct", lien });
     for (const html of [volcanPage("https://rundata.re", { value: r, fetchedAt: NOW, stale: false }, NOW), volcanPage("https://rundata.re", null, NOW)]) {
-      expect(html).toContain(`<p><a href="${lien}">Les caméras de l&#39;OVPF en direct</a> (sur le site de l'observatoire).</p>`);
+      expect(html).toContain(`<a href="${lien}">Les caméras de l&#39;OVPF en direct</a> (sur le site de l'observatoire).`);
       expect(html).not.toMatch(/<img[^>]+ipgp\.fr/);
     }
   });

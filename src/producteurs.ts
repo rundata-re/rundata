@@ -101,6 +101,9 @@ export const FICHES: Record<string, Fiche> = {
   refmar: { famille: "licence_ouverte", producteurs: ["SHOM"] },
   vigicrues: { famille: "licence_ouverte", producteurs: ["DEAL Réunion"] },
   ipgp_ovpf_seismes: { famille: "cc_by", producteurs: ["OVPF-IPGP"] },
+  // Taken up with the OVPF-IPGP's written agreement of 09/12/2026, its mention given (providers/ovpf-bulletin.ts).
+  ovpf_bulletin_quotidien: { famille: "licence_attribution", producteurs: ["OVPF-IPGP"] },
+  ovpf_cameras: { famille: "licence_attribution", producteurs: ["OVPF-IPGP"] },
   ovpf_bluesky: { famille: "information_publique", producteurs: ["OVPF-IPGP"] },
   pitonlive: { famille: "information_publique", producteurs: ["pitonlive.com"] },
   // Air, power, water, health.

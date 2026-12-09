@@ -173,11 +173,12 @@ export const SHARED: Shared[] = [
   { key: onf.KEY, build: () => onf.lire(), every: 60, cold: 4, cpu: 40, offset: 45, before: ["web:volcan", CHIFFRES] },
   // The PDF of the OVPF's newest release, read here only (providers/ovpf-pdf.ts), once the copy is built and outside its
   // cost: three more, with what is left, when there is a new one or a failed one to ask again.
+  // The OVPF's preliminary bulletin (an island copy) and its camera's time (the data center's): 5 more, 32 (09/12/2026).
   { key: "web:volcan", build: async (cache, now) => {
     const v = await buildVolcan(cache, now);
     await unmeasured(() => ovpfPdf.readNewest(cache, now.getTime()));
     return v;
-  }, every: (last) => (alerteVolcan(last as VolcanAnswer | undefined) ? 5 : 30), cold: 27, cpu: 110, range: { usual: 30, shortest: 5 }, offset: 15 },
+  }, every: (last) => (alerteVolcan(last as VolcanAnswer | undefined) ? 5 : 30), cold: 32, cpu: 110, range: { usual: 30, shortest: 5 }, offset: 15 },
   // Every 2 hours; every 30 minutes while a mairie followed did not answer, so that its notices come back soon after
   // its site does. The page of electricity carries this copy (web/data.ts): built after it.
   { key: "web:courant", build: buildCourant, every: (last) => ((last as CourantAnswer | undefined)?.indisponibles?.some(followed) ? 30 : 2 * 60), cold: 7, cpu: 30, range: { usual: 2 * 60, shortest: 30 }, offset: 20, before: ["web:electricite"] },

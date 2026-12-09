@@ -48,7 +48,7 @@ describe("the located earthquakes per day under the volcano", () => {
     expect(JSON.stringify(r)).not.toMatch(/précéder|imminente?|approche|se calme/);
   });
 
-  it("links the OVPF's daily bulletin for the events too small to be located, without reading it", async () => {
+  it("links the OVPF's daily bulletin for the events too small to be located, its figures never added to the located ones", async () => {
     const asked: string[] = [];
     vi.stubGlobal("fetch", async (u: string | URL | Request) => {
       asked.push(String(u instanceof Request ? u.url : u));
@@ -65,9 +65,10 @@ describe("the located earthquakes per day under the volcano", () => {
     expect(JSON.stringify(r)).not.toContain("ses bulletins donnent");
     expect(r.resume).not.toContain("ne sont pas comptés ici");
     expect(r.seismes.bulletin_quotidien).toEqual({ texte: `${said}.`, lien: BULLETIN_QUOTIDIEN });
-    // A link only: the bulletin is never read, and none of its figures is taken.
-    expect(asked.filter((u) => u.includes("Bulletin_quotidien"))).toEqual([]);
-    expect(r.sources.map((x: { source: string }) => x.source).join(" ")).not.toMatch(/quotidien/i);
+    // Its figures, when read, go in bulletin_ovpf (test/ovpf-bulletin.test.ts); unread here, none is said.
+    expect(asked.filter((u) => u.includes("Bulletin_quotidien"))).toHaveLength(1);
+    expect(r.bulletin_ovpf).toBeUndefined();
+    expect(r.sources.map((x: { source: string }) => x.source).join(" ")).not.toMatch(/Bulletin préliminaire/i);
   });
 
   it("draws the bars from 0, one event never filling the chart, and says what is counted", async () => {

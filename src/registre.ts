@@ -124,7 +124,7 @@ const SHARED_FROM: Record<string, string[]> = {
   "web:sport": ["src/tools/sport.ts", "src/providers/sport.ts"],
   seismes: ["src/providers/seismes.ts"],
   "onf:sentiers": ["src/providers/sentiers.ts"],
-  "web:volcan": ["src/tools/volcan.ts", "src/providers/ovpf-pdf.ts"],
+  "web:volcan": ["src/tools/volcan.ts", "src/providers/ovpf-pdf.ts", "src/providers/ovpf-bulletin.ts"],
   "web:courant": ["src/tools/courant.ts"],
   "ens:ile": ["src/providers/ensemble.ts"],
   "web:chiffres": ["src/tools/meteo.ts", "src/providers/velos.ts", "src/providers/sentiers.ts", "src/sans-reponse.ts"],

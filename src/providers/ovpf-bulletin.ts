@@ -1,0 +1,172 @@
+/**
+ * The OVPF-IPGP's daily « bulletin préliminaire d'activité » (its alert level, the rockfalls and the earthquakes it
+ * recorded the day before, those too small to be located included) and the last picture of one of its cameras on the
+ * volcano. Taken up with the observatory's written agreement of 09/12/2026, on the condition that the source is clearly
+ * said: « bulletin préliminaire d'activité du JJ-MM-AAAA de l'OVPF-IPGP », the bulletin's day written as the bulletin
+ * writes it; « images OVPF-IPGP » under the pictures. The bulletin says itself that its figures are not all validated:
+ * « données non validées » goes with them wherever they are shown.
+ */
+import type { Cache, Cached } from "../cache.js";
+import { getFile, getText } from "../http.js";
+import type { SourceInfo } from "../types.js";
+
+export const BULLETIN_URL = "https://www.ipgp.fr/volcanoweb/reunion/Bulletin_quotidien/bulletin.html";
+export const CAMERAS_URL = "https://www.ipgp.fr/volcanoweb/reunion/html_static_webcam/cameras-ovpf.html";
+/** The first camera of the observatory's page, the summit seen from the Piton des Basaltes, refreshed every 5 minutes. */
+export const CAMERA = {
+  url: "https://www.ipgp.fr/volcanoweb/reunion/Cameras/cameraBasalte.jpg",
+  vue: "Le Piton de la Fournaise depuis le Piton des Basaltes",
+};
+/** Under the picture on /volcan: its time is written on it by the observatory (« 09/12/2026 03-30-21 TU »). */
+export const CAMERA_HEURE = "Son heure est écrite dessus, en temps universel (TU)\u00a0: 4\u00a0h de plus à La Réunion.";
+/** Where the site serves that picture (web/site.ts): the pages take their pictures from rundata.re alone. */
+export const CAMERA_PATH = "/volcan/camera.jpg";
+
+/** Agreed by the OVPF-IPGP in writing, 09/12/2026. */
+export const ACCORD = "accord écrit de l'OVPF-IPGP du 09/12/2026";
+
+export const SOURCE: SourceInfo = {
+  id: "ovpf_bulletin_quotidien",
+  nom: "Bulletin préliminaire d'activité de l'Observatoire volcanologique du Piton de la Fournaise (OVPF-IPGP)",
+  organisme: "OVPF-IPGP",
+  licence: `Repris avec l'${ACCORD}, la source citée`,
+  attribution: "OVPF-IPGP",
+  url: BULLETIN_URL,
+};
+
+export const SOURCE_CAMERAS: SourceInfo = {
+  id: "ovpf_cameras",
+  nom: "Caméras de l'Observatoire volcanologique du Piton de la Fournaise (OVPF-IPGP)",
+  organisme: "OVPF-IPGP",
+  licence: `Reprises avec l'${ACCORD}, la source citée`,
+  attribution: "images OVPF-IPGP",
+  url: CAMERAS_URL,
+};
+
+/** The bulletin's own warning, said with its figures. */
+export const NON_VALIDEES = "données non validées";
+/** Under the camera's picture, as the observatory asks. */
+export const IMAGES = "images OVPF-IPGP";
+/** The mention the observatory asks for, with the bulletin's day as it writes it (« 07-12-2026 »). */
+export const mention = (jour?: string) => `bulletin préliminaire d'activité ${jour ? `du ${jour} ` : ""}de l'OVPF-IPGP`;
+
+export interface Plus {
+  /** Its duration magnitude, as written (« 1.48 »), a number. */
+  magnitude: number;
+  duree_s?: number;
+}
+
+export interface Comptes {
+  nombre: number;
+  plus_fort?: Plus;
+}
+
+export interface Bulletin {
+  /** The day the bulletin is of, as it writes it, « 07-12-2026 ». */
+  jour: string;
+  /** When it was made, ISO (UTC), when it says. */
+  cree?: string;
+  niveau: string;
+  eboulements?: { nombre: number; zones: string[] };
+  vt_sommitaux?: Comptes;
+  vt_profonds?: Comptes;
+  locaux?: Comptes;
+}
+
+const FRESH_SECONDS = 30 * 60;
+const CAMERA_FRESH_SECONDS = 5 * 60;
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+/** The page's text, its tags as spaces: « &eacute; » and the like are Latin-1 letters, decoded by their code. */
+export function plainText(html: string): string {
+  const named: Record<string, number> = { eacute: 233, egrave: 232, ecirc: 234, agrave: 224, acirc: 226, ccedil: 231, ocirc: 244, icirc: 238, ucirc: 251, ugrave: 249, Eacute: 201, deg: 176 };
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<li>/gi, " • ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&([a-zA-Z]+);/g, (all, n: string) => ENTITIES[n] ?? (named[n] ? String.fromCodePoint(named[n]) : all))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const num = (s: string | undefined) => (s == null ? undefined : Number(s.replace(",", ".")));
+
+/** A count and its strongest event: « - Nombre de séismes … du 07-12-2026 : 12 … Durée : 12.24 s • Magnitude de durée : 1.48 ». */
+function comptes(text: string, quoi: string): Comptes | undefined {
+  const n = new RegExp(`Nombre de ${quoi} du \\d{2}-\\d{2}-\\d{4} : (\\d+)`).exec(text);
+  if (!n) return undefined;
+  // Its strongest, in the paragraph after the count and before the next « - Nombre ».
+  const after = text.slice(n.index + n[0].length).split(" - Nombre ")[0];
+  const m = /Magnitude de durée : (-?\d+(?:[.,]\d+)?)/.exec(after);
+  const d = /Durée : (\d+(?:[.,]\d+)?) s/.exec(after);
+  return { nombre: Number(n[1]), ...(m && { plus_fort: { magnitude: num(m[1])!, ...(d && { duree_s: num(d[1]) }) } }) };
+}
+
+/** The bulletin's figures, as it writes them; a page without its day or its level is not a bulletin we can read. */
+export function parseBulletin(html: string): Bulletin {
+  const text = plainText(html);
+  const jour = /Bulletin préliminaire d'activité du (\d{2}-\d{2}-\d{4})/.exec(text)?.[1];
+  const niveau = /Niveau d'alerte : (.+?) (?:Sismologie|Déformations|Géochimie)\b/.exec(text)?.[1]?.trim();
+  if (!jour || !niveau) throw new Error("bulletin de l'OVPF illisible : jour ou niveau d'alerte absent");
+  const c = /Bulletin créé le (\d{2})-(\d{2})-(\d{4}) (\d{2}:\d{2}:\d{2}) TU/.exec(text);
+  const e = /Nombre d'éboulements du \d{2}-\d{2}-\d{4} : (\d+)/.exec(text);
+  // « Zones concernées par les éboulements : • Cone sommital • Enclos • Hors Enclos », up to the next count.
+  const z = text.indexOf("Zones concernées par les éboulements :");
+  const zones = e && z >= 0 ? text.slice(z).split(" - Nombre ")[0].split("•").slice(1).map((x) => x.trim()).filter(Boolean) : [];
+  const vs = comptes(text, "séismes volcano-tectoniques \\(VT\\) sommitaux");
+  const vp = comptes(text, "séismes volcano-tectoniques \\(VT\\) profonds");
+  const lo = comptes(text, "séismes locaux \\(en dehors du massif du Piton de la Fournaise\\)");
+  return {
+    jour,
+    ...(c && { cree: `${c[3]}-${c[2]}-${c[1]}T${c[4]}Z` }),
+    niveau,
+    ...(e && { eboulements: { nombre: Number(e[1]), zones } }),
+    ...(vs && { vt_sommitaux: vs }),
+    ...(vp && { vt_profonds: vp }),
+    ...(lo && { locaux: lo }),
+  };
+}
+
+/** The last bulletin, read every 30 minutes at most: the observatory makes one a day, around 05:00 UTC. */
+export async function bulletin(cache: Cache): Promise<Cached<Bulletin>> {
+  return cache.island("volcan:ovpf:bulletin", FRESH_SECONDS, async () => parseBulletin(await getText(SOURCE.id, BULLETIN_URL, 12_000)));
+}
+
+/**
+ * When the camera's last picture was taken, its Last-Modified, ISO; read every 5 minutes at most, kept by the data
+ * center alone (no write to KV for a time that changes every 5 minutes).
+ */
+export async function camera(cache: Cache): Promise<Cached<{ prise: string }>> {
+  return cache.get("volcan:ovpf:camera", CAMERA_FRESH_SECONDS, async () => {
+    const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, 12_000);
+    const t = f.modifie ? Date.parse(f.modifie) : NaN;
+    if (!Number.isFinite(t) || f.bytes.byteLength === 0) throw new Error("caméra de l'OVPF : image sans heure");
+    return { prise: new Date(t).toISOString() };
+  });
+}
+
+// The Cache API of the data center (none in Node, where each request reads the camera).
+const CAMERA_CACHE = "https://rundata.re/cache/ovpf-camera.jpg";
+const CAMERA_MAX_AGE = 5 * 60;
+
+/**
+ * The camera's last picture, as rundata.re serves it (CAMERA_PATH): read from the observatory once every 5 minutes at
+ * most per data center, kept that long by the Cache API, and by the browser.
+ */
+export async function cameraImage(): Promise<Response> {
+  const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera");
+  const hit = await store?.match(CAMERA_CACHE);
+  if (hit) return hit;
+  const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, 12_000);
+  const res = new Response(f.bytes, {
+    headers: {
+      "content-type": "image/jpeg",
+      "cache-control": `public, max-age=${CAMERA_MAX_AGE}`,
+      "x-content-type-options": "nosniff",
+      ...(f.modifie && { "last-modified": f.modifie }),
+    },
+  });
+  await store?.put(CAMERA_CACHE, res.clone()).catch(() => undefined);
+  return res;
+}

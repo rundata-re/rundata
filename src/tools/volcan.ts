@@ -4,6 +4,7 @@ import * as seismes from "../providers/seismes.js";
 import * as onf from "../providers/sentiers.js";
 import * as historique from "./volcan-historique.js";
 import * as ocr from "../providers/ovpf-ocr.js";
+import * as bulletinOvpf from "../providers/ovpf-bulletin.js";
 import * as prefecture from "../providers/prefecture.js";
 import * as volcan from "../providers/volcan.js";
 import { etatHote, jour as jourDe, jourHeure, siteDe, type Public } from "../sans-reponse.js";
@@ -95,16 +96,56 @@ export function ipgpMuet(l: Public, lus: { bluesky: boolean; prefecture: boolean
   return `L${siteDe(l.nom).slice(1)} ${depuis}${essai}. Un communiqué ou un bulletin de l'observatoire publié depuis peut manquer ici${tail ? `\u00a0; ${tail}` : ""}.`;
 }
 
-// Its daily bulletin counts those too small to be located: linked, never its figures, which the IPGP's legal notice
-// leaves to its consent for a service open to all (www.ipgp.fr/mentions-legales, read on 31/10/2026). The field
-// `bulletin_quotidien` of the answer says so, its link beside it.
+// Its daily bulletin counts those too small to be located: its figures are given apart (bulletin_ovpf, with the
+// observatory's agreement of 09/12/2026), never added to the counts of the located ones.
 const TROP_FAIBLES = "Les séismes trop faibles pour être localisés ne sont pas comptés ici\u00a0: l'OVPF les compte dans son bulletin quotidien.";
-export const BULLETIN_QUOTIDIEN = "https://www.ipgp.fr/volcanoweb/reunion/Bulletin_quotidien/bulletin.html";
+export const BULLETIN_QUOTIDIEN = bulletinOvpf.BULLETIN_URL;
 /**
- * The OVPF's cameras on the volcano (9 pictures, refreshed on its site): linked only, never shown here, the IPGP's legal
- * notice asking a licence even for a free service open to all (read on 24/11/2026). In the answer and on /volcan.
+ * The OVPF's cameras on the volcano (9 pictures, refreshed on its site): linked, and the last picture of one shown, with
+ * the observatory's agreement of 09/12/2026 (« images OVPF-IPGP » under it). In the answer and on /volcan.
  */
-export const CAMERAS_OVPF = { texte: "Les caméras de l'OVPF en direct", lien: "https://www.ipgp.fr/volcanoweb/reunion/html_static_webcam/cameras-ovpf.html" };
+export const CAMERAS_OVPF = { texte: "Les caméras de l'OVPF en direct", lien: bulletinOvpf.CAMERAS_URL };
+
+const comma = (n: number) => String(n).replace(".", ",");
+const plusFort = (c: bulletinOvpf.Comptes | undefined) => (c?.plus_fort ? ` (magnitude de durée max ${comma(c.plus_fort.magnitude)})` : "");
+/** « 07/12 », of the bulletin's day « 07-12-2026 ». */
+export const jourBulletin = (jour: string) => `${jour.slice(0, 2)}/${jour.slice(3, 5)}`;
+/**
+ * The bulletin's figures in a sentence, the mention the OVPF asks for first: « Bulletin préliminaire d'activité du
+ * 07-12-2026 de l'OVPF-IPGP (données non validées) : niveau d'alerte Vigilance ; le 07/12, 5 éboulements, 12 séismes
+ * volcano-tectoniques sommitaux (magnitude de durée max 1,48), 16 profonds (…) et 1 séisme local (…). »
+ */
+export function bulletinText(b: bulletinOvpf.Bulletin): string {
+  const counts = [
+    b.eboulements && `${b.eboulements.nombre} éboulement${b.eboulements.nombre > 1 ? "s" : ""}`,
+    b.vt_sommitaux && `${b.vt_sommitaux.nombre} séisme${b.vt_sommitaux.nombre > 1 ? "s" : ""} volcano-tectonique${b.vt_sommitaux.nombre > 1 ? "s" : ""} sommita${b.vt_sommitaux.nombre > 1 ? "ux" : "l"}${plusFort(b.vt_sommitaux)}`,
+    b.vt_profonds && `${b.vt_profonds.nombre} profond${b.vt_profonds.nombre > 1 ? "s" : ""}${plusFort(b.vt_profonds)}`,
+    b.locaux && `${b.locaux.nombre} séisme${b.locaux.nombre > 1 ? "s" : ""} loca${b.locaux.nombre > 1 ? "ux" : "l"} hors du massif${plusFort(b.locaux)}`,
+  ].filter(Boolean) as string[];
+  const list = counts.length > 1 ? `${counts.slice(0, -1).join(", ")} et ${counts.at(-1)}` : counts[0];
+  const m = bulletinOvpf.mention(b.jour);
+  return `${m[0].toUpperCase()}${m.slice(1)} (${bulletinOvpf.NON_VALIDEES}) : niveau d'alerte ${b.niveau}${list ? `\u00a0; le ${jourBulletin(b.jour)}, ${list}` : ""}.`;
+}
+/** The bulletin as the answer gives it, its mention, its link and its warning with it. */
+export const bulletinField = (b: bulletinOvpf.Bulletin) => ({
+  mention: bulletinOvpf.mention(b.jour),
+  jour: b.jour,
+  niveau_alerte: b.niveau,
+  ...(b.eboulements && { eboulements: b.eboulements }),
+  ...(b.vt_sommitaux && { seismes_volcano_tectoniques_sommitaux: b.vt_sommitaux }),
+  ...(b.vt_profonds && { seismes_volcano_tectoniques_profonds: b.vt_profonds }),
+  ...(b.locaux && { seismes_locaux_hors_massif: b.locaux }),
+  ...(b.cree && { cree_le: `${localTime(new Date(b.cree))} heure de La Réunion` }),
+  avertissement: bulletinOvpf.NON_VALIDEES,
+  lien: bulletinOvpf.BULLETIN_URL,
+});
+/** The camera's last picture, served by rundata.re, with its time and the mention under it. */
+export const cameraField = (prise: string, origin = "https://rundata.re") => ({
+  image: `${origin}${bulletinOvpf.CAMERA_PATH}`,
+  vue: bulletinOvpf.CAMERA.vue,
+  prise_le: `${localTime(new Date(prise))} heure de La Réunion`,
+  mention: bulletinOvpf.IMAGES,
+});
 /**
  * Worded for the site, under the counts: the catalogue holds the located events only, far fewer in a seismic crisis.
  * What the counts are, never compared with a figure read in an image (wording validated on 26/10/2026). Split around « bulletin
@@ -331,7 +372,7 @@ const COURT_SEISMES = 3;
 
 /** `detail` false (the tool's default): the short answer, COURT; the page /volcan reads the whole. */
 export async function volcanSeismes(cache: Cache, now = new Date(), detail = true) {
-  const [piton, read, seen, given0, silent] = await Promise.all([
+  const [piton, read, seen, given0, silent, bulletinLu, cameraLue] = await Promise.all([
     // With its time: pitonlive's line says when we read it.
     volcan.state(cache).catch((err: unknown) => (console.error(`source ${volcan.PITONLIVE.id} indisponible:`, why(err)), null)),
     settle(volcan.OVPF.id, volcan.posts(cache)),
@@ -339,7 +380,11 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
     settle(volcan.PREFECTURE.id, volcan.phase(cache)),
     // The IPGP's site as /sites-sans-reponse shows it, from the same copy (15 minutes): never read here.
     etatHote(cache, "ipgp.fr").catch((err: unknown) => (console.error("volcan : état du site de l'IPGP illisible:", why(err)), undefined)),
+    settle(bulletinOvpf.SOURCE.id, bulletinOvpf.bulletin(cache)),
+    settle(bulletinOvpf.SOURCE_CAMERAS.id, bulletinOvpf.camera(cache)),
   ]);
+  const bulletin = bulletinLu?.value;
+  const prise = cameraLue?.value.prise;
   const [posts, quakes, phase] = [read?.value ?? null, seen?.value ?? null, given0?.value ?? null];
   // Said while it is listed, until the recheck finds it back; the table absent, nothing.
   // The collector's copy of the releases not renewed: when it read the site, not that they are read.
@@ -347,7 +392,7 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
   const ipgp = silent && silent.statut !== "revenu" ? ipgpMuet(silent, { bluesky: !!read && !read.stale, prefecture: prefLue ?? (!!given0 && !given0.stale) }, now) : undefined;
   // The ONF's map as another page last read it, never built here (a read).
   const carte = await cache.peek<onf.Carte>(onf.KEY).catch(() => undefined);
-  if (!piton && !posts && !quakes && !phase) {
+  if (!piton && !posts && !quakes && !phase && !bulletin) {
     return {
       ...text({ erreur: "Les sources sur le volcan ne répondent pas pour le moment.", consulter: [volcan.OVPF.url, volcan.OVPF_FACEBOOK] }),
       isError: true,
@@ -451,6 +496,8 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
       ...(court ? [] : [`Séismes localisés par l'OVPF sous le volcan, par jour (heure de La Réunion) : ${q.par_jour_sous_le_volcan.slice(-7).map((j) => `${day(`${j.jour}T12:00:00+04:00`)} ${jourDit(j)}`).join(", ")}.`, LOCALISES]),
     );
   }
+  // The OVPF's own daily figures, apart from the located ones: the mention it asks for, and its warning.
+  if (bulletin) parts.push(`${bulletinText(bulletin)} (${bulletinOvpf.BULLETIN_URL})`);
   // How the last alerts went: only those whose start and end a release writes (volcan-historique.ts).
   const alertes = historique.liste(await prefecture.releveDuVolcan(cache));
   // In the short answer, in its field only: alertes_precedentes, its last COURT_ALERTES.
@@ -461,7 +508,7 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
 
   // pitonlive.com credited only when a line of it is said, last.
   const pitonSaid = !!piton2;
-  const sources = [...(given ? [volcan.PREFECTURE] : []), ...(posts ? [volcan.OVPF] : []), ...(quakes ? [seismes.SOURCE] : []), ...(pitonSaid ? [volcan.PITONLIVE] : [])];
+  const sources = [...(given ? [volcan.PREFECTURE] : []), ...(posts ? [volcan.OVPF] : []), ...(bulletin ? [bulletinOvpf.SOURCE] : []), ...(prise ? [bulletinOvpf.SOURCE_CAMERAS] : []), ...(quakes ? [seismes.SOURCE] : []), ...(pitonSaid ? [volcan.PITONLIVE] : [])];
   // Right after whether it erupts and the level: the question of the hikers, first in the answer's fields too.
   // In the short answer, the Enclos's line above, and where the rest of the access is.
   parts.splice(monterAt, 0, court ? MONTER_COURT : `${monter.titre} ${monter.avant ? `${monter.avant} ` : ""}${monter.lignes.map(lineText).join(" ")} ${monter.pied}`);
@@ -485,7 +532,8 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
       ...(given && { communique_prefecture: { niveau: given.niveau, titre: given.titre, lien: given.lien, jour: given.jour } }),
       source: "préfecture de La Réunion (communiqués) et OVPF-IPGP (publications)",
     },
-    cameras_ovpf: CAMERAS_OVPF,
+    ...(bulletin && { bulletin_ovpf: bulletinField(bulletin) }),
+    cameras_ovpf: { ...CAMERAS_OVPF, ...(prise && { derniere_image: cameraField(prise) }) },
     // In the short answer, the last COURT_ALERTES here, no longer in the summary.
     alertes_precedentes: { ...historique.precedentes(alertes, detail ? undefined : COURT_ALERTES), ...(!detail && newer && { plus_recente: newer }) },
     // The release's PDF stays out of the answer until what it is read for is shown (ovpf-pdf.ts, SHOW).

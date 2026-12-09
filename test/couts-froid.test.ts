@@ -100,6 +100,9 @@ const ROUTES: [RegExp, string | ((body: string) => string)][] = [
   [/calendrier\.api\.gouv\.fr\/jours-feries/, "jours_feries.json"],
   [/ws\.ipgp\.fr\/fdsnws/, "ipgp_seismes.txt"],
   [/ipgp\.fr\/volcanoweb\/.*\.pdf/, "ovpf/OVPF_20260421_08h30_communique.pdf"],
+  [/ipgp\.fr\/volcanoweb\/reunion\/Bulletin_quotidien\//, "ovpf-bulletin.html"],
+  // Any bytes: its time is read from its Last-Modified, which a fixture has not (one read all the same).
+  [/ipgp\.fr\/volcanoweb\/reunion\/Cameras\//, "ovpf-bulletin.html"],
   [/pitonlive\.com/, "pitonlive_state.json"],
   [/public\.api\.bsky\.app/, "ovpf_bluesky.json"],
   [/aviationweather\.gov/, "metar.json"],

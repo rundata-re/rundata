@@ -126,6 +126,7 @@ import { FEUX_PATH, feuxPage } from "./feux.js";
 import * as crwSerie from "../providers/crw-serie.js";
 import * as coraux from "../providers/coraux.js";
 import * as feux from "../providers/feux.js";
+import * as ovpfBulletin from "../providers/ovpf-bulletin.js";
 import * as prefecture from "../providers/prefecture.js";
 import { rafraichirConnecteurs, rafraichirPropositions } from "../tools/agenda.js";
 import * as bord from "./bord.js";
@@ -1408,6 +1409,13 @@ async function pages(request: Request, cache: Cache, background: Background, now
   }
   if (path === "/manifest.webmanifest") {
     return new Response(JSON.stringify(manifest()), { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" } });
+  }
+  if (path === ovpfBulletin.CAMERA_PATH) {
+    // The OVPF's camera, shown on /volcan with the observatory's agreement of 09/12/2026.
+    return ovpfBulletin.cameraImage().catch((err: unknown) => {
+      console.error("volcan : image de la caméra de l'OVPF non lue", why(err));
+      return new Response("Image indisponible", { status: 502, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    });
   }
   if (path === "/favicon.svg") {
     // The small symbol: a tab shows it at 16 px.

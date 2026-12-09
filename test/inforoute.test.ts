@@ -277,6 +277,19 @@ describe("the daily bulletin", () => {
     expect(plie).not.toContain("· jusqu'au 08/12");
   });
 
+  it("reads « la circulation est totalement rétablie » and « la route est rouverte » as a fin, never their future or negation", () => {
+    // 08/12/2026 at 18:30: « RN6 Boulevard U2 - Circulation rétablie » stayed « Affiché ici jusqu'au 11/12 ».
+    const retablie: inforoute.Communique = { cle: "2026-12-08T18:30|rn6 bd u2 fin evenement vehicule en panne", emis: "2026-12-08T18:30", fin: "2026-12-09T00:30",
+      routes: ["RN6"], communes: ["Saint-Denis"], titre: "RN6 Boulevard U2 - Circulation rétablie",
+      texte: "Sur la RN6 à Saint Denis au niveau de la montée U2, le véhicule en panne a pu quitter les lieux. La circulation est totalement rétablie dans le secteur." };
+    expect(inforoute.ditLaFin(retablie)).toBe(true);
+    expect(inforouteSection([retablie], new Date("2026-12-08T15:00:00Z"))).toContain("Terminé, d'après ce communiqué");
+    for (const texte of ["La route est rouverte à la circulation.", "La bretelle est de nouveau ouverte.", "La circulation est entièrement rétablie.", "Les travaux sont désormais terminés."])
+      expect(inforoute.ditLaFin({ ...retablie, texte }), texte).toBe(true);
+    for (const texte of ["La route sera rouverte à 18h.", "La circulation n'est pas encore rétablie.", "La circulation sera totalement rétablie demain.", "Les travaux ne sont pas terminés."])
+      expect(inforoute.ditLaFin({ ...retablie, texte }), texte).toBe(false);
+  });
+
   it("gives the tools « toute l'île » for an entry that names every commune, never the list of 24", () => {
     const tele = { ...entree("Toute l'île"), communes: Object.keys(INSEE) };
     expect(inforoute.pourOutil(tele)).toMatchObject({ zone: "toute l'île" });

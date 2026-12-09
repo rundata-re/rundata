@@ -1469,7 +1469,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
 
   const profileBlock = d?.profil.length
     ? html`<section aria-labelledby="h-profil"><div class="sec-h"><p class="eyebrow">Altitudes IGN</p><h2 id="h-profil">Profil</h2></div>
-  <figure class="card">${brut(profile(d.profil, `Profil en altitude de ${nom}`))}</figure></section>`
+  <figure class="card">${brut(profile(d.profil, `Profil en altitude de ${nom}`))}${d.profil_partiel ? html`<figcaption class="note soft">${d.profil_partiel}</figcaption>` : ""}</figure></section>`
     : "";
 
   const rows = d?.troncons.length

@@ -81,3 +81,18 @@ export function ageText(minutes: number): string {
   if (minutes < 48 * 60) return `il y a ${Math.round(minutes / 60)} h`;
   return `il y a ${Math.round(minutes / 1440)} jours`;
 }
+
+/** Metres from a point to a line of [lon, lat], on the plane: right over the few hundred metres it is asked for. */
+export function toLineM(lon: number, lat: number, line: [number, number][]): number {
+  const kx = 111_320 * Math.cos((lat * Math.PI) / 180), ky = 110_574;
+  const at = ([x, y]: [number, number]) => [(x - lon) * kx, (y - lat) * ky];
+  let best = Infinity;
+  for (let i = 0; i < line.length; i++) {
+    const [ax, ay] = at(line[i]);
+    const [bx, by] = at(line[Math.min(i + 1, line.length - 1)]);
+    const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-09T10:22:00+04:00", texte: "Randonnées\u00a0: GR R2, PR4, Trou de Fer et 3 autres retrouvent leur profil et leur dénivelé, pièces de trace remises dans l'ordre." },
   { date: "2026-12-09T09:57:00+04:00", texte: "Fiches sentier\u00a0: dénivelé écrit «\u00a01\u202f926\u00a0m\u00a0» comme sur la page, et avis de la carte de l'ONF entre guillemets français." },
   { date: "2026-12-09T09:32:00+04:00", texte: "Page trafic\u00a0: un communiqué qui dit «\u00a0la circulation est totalement rétablie\u00a0» ou «\u00a0la route est rouverte\u00a0» est affiché comme terminé." },
   { date: "2026-12-09T09:02:00+04:00", texte: "Fiches sentier\u00a0: profil et dénivelé justes, tronçons remis dans l'ordre, rien pour une trace cassée, lieux à moins de 300\u00a0m." },

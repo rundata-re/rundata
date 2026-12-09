@@ -6,9 +6,10 @@ import { KV_KEEP_SECONDS, type KvBinding, KvStore } from "../src/kv.js";
 import { ALTI_SECONDS, decode, enChaine, gpx, measure, portionsOf, RANDONNEES, routePieces, SENTIERS, sentier, traceOnf } from "../src/providers/traces.js";
 import { REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
 import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
-import { buildRoute, buildTrail, trailGpx } from "../src/web/data.js";
+import { buildRoute, buildTrail, routeGpx, trailGpx } from "../src/web/data.js";
+import { tracePage } from "../src/web/domains.js";
 import { descriptionSentier, titreSentier } from "../src/web/parcours.js";
-import { reliefOf } from "../src/tools/parcours.js";
+import { chiffresRandonnee, reliefOf, traceRandonnee } from "../src/tools/parcours.js";
 import { SECTEURS as SECTEURS_RANDO } from "../src/traces/secteurs.js";
 
 // The ONF's map on 24/10/2026 (test/fixtures/onf), one trail of it at full resolution (one point in twenty kept) with
@@ -127,7 +128,7 @@ describe("traces GPS", () => {
     expect(g).toContain(`<bounds minlat="-21.11" minlon="55.5" maxlat="-21.1" maxlon="55.51"/>`);
   });
 
-  it("gives a hike's climb, descent and altitudes as its page says them, and none for a hike whose pieces are apart", async () => {
+  it("gives a hike's climb, descent and altitudes as its page says them, the GR R2's pieces end to end", async () => {
     const say = async (slug: string, asked: string) => {
       const r = RANDONNEES.find((x) => x.slug === slug)!;
       const page = await buildRoute(cache(), r, NOW);
@@ -139,12 +140,51 @@ describe("traces GPS", () => {
     expect(tool).toMatchObject({ denivele_positif_m: page.dplus, denivele_negatif_m: page.dmoins, altitude_min_m: page.alt_min, altitude_max_m: page.alt_max });
     // Of one series, the profile's: climb minus descent is the arrival minus the start.
     expect(Math.abs(page.dplus! - page.dmoins! - (page.profil[page.profil.length - 1].ele - page.profil[0].ele))).toBeLessThanOrEqual(10);
-    // The GR R2 of OpenStreetMap, in pieces more than 200 m apart: no profile on its page, no figure in the tool.
+    // The GR R2 of OpenStreetMap, its pieces given longest first: end to end, from Saint-Denis as OpenStreetMap draws it,
+    // its figures on its page and in the tool (none until 09/12/2026, its pieces read as 23 km apart).
     const gr = await say("gr-r2", "le GR R2");
-    expect(gr.page).toMatchObject({ profil_casse: "écart", profil: [] });
-    expect(gr.page.dplus).toBeUndefined();
-    expect(gr.tool).toBeTruthy();
-    for (const k of ["denivele_positif_m", "denivele_negatif_m", "altitude_min_m", "altitude_max_m"]) expect(gr.tool[k]).toBeUndefined();
+    expect(gr.page.profil_casse).toBeUndefined();
+    expect(gr.page).toMatchObject({ dplus: 9580, dmoins: 9592, alt_min: 35, alt_max: 2491 });
+    expect(gr.page.profil[0].ele).toBeLessThan(100);
+    expect(gr.page.depart!.lat).toBeGreaterThan(-20.95);
+    expect(Math.abs(gr.page.dplus! - gr.page.dmoins! - (gr.page.profil[gr.page.profil.length - 1].ele - gr.page.profil[0].ele))).toBeLessThanOrEqual(10);
+    expect(gr.tool).toMatchObject({ denivele_positif_m: 9580, denivele_negatif_m: 9592, altitude_min_m: 35, altitude_max_m: 2491 });
+    expect(gr.tool.profil_partiel).toBeUndefined();
+  });
+
+  it("puts a hike's pieces end to end, leaves out a duplicate and a variant, and says when its figures leave a variant out", async () => {
+    // The six hikes whose pieces read as more than 200 m apart until 09/12/2026, their figures from their main trace.
+    const want: Record<string, [number, number]> = {
+      "gr-r2": [9580, 9592], pr4: [439, 345], "boucle-moulin-kader": [139, 176],
+      "la-boucle-des-trous-blancs": [173, 302], "promenade-des-pitons": [81, 85], "sentier-du-trou-de-fer": [62, 201],
+    };
+    for (const [slug, [up, down]] of Object.entries(want)) {
+      const r = RANDONNEES.find((x) => x.slug === slug)!;
+      expect(chiffresRandonnee(r), slug).toMatchObject({ dplus: up, dmoins: down });
+      expect(chiffresRandonnee(r).profil_casse, slug).toBeUndefined();
+    }
+    // No hike of the bundle is left without figures.
+    expect(RANDONNEES.filter((r) => chiffresRandonnee(r).profil_casse).map((r) => r.slug)).toEqual([]);
+    // The Sentier du Trou de Fer: a piece of 550 m lying on the main one, a variant of 1.85 km that leaves it and comes back.
+    const r = RANDONNEES.find((x) => x.slug === "sentier-du-trou-de-fer")!;
+    const t = traceRandonnee(r);
+    expect(routePieces(r)).toHaveLength(3);
+    expect(t.doublons).toEqual([1]);
+    expect(t.variantes_km.map((x) => Math.round(x * 100) / 100)).toEqual([1.85]);
+    expect(t.principal).toHaveLength(1);
+    const said = "Profil et dénivelé du tracé principal (4,0\u00a0km), sans la variante de 1,9\u00a0km.";
+    const page = await buildRoute(cache(), r, NOW);
+    expect(page).toMatchObject({ dplus: 62, dmoins: 201, profil_partiel: said });
+    expect(tracePage("https://rundata.re", "randonnee", r.slug, r.nom, { value: page, fetchedAt: NOW, stale: false }, NOW)).toContain(`<figcaption class="note soft">${said}</figcaption>`);
+    const tool = body(await sentiersRandonnee(cache(), "le Sentier du Trou de Fer", NOW)).randonnees.find((x: { randonnee: string }) => x.randonnee === r.nom);
+    expect(tool).toMatchObject({ denivele_positif_m: 62, denivele_negatif_m: 201, profil_partiel: said });
+    // Its map keeps every piece; its GPX the variant, not the duplicate.
+    expect(page.lignes.filter((l) => l.etat === "")).toHaveLength(3);
+    const g = await routeGpx(cache(), "https://rundata.re", r, NOW);
+    expect(g.match(/<trkseg>/g)).toHaveLength(2);
+    expect(g).toContain("dénivelé +62 m / -201 m");
+    // A hike whose figures leave nothing out says nothing of it.
+    expect((await buildRoute(cache(), RANDONNEES.find((x) => x.slug === "gr-r2")!, NOW)).profil_partiel).toBeUndefined();
   });
 
   it("finds a hike by its name and gives its trace, its climb and the state of its trails", async () => {

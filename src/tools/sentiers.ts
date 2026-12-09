@@ -318,6 +318,8 @@ export function routeRow(r: traces.Randonnee, carte: onf.Carte, now = new Date()
     denivele_negatif_m: c.dmoins,
     altitude_min_m: c.alt_min,
     altitude_max_m: c.alt_max,
+    // Its figures leave out a variant: said as its page says it.
+    profil_partiel: c.profil_partiel,
     boucle: r.boucle || undefined,
     // Never « ouvert » for the whole hike: a notice of a trail outside the ONF's management follows the open ones.
     etat: [closed.length
@@ -368,7 +370,7 @@ export function warning(rows: RouteRow[], trails: onf.Sentier[] = [], now = new 
 const routeBrief = (r: traces.Randonnee, carte: onf.Carte, now = new Date()) => {
   const row = routeRow(r, carte, now);
   const c = chiffresRandonnee(r);
-  return { randonnee: r.nom, longueur_km: r.km, denivele_positif_m: c.dplus, denivele_negatif_m: c.dmoins, boucle: row.boucle, etat: row.etat, trace_gpx: row.trace_gpx, page: row.page };
+  return { randonnee: r.nom, longueur_km: r.km, denivele_positif_m: c.dplus, denivele_negatif_m: c.dmoins, profil_partiel: c.profil_partiel, boucle: row.boucle, etat: row.etat, trace_gpx: row.trace_gpx, page: row.page };
 };
 
 /** The hikes of OpenStreetMap that pass within `km` of a point. */

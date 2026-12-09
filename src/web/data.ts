@@ -11,7 +11,7 @@ import type { CielDeNuit, MerDeNuages } from "../tools/nuages.js";
 import type { Jour } from "../tools/volcan.js";
 import * as arome from "../providers/arome.js";
 import { isScheduled, left, measured, reserve, unmeasured } from "../budget.js";
-import { daysApart, distanceKm, localTime, sinceMidnight } from "../geo.js";
+import { daysApart, distanceKm, localTime, sinceMidnight, toLineM } from "../geo.js";
 import * as coraux from "../providers/coraux.js";
 import { type Cache, type Cached, keepView, stampOf } from "../cache.js";
 import { INSEE } from "../places/insee.js";
@@ -59,7 +59,7 @@ import { COMMON as EAU_COMMON } from "../tools/eau.js";
 import { credits, entreGuillemets } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
-import { chiffresRandonnee, parcoursOf, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
+import { chiffresRandonnee, parcoursOf, traceRandonnee, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
 import { communesOf, type HorsCarte, horsGestion, repere, routeRow, secteur, SECTEURS, sentiersRandonnee, trailKm, trailPlace } from "../tools/sentiers.js";
 import { pathOf } from "./map.js";
 import { MESURES, mesure } from "./mesure.js";
@@ -1069,6 +1069,8 @@ export interface TraceAnswer {
    * kilometre too steep. Its figures and its profile are then left out, never said wrong.
    */
   profil_casse?: Relief["casse"];
+  /** A hike's figures and profile leave out a variant (tools/parcours.ts partielDit): the sentence that says so. */
+  profil_partiel?: string;
   /** The other trace: the hikes an ONF trail is part of, or nothing. */
   randonnees: { nom: string; slug: string }[];
   /** A hike's ONF trails closed now, and those whose state is not known. */
@@ -1096,20 +1098,7 @@ export interface TraceAnswer {
  */
 export const ROAD_NEAR_M = 300;
 
-/** Metres from a point to a line of [lon, lat], on the plane: right over the few hundred metres it is asked for. */
-export function toLineM(lon: number, lat: number, line: [number, number][]): number {
-  const kx = 111_320 * Math.cos((lat * Math.PI) / 180), ky = 110_574;
-  const at = ([x, y]: [number, number]) => [(x - lon) * kx, (y - lat) * ky];
-  let best = Infinity;
-  for (let i = 0; i < line.length; i++) {
-    const [ax, ay] = at(line[i]);
-    const [bx, by] = at(line[Math.min(i + 1, line.length - 1)]);
-    const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
-    const t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0;
-    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
-  }
-  return best;
-}
+export { toLineM } from "../geo.js";
 
 /** An open trail's state in its copy; the page adds the map's date (web/domains.ts, tracePage). */
 export const OUVERT_ONF = "Ouvert d'après l'ONF";
@@ -1223,6 +1212,8 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
   const carte = read?.value ?? null;
   const row = carte ? routeRow(r, carte, now) : null;
   const pieces = traces.routePieces(r);
+  // Its profile, its figures and its start follow its main trace, in the order one walks it (tools/parcours.ts).
+  const principal = traceRandonnee(r).principal;
   const c = chiffresRandonnee(r);
   const slugOf = (nom: string) => traces.SENTIERS[nom]?.slug;
   const troncons = (row?.troncons_onf ?? r.sentiers_onf.map((sentier) => ({ sentier, etat: "inconnu" as const, cause: undefined, precision: undefined })))
@@ -1230,7 +1221,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
   const fermes = troncons.filter((x) => x.etat === "fermé");
   // « Y aller » to the start (the white dot of the map): never without the ONF's map, past a closed trail or by a
   // closed forest road.
-  const start = pieces[0]?.[0];
+  const start = principal[0]?.[0];
   const roads = start && carte ? carte.routes.filter((x) => /interdit/i.test(x.circulation) && toLineM(start.lon, start.lat, x.points) <= ROAD_NEAR_M) : [];
   return {
     nom: r.nom,
@@ -1247,7 +1238,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
       ...pieces.map((p) => ({ etat: "", points: p.map((x) => [x.lon, x.lat] as [number, number]) })),
       ...fermes.flatMap((f) => traces.portionsOf(r, f.sentier, pieces).map((p) => lineOf(p, "fermé"))),
     ],
-    profil: c.profil_casse ? [] : profileOf(pieces),
+    profil: c.profil_casse ? [] : profileOf(principal),
     randonnees: [],
     fermes: fermes.map(({ sentier, cause, precision, page }) => ({ sentier, cause, precision, page })),
     inconnus: troncons.filter((x) => x.etat !== "fermé" && x.etat !== "ouvert").map(({ sentier, page }) => ({ sentier: sentier!, page })),
@@ -1343,14 +1334,18 @@ export async function routeGpx(cache: Cache, origin: string, r: traces.Randonnee
   const carte = await onf.carte(cache).then((c) => c.value).catch(() => null);
   const row = carte ? routeRow(r, carte, now) : null;
   const etat = row ? row.etat : "état des sentiers de l'ONF indisponible au téléchargement";
-  const pieces = traces.routePieces(r);
+  // Every piece but one lying on another (Sentier du Trou de Fer, 550 m): a variant stays, the hike's own.
+  const doublons = traceRandonnee(r).doublons;
+  const all = traces.routePieces(r);
+  const pieces = all.filter((_, k) => !doublons.includes(k));
   const waypoints = (row?.troncons_onf ?? []).filter((t) => t.etat === "fermé").flatMap((t) => {
-    const at = entry(r, pieces, t.sentier, carte!);
+    // Its portions point into the bundle's pieces, all of them.
+    const at = entry(r, all, t.sentier, carte!);
     return at ? [closedPoint(t.sentier, t.cause, t.precision, at, now)] : [];
   });
   return traces.gpx({
     nom: r.nom,
-    description: `${r.nom}, itinéraire de randonnée à La Réunion : ${figures(r)}${r.boucle ? ", en boucle" : ""}. Sentiers de l'ONF le ${stamp(now)} : ${etat}. ` +
+    description: `${r.nom}, itinéraire de randonnée à La Réunion : ${figures({ km: r.km, ...chiffresRandonnee(r) })}${r.boucle ? ", en boucle" : ""}. Sentiers de l'ONF le ${stamp(now)} : ${etat}. ` +
       "Itinéraire © les contributeurs d'OpenStreetMap (ODbL). Altitudes : IGN, RGE ALTI (Licence Ouverte). Un sentier fermé est interdit\u00a0; vérifier son état et la vigilance météo avant de partir.",
     page: `${origin}/randonnees/${r.slug}`,
     auteur: "© les contributeurs d'OpenStreetMap",

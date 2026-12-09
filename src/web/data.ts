@@ -59,7 +59,7 @@ import { COMMON as EAU_COMMON } from "../tools/eau.js";
 import { credits, entreGuillemets } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
-import { chiffresRandonnee, parcoursOf, traceRandonnee, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
+import { chiffresRandonnee, kmRandonnee, parcoursOf, traceRandonnee, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
 import { communesOf, type HorsCarte, horsGestion, repere, routeRow, secteur, SECTEURS, sentiersRandonnee, trailKm, trailPlace } from "../tools/sentiers.js";
 import { pathOf } from "./map.js";
 import { MESURES, mesure } from "./mesure.js";
@@ -817,7 +817,7 @@ export async function buildSentiers(cache: Cache, now = new Date()): Promise<Sen
     });
   const randonnees = [...traces.RANDONNEES]
     .sort((x, y) => x.nom.localeCompare(y.nom, "fr"))
-    .map((r) => ({ nom: r.nom, slug: r.slug, km: r.km, dplus: r.dplus, boucle: r.boucle }));
+    .map((r) => ({ nom: r.nom, slug: r.slug, km: kmRandonnee(r), dplus: chiffresRandonnee(r).dplus ?? r.dplus, boucle: r.boucle }));
   // Each closed trail with the hikes it cuts.
   const fermes_par_commune = a.fermes_par_commune.map((c) => ({ ...c, sentiers_fermes: c.sentiers_fermes.map((t) => ({ ...t, randonnees: hikesThrough(t.sentier) })) }));
   return { ...a, carte_lue: read.fetchedAt.toISOString(), fermes_par_commune, points, routes_points, suivis: onf.geres(carte.sentiers).size, sans_etat: onf.sansEtat(carte.sentiers), randonnees, ...(fires ? { feux: { detections: fires.detections, satellites: fires.satellites, lu: fires.fetchedAt.toISOString() } } : {}) };
@@ -955,17 +955,20 @@ export async function buildRandonnees(cache: Cache, now = new Date()): Promise<R
     const row = routeRow(r, carte, now);
     const longest = traces.decode([...r.lignes].sort((a, b) => b.length - a.length)[0] ?? "");
     const middle = longest[Math.floor(longest.length / 2)];
+    // Its figures as its page says them (tools/parcours.ts): a duplicate or variant left out counts nowhere.
+    const c = chiffresRandonnee(r);
+    const km = kmRandonnee(r);
     return {
       k: `r${i}`,
       nom: r.nom,
       slug: r.slug,
-      km: r.km,
-      dplus: r.dplus,
-      dmoins: r.dmoins,
-      alt_max: r.alt_max,
+      km,
+      dplus: c.dplus ?? r.dplus,
+      dmoins: c.dmoins ?? r.dmoins,
+      alt_max: c.alt_max ?? r.alt_max,
       boucle: r.boucle,
       // Computed with the traces; a crossing of the island has no one sector.
-      secteur: r.secteur ?? (r.secteurs && r.secteurs.length > 1 ? "plusieurs secteurs" : r.km >= CROSSING_KM ? "plusieurs secteurs" : middle ? secteur(...middle).secteur : ""),
+      secteur: r.secteur ?? (r.secteurs && r.secteurs.length > 1 ? "plusieurs secteurs" : km >= CROSSING_KM ? "plusieurs secteurs" : middle ? secteur(...middle).secteur : ""),
       fermes: (row.troncons_onf ?? []).filter((t) => t.etat === "fermé").map((t) => ({ sentier: t.sentier, slug: traces.SENTIERS[t.sentier]?.slug, cause: t.cause, precision: t.precision })),
       inconnus: (row.troncons_onf ?? []).filter((t) => t.etat !== "fermé" && t.etat !== "ouvert").map((t) => t.sentier),
       ...noticesOf(row.troncons_onf ?? []),
@@ -1227,7 +1230,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
     nom: r.nom,
     slug: r.slug,
     genre: "randonnee",
-    km: r.km,
+    km: kmRandonnee(r),
     ...c,
     boucle: r.boucle,
     etat: row ? row.etat.charAt(0).toUpperCase() + row.etat.slice(1) : "État des sentiers de l'ONF indisponible pour le moment",
@@ -1345,7 +1348,7 @@ export async function routeGpx(cache: Cache, origin: string, r: traces.Randonnee
   });
   return traces.gpx({
     nom: r.nom,
-    description: `${r.nom}, itinéraire de randonnée à La Réunion : ${figures({ km: r.km, ...chiffresRandonnee(r) })}${r.boucle ? ", en boucle" : ""}. Sentiers de l'ONF le ${stamp(now)} : ${etat}. ` +
+    description: `${r.nom}, itinéraire de randonnée à La Réunion : ${figures({ km: kmRandonnee(r), ...chiffresRandonnee(r) })}${r.boucle ? ", en boucle" : ""}. Sentiers de l'ONF le ${stamp(now)} : ${etat}. ` +
       "Itinéraire © les contributeurs d'OpenStreetMap (ODbL). Altitudes : IGN, RGE ALTI (Licence Ouverte). Un sentier fermé est interdit\u00a0; vérifier son état et la vigilance météo avant de partir.",
     page: `${origin}/randonnees/${r.slug}`,
     auteur: "© les contributeurs d'OpenStreetMap",

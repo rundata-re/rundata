@@ -5,7 +5,7 @@ import * as feux from "../providers/feux.js";
 import * as onf from "../providers/sentiers.js";
 import * as traces from "../providers/traces.js";
 import * as aires from "../traces/aires.js";
-import { AIRES_KM, AUTOUR_KM, chiffresRandonnee, LIEUX_KM, parcoursOf, type Pt, type Relief, reliefOf } from "./parcours.js";
+import { AIRES_KM, AUTOUR_KM, chiffresRandonnee, kmRandonnee, LIEUX_KM, parcoursOf, type Pt, type Relief, reliefOf } from "./parcours.js";
 import { secteurNamed } from "../traces/secteurs.js";
 import * as canyons from "../vie/canyons.js";
 import * as marmailles from "../vie/marmailles.js";
@@ -313,7 +313,7 @@ export function routeRow(r: traces.Randonnee, carte: onf.Carte, now = new Date()
   const c = chiffresRandonnee(r);
   return {
     randonnee: r.nom,
-    longueur_km: r.km,
+    longueur_km: kmRandonnee(r),
     denivele_positif_m: c.dplus,
     denivele_negatif_m: c.dmoins,
     altitude_min_m: c.alt_min,
@@ -370,7 +370,7 @@ export function warning(rows: RouteRow[], trails: onf.Sentier[] = [], now = new 
 const routeBrief = (r: traces.Randonnee, carte: onf.Carte, now = new Date()) => {
   const row = routeRow(r, carte, now);
   const c = chiffresRandonnee(r);
-  return { randonnee: r.nom, longueur_km: r.km, denivele_positif_m: c.dplus, denivele_negatif_m: c.dmoins, profil_partiel: c.profil_partiel, boucle: row.boucle, etat: row.etat, trace_gpx: row.trace_gpx, page: row.page };
+  return { randonnee: r.nom, longueur_km: kmRandonnee(r), denivele_positif_m: c.dplus, denivele_negatif_m: c.dmoins, profil_partiel: c.profil_partiel, boucle: row.boucle, etat: row.etat, trace_gpx: row.trace_gpx, page: row.page };
 };
 
 /** The hikes of OpenStreetMap that pass within `km` of a point. */
@@ -670,7 +670,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
 
   if (!lieu?.trim() && filtering(filtre)) {
     // A hike of a given length or climb anywhere: the full routes first, then the ONF trails, open ones only.
-    const routes = traces.RANDONNEES.filter((r) => fits(filtre, r.km, climb(chiffresRandonnee(r)))).slice(0, PROPOSALS_MAX);
+    const routes = traces.RANDONNEES.filter((r) => fits(filtre, kmRandonnee(r), climb(chiffresRandonnee(r)))).slice(0, PROPOSALS_MAX);
     const rows = routes.map((r) => routeRow(r, carte, now));
     const open = unique(carte.sentiers.filter((x) => x.statut === "ouvert").map((x) => x.nom))
       .map((nom) => ({ nom, t: traces.SENTIERS[nom] }))
@@ -759,7 +759,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   const center = zone ? cirque ?? (res ? { lon: res.lieu.lon, lat: res.lieu.lat, km: res.lieu.type === "commune" ? 6 : NEAR_KM } : null) : null;
   // A cirque's hikes are those of its page (routesOfSecteur), never one of the next cirque passing within its radius.
   const around = center && !hikes.length
-    ? (cirque ? routesOfSecteur(cirque.secteur) : routesNear(center.lon, center.lat, center.km)).filter((r) => fits(filtre, r.km, climb(chiffresRandonnee(r)))).slice(0, ROUTES_MAX)
+    ? (cirque ? routesOfSecteur(cirque.secteur) : routesNear(center.lon, center.lat, center.km)).filter((r) => fits(filtre, kmRandonnee(r), climb(chiffresRandonnee(r)))).slice(0, ROUTES_MAX)
     : [];
   const warn = warning([...hikes, ...around].map((r) => routeRow(r, carte, now)), named, now);
   // A fire seen near the place goes first, before the closures.
@@ -768,7 +768,8 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   if (warn?.routes) parts.push(warn.message);
   for (const h of hikes.slice(0, 3)) {
     const row = routeRow(h, carte, now);
-    parts.push(`${h.nom} (OpenStreetMap) : ${String(h.km).replace(".", ",")} km, ${relief(h)}${h.boucle ? ", en boucle" : ""}\u00a0; ${row.etat}\u00a0; trace GPS ${row.trace_gpx}.`);
+    const said = relief(chiffresRandonnee(h));
+    parts.push(`${h.nom} (OpenStreetMap) : ${String(kmRandonnee(h)).replace(".", ",")} km${said ? `, ${said}` : ""}${h.boucle ? ", en boucle" : ""}\u00a0; ${row.etat}\u00a0; trace GPS ${row.trace_gpx}.`);
   }
   // One row per trail, as its page says it: the ONF's map cuts some in several sections (« Piste DFCI de la Glacière »,
   // 2.4 km open and 1.8 km closed, was two trails of the same name; its page, one of 4.2 km, closed in part).

@@ -11,7 +11,7 @@ import * as canyons from "../vie/canyons.js";
 import * as marmailles from "../vie/marmailles.js";
 import { why } from "../types.js";
 import * as fire from "./feux.js";
-import { a, credits, de, nombre, notFound, placeBlock, text } from "./format.js";
+import { a, credits, de, entreGuillemets, nombre, notFound, placeBlock, text } from "./format.js";
 
 const NEAR_KM = 4;
 // A fire this close to the place asked is said first.
@@ -49,8 +49,9 @@ export const climb = (x: { dplus?: number; dmoins?: number }) => (x.dplus == nul
  */
 export function relief(x: { dplus?: number; dmoins?: number; alt_min?: number; alt_max?: number }): string | undefined {
   if (x.dplus == null) return undefined;
-  if ((x.dmoins ?? 0) <= x.dplus) return `${x.dplus} m de dénivelé positif`;
-  return x.alt_min != null && x.alt_max != null ? `de ${nombre(x.alt_min)} à ${nombre(x.alt_max)}\u00a0m d'altitude` : `${x.dmoins} m de dénivelé négatif`;
+  // The page's number format (09/12/2026): « 1 926 m », never « 1926 m ».
+  if ((x.dmoins ?? 0) <= x.dplus) return `${nombre(x.dplus)}\u00a0m de dénivelé positif`;
+  return x.alt_min != null && x.alt_max != null ? `de ${nombre(x.alt_min)} à ${nombre(x.alt_max)}\u00a0m d'altitude` : `${nombre(x.dmoins ?? 0)}\u00a0m de dénivelé négatif`;
 }
 
 const filtering = (f?: Filtre): f is Filtre => !!f && (f.longueur_min_km != null || f.longueur_max_km != null || f.denivele_max_m != null);
@@ -293,7 +294,7 @@ export function routesNamed(asked: string): traces.Randonnee[] {
 
 /** The notice the ONF's map carries on a trail outside its management, quoted: « sur la carte de l'ONF : “Fermé le 02/06/26 · …” ». */
 export const horsGestion = (x: { cause?: string; precision?: string }) =>
-  `sur la carte de l'ONF\u00a0: “${[x.cause, x.precision].filter((v): v is string => !!v).join(" · ")}”`;
+  `sur la carte de l'ONF\u00a0: ${entreGuillemets([x.cause, x.precision].filter((v): v is string => !!v).join(" · "))}`;
 
 /** A hike with its trace, and the state of the ONF trails it follows, read live from the ONF's map. */
 export function routeRow(r: traces.Randonnee, carte: onf.Carte, now = new Date()) {

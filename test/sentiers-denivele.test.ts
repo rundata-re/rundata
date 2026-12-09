@@ -34,8 +34,8 @@ describe("dénivelé d'un sentier tracé en descente", () => {
 
   it("un sentier qui monte plus qu'il ne descend garde son dénivelé positif", () => {
     const scout = SENTIERS["Sentier Scout"];
-    expect(relief(scout)).toBe("959 m de dénivelé positif");
-    expect(relief({ dplus: 0, dmoins: 300 })).toBe("300 m de dénivelé négatif");
+    expect(relief(scout)).toBe("959 m de dénivelé positif");
+    expect(relief({ dplus: 0, dmoins: 300 })).toBe("300 m de dénivelé négatif");
     expect(relief({})).toBeUndefined();
   });
 
@@ -80,9 +80,9 @@ describe("randonnée dont un tronçon hors gestion ONF porte un avis", () => {
     routes: [],
   });
 
-  it("l'avis suit les tronçons ouverts, cité entre guillemets anglais", () => {
+  it("l'avis suit les tronçons ouverts, cité entre guillemets français", () => {
     const row = routeRow(hike, carte({ cause: avis(BAYONNE) }));
-    expect(row.etat).toBe("tronçons suivis par l'ONF ouverts ; Sentier Bayonne (hors gestion ONF), sur la carte de l'ONF : “Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs”");
+    expect(row.etat).toBe("tronçons suivis par l'ONF ouverts ; Sentier Bayonne (hors gestion ONF), sur la carte de l'ONF : « Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs »");
     expect(row.troncons_onf?.[0]).toMatchObject({ sentier: "Sentier Bayonne", etat: "hors gestion ONF", cause: avis(BAYONNE) });
   });
 
@@ -93,7 +93,7 @@ describe("randonnée dont un tronçon hors gestion ONF porte un avis", () => {
       etat: row.etat.charAt(0).toUpperCase() + row.etat.slice(1),
       troncons: (row.troncons_onf ?? []).map((t) => ({ sentier: t.sentier, etat: t.etat, cause: t.cause, precision: t.precision })),
     };
-    const notice = "sur la carte de l'ONF\u00a0: “Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs”";
+    const notice = "sur la carte de l'ONF\u00a0: « Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs »";
     // The section is named as the hike, which the title names.
     expect(stateHead(d)).toBe(`Hors gestion ONF\u00a0; ${notice}`);
     expect(meta(page(d), "og:description")).toBe(`Hors gestion ONF\u00a0; ${notice}.`);
@@ -146,7 +146,7 @@ describe("listes de /randonnees et /sentiers", () => {
   });
 
   it("l'avis d'un tronçon hors gestion, en gras sur la carte de la randonnée", () => {
-    const said = "Sentier Bayonne (hors gestion ONF), sur la carte de l'ONF : “Fermé le 02/06/26 · Désordres constatés”";
+    const said = "Sentier Bayonne (hors gestion ONF), sur la carte de l'ONF : « Fermé le 02/06/26 · Désordres constatés »";
     const card = hike({ dplus: 300, dmoins: 300, avis: [said] });
     expect(card).toContain(`<p class="note"><b>${said.replace(/'/g, "&#39;")}.</b></p>`);
     expect(hike({ dplus: 300, dmoins: 300 })).not.toContain("<b>");

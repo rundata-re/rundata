@@ -69,6 +69,15 @@ export function fr(n: number): string {
  * no-break space that never cuts the number at a line's end (the brand kit, « Nombres »). Never for a year, a
  * postcode, an INSEE code, a parcel, a bus line or a phone number; a JSON number stays a number.
  */
+/**
+ * A text quoted from a source, between French quotes: « Fermé le 02/06/26 ». Quotes the source puts around it are dropped
+ * and English ones inside it made French, so that a page or a preview never shows “…” (09/12/2026).
+ */
+export function entreGuillemets(s: string): string {
+  const t = s.trim().replace(/^[“”"«»\s\u00a0]+|[“”"«»\s\u00a0]+$/g, "").replace(/[“"]\s*([^”"]*?)\s*[”"]/g, "«\u00a0$1\u00a0»");
+  return `«\u00a0${t}\u00a0»`;
+}
+
 export function nombre(n: number): string {
   return n.toLocaleString("fr-FR", { maximumFractionDigits: 20 }).replace(/\s/g, "\u202f");
 }

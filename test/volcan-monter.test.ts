@@ -160,7 +160,8 @@ describe("« Puis-je monter au volcan ? » in the answer and on /volcan", () => 
     const logged = vi.spyOn(console, "log").mockImplementation(() => {});
     const durable = new MemoryStore();
     const v = await buildVolcan(isolate(durable), NOW);
-    expect(pages).toEqual([LIEN]);
+    // The prefecture's page read once; the OVPF's bulletin and camera are the observatory's.
+    expect(pages.filter((u) => new URL(u).hostname !== "www.ipgp.fr")).toEqual([LIEN]);
     expect(logged).toHaveBeenCalledWith(expect.stringContaining(`volcan : communiqué lu (${LIEN}) : 12 phrases : « Éruption probable à brève échéance »`));
     expect(v.resume).toContain("Niveau du dispositif ORSEC volcan : Alerte 1. Définition : Alerte 1 : « éruption probable ou imminente » (dispositif ORSEC Volcan, arrêté n° 2242 du 08/11/2021, p. 22). Puis-je monter au volcan ? Enclos : interdit.");
     expect(v.etat?.niveau_definition).toBe("Alerte 1 : « éruption probable ou imminente » (dispositif ORSEC Volcan, arrêté n° 2242 du 08/11/2021, p. 22).");

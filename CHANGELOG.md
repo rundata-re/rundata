@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mercredi 9 décembre 2026
+
+- Volcan : le bulletin préliminaire de l'OVPF-IPGP (niveau, séismes, éboulements, données non validées) et sa caméra, avec son accord.
+
 ## Mardi 8 décembre 2026
 
 - Fiches sentier : le parcours en détail, avec le profil décrit, les communes et lieux traversés, les sentiers autour et leur état.

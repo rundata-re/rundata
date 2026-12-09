@@ -82,7 +82,7 @@ export const DOMAINES: Domaine[] = [
   { categorie: "historique", sources: ids("mf_climatologie", "mf_climatologie_horaire"), cadence: { minutes: DAY, de: "mf_climatologie" } },
   { categorie: "actualites", sources: ids("medias_locaux", "prefecture_communiques", "prefecture_raa"), cadence: { minutes: 5, de: "medias_locaux" } },
   // The OVPF's earthquakes every 10 minutes (providers/seismes.ts).
-  { categorie: "volcan", sources: ids("ipgp_ovpf_seismes", "ovpf_bluesky", "prefecture_communiques", "pitonlive"), cadence: { minutes: 10, de: "ipgp_ovpf_seismes" } },
+  { categorie: "volcan", sources: ids("ipgp_ovpf_seismes", "ovpf_bluesky", "ovpf_bulletin_quotidien", "ovpf_cameras", "prefecture_communiques", "pitonlive"), cadence: { minutes: 10, de: "ipgp_ovpf_seismes" } },
   // The tide gauges every 5 minutes (providers/maregraphes.ts).
   { categorie: "mer", sources: ids("viirs", "acspo", "modis", "noaa_crw_dhw_5km", "noaa_crw_coraltemp_archive", "candhis_archive", "openmeteo_houle", "openmeteo_houle_mf", "refmar", "dmsoi_cetaces"), cadence: { minutes: 5, de: "refmar" } },
   // The buses' delays every minute (providers/gtfsrt.ts).

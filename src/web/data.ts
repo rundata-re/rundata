@@ -71,7 +71,7 @@ import { coupuresEau, doNotDrink, drySaid, type FluxMuet, type noticeRow } from 
 import { avis as avisEau, SOURCE as AVIS_EAU } from "../providers/avis-eau.js";
 import { lues } from "../eau/distributeurs.js";
 import { type CourantAnswer, type courantBlock, courantCopy } from "../tools/courant.js";
-import { type NonOfficiel, volcanSeismes } from "../tools/volcan.js";
+import { type bulletinField, type cameraField, type NonOfficiel, volcanSeismes } from "../tools/volcan.js";
 import type { Acces } from "../tools/volcan-acces.js";
 import * as sportSource from "../providers/sport.js";
 import { grandRaidRow, quand as sportDay, sportTool, type SportRow } from "../tools/sport.js";
@@ -586,6 +586,10 @@ export interface VolcanAnswer {
   };
   /** The OVPF-IPGP's site listed as silent on /sites-sans-reponse, in a sentence (tools/volcan.ts `ipgpMuet`). */
   injoignable?: string;
+  /** The OVPF's daily preliminary bulletin, its mention and warning with it (tools/volcan.ts `bulletinField`). */
+  bulletin_ovpf?: ReturnType<typeof bulletinField>;
+  /** The OVPF's cameras: their page, and the last picture of one, served by rundata.re (tools/volcan.ts `cameraField`). */
+  cameras_ovpf?: { texte: string; lien: string; derniere_image?: ReturnType<typeof cameraField> };
   avertissements: string[];
   sources: Credit[];
 }

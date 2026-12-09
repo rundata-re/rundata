@@ -4,7 +4,8 @@
  */
 import { lienAlertes } from "./alertes-drapeau.js";
 import { OVPF, OVPF_FACEBOOK, PREFECTURE } from "../providers/volcan.js";
-import { BULLETIN_QUOTIDIEN, CAMERAS_OVPF, depthText, enImages, enImagesApres, IMAGE_APRES, IMAGE_LUE_APRES, givenAt, JOURS_SUIVANTS, type Jour, jusquALecture, LOCALISES, LOCALISES_LIEN, LU_DANS_L_IMAGE, NIVEAU_ILLISIBLE, NON_ANNONCEE, NON_LU, ORSEC_BAN, ovpfNiveau, pitonLines, VIGILANCE_ENCLOS } from "../tools/volcan.js";
+import { CAMERA, CAMERA_HEURE, CAMERA_PATH, IMAGES, NON_VALIDEES } from "../providers/ovpf-bulletin.js";
+import { BULLETIN_QUOTIDIEN, CAMERAS_OVPF, depthText, jourBulletin, enImages, enImagesApres, IMAGE_APRES, IMAGE_LUE_APRES, givenAt, JOURS_SUIVANTS, type Jour, jusquALecture, LOCALISES, LOCALISES_LIEN, LU_DANS_L_IMAGE, NIVEAU_ILLISIBLE, NON_ANNONCEE, NON_LU, ORSEC_BAN, ovpfNiveau, pitonLines, VIGILANCE_ENCLOS } from "../tools/volcan.js";
 import { type Ligne, NIVEAUX, TITRE, VERSION } from "../tools/volcan-acces.js";
 import { PATH as SANS_REPONSE } from "./sans-reponse.js";
 import { SOMMET } from "../providers/seismes.js";
@@ -238,14 +239,45 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
   const measured = html`<section id="seismes" aria-labelledby="h-volcan">
   <div class="sec-h"><p class="eyebrow">En ce moment</p><h2 id="h-volcan">${a ? "Séismes sous le volcan" : html`L'Enclos et les séismes`}</h2></div>
   ${d ? html`${a ? quakes : html`<div class="two">${enclos}${quakes}</div>`}${a ? "" : brut(warnings(d.avertissements))}${data ? brut(sourcesNote(d.sources, data)) : ""}` : html`<p class="card">Les données du volcan se chargent : rechargez la page dans quelques secondes.</p>`}
-  <p><a href="${href(CAMERAS_OVPF.lien)}">${CAMERAS_OVPF.texte}</a> (sur le site de l'observatoire).</p>
 </section>
 `;
-  const body = html`${monter}${official}${measured}${a ? brut(mediaSection(news)) : ""}${before}${a ? html`<section aria-label="Demandez à votre IA"><div class="card">${question}</div></section>` : ""}
+  const body = html`${monter}${official}${measured}${brut(bulletinSection(d))}${a ? brut(mediaSection(news)) : ""}${before}${a ? html`<section aria-label="Demandez à votre IA"><div class="card">${question}</div></section>` : ""}
 ${brut(connectorCta("volcan_seismes", "le volcan"))}`;
 
   // Its heading and the official blocks say all the banner would: no banner here.
   return layout(origin, { title, description, path: "/volcan", jsonld: [crumbs(origin, "Volcan", "/volcan"), webPage(origin, "/volcan", title, description, data)], alerte, volcan: !!a, iaAside: true }, band.texte, body.texte);
+}
+
+const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
+const strongest = (c: { plus_fort?: { magnitude: number } } | undefined) => (c?.plus_fort ? html` (magnitude de durée max ${fr(c.plus_fort.magnitude)})` : "");
+
+/**
+ * The OVPF's daily preliminary bulletin and the last picture of one of its cameras, with the observatory's agreement of
+ * 09/12/2026: its figures as it gives them, the mention it asks for linked to the bulletin, « données non validées »;
+ * « images OVPF-IPGP » under the picture, with the time it was taken. The cameras' page linked, read or not.
+ */
+export function bulletinSection(d: VolcanAnswer | undefined): string {
+  const b = d?.bulletin_ovpf;
+  const cam = d?.cameras_ovpf?.derniere_image;
+  const cameras = html`<a href="${href(CAMERAS_OVPF.lien)}">${CAMERAS_OVPF.texte}</a> (sur le site de l'observatoire)`;
+  const card = !d
+    ? ""
+    : b
+    ? html`<div class="card"><h3>Bulletin du ${jourBulletin(b.jour)}</h3><p>Niveau d'alerte : <b>${b.niveau_alerte}</b></p><ul class="plain">${[
+        b.eboulements && html`<li>Éboulements : <b>${b.eboulements.nombre}</b>${b.eboulements.zones.length ? ` (${b.eboulements.zones.join(", ")})` : ""}</li>`,
+        b.seismes_volcano_tectoniques_sommitaux && html`<li>${plural(b.seismes_volcano_tectoniques_sommitaux.nombre, "Séisme volcano-tectonique sommital", "Séismes volcano-tectoniques sommitaux")} : <b>${b.seismes_volcano_tectoniques_sommitaux.nombre}</b>${strongest(b.seismes_volcano_tectoniques_sommitaux)}</li>`,
+        b.seismes_volcano_tectoniques_profonds && html`<li>${plural(b.seismes_volcano_tectoniques_profonds.nombre, "Séisme volcano-tectonique profond", "Séismes volcano-tectoniques profonds")} : <b>${b.seismes_volcano_tectoniques_profonds.nombre}</b>${strongest(b.seismes_volcano_tectoniques_profonds)}</li>`,
+        b.seismes_locaux_hors_massif && html`<li>${plural(b.seismes_locaux_hors_massif.nombre, "Séisme local", "Séismes locaux")} hors du massif : <b>${b.seismes_locaux_hors_massif.nombre}</b>${strongest(b.seismes_locaux_hors_massif)}</li>`,
+      ].filter(Boolean)}</ul><p class="note">Source : <a href="${href(b.lien)}">${b.mention}</a>, ${NON_VALIDEES}. Ces chiffres comptent aussi les séismes trop faibles pour être localisés.</p></div>`
+    : html`<div class="card"><p>Le bulletin préliminaire de l'OVPF n'a pas pu être lu : <a href="${href(BULLETIN_QUOTIDIEN)}">le lire sur le site de l'observatoire</a>.</p></div>`;
+  // The picture from rundata.re (the pages take theirs from it alone), at most 5 minutes old when the page is opened,
+  // fresher than the page's copy: its time is the one written on it, in universal time, said so.
+  const figure = cam
+    ? html`<figure class="card vis"><img src="${CAMERA_PATH}" width="1280" height="720" loading="lazy" alt="${CAMERA.vue}, dernière image de la caméra de l'OVPF"><figcaption><span>${cam.vue}, dernière image de la caméra. ${CAMERA_HEURE}</span> <span>${IMAGES} · ${cameras}.</span></figcaption></figure>`
+    : html`<p class="card">${cameras}.</p>`;
+  return html`<section id="bulletin-ovpf" aria-labelledby="h-bulletin"><div class="sec-h"><p class="eyebrow">L'observatoire</p><h2 id="h-bulletin">Le bulletin et la caméra de l'OVPF</h2></div>
+  ${card ? html`<div class="two">${card}${figure}</div>` : figure}</section>
+`.texte;
 }
 
 // A place of an earthquake row this long or shorter never breaks inside: about a third of a line at 390 px.

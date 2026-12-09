@@ -278,7 +278,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its texts name rundata.re instead of « nous » (« lus par rundata.re », « jusqu'à la lecture du … », the Enclos'
   // access, the past alerts' heads), and a no-break space before « : » (23/11/2026).
   // Each line of « Puis-je monter au volcan ? » with a link names its source: the prefecture's release, the ONF's map (24/11/2026).
-  volcan: 19,
+  // The OVPF's daily preliminary bulletin and its camera's last picture, with its agreement (09/12/2026).
+  volcan: 20,
 };
 
 /**

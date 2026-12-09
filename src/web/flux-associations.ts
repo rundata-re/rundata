@@ -6,6 +6,7 @@
  * `ouverts`), each with its association, its HelloAsso page and the day of our reading, as the licence asks.
  */
 import { count } from "../budget.js";
+import { keptFor } from "../http.js";
 import type { Evenement } from "../providers/agenda.js";
 import { ouverts } from "../providers/agenda-connecteurs.js";
 import { evenement } from "../providers/agenda-propositions.js";
@@ -178,7 +179,8 @@ export async function flux(request: Request, path: string, now = new Date()): Pr
   const key = new Request(`https://rundata.re${path}`);
   const cache = await edge();
   const kept = await cache?.match(key).then((r) => (count(1, "read"), r)).catch(() => undefined);
-  if (kept) return kept;
+  // Its durations rewritten: the copy comes back with the zone's 4 hours (http.ts, keptFor).
+  if (kept) return keptFor(kept, MAX_AGE, EDGE_SECONDS);
   const [lignes, connectes] = await Promise.all([propositions.visibles(now), ouverts(now)]);
   const headers = { "cache-control": `public, max-age=${MAX_AGE}, s-maxage=${EDGE_SECONDS}`, "access-control-allow-origin": "*", "x-content-type-options": "nosniff" };
   const r = path === ICS_PATH

@@ -105,6 +105,20 @@ export const UA_RUNDATA = "rundata.re (+https://rundata.re/a-propos#lecteur; con
 export const USER_AGENT = UA_RUNDATA;
 
 /**
+ * A copy the data center's cache (Cache API) gives back, kept downstream only for what is left of the durations it was
+ * put with: `maxAge` for the browser, `sMaxAge` for shared caches when given. The copy comes back with the zone's
+ * browser duration (4 hours, seen live on 09/12/2026), not the one it was put with, whatever the response said.
+ */
+export function keptFor(hit: Response, maxAge: number, sMaxAge?: number): Response {
+  const age = Number(hit.headers.get("age"));
+  const spent = Number.isFinite(age) ? Math.max(0, Math.floor(age)) : 0;
+  const left = (s: number) => Math.max(0, s - spent);
+  const headers = new Headers(hit.headers);
+  headers.set("cache-control", `public, max-age=${left(maxAge)}${sMaxAge === undefined ? "" : `, s-maxage=${left(sMaxAge)}`}`);
+  return new Response(hit.body, { status: hit.status, headers });
+}
+
+/**
  * The fetches an invocation has in flight at once. The platform opens six connections at a time and queues the next
  * ones, those of KV and D1 included; a fetch's timeout ran from its call, so that a source behind six slow ones was cut
  * while it still waited for its turn (a dozen agendas « trop lente » at the same second, on a cold page of events).

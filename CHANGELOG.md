@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 9 décembre 2026
 
+- Page trafic : un communiqué qui dit « la circulation est totalement rétablie » ou « la route est rouverte » est affiché comme terminé.
 - Fiches sentier : profil et dénivelé justes, tronçons remis dans l'ordre, rien pour une trace cassée, lieux à moins de 300 m.
 - Fiches sentier : un titre et une description propres à chaque fiche, avec sa commune, sa longueur, sa montée et, s'il est fermé, son état.
 - Volcan : le bulletin préliminaire de l'OVPF-IPGP (niveau, séismes, éboulements, données non validées) et sa caméra, avec son accord.

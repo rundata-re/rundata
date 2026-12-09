@@ -206,10 +206,17 @@ export function section(c: Pick<Communique, "cle">): number | undefined {
 /**
  * A communiqué that says a closure is over: « RD27 Saint Pierre - Fin accident », « … - Fin de travaux », or a title without
  * « Fin » whose text says it (« RD6 Route de Plateau Caillou - Accident » of 08/12/2026 at 07:20: « l'accident … est terminé,
- * la circulation est rétablie »). Never a text in the future (« seront terminés le 10 décembre »).
+ * la circulation est rétablie »). Never a text in the future (« seront terminés le 10 décembre », « sera rouverte »).
  */
+const PLUTOT = "(?:(?:totalement|entierement|completement|desormais|enfin|bien|de nouveau|a nouveau) )?";
+/** « est terminé », « la circulation est (totalement) rétablie » (RN6 Boulevard U2, 08/12/2026 at 18:30), « la route est rouverte ». */
+const FIN_DANS_LE_TEXTE = new RegExp(
+  // « est » required for a road: « fermée de 9 h à 16 h, route rouverte à 16 h » announces the end, it does not say it.
+  `\\b(?:est|sont) ${PLUTOT}termine(?:e|s|es)?\\b|\\bcirculation (?:est )?${PLUTOT}retablie\\b` +
+    `|\\b(?:routes?|voies?|bretelles?|chaussees?) (?:est|sont) (?:${PLUTOT}(?:rouverte|reouverte)|(?:de nouveau|a nouveau) ouverte)s?\\b`,
+);
 export const ditLaFin = (c: Pick<Communique, "cle" | "titre" | "texte">) =>
-  genre(c) === "communique" && (/\bfin\b/.test(normalize(c.titre)) || /\b(?:est|sont) termine(?:e|s|es)?\b|\bcirculation (?:est )?retablie\b/.test(normalize(c.texte)));
+  genre(c) === "communique" && (/\bfin\b/.test(normalize(c.titre)) || FIN_DANS_LE_TEXTE.test(normalize(c.texte)));
 
 /**
  * The order of /trafic and of the tools: first, open, the communiqués, the works in progress and what ends by the

@@ -175,6 +175,68 @@ describe("GDACS's list read in two", () => {
     expect(await tache(new Date(NOW.getTime() + gdacs.SEASON_RETRY_SECONDS * 1000 + 60_000))).toBeGreaterThan(0);
   });
 
+  it("reads the list every 10 min while a system is active, and asks again 10 min after a read past its time (09/12/2026)", async () => {
+    const lus: string[] = [];
+    let coupe = false;
+    vi.stubGlobal("fetch", async (url: string | Request) => {
+      const u = typeof url === "string" ? url : url.url;
+      if (!u.includes("fromDate=2026-11-23")) return new Response("", { status: 503 });
+      lus.push(u);
+      if (coupe) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      return new Response(JSON.stringify({ features: [feature(BERTRAND, "BERTRAND-27", 24, "2026-12-08T06:00:00")] }));
+    });
+    const store = new MemoryStore();
+    const tache = async (min: number) => {
+      const at = new Date(NOW.getTime() + min * 60_000);
+      const cache = new Cache(store, () => at.getTime());
+      await counted(SCHEDULED_BUDGET, async () => {
+        scheduled();
+        return gdacs.systemesDeLaTache(cache, at, "test");
+      });
+      const n = lus.length;
+      lus.length = 0;
+      return n;
+    };
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => void lines.push(a.join(" ")));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await tache(0)).toBe(1);
+    expect(lines).toContainEqual(expect.stringMatching(/^source gdacs_cyclones : liste depuis le 2026-11-23 lue en \d+\.\d s$/));
+    expect(await tache(5)).toBe(0);
+    coupe = true;
+    expect(await tache(11)).toBe(1);
+    expect(await tache(16)).toBe(0);
+    coupe = false;
+    expect(await tache(22)).toBe(1);
+  });
+
+  it("reads the list every 30 min when no system is active", async () => {
+    const lus: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | Request) => {
+      const u = typeof url === "string" ? url : url.url;
+      if (!u.includes("fromDate=2026-11-23")) return new Response("", { status: 503 });
+      lus.push(u);
+      return new Response(JSON.stringify({ features: [feature(BERTRAND, "BERTRAND-27", 24, "2026-12-01T06:00:00")] }));
+    });
+    const store = new MemoryStore();
+    const tache = async (min: number) => {
+      const at = new Date(NOW.getTime() + min * 60_000);
+      const cache = new Cache(store, () => at.getTime());
+      await counted(SCHEDULED_BUDGET, async () => {
+        scheduled();
+        return gdacs.systemesDeLaTache(cache, at, "test");
+      });
+      const n = lus.length;
+      lus.length = 0;
+      return n;
+    };
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await tache(0)).toBe(1);
+    expect(await tache(11)).toBe(0);
+    expect(await tache(25)).toBe(0);
+    expect(await tache(31)).toBe(1);
+  });
+
   it("merges each system once, its newest episode first", () => {
     const [a24, a20, x] = gdacs.parseList({ features: [feature(1, "BERTRAND-27", 24, "2026-12-08T06:00:00"), feature(1, "BERTRAND-27", 20, "2026-12-07T06:00:00"), feature(2, "AGUEDA-27", 9, "2026-11-20T06:00:00")] as never });
     expect(gdacs.fusionne([a24], [a20, x]).map((s) => [s.id, s.episode])).toEqual([[1, 24], [2, 9]]);

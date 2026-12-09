@@ -29,6 +29,13 @@ export const SOURCE: SourceInfo = {
 const API = "https://www.gdacs.org/gdacsapi/api";
 export const LIST_FRESH_SECONDS = 30 * 60;
 /**
+ * While a system of the copy is active, the scheduled event reads the list this often, and after a read past its time
+ * asks again as soon (the cache's breaker follows the freshness): with 30 min, one read cut at 22:22 on 09/12/2026 left
+ * the copy of 21:50 served until the next try at 22:42, cut too, Bertrand an intense tropical cyclone. A question still
+ * takes the copy as fresh for LIST_FRESH_SECONDS.
+ */
+export const LIST_FRESH_ACTIVE_SECONDS = 10 * 60;
+/**
  * The scheduled event can wait: GDACS's API answered in 26 to 28 s on 04/12/2026. A question reads it only without any
  * copy, and does not wait that long.
  */
@@ -184,7 +191,10 @@ async function lireListe(since: string, now: Date, pages: boolean): Promise<Syst
   const timeout = isScheduled() ? LIST_TIMEOUT_MS : LIST_TIMEOUT_QUESTION_MS;
   const url = (page: number) =>
     `${API}/events/geteventlist/SEARCH?eventlist=TC&alertlevel=Green;Orange;Red&fromDate=${since.slice(0, 10)}&toDate=${day(now)}${page > 1 ? `&pagenumber=${page}` : ""}`;
+  const debut = Date.now();
   const first = await getJson<{ features?: RawEvent[] }>(SOURCE.id, url(1), timeout);
+  // Its time against the delay given (LIST_TIMEOUT_MS), from the Worker: only the cut reads were in its logs (09/12/2026).
+  console.log(`source ${SOURCE.id} : liste depuis le ${since.slice(0, 10)} lue en ${((Date.now() - debut) / 1000).toFixed(1)} s`);
   let all = first.features ?? [];
   const oldest = all.reduce((m, f) => (f.properties.fromdate < m ? f.properties.fromdate : m), "9999");
   // A full page that does not reach back to the previous season: the rest is on the next one.
@@ -239,8 +249,10 @@ async function saisons(cache: Cache, since: string, now: Date): Promise<Cached<S
 export async function systemes(cache: Cache, now = new Date()): Promise<Cached<Systeme[]>> {
   const since = `${Number(seasonOf(now).debut.slice(0, 4)) - 1}-07-01T00:00:00.000Z`;
   const recent = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
+  const avant = isScheduled() ? await cache.peek<Systeme[]>("cyclones:liste").catch(() => undefined) : undefined;
+  const fresh = avant?.value.some((s) => isActive(s, now)) ? LIST_FRESH_ACTIVE_SECONDS : LIST_FRESH_SECONDS;
   const [recents, saison] = await Promise.all([
-    cache.islandRead("cyclones:liste", LIST_FRESH_SECONDS, () => lireListe(recent, now, false)),
+    cache.islandRead("cyclones:liste", fresh, () => lireListe(recent, now, false)),
     // A question never reads the seasons: their copy, however old, or none.
     isScheduled() ? saisons(cache, since, now) : cache.peek<Systeme[]>("cyclones:saison").catch(() => undefined),
   ]);

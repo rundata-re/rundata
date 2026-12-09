@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 9 décembre 2026
 
+- Sentiers : chaque aire d'accueil de l'ONF dite une fois, et ce que veulent dire « RF » et « pk » dans leurs noms.
 - Randonnées : le Sentier du Trou de Fer et la Promenade des Pitons donnent la longueur de leur tracé principal, comme leur profil.
 - Randonnées : GR R2, PR4, Trou de Fer et 3 autres retrouvent leur profil et leur dénivelé, pièces de trace remises dans l'ordre.
 - Fiches sentier : dénivelé écrit « 1 926 m » comme sur la page, et avis de la carte de l'ONF entre guillemets français.

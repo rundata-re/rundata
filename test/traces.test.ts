@@ -4,10 +4,12 @@ import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { KV_KEEP_SECONDS, type KvBinding, KvStore } from "../src/kv.js";
 import { ALTI_SECONDS, decode, enChaine, gpx, measure, portionsOf, RANDONNEES, routePieces, SENTIERS, sentier, traceOnf } from "../src/providers/traces.js";
-import { REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
+import { AIRES_A_SAVOIR, REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
+import * as aires from "../src/traces/aires.js";
 import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
 import { buildRandonnees, buildRoute, buildTrail, routeGpx, trailGpx } from "../src/web/data.js";
 import { tracePage } from "../src/web/domains.js";
+import { echappe } from "../src/web/html.js";
 import { descriptionSentier, titreSentier } from "../src/web/parcours.js";
 import { chiffresRandonnee, reliefOf, traceRandonnee } from "../src/tools/parcours.js";
 import { SECTEURS as SECTEURS_RANDO } from "../src/traces/secteurs.js";
@@ -304,6 +306,36 @@ describe("traces GPS", () => {
     // A trail on the map is as before.
     gone = undefined;
     expect((await buildTrail(cache(), t, NOW)).hors_carte).toBeUndefined();
+  });
+
+  it("says each reception area of the ONF once, under its own name, with the tool's words on its codes, on the page and in the tool", async () => {
+    // 09/12/2026: « Piton Sec - RF Piton Guichard (à 0,1 km) » twice in a row on the Sentier des Trous Blancs' page (the
+    // ONF's layer has it 3 times), and « RF05 - Pas des Sables PK 17500 m sur RF Volcan » with no word on « RF » nor « PK ».
+    const named = (nom: string) => aires.AIRES.filter((x) => x.nom === nom);
+    const guichard = named("Piton Sec - RF Piton Guichard");
+    expect(guichard).toHaveLength(3);
+    // A line through the three points: the area is said once, at its nearest.
+    expect(aires.along(guichard.map((x) => [x.lon, x.lat]), 0.3).filter((x) => x.nom === "Piton Sec - RF Piton Guichard")).toEqual([{ ...guichard[0], distance_km: 0 }]);
+    // Every list of areas says a name at most once: along a line, around a point, in a commune.
+    const all = aires.AIRES.map((x) => [x.lon, x.lat] as [number, number]);
+    for (const x of [aires.along(all, 0.3), aires.near(guichard[0].lon, guichard[0].lat, 50), ...["Saint-Joseph", "La Plaine-des-Palmistes", "Saint-Paul", "Le Tampon"].map(aires.inCommune)]) {
+      expect(new Set(x.map((a) => a.nom)).size).toBe(x.length);
+    }
+    expect(aires.along(all, 0.3)).toHaveLength(new Set(aires.AIRES.map((x) => x.nom)).size);
+    // The ONF's name as it writes it, never rewritten.
+    const sables = named("RF05 - Pas des Sables PK 17500 m sur RF Volcan");
+    expect(sables).toHaveLength(1);
+    expect(aires.along([[sables[0].lon, sables[0].lat]], 0.3).map((x) => x.nom)).toContain("RF05 - Pas des Sables PK 17500 m sur RF Volcan");
+    // The page says the tool's words on the codes under its areas, the same text.
+    expect(AIRES_A_SAVOIR).toMatch(/^Aires d'accueil de l'ONF, sous le nom que leur donne sa carte des sentiers \(mise à jour le \d\d\/\d\d\/\d{4}\), codes compris : « RF » désigne une route forestière, et « pk » le point kilométrique sur cette route\./);
+    const c = cache();
+    const page = await (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), c)).text();
+    const sec = page.slice(page.indexOf('<section aria-labelledby="h-parcours">'), page.indexOf("</section>", page.indexOf('aria-labelledby="h-parcours"')));
+    // Spaces as read (« \s » takes the no-break ones the page puts before « : » too).
+    expect(sec.replace(/\s/g, " ")).toContain(`<p class="note soft">${echappe(AIRES_A_SAVOIR)}</p>`.replace(/\s/g, " "));
+    expect(sec.indexOf("note soft\">Aires d&#39;accueil")).toBeGreaterThan(sec.indexOf("Aires d&#39;accueil de l&#39;ONF à moins de 300 m"));
+    const b = body(await sentiersRandonnee(c, sentier("le-bloc-piton-des-neiges")!.nom, NOW));
+    expect(b.aires_accueil.a_savoir).toBe(AIRES_A_SAVOIR);
   });
 
   it("tells each trail's course in words of its own: profile, communes and places, the ONF's map, the trails around with their state, the reception areas", async () => {

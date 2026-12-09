@@ -34,21 +34,30 @@ export interface AireNear extends Aire {
 
 const rounded = (km: number) => Math.round(km * 10) / 10;
 
+/**
+ * One area per name, the first (the nearest in a list by distance): the ONF's layer has several points under one name
+ * (« Piton Sec - RF Piton Guichard » 3 times, 4 names of 334 on 09/12/2026), said twice in a row on a trail's page.
+ */
+const unParNom = <T extends Aire>(xs: T[]) => {
+  const seen = new Set<string>();
+  return xs.filter((x) => !seen.has(x.nom) && !!seen.add(x.nom));
+};
+
 /** The areas within `km` of a point, the nearest first. */
 export function near(lon: number, lat: number, km: number): AireNear[] {
-  return AIRES.map((x) => ({ ...x, distance_km: distanceKm(lon, lat, x.lon, x.lat) }))
+  const all = AIRES.map((x) => ({ ...x, distance_km: distanceKm(lon, lat, x.lon, x.lat) }))
     .filter((x) => x.distance_km <= km)
-    .sort((x, y) => x.distance_km - y.distance_km)
-    .map((x) => ({ ...x, distance_km: rounded(x.distance_km) }));
+    .sort((x, y) => x.distance_km - y.distance_km);
+  return unParNom(all).map((x) => ({ ...x, distance_km: rounded(x.distance_km) }));
 }
 
 /** The areas within `km` of a line (a trail), the nearest to it first. */
 export function along(points: [number, number][], km: number): AireNear[] {
   if (!points.length) return [];
-  return AIRES.map((x) => ({ ...x, distance_km: Math.min(...points.map(([lon, lat]) => distanceKm(lon, lat, x.lon, x.lat))) }))
+  const all = AIRES.map((x) => ({ ...x, distance_km: Math.min(...points.map(([lon, lat]) => distanceKm(lon, lat, x.lon, x.lat))) }))
     .filter((x) => x.distance_km <= km)
-    .sort((x, y) => x.distance_km - y.distance_km)
-    .map((x) => ({ ...x, distance_km: rounded(x.distance_km) }));
+    .sort((x, y) => x.distance_km - y.distance_km);
+  return unParNom(all).map((x) => ({ ...x, distance_km: rounded(x.distance_km) }));
 }
 
 let communes: Map<string, Aire[]> | undefined;
@@ -61,7 +70,7 @@ export function inCommune(commune: string): Aire[] {
       communes.set(c, [...(communes.get(c) ?? []), x]);
     }
   }
-  return communes.get(commune) ?? [];
+  return unParNom(communes.get(commune) ?? []);
 }
 
 /** Where an area stands on OpenStreetMap's map. */

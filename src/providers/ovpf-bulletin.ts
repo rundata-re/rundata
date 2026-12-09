@@ -157,7 +157,7 @@ const CAMERA_MAX_AGE = 5 * 60;
 export async function cameraImage(): Promise<Response> {
   const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera");
   const hit = await store?.match(CAMERA_CACHE);
-  if (hit) return hit;
+  if (hit) return keptFor(hit);
   const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, 12_000);
   const res = new Response(f.bytes, {
     headers: {
@@ -169,4 +169,16 @@ export async function cameraImage(): Promise<Response> {
   });
   await store?.put(CAMERA_CACHE, res.clone()).catch(() => undefined);
   return res;
+}
+
+/**
+ * The data center's copy, kept by the browser only for what is left of its 5 minutes. The copy the Cache API gives
+ * back carries the zone's browser duration (4 hours, seen live on 09/12/2026), not the one it was put with.
+ */
+function keptFor(hit: Response): Response {
+  const age = Number(hit.headers.get("age"));
+  const left = Math.max(0, CAMERA_MAX_AGE - (Number.isFinite(age) ? Math.floor(age) : 0));
+  const headers = new Headers(hit.headers);
+  headers.set("cache-control", `public, max-age=${left}`);
+  return new Response(hit.body, { status: hit.status, headers });
 }

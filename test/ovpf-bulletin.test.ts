@@ -113,4 +113,18 @@ describe("the camera's picture served by rundata.re", () => {
     expect(new Uint8Array(await r.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
     expect(asked).toEqual([CAMERA.url]);
   });
+
+  it("gives the data center's copy to the browser for what is left of its 5 minutes, whatever duration the copy comes back with", async () => {
+    const asked = observatoire();
+    // The Cache API's copy as it came back live: the zone's 4 hours in place of the 5 minutes it was put with.
+    const kept = new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), {
+      headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=14400", age: "93", "last-modified": PRISE },
+    });
+    vi.stubGlobal("caches", { open: async () => ({ match: async () => kept.clone(), put: async () => undefined }) });
+    const r = await cameraImage();
+    expect(r.headers.get("cache-control")).toBe("public, max-age=207");
+    expect(r.headers.get("last-modified")).toBe(PRISE);
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    expect(asked).toEqual([]);
+  });
 });

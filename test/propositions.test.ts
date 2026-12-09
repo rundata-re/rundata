@@ -761,6 +761,28 @@ describe("the open feed (web/flux-associations.ts)", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("gives the data center's copy to the browser for what is left of its quarter of an hour, whatever duration the copy comes back with", async () => {
+    formulaires.ouvrir(true);
+    let reads = 0;
+    donnerPropositions(async () => 0, undefined, async <T>() => (reads++, [] as T[]));
+    // The Cache API's copy as it came back live: the zone's 4 hours in place of the durations it was put with.
+    const kept = new Response('{"evenements":[]}', {
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=14400", age: "120", "access-control-allow-origin": "*" },
+    });
+    vi.stubGlobal("caches", { open: async () => ({ match: async () => kept.clone(), put: async () => undefined }) });
+    try {
+      for (const path of ["/associations/evenements.json", "/associations/evenements.ics"]) {
+        const r = await handle(new Request(`https://rundata.re${path}`), new Cache());
+        expect(r.headers.get("cache-control")).toBe("public, max-age=780, s-maxage=180");
+        expect(r.headers.get("access-control-allow-origin")).toBe("*");
+        expect(await r.text()).toBe('{"evenements":[]}');
+      }
+      expect(reads).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("the secret link's page (web/propositions.ts)", () => {

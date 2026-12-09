@@ -7,6 +7,7 @@ import type { Cached } from "../cache.js";
 import { distanceKm, localTime } from "../geo.js";
 import * as traces from "../providers/traces.js";
 import * as fire from "../tools/feux.js";
+import { chiffresRandonnee, kmRandonnee } from "../tools/parcours.js";
 import { repris, luLe, silentOf } from "../tools/agenda.js";
 import { secteur } from "../tools/sentiers.js";
 import { de, nombre } from "../tools/format.js";
@@ -53,7 +54,7 @@ export function hikesAround(p: PlacePage, hikes: Cached<RandonneesAnswer> | null
     return h.fermes.length ? html`<span class="q-mauvaise">${h.fermes.length} tronçon${h.fermes.length > 1 ? "s" : ""} fermé${h.fermes.length > 1 ? "s" : ""}</span>` : h.onf > h.inconnus.length ? html`<span class="q-bonne">ouvert</span>` : html`<span class="q-none">état non suivi</span>`;
   };
   const list = near.length
-    ? html`<ul class="rows eau">${near.map(({ r, km }) => html`<li><span><a href="/randonnees/${r.slug}">${r.nom}</a> <small>${kmFr(r.km)} km · +${nombre(r.dplus)}\u00a0m · passe à ${kmFr(km)} km</small></span>${state(r.slug)}</li>`)}</ul>`
+    ? html`<ul class="rows eau">${near.map(({ r, km }) => html`<li><span><a href="/randonnees/${r.slug}">${r.nom}</a> <small>${kmFr(kmRandonnee(r))} km · +${nombre(chiffresRandonnee(r).dplus ?? r.dplus)}\u00a0m · passe à ${kmFr(km)} km</small></span>${state(r.slug)}</li>`)}</ul>`
     : "";
   return html`<section aria-labelledby="h-rando">
   <h2 id="h-rando">Randonner autour ${de(p.nom)}</h2>

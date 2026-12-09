@@ -108,6 +108,10 @@ export interface TraceRandonnee {
   ecarts_km: number[];
   doublons: number[];
   variantes_km: number[];
+  /** Its length as its page and the tool say it: the bundle's, unless pieces were left out; then the pieces kept, at the bundle's scale. */
+  km: number;
+  /** The bundle's length over that of the points it keeps (its points are simplified, 2 % shorter on the GR R2). */
+  echelle: number;
 }
 
 /** A piece within this of another is on it: a duplicate when most of its points are, a variant when one of its ends is. */
@@ -135,6 +139,8 @@ export function traceRandonnee(r: traces.Randonnee): TraceRandonnee {
   const known = TRACES.get(r.slug);
   if (known) return known;
   let kept = traces.routePieces(r).map((points, k) => ({ points, k })).filter((x) => x.points.length);
+  const total = kept.reduce((s, x) => s + longueur(x.points), 0);
+  const echelle = total ? r.km / total : 1;
   let c = enOrdreRando(kept);
   const casse = () => c.ecarts_km.some((e) => e > ECART_MAX_KM);
   const doublons: number[] = [];
@@ -157,7 +163,10 @@ export function traceRandonnee(r: traces.Randonnee): TraceRandonnee {
       c = enOrdreRando(kept);
     }
   }
-  const out: TraceRandonnee = { principal: c.chaine.map((x) => x.points), ecarts_km: c.ecarts_km, doublons: doublons.sort((a, b) => a - b), variantes_km };
+  const principal = c.chaine.map((x) => x.points);
+  // A duplicate or a variant left out counts nowhere, the length neither (Sentier du Trou de Fer: 4,1 km, not 6,5).
+  const km = doublons.length || variantes_km.length ? Math.round(principal.reduce((s, p) => s + longueur(p), 0) * echelle * 10) / 10 : r.km;
+  const out: TraceRandonnee = { principal, ecarts_km: c.ecarts_km, doublons: doublons.sort((a, b) => a - b), variantes_km, km, echelle };
   TRACES.set(r.slug, out);
   return out;
 }
@@ -169,11 +178,11 @@ const km1 = (n: number) => n.toFixed(1).replace(".", ",");
  * (reviewed words, 09/12/2026): « Profil et dénivelé du tracé principal (4,0 km), sans la variante de 1,9 km. »
  */
 export function partielDit(t: TraceRandonnee): string | undefined {
-  const off = t.variantes_km.reduce((s, x) => s + x, 0);
-  const main = t.principal.reduce((s, p) => s + longueur(p), 0);
-  if (!off || off <= (main + off) * PARTIEL_PART) return undefined;
+  // At the bundle's scale, as the length the page says (t.km).
+  const off = t.variantes_km.reduce((s, x) => s + x, 0) * t.echelle;
+  if (!off || off <= (t.km + off) * PARTIEL_PART) return undefined;
   const sans = t.variantes_km.length > 1 ? `sans les variantes (${km1(off)}\u00a0km)` : `sans la variante de ${km1(off)}\u00a0km`;
-  return `Profil et dénivelé du tracé principal (${km1(main)}\u00a0km), ${sans}.`;
+  return `Profil et dénivelé du tracé principal (${km1(t.km)}\u00a0km), ${sans}.`;
 }
 
 const RELIEFS = new Map<string, Relief | undefined>();
@@ -190,6 +199,9 @@ export function reliefRandonnee(r: traces.Randonnee): Relief | undefined {
  * A hike's figures as its page says them (web/data.ts buildRoute) and the tool gives them: those of its relief, none
  * when its pieces are broken, else the bundle's. `profil_partiel`: the sentence that says they leave a variant out.
  */
+/** A hike's length as its page, its card, its GPX and the tool say it (traceRandonnee). */
+export const kmRandonnee = (r: traces.Randonnee) => traceRandonnee(r).km;
+
 export function chiffresRandonnee(r: traces.Randonnee): { dplus?: number; dmoins?: number; alt_min?: number; alt_max?: number; profil_casse?: Relief["casse"]; profil_partiel?: string } {
   const x = reliefRandonnee(r);
   if (!x) return { dplus: r.dplus, dmoins: r.dmoins, alt_min: r.alt_min, alt_max: r.alt_max };

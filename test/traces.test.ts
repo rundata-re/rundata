@@ -6,7 +6,7 @@ import { KV_KEEP_SECONDS, type KvBinding, KvStore } from "../src/kv.js";
 import { ALTI_SECONDS, decode, enChaine, gpx, measure, portionsOf, RANDONNEES, routePieces, SENTIERS, sentier, traceOnf } from "../src/providers/traces.js";
 import { REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
 import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
-import { buildRoute, buildTrail, routeGpx, trailGpx } from "../src/web/data.js";
+import { buildRandonnees, buildRoute, buildTrail, routeGpx, trailGpx } from "../src/web/data.js";
 import { tracePage } from "../src/web/domains.js";
 import { descriptionSentier, titreSentier } from "../src/web/parcours.js";
 import { chiffresRandonnee, reliefOf, traceRandonnee } from "../src/tools/parcours.js";
@@ -172,17 +172,27 @@ describe("traces GPS", () => {
     expect(t.doublons).toEqual([1]);
     expect(t.variantes_km.map((x) => Math.round(x * 100) / 100)).toEqual([1.85]);
     expect(t.principal).toHaveLength(1);
-    const said = "Profil et dénivelé du tracé principal (4,0\u00a0km), sans la variante de 1,9\u00a0km.";
+    const said = "Profil et dénivelé du tracé principal (4,1\u00a0km), sans la variante de 1,9\u00a0km.";
     const page = await buildRoute(cache(), r, NOW);
-    expect(page).toMatchObject({ dplus: 62, dmoins: 201, profil_partiel: said });
-    expect(tracePage("https://rundata.re", "randonnee", r.slug, r.nom, { value: page, fetchedAt: NOW, stale: false }, NOW)).toContain(`<figcaption class="note soft">${said}</figcaption>`);
+    // Its length too is the main trace's (6,5 km in the bundle = 4,1 + the variant + the duplicate), wherever it is said.
+    expect(page).toMatchObject({ km: 4.1, dplus: 62, dmoins: 201, profil_partiel: said });
+    const html = tracePage("https://rundata.re", "randonnee", r.slug, r.nom, { value: page, fetchedAt: NOW, stale: false }, NOW);
+    expect(html).toContain(`<figcaption class="note soft">${said}</figcaption>`);
+    expect(html).toContain("<dt>Longueur</dt><dd>4,1 km</dd>");
+    expect(html).toContain("En 4,1 km, il monte de 62\u00a0m et descend de 201\u00a0m au total.");
+    expect(html).not.toMatch(/6,5\s*km/);
+    const card = (await buildRandonnees(cache(), NOW)).randonnees.find((x) => x.slug === r.slug);
+    expect(card).toMatchObject({ km: 4.1, dplus: 62, dmoins: 201 });
     const tool = body(await sentiersRandonnee(cache(), "le Sentier du Trou de Fer", NOW)).randonnees.find((x: { randonnee: string }) => x.randonnee === r.nom);
-    expect(tool).toMatchObject({ denivele_positif_m: 62, denivele_negatif_m: 201, profil_partiel: said });
+    expect(tool).toMatchObject({ longueur_km: 4.1, denivele_positif_m: 62, denivele_negatif_m: 201, profil_partiel: said });
     // Its map keeps every piece; its GPX the variant, not the duplicate.
     expect(page.lignes.filter((l) => l.etat === "")).toHaveLength(3);
     const g = await routeGpx(cache(), "https://rundata.re", r, NOW);
     expect(g.match(/<trkseg>/g)).toHaveLength(2);
-    expect(g).toContain("dénivelé +62 m / -201 m");
+    expect(g).toContain("4,1 km, dénivelé +62 m / -201 m");
+    // A spur left out shortens the Promenade des Pitons; a hike that leaves nothing out keeps the bundle's length.
+    expect(traceRandonnee(RANDONNEES.find((x) => x.slug === "promenade-des-pitons")!).km).toBe(3.2);
+    expect(RANDONNEES.filter((x) => traceRandonnee(x).km !== x.km).map((x) => x.slug)).toEqual(["promenade-des-pitons", "sentier-du-trou-de-fer"]);
     // A hike whose figures leave nothing out says nothing of it.
     expect((await buildRoute(cache(), RANDONNEES.find((x) => x.slug === "gr-r2")!, NOW)).profil_partiel).toBeUndefined();
   });

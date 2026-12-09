@@ -7,6 +7,7 @@ import { ALTI_SECONDS, decode, gpx, measure, portionsOf, RANDONNEES, routePieces
 import { REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
 import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
 import { buildTrail, trailGpx } from "../src/web/data.js";
+import { descriptionSentier, titreSentier } from "../src/web/parcours.js";
 import { SECTEURS as SECTEURS_RANDO } from "../src/traces/secteurs.js";
 
 // The ONF's map on 24/10/2026 (test/fixtures/onf), one trail of it at full resolution (one point in twenty kept) with
@@ -179,7 +180,7 @@ describe("traces GPS", () => {
     expect(page).toContain(`<svg class="profile"`);
     expect(page).toContain(`<a href="/sentiers/le-bloc-piton-des-neiges">Le Bloc - Piton des Neiges</a>`);
     const trail = await (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), cache())).text();
-    expect(trail).toContain("Ouvert d'après l'ONF");
+    expect(trail).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km</title>");
     expect(trail).toContain(`<a href="/randonnees/sentier-du-piton-des-neiges">Sentier du Piton des Neiges</a>`);
     expect((await handle(new Request("https://rundata.re/sentiers/nulle-part.gpx"), cache())).status).toBe(404);
   });
@@ -435,9 +436,40 @@ describe("traces GPS", () => {
     expect(hub).toContain(`<a href="/randonnees/sud-sauvage" aria-label="Randonnée dans le Sud sauvage">Sud sauvage</a>`);
   });
 
+  it("gives each trail's page its own title and description, from its figures and the ONF's map", async () => {
+    const page = async () => (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), cache())).text();
+    const open = await page();
+    expect(open).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km</title>");
+    expect(open).toContain(`<meta name="description" content="Le Bloc - Piton des Neiges, Cilaos\u00a0: 7,6\u00a0km de 1\u202f372 à\u00a03\u202f064\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
+    // Open: no state in its title, which a search engine keeps for days; closed: its title says so, and its preview keeps saying it first, without offering its trace.
+    weekendFin = true;
+    const shut = await page();
+    expect(shut).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km, fermé</title>");
+    expect(shut).toMatch(/<meta name="description" content="Fermé sur la carte de l&#39;ONF/);
+    expect(shut).not.toMatch(/<meta name="description"[^>]*trace GPX de l/);
+    // The climb, then the commune give way within 60 characters; a datum missing, its part is left out.
+    const pc = { communes: ["Les Avirons"], lieux: [], aires: [] };
+    const ouvert = [{ etat: "ouvert" }];
+    expect(titreSentier({ km: 0.3, dplus: 52, troncons: ouvert, parcours: pc }, "Sentier Mario", 60)).toBe("Sentier Mario (Les Avirons) : 0,3 km, 52\u00a0m de montée");
+    expect(titreSentier({ km: 7.6, dplus: 1692, troncons: ouvert, parcours: pc }, "Le Bloc - Piton des Neiges", 60)).toBe("Le Bloc - Piton des Neiges (Les Avirons) : 7,6 km");
+    expect(titreSentier({ km: 7.6, dplus: 1692, troncons: ouvert, parcours: pc }, "Le Bloc - Piton des Neiges", 80)).toBe("Le Bloc - Piton des Neiges (Les Avirons) : 7,6 km, 1\u202f692\u00a0m de montée");
+    expect(titreSentier({ km: 2, dplus: 0, troncons: [{ etat: "fermé" }, { etat: "ouvert" }], parcours: pc }, "Chemin", 60)).toBe("Chemin (Les Avirons) : 2 km, en partie fermé");
+    expect(titreSentier({ km: 2, troncons: [{ etat: "inconnu" }] }, "Chemin (RF18)", 60)).toBe("Chemin (RF18) : 2 km");
+    expect(titreSentier({ km: 2, troncons: ouvert, parcours: pc }, "Chemin (RF18)", 60, "sentier ONF")).toBe("Chemin (RF18) (sentier ONF, Les Avirons) : 2 km");
+    expect(titreSentier({ km: 2, troncons: ouvert }, "x".repeat(60), 60)).toBeUndefined();
+    const d = { genre: "sentier", km: 0.3, alt_min: 120, alt_max: 172, troncons: ouvert, carte_mise_a_jour: "2026-12-08T06:00:00Z" };
+    expect(descriptionSentier(d, "Sentier Mario", "Sud", 160)).toBe("Sentier Mario, Sud : 0,3 km de 120 à 172\u00a0m, trace GPX de l'ONF et état du sentier d'après la carte de l'ONF du 08/12.");
+    expect(descriptionSentier({ ...d, alt_min: undefined }, "Sentier Mario", "Sud", 160)).toBeUndefined();
+    expect(descriptionSentier(d, "Sentier Mario", undefined, 160)).toBeUndefined();
+    expect(descriptionSentier({ ...d, troncons: [{ etat: "fermé" }] }, "Sentier Mario", "Sud", 160)).toBeUndefined();
+  });
+
   it("says a trail's sector in its title, its trail and its first sentence", async () => {
     const page = await (await handle(new Request("https://rundata.re/sentiers/aurere-ilet-a-malheur", BOT), cache())).text();
-    expect(page).toContain("<title>Aurère - Îlet à Malheur (Mafate) · La Réunion (974)</title>");
+    // Its own title names the commune its trace starts in (every trace of this file is the Bloc's, at Cilaos); its
+    // description, the sector.
+    expect(page).toContain("<title>Aurère - Îlet à Malheur (Cilaos)\u00a0: 1,9\u00a0km, 222\u00a0m de montée</title>");
+    expect(page).toContain(`<meta name="description" content="Aurère - Îlet à Malheur, Mafate\u00a0: 1,9\u00a0km de 705 à\u00a0917\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
     expect(page).toContain(`<li><a href="/randonnees/mafate">Mafate</a></li><li aria-current="page">Aurère - Îlet à Malheur</li>`);
     expect(page).toMatch(/<p class="lead part-of">Sentier de l'ONF à Mafate, sur le <a href="\/randonnees\/gr-r2">GR R2<\/a> et le <a href="\/randonnees\/gr-r3">GR R3<\/a>\./);
   });

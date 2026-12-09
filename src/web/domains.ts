@@ -41,7 +41,7 @@ import { type Cle, COUNT_COLOR, legende, ROND } from "./carte-legende.js";
 import { arretsAutour } from "./arrets-autour.js";
 import { anneeSection, filieresSection, installationsLegend, installationsList, installationsMap, installationsReplay, productionChart } from "./electricite-carte.js";
 import { cloudSeaLink, type Summit, weatherForTrace } from "./liens.js";
-import { parcoursSection } from "./parcours.js";
+import { descriptionSentier, parcoursSection, titreSentier } from "./parcours.js";
 import { LINE as BAIGNADE_LINE } from "./baignade.js";
 import { T as FERRY } from "../tools/ferries.js";
 import { BUILT as DAE_BUILT, DAES } from "../providers/dae.js";
@@ -1500,12 +1500,15 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
   const bare = twin ? `${nom} (${twin})` : nom;
   // Within the 60 characters a search engine shows: the sector, then « La Réunion (974) », then « trace GPX », give way
   // to a long name.
-  const title = [`${which} : trace GPX · La Réunion (974)`, `${which} · La Réunion (974)`, `${bare} : trace GPX · La Réunion (974)`,
+  // A trail's own title and description, from its figures and the ONF's map (each page different, 09/12/2026); the
+  // former ones when a datum is missing or nothing fits.
+  const own = kind === "sentier" && d ? titreSentier(d, nom, TITLE_MAX, twin) : undefined;
+  const title = own ?? [`${which} : trace GPX · La Réunion (974)`, `${which} · La Réunion (974)`, `${bare} : trace GPX · La Réunion (974)`,
     `${bare} · La Réunion (974)`, `${bare} : trace GPX · 974`]
     .find((t) => t.length <= TITLE_MAX) ?? `${bare} · 974`;
   const short = traceShort(nom);
   const where = sector ? `${sector.nom}, La Réunion` : "La Réunion";
-  const description = d ? traceDescription(d, nom, where, short, now) : short;
+  const description = d ? ((kind === "sentier" ? descriptionSentier(d, nom, sector?.nom, DESCRIPTION_MAX) : undefined) ?? traceDescription(d, nom, where, short, now)) : short;
   const trail = sector ? sectorTrail(origin, sector, { name: nom, path }) : { bar: hikeCrumbBar(nom), jsonld: hikeCrumbs(origin, nom, path) };
   const jsonld = [trail.jsonld, webPage(origin, path, title, description, data)];
 

@@ -273,12 +273,14 @@ const SCHEDULED: Entry[] = [
   // The RSMC's forecast track map, while GDACS has an active system or the RSMC follows one: GDACS's list, a copy of the
   // island (cold: the copy looked for in the data center and in KV, 2 pages, the copy written in both, 7), the RSMC's bulletins kept (KV, when GDACS has none),
   // the state (KV), one request to Météo-France, and the state written; for the image, the image written too (KV).
-  // Outside a system, the list of GDACS and the bulletins kept alone.
+  // Outside a system, the list of GDACS and the bulletins kept alone. GDACS's list itself is read again every
+  // LIST_FRESH_SECONDS (30 min), every LIST_FRESH_ACTIVE_SECONDS (10 min) while a system of its copy is active, by
+  // whichever of these turns comes first (providers/cyclones.ts): counted cold in every run of each.
   {
     id: "cmrs:liste",
     queue: "carte du CMRS",
     trigger: "planifiée",
-    what: "carte de prévision de trajectoire du CMRS : la liste de ses bulletins (Météo-France), pendant un système actif ou suivi par le CMRS",
+    what: "carte de prévision de trajectoire du CMRS : la liste de ses bulletins (Météo-France), pendant un système actif ou suivi par le CMRS ; la liste de GDACS relue toutes les 30 min, toutes les 10 min tant qu'un système est actif",
     every: CMRS_EVERY,
     offset: CMRS_LISTE_OFFSET,
     run: { subrequests: 11, kvReads: 4, kvWrites: 3, cpuMs: 10 },
@@ -305,7 +307,7 @@ const SCHEDULED: Entry[] = [
     id: "cmrs:trace",
     queue: "trace du CMRS",
     trigger: "planifiée",
-    what: "bulletin du CMRS (WTIO31, copie de la NOAA) : position et stade gardés dans KV, et l'heure de la lecture tant qu'un système est suivi",
+    what: "bulletin du CMRS (WTIO31, copie de la NOAA) : position et stade gardés dans KV, et l'heure de la lecture tant qu'un système est suivi ; la liste de GDACS relue toutes les 30 min, toutes les 10 min tant qu'un système est actif",
     every: TRACE_EVERY,
     shortest: 5,
     offset: TRACE_FROM,

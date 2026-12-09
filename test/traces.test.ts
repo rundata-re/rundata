@@ -180,7 +180,7 @@ describe("traces GPS", () => {
     expect(page).toContain(`<svg class="profile"`);
     expect(page).toContain(`<a href="/sentiers/le-bloc-piton-des-neiges">Le Bloc - Piton des Neiges</a>`);
     const trail = await (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), cache())).text();
-    expect(trail).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km, ouvert</title>");
+    expect(trail).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km</title>");
     expect(trail).toContain(`<a href="/randonnees/sentier-du-piton-des-neiges">Sentier du Piton des Neiges</a>`);
     expect((await handle(new Request("https://rundata.re/sentiers/nulle-part.gpx"), cache())).status).toBe(404);
   });
@@ -439,9 +439,9 @@ describe("traces GPS", () => {
   it("gives each trail's page its own title and description, from its figures and the ONF's map", async () => {
     const page = async () => (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), cache())).text();
     const open = await page();
-    expect(open).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km, ouvert</title>");
+    expect(open).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km</title>");
     expect(open).toContain(`<meta name="description" content="Le Bloc - Piton des Neiges, Cilaos\u00a0: 7,6\u00a0km de 1\u202f372 à\u00a03\u202f064\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
-    // Closed: its title says so, and its preview keeps saying it first, without offering its trace.
+    // Open: no state in its title, which a search engine keeps for days; closed: its title says so, and its preview keeps saying it first, without offering its trace.
     weekendFin = true;
     const shut = await page();
     expect(shut).toContain("<title>Le Bloc - Piton des Neiges (Cilaos)\u00a0: 7,6\u00a0km, fermé</title>");
@@ -450,12 +450,12 @@ describe("traces GPS", () => {
     // The climb, then the commune give way within 60 characters; a datum missing, its part is left out.
     const pc = { communes: ["Les Avirons"], lieux: [], aires: [] };
     const ouvert = [{ etat: "ouvert" }];
-    expect(titreSentier({ km: 0.3, dplus: 52, troncons: ouvert, parcours: pc }, "Sentier Mario", 60)).toBe("Sentier Mario (Les Avirons) : 0,3 km, 52\u00a0m de montée, ouvert");
-    expect(titreSentier({ km: 7.6, dplus: 1692, troncons: ouvert, parcours: pc }, "Le Bloc - Piton des Neiges", 60)).toBe("Le Bloc - Piton des Neiges (Les Avirons) : 7,6 km, ouvert");
-    expect(titreSentier({ km: 7.6, dplus: 1692, troncons: ouvert, parcours: pc }, "Le Bloc - Piton des Neiges", 80)).toBe("Le Bloc - Piton des Neiges (Les Avirons) : 7,6 km, 1\u202f692\u00a0m de montée, ouvert");
+    expect(titreSentier({ km: 0.3, dplus: 52, troncons: ouvert, parcours: pc }, "Sentier Mario", 60)).toBe("Sentier Mario (Les Avirons) : 0,3 km, 52\u00a0m de montée");
+    expect(titreSentier({ km: 7.6, dplus: 1692, troncons: ouvert, parcours: pc }, "Le Bloc - Piton des Neiges", 60)).toBe("Le Bloc - Piton des Neiges (Les Avirons) : 7,6 km");
+    expect(titreSentier({ km: 7.6, dplus: 1692, troncons: ouvert, parcours: pc }, "Le Bloc - Piton des Neiges", 80)).toBe("Le Bloc - Piton des Neiges (Les Avirons) : 7,6 km, 1\u202f692\u00a0m de montée");
     expect(titreSentier({ km: 2, dplus: 0, troncons: [{ etat: "fermé" }, { etat: "ouvert" }], parcours: pc }, "Chemin", 60)).toBe("Chemin (Les Avirons) : 2 km, en partie fermé");
     expect(titreSentier({ km: 2, troncons: [{ etat: "inconnu" }] }, "Chemin (RF18)", 60)).toBe("Chemin (RF18) : 2 km");
-    expect(titreSentier({ km: 2, troncons: ouvert, parcours: pc }, "Chemin (RF18)", 60, "sentier ONF")).toBe("Chemin (RF18) (sentier ONF, Les Avirons) : 2 km, ouvert");
+    expect(titreSentier({ km: 2, troncons: ouvert, parcours: pc }, "Chemin (RF18)", 60, "sentier ONF")).toBe("Chemin (RF18) (sentier ONF, Les Avirons) : 2 km");
     expect(titreSentier({ km: 2, troncons: ouvert }, "x".repeat(60), 60)).toBeUndefined();
     const d = { genre: "sentier", km: 0.3, alt_min: 120, alt_max: 172, troncons: ouvert, carte_mise_a_jour: "2026-12-08T06:00:00Z" };
     expect(descriptionSentier(d, "Sentier Mario", "Sud", 160)).toBe("Sentier Mario, Sud : 0,3 km de 120 à 172\u00a0m, trace GPX de l'ONF et état du sentier d'après la carte de l'ONF du 08/12.");
@@ -468,7 +468,7 @@ describe("traces GPS", () => {
     const page = await (await handle(new Request("https://rundata.re/sentiers/aurere-ilet-a-malheur", BOT), cache())).text();
     // Its own title names the commune its trace starts in (every trace of this file is the Bloc's, at Cilaos); its
     // description, the sector.
-    expect(page).toContain("<title>Aurère - Îlet à Malheur (Cilaos)\u00a0: 1,9\u00a0km, ouvert</title>");
+    expect(page).toContain("<title>Aurère - Îlet à Malheur (Cilaos)\u00a0: 1,9\u00a0km, 222\u00a0m de montée</title>");
     expect(page).toContain(`<meta name="description" content="Aurère - Îlet à Malheur, Mafate\u00a0: 1,9\u00a0km de 705 à\u00a0917\u00a0m, trace GPX de l&#39;ONF et état du sentier d&#39;après la carte de l&#39;ONF du 20/10.">`);
     expect(page).toContain(`<li><a href="/randonnees/mafate">Mafate</a></li><li aria-current="page">Aurère - Îlet à Malheur</li>`);
     expect(page).toMatch(/<p class="lead part-of">Sentier de l'ONF à Mafate, sur le <a href="\/randonnees\/gr-r2">GR R2<\/a> et le <a href="\/randonnees\/gr-r3">GR R3<\/a>\./);

@@ -150,14 +150,18 @@ export function etatCourt(troncons: { etat: string }[]): string | undefined {
 }
 
 /**
- * A trail's own title (reviewed words, 08/12/2026): « Sentier Mario (Les Avirons) : 0,3 km, 52 m de montée, ouvert ». Within
+ * A trail's own title (reviewed words, 08/12/2026): « Sentier Mario (Les Avirons) : 0,3 km, 52 m de montée », with « fermé » or
+ * « en partie fermé » when the ONF's map says so. Within
  * `max` characters, the climb, then the commune give way; a part whose data is missing is left out (no state for a trail
- * the ONF does not follow, no climb for a trace that only descends). `undefined` when even the shortest does not fit: the page keeps its former title.
+ * open or one the ONF does not follow, no climb for a trace that only descends). `undefined` when even the shortest does not fit: the page keeps its former title.
  */
 export function titreSentier(d: { km: number; dplus?: number; troncons: { etat: string }[]; parcours?: Parcours }, nom: string, max: number, twin?: string): string | undefined {
   // Never two brackets in a row: « Chemin route forestière de Bois Blanc (RF18) » keeps its name without the commune.
   const commune = /\)$/.test(nom) && !twin ? undefined : d.parcours?.communes[0];
-  const etat = etatCourt(d.troncons);
+  // Never « ouvert » (09/12/2026): a search engine keeps a title for days, and an « ouvert » outliving a closure would send
+  // people onto a closed trail; a « fermé » outliving a reopening endangers no one. The description says the map's date.
+  const court = etatCourt(d.troncons);
+  const etat = court === "ouvert" ? undefined : court;
   const say = (withCommune: boolean, withClimb: boolean) => {
     const paren = [twin, withCommune ? commune : undefined].filter(Boolean).join(", ");
     const facts = [`${km1(d.km)} km`, withClimb && d.dplus != null && Math.round(d.dplus) > 0 ? `${m(d.dplus)} de montée` : "", etat ?? ""].filter(Boolean).join(", ");

@@ -1,1 +1,0 @@
-Fiches sentier : un titre et une description propres à chaque fiche, avec sa commune, sa longueur, sa montée et son état.

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-09T14:57:00+04:00", texte: "Sentiers\u00a0: chaque aire d'accueil de l'ONF dite une fois, et ce que veulent dire «\u00a0RF\u00a0» et «\u00a0pk\u00a0» dans leurs noms." },
   { date: "2026-12-09T10:42:00+04:00", texte: "Randonnées\u00a0: le Sentier du Trou de Fer et la Promenade des Pitons donnent la longueur de leur tracé principal, comme leur profil." },
   { date: "2026-12-09T10:22:00+04:00", texte: "Randonnées\u00a0: GR R2, PR4, Trou de Fer et 3 autres retrouvent leur profil et leur dénivelé, pièces de trace remises dans l'ordre." },
   { date: "2026-12-09T09:57:00+04:00", texte: "Fiches sentier\u00a0: dénivelé écrit «\u00a01\u202f926\u00a0m\u00a0» comme sur la page, et avis de la carte de l'ONF entre guillemets français." },

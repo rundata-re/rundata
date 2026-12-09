@@ -239,7 +239,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A notice of the ONF's map quoted between « … », never “…” (09/12/2026).
   // Its profile, figures and start from its pieces end to end, without a duplicate or a variant; `profil_partiel` (09/12/2026).
   // Its length, and each hike card's figures, from that main trace too (tools/parcours.ts kmRandonnee, 09/12/2026).
-  randonnees: 21,
+  // Its reception areas once each by name, with the tool's words on their codes under them (09/12/2026).
+  randonnees: 22,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
@@ -256,7 +257,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // (`profil_casse`); places within 300 m and 150 m of its altitude (09/12/2026).
   // A notice of the ONF's map quoted between « … », never “…” (09/12/2026).
   // Its list of hikes with their length and climb from their main trace (tools/parcours.ts kmRandonnee, 09/12/2026).
-  sentiers: 29,
+  // Its reception areas once each by name, with the tool's words on their codes under them (09/12/2026).
+  sentiers: 30,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.

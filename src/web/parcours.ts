@@ -8,6 +8,7 @@
  */
 import { de, enumeration, nombre } from "../tools/format.js";
 import { AIRES_KM, AUTOUR_KM, LIEUX_ALT_M, LIEUX_KM, type Parcours } from "../tools/parcours.js";
+import { AIRES_A_SAVOIR } from "../tools/sentiers.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { PAGES } from "./places.js";
 
@@ -138,7 +139,7 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
       : html`<p>Aucun autre sentier suivi par l'ONF à moins de ${AUTOUR_KM} km de la trace.</p>`;
   }
   const airesDit = pc.aires.length
-    ? html`<p>${pc.aires.length > 1 ? "Aires d'accueil de l'ONF" : "Aire d'accueil de l'ONF"} à moins de ${nombre(AIRES_KM * 1000)} m : ${brut(enumeration(pc.aires.map((x) => html`${x.nom} (${loin(x.km)})`.texte)))}.</p>`
+    ? html`<p>${pc.aires.length > 1 ? "Aires d'accueil de l'ONF" : "Aire d'accueil de l'ONF"} à moins de ${nombre(AIRES_KM * 1000)} m : ${brut(enumeration(pc.aires.map((x) => html`${x.nom} (${loin(x.km)})`.texte)))}.</p><p class="note soft">${AIRES_A_SAVOIR}</p>`
     : "";
   const lieuxP = [communes, lieux].filter(Boolean).join(" ");
   return html`<section aria-labelledby="h-parcours"><div class="sec-h"><p class="eyebrow">D'après la trace, l'IGN et l'ONF</p><h2 id="h-parcours">Le parcours en détail</h2></div>

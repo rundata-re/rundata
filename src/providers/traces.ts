@@ -125,6 +125,51 @@ export function portionsOf(r: Randonnee, nom: string, pieces = routePieces(r)): 
   return (r.portions?.[nom] ?? []).map(([k, a, b]) => pieces[k]?.slice(a, b + 1) ?? []).filter((p) => p.length > 1);
 }
 
+/**
+ * The sections of a trail end to end, as one walks it: the ONF's layer gives them in no order and each in either direction
+ * (Sentier de la Cage aux Lions, 09/12/2026: three sections, the second first, the third backwards; its profile jumped from
+ * 98 to 2 030 m). From the end farthest from every other section's ends, each next one is the section whose end is the
+ * nearest, turned when needed; then from its lower end. `ecarts_km`: the gap before each section after the first, what is
+ * left between two pieces that do not touch. `depuis`: the end to start from when their altitudes are not known.
+ */
+export function enChaine<T extends { points: Point[] }>(xs: T[], depuis?: Point): { chaine: T[]; ecarts_km: number[] } {
+  const todo = xs.filter((x) => x.points.length);
+  if (todo.length < 2) return { chaine: todo, ecarts_km: [] };
+  const d = (a: Point, b: Point) => distanceKm(a.lon, a.lat, b.lon, b.lat);
+  const ends = (x: T) => [x.points[0], x.points[x.points.length - 1]];
+  const turned = (x: T): T => ({ ...x, points: [...x.points].reverse() });
+  // Each end's distance to the nearest end of another section: the chain's two ends are the loneliest.
+  const lone = todo.flatMap((x, i) => ends(x).map((e, k) => ({ i, k, far: Math.min(...todo.flatMap((y, j) => (j === i ? [] : ends(y).map((f) => d(e, f))))) })));
+  lone.sort((a, b) => b.far - a.far);
+  const pick = (a: { i: number; k: number }) => (a.k === 0 ? todo[a.i] : turned(todo[a.i]));
+  let first = lone[0];
+  // The chain's other end, as lonely (no other end within 50 m): of the two, the one nearest to `depuis`.
+  const other = lone.find((a) => a.i !== first.i || a.k !== first.k);
+  if (depuis && other && other.far > 0.05) {
+    const at = (a: { i: number; k: number }) => d(ends(todo[a.i])[a.k], depuis);
+    if (at(other) < at(first)) first = other;
+  }
+  const chaine = [pick(first)];
+  const ecarts_km: number[] = [];
+  const left = new Set(todo.map((_, i) => i).filter((i) => i !== first.i));
+  while (left.size) {
+    const tail = chaine[chaine.length - 1].points[chaine[chaine.length - 1].points.length - 1];
+    // A point without coordinates (never from the ONF): the next section as given, never none.
+    let best = { i: [...left][0], k: 0, km: Infinity };
+    for (const i of left) ends(todo[i]).forEach((e, k) => { const km = d(tail, e); if (km < best.km) best = { i, k, km }; });
+    left.delete(best.i);
+    chaine.push(pick(best));
+    ecarts_km.push(Math.round(best.km * 1000) / 1000);
+  }
+  // From its lower end when both have an altitude, whatever the order the ONF gave: the way the five trails read on
+  // 09/12/2026 are walked from their trailhead, and the same page whatever order the layer gives next time.
+  const a = chaine[0].points[0].ele;
+  const last = chaine[chaine.length - 1].points;
+  const b = last[last.length - 1].ele;
+  if (a != null && b != null && b < a) return { chaine: chaine.reverse().map(turned), ecarts_km: ecarts_km.reverse() };
+  return { chaine, ecarts_km };
+}
+
 /** Length in km and, when the points have altitudes, climb and descent in m. */
 export function measure(pieces: Point[][]): { km: number; dplus?: number; dmoins?: number; alt_min?: number; alt_max?: number } {
   let km = 0;

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-09T09:02:00+04:00", texte: "Fiches sentier\u00a0: profil et dénivelé justes, tronçons remis dans l'ordre, rien pour une trace cassée, lieux à moins de 300\u00a0m." },
   { date: "2026-12-09T08:32:00+04:00", texte: "Fiches sentier\u00a0: un titre et une description propres à chaque fiche, avec sa commune, sa longueur, sa montée et, s'il est fermé, son état." },
   { date: "2026-12-09T08:02:00+04:00", texte: "Volcan\u00a0: le bulletin préliminaire de l'OVPF-IPGP (niveau, séismes, éboulements, données non validées) et sa caméra, avec son accord." },
   { date: "2026-12-08T19:37:00+04:00", texte: "Fiches sentier\u00a0: le parcours en détail, avec le profil décrit, les communes et lieux traversés, les sentiers autour et leur état." },

@@ -107,7 +107,10 @@ SELECT ?, ?, ?, ?, ?, ?, ?, ?
 WHERE (SELECT COUNT(*) FROM inforoute WHERE t > ?) < ?
 ON CONFLICT (cle) DO UPDATE SET t = excluded.t, emis = excluded.emis, titre = excluded.titre, routes = excluded.routes,
   communes = excluded.communes, texte = excluded.texte, fin = excluded.fin
-WHERE excluded.emis > inforoute.emis`;
+WHERE excluded.emis > inforoute.emis
+  OR (excluded.emis = inforoute.emis AND inforoute.fin >= ?
+    AND (excluded.fin <> inforoute.fin OR excluded.texte <> inforoute.texte OR excluded.titre <> inforoute.titre
+      OR excluded.routes <> inforoute.routes OR excluded.communes <> inforoute.communes))`;
 
 /** Ends the row `cle` at `c`'s issue, when that row was issued before `c` and not ended yet; never an issue as late or later. */
 const FERMER = "UPDATE inforoute SET fin = ? WHERE cle = ? AND emis < ? AND fin > ?";
@@ -116,20 +119,27 @@ const FERMER = "UPDATE inforoute SET fin = ? WHERE cle = ? AND emis < ? AND fin 
  * Writes it, or updates the row of the same key from an earlier issue; ends the one it `remplace`, at the time `c` was
  * issued, also when `c` itself was already written (sent again with `remplace`). « ok », « deja » when the same key was
  * written from this issue or a later one, « limite », or « indisponible » without the database.
+ *
+ * « corrige »: the same key and the same issue, sent again with another end or text, while its row is still shown
+ * (10/12/2026: « la nuit jeudi 10 décembre » read without its night, the closure gone at midnight instead of 05:00, and
+ * only a write by hand in the database to put it right). The team's script sends it again only when asked
+ * (`inforoute.py --corriger <uid>`), its end read again from the e-mail, never from the AI that reads it after; a row
+ * already over, or ended by another (`remplace`), is never shown again by it.
  */
-export async function enregistrer(c: Communique, now = new Date(), remplace?: string): Promise<"ok" | "deja" | "limite" | "indisponible"> {
+export async function enregistrer(c: Communique, now = new Date(), remplace?: string): Promise<"ok" | "corrige" | "deja" | "limite" | "indisponible"> {
   const { run, all } = portesAvis();
   if (!run || !all) return "indisponible";
   const t = Math.floor(now.getTime() / 1000);
   try {
-    const changed = await run(INSERT, t, c.cle, c.emis, c.titre, JSON.stringify(c.routes), JSON.stringify(c.communes), c.texte, c.fin, t - 86400, PAR_JOUR);
+    const avant = (await all<{ emis: string }>("SELECT emis FROM inforoute WHERE cle = ?", c.cle))[0];
+    const changed = await run(INSERT, t, c.cle, c.emis, c.titre, JSON.stringify(c.routes), JSON.stringify(c.communes), c.texte, c.fin, t - 86400, PAR_JOUR, local(now));
     // Ended at `c`'s issue: no longer in force (`lus`), kept until the table forgets it.
     const fermer = async () => {
       if (remplace) await run(FERMER, c.emis, remplace, c.emis, c.emis);
     };
     if (changed > 0) {
       await fermer();
-      return "ok";
+      return avant?.emis === c.emis ? "corrige" : "ok";
     }
     if (!(await all<{ n: number }>("SELECT COUNT(*) AS n FROM inforoute WHERE cle = ?", c.cle))[0]?.n) return "limite";
     await fermer();

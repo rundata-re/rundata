@@ -88,6 +88,35 @@ describe("POST /trafic/inforoute", () => {
     expect(rows("SELECT COUNT(*) AS n FROM inforoute")).toEqual([{ n: 1 }]);
   });
 
+  it("corrects the end or the text of a row still shown, sent again from the same issue; never a row over or ended by another", async () => {
+    for (const c of SEPT) expect((await send(c)).status).toBe(201);
+    const fin = (cle: string) => rows<{ fin: string }>(`SELECT fin FROM inforoute WHERE cle = '${cle}'`)[0]?.fin;
+    // The script read the end wrong (« la nuit jeudi 10 », 10/12/2026), then again from the e-mail: corrected.
+    const r = await send({ ...RALLYE, fin: "2026-12-07T05:00" });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, corrige: true });
+    expect(fin(RALLYE.cle)).toBe("2026-12-07T05:00");
+    expect(rows("SELECT COUNT(*) AS n FROM inforoute")).toEqual([{ n: 7 }]);
+    // The same again: nothing to correct.
+    expect(await (await send({ ...RALLYE, fin: "2026-12-07T05:00" })).json()).toEqual({ ok: true, deja: true });
+    // The text too.
+    expect(await (await send({ ...ENROBE, texte: `${ENROBE.texte} Une déviation sera mise en place.` })).json()).toEqual({ ok: true, corrige: true });
+    // Over (the RN6, until 04/12 06:00): never shown again.
+    const rn6 = parTitre("RN6");
+    expect(await (await send({ ...rn6, fin: "2026-12-05T06:00" })).json()).toEqual({ ok: true, deja: true });
+    expect(fin(rn6.cle)).toBe("2026-12-04T06:00");
+    // Ended by another (`remplace`): never shown again either.
+    const fini = { ...ENROBE, cle: "fin-enrobe", emis: "2026-12-04T11:45", titre: "RN2 Saint André - Fin travaux d'enrobé" };
+    expect((await send({ ...fini, remplace: ENROBE.cle })).status).toBe(201);
+    expect(fin(ENROBE.cle)).toBe("2026-12-04T11:45");
+    expect(await (await send({ ...ENROBE, fin: "2026-12-12T06:00" })).json()).toEqual({ ok: true, deja: true });
+    expect(fin(ENROBE.cle)).toBe("2026-12-04T11:45");
+    // The end's limits still hold.
+    expect((await send({ ...RALLYE, fin: "2026-12-03T23:59" })).status).toBe(422);
+    expect((await send({ ...RALLYE, fin: "2027-06-01T23:59" })).status).toBe(422);
+    expect(fin(RALLYE.cle)).toBe("2026-12-07T05:00");
+  });
+
   it("stops at the day's cap", async () => {
     for (let i = 0; i < inforoute.PAR_JOUR; i++) expect((await send({ ...ENROBE, cle: `cle-${i}` })).status).toBe(201);
     expect((await send({ ...ENROBE, cle: "une de trop" })).status).toBe(429);

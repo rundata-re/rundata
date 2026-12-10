@@ -17,6 +17,7 @@
  */
 import type { Cache } from "../cache.js";
 import { distanceKm } from "../geo.js";
+import { fr } from "../tools/format.js";
 import { INSEE } from "../places/insee.js";
 import * as climat from "../providers/climat.js";
 import * as meteofrance from "../providers/meteofrance.js";
@@ -99,7 +100,7 @@ export function leadOf(s: { nom: string; alt: number; d: number; at?: string; am
   if (s.am) return `Station amateur ${s.nom} (MétéoR-OI), ${altitude(s.alt)}, à ${km(s.d)}\u00a0km\u00a0: fiabilité non vérifiée.`;
   const gap = lieu.alt != null ? s.alt - lieu.alt : 0;
   if (s.d <= LOIN_KM && Math.abs(gap) <= ECART_M) return `Mesuré${at} par la station Météo-France ${de(s.nom)} (${altitude(s.alt)}), à ${km(s.d)}\u00a0km.`;
-  const ecart = Math.abs(gap) > ECART_M ? ` et ${Math.abs(Math.round(gap))}\u00a0m plus ${gap < 0 ? "bas" : "haut"}` : "";
+  const ecart = Math.abs(gap) > ECART_M ? ` et ${fr(Math.abs(Math.round(gap)))}\u00a0m plus ${gap < 0 ? "bas" : "haut"}` : "";
   // A station of the commune measures the temperature: the visitor chose another one, nothing is missing.
   const first = lieu.pluieSeule ? `La station ${de(lieu.pluieSeule)} ne mesure que la pluie. Température mesurée` : lieu.tempIci ? "Mesuré" : `Pas de mesure de température ${a(lieu.nom)}. Mesuré`;
   return `${first}${at} ${a(s.nom)} (${altitude(s.alt)}), à ${km(s.d)}\u00a0km${ecart}\u00a0: ${lieu.pluieSeule ? "elle" : "la température"} peut être différente ${a(lieu.nom)}.`;

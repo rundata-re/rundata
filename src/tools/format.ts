@@ -196,8 +196,9 @@ export function ailleurs(s: { station: string; commune?: string; distance_km?: n
 export function ecartsCourts(s: { avertissements?: string[]; pertinence?: string }): string[] {
   if (!s.pertinence || s.pertinence === "bonne") return [];
   return (s.avertissements ?? []).flatMap((w) => {
-    const alt = /^La station est (\d+) m (plus haut|plus bas) que /.exec(w);
-    if (alt) return [`${nombre(Number(alt[1]))} m ${alt[2]}`];
+    // « 1\u202f270 m »: the warning writes its thousands (fr).
+    const alt = /^La station est (\d+(?:\u202f\d{3})*) m (plus haut|plus bas) que /.exec(w);
+    if (alt) return [`${nombre(Number(alt[1].replace(/\u202f/g, "")))} m ${alt[2]}`];
     const side = /^La station est sur le versant (\S+)/.exec(w);
     if (side) return [`autre versant\u00a0: ${side[1] === "centre" ? "cirques et plaines" : side[1]}`];
     return [];

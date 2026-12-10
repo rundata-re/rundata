@@ -4,6 +4,7 @@
  * for Cilaos. Every answer says how far, how much lower or higher, and on which side the station is.
  */
 import { bearingDeg, compass, distanceKm, versant, type Versant } from "../geo.js";
+import { fr } from "./format.js";
 import type { Place } from "../places/resolve.js";
 import type { Station } from "../types.js";
 
@@ -53,7 +54,7 @@ export function fit(place: Place, station: Station): Fit {
   if (absAlt > 150) {
     const sens = dAlt! < 0 ? "plus bas" : "plus haut";
     avertissements.push(
-      `La station est ${absAlt} m ${sens} que ${place.nom} : la température y est généralement différente ` +
+      `La station est ${fr(absAlt)} m ${sens} que ${place.nom} : la température y est généralement différente ` +
         `(de l'ordre de 0,6 °C de moins par 100 m de montée), le vent et la pluie aussi.`,
     );
   }

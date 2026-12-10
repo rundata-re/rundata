@@ -251,6 +251,11 @@ export function delai(ms: number): AbortSignal {
  * of the body. La Possession's agenda, 27/11 to 04/12/2026: « HTTP 530 » 6 days out of 8, nothing to tell why.
  */
 async function cloudflareCode(res: Response): Promise<string | undefined> {
+  return /error code: (\d{3,5})\b/.exec((await premierKo(res)) ?? "")?.[1];
+}
+
+/** The first KB of a body, as text, the rest left unread. */
+async function premierKo(res: Response): Promise<string | undefined> {
   const reader = res.body?.getReader();
   if (!reader) return undefined;
   const bytes: Uint8Array[] = [];
@@ -265,7 +270,19 @@ async function cloudflareCode(res: Response): Promise<string | undefined> {
   const all = new Uint8Array(size);
   let at = 0;
   for (const b of bytes) all.set(b, (at += b.length) - b.length);
-  return /error code: (\d{3,5})\b/.exec(new TextDecoder().decode(all.subarray(0, 1024)))?.[1];
+  return new TextDecoder().decode(all.subarray(0, 1024));
+}
+
+/**
+ * A refusal (4xx, but a page gone: 404, 410) the same request does not get from elsewhere: its body is the only word of
+ * why, said in the logs, 200 characters at most, the address not repeated. GDACS's list, 10/12/2026: « HTTP 400 » to the
+ * Worker for half an hour while the same request answered 200 in 1 s from another machine, and nothing else to go by.
+ */
+const REFUS_DIT = (status: number) => status >= 400 && status < 500 && status !== 404 && status !== 410;
+
+async function direRefus(source: string, res: Response): Promise<void> {
+  const texte = ((await premierKo(res)) ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  console.log(`source ${source} : HTTP ${res.status}, réponse : ${texte || "(vide)"}`);
 }
 
 async function get<T>(
@@ -306,6 +323,7 @@ async function get<T>(
     if (!res.ok) {
       const code = errorCode ? await errorCode(res).catch(() => undefined) : undefined;
       const cloudflare = !errorCode && res.status >= 520 && res.status <= 530 ? await cloudflareCode(res).catch(() => undefined) : undefined;
+      if (!errorCode && REFUS_DIT(res.status)) await direRefus(source, res).catch(() => undefined);
       await res.body?.cancel().catch(() => {});
       const failed = new UpstreamError(source, `HTTP ${res.status}${cloudflare ? ` (Cloudflare ${cloudflare})` : ""}`, res.status, code);
       onFailure?.(source, url, failed);

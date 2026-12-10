@@ -284,24 +284,27 @@ export async function suivisKept(now = new Date()): Promise<Suivi[]> {
 }
 
 /**
- * The scheduled event's turn: nothing before the agreement or outside the minutes of `due`, and without an active
- * system in GDACS (or without GDACS) only at those of `dueQuiet`; else one read of the bulletin, and the state written if it changed. A
- * bulletin older than the state's keeping (the file keeps the last one for weeks) adds nothing. Returns what it did.
+ * The scheduled event's turn: nothing before the agreement or outside the minutes of `due`, and without a system active
+ * in GDACS or followed by the RSMC (`suivis`) only at those of `dueQuiet`; else one read of the bulletin, and the state
+ * written if it changed. A bulletin older than the state's keeping (the file keeps the last one for weeks) adds nothing.
+ * Returns what it did. GDACS's copy alone stopped saying Bertrand active on 10/12/2026 at 04:45 (its last advisory more
+ * than ACTIVE_HOURS old), while the RSMC still followed it: « aucun système actif », the bulletin every 15 minutes only.
  */
 export async function passage(cache: Cache, now = new Date()): Promise<string> {
   if (!enLigne()) return "pas d'accord";
   const store = magasin();
   if (!store || !due(now)) return "rien à lire";
+  const before = (await etat()) ?? { traces: [] };
+  const suivi = suivis(before, now).length > 0;
   // GDACS silent, without a copy: no system known, the bulletin read at the quiet minutes all the same. It is then the
   // only source of the systems the tool says (tools/cyclones.ts); GDACS's API went silent 4 times on 01-02/12/2026.
   let list: gdacs.Systeme[] = [];
   try {
-    list = await gdacs.systemesDeLaTache(cache, now, "trace du CMRS");
+    list = await gdacs.systemesDeLaTache(cache, now, "trace du CMRS", suivi);
   } catch (err) {
     console.error("trace du CMRS : liste de GDACS indisponible, bulletin lu aux minutes calmes", why(err));
   }
-  if (!list.some((s) => gdacs.isActive(s, now)) && !dueQuiet(now)) return "aucun système actif";
-  const before = (await etat()) ?? { traces: [] };
+  if (!list.some((s) => gdacs.isActive(s, now)) && !suivi && !dueQuiet(now)) return "aucun système actif";
   let after: Etat, dit: string;
   try {
     const read = parse(await getText(SOURCE_ID, URL, TIMEOUT_MS));
@@ -326,4 +329,26 @@ export async function passage(cache: Cache, now = new Date()): Promise<string> {
     await store.put(KEY, JSON.stringify(after), TTL_SECONDS);
   }
   return dit;
+}
+
+/**
+ * GDACS's list outside the minutes of `due` (the bulletin's turn reads it then, every 5 minutes, once Météo-France agrees), while a system of its
+ * copy is active or the RSMC follows one: read again by `systemesDeLaTache` when its copy is past
+ * LIST_FRESH_ACTIVE_SECONDS, so every 10 minutes. Without either, nothing: the map's turn (cmrs-carte.ts) reads it every 30.
+ * Until 1.0.1193 it was read only by those two turns: every 30 minutes outside the bulletin's minutes, a system active
+ * (10/12/2026: the copy of 00:45 served until 01:45, the read of 01:16 cut).
+ */
+export function dueListe(now: Date): boolean {
+  return !(enLigne() && due(now));
+}
+
+/** The list's turn (`dueListe`): the copy (data center or KV) and the state (KV) read first, GDACS only past their time. */
+export async function passageListe(cache: Cache, now = new Date()): Promise<string> {
+  if (!dueListe(now)) return "rien à lire";
+  // The state only when the copy has no active system: one read of KV less while GDACS says one.
+  const actif = await gdacs.copieActive(cache, now);
+  const e = actif || !magasin() ? undefined : await etat();
+  const suivi = !!e && suivis(e, now).length > 0;
+  if (!actif && !suivi) return "aucun système actif ni suivi";
+  return `${(await gdacs.systemesDeLaTache(cache, now, "liste de GDACS", true)).length} systèmes`;
 }

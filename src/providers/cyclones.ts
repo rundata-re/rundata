@@ -29,12 +29,14 @@ export const SOURCE: SourceInfo = {
 const API = "https://www.gdacs.org/gdacsapi/api";
 export const LIST_FRESH_SECONDS = 30 * 60;
 /**
- * While a system of the copy is active, the scheduled event reads the list this often, and after a read past its time
- * asks again as soon (the cache's breaker follows the freshness): with 30 min, one read cut at 22:22 on 09/12/2026 left
- * the copy of 21:50 served until the next try at 22:42, cut too, Bertrand an intense tropical cyclone. A question still
- * takes the copy as fresh for LIST_FRESH_SECONDS.
+ * While a system of the copy is active or the RSMC follows one, the scheduled event reads the list again every 10 minutes,
+ * and after a read past its time asks again as soon (the cache's breaker follows the freshness): with 30 min, one read cut
+ * at 22:22 on 09/12/2026 left the copy of 21:50 served until the next try at 22:42, cut too, Bertrand an intense tropical
+ * cyclone. 8 min, not 10: the turns come every 5 minutes and a copy is dated from the end of its read (up to
+ * LIST_TIMEOUT_MS), so a copy of 10 min is never taken for fresh at the second turn after it. A question still takes the
+ * copy as fresh for LIST_FRESH_SECONDS.
  */
-export const LIST_FRESH_ACTIVE_SECONDS = 10 * 60;
+export const LIST_FRESH_ACTIVE_SECONDS = 8 * 60;
 /**
  * The scheduled event can wait: GDACS's API answered in 26 to 28 s on 04/12/2026. A question reads it only without any
  * copy, and does not wait that long.
@@ -239,18 +241,19 @@ async function saisons(cache: Cache, since: string, now: Date): Promise<Cached<S
 
 /**
  * Every system of the basin since the start of the previous season, newest first. Copies of the island read by the
- * scheduled event only (cache.ts `islandRead`; providers/cmrs-trace.ts, cmrs-carte.ts, about every 15 minutes), never
+ * scheduled event only (cache.ts `islandRead`; providers/cmrs-trace.ts, its list's turn too, and cmrs-carte.ts), never
  * while someone waits unless there is no copy of the recent one (the seasons', never): the last RECENT_DAYS every LIST_FRESH_SECONDS (`cyclones:liste`,
  * the copy the answers' freshness and the team's alert follow), the two seasons every SEASON_FRESH_SECONDS
  * (`cyclones:saison`); a season not read leaves the recent list alone. GDACS's API took 9 to 30 s and more on 01, 03
  * and 04/12/2026, more than 45 s on 08/12. In its data center's cache alone (until 01/12/2026), 202 of the tool's 236
  * calls from 25/11 to 01/12 read GDACS again, 2.8 s in the middle.
  */
-export async function systemes(cache: Cache, now = new Date()): Promise<Cached<Systeme[]>> {
+export async function systemes(cache: Cache, now = new Date(), suivi = false): Promise<Cached<Systeme[]>> {
   const since = `${Number(seasonOf(now).debut.slice(0, 4)) - 1}-07-01T00:00:00.000Z`;
   const recent = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
-  const avant = isScheduled() ? await cache.peek<Systeme[]>("cyclones:liste").catch(() => undefined) : undefined;
-  const fresh = avant?.value.some((s) => isActive(s, now)) ? LIST_FRESH_ACTIVE_SECONDS : LIST_FRESH_SECONDS;
+  // `suivi`: the RSMC follows a system (cmrs-trace.ts `suivis`). GDACS's copy may no longer say it active: its last
+  // advisory of Bertrand was more than ACTIVE_HOURS old on 10/12/2026 at 04:45 while the RSMC still issued bulletins.
+  const fresh = suivi || (isScheduled() && (await copieActive(cache, now))) ? LIST_FRESH_ACTIVE_SECONDS : LIST_FRESH_SECONDS;
   const [recents, saison] = await Promise.all([
     cache.islandRead("cyclones:liste", fresh, () => lireListe(recent, now, false)),
     // A question never reads the seasons: their copy, however old, or none.
@@ -265,15 +268,21 @@ export async function systemes(cache: Cache, now = new Date()): Promise<Cached<S
  * question and serves the copy, however old, without reading GDACS (1.0.1147 to 1.0.1149, 04/12/2026: the list of 08:37
  * served six hours, a cyclone active). A log line each turn: the list read, kept, or not read and how old its copy is.
  */
-export async function systemesDeLaTache(cache: Cache, now: Date, qui: string): Promise<Systeme[]> {
+export async function systemesDeLaTache(cache: Cache, now: Date, qui: string, suivi = false): Promise<Systeme[]> {
   scheduled();
-  const l = await systemes(cache, now);
+  const l = await systemes(cache, now, suivi);
   // Read during this turn, the copy may be dated a little after `now`: « relue », never « il y a -1 min ».
   const min = Math.max(0, Math.round((now.getTime() - l.fetchedAt.getTime()) / 60_000));
   if (l.stale || min * 60 > LIST_FRESH_SECONDS) console.error(`${qui} : liste de GDACS non relue, copie d'il y a ${min} min`);
   else console.log(`${qui} : liste de GDACS ${min === 0 ? "relue" : `gardée (lue il y a ${min} min)`}, ${l.value.length} systèmes`);
   await preparerAvis(cache, l.value, now, qui);
   return l.value;
+}
+
+/** Whether the recent list's copy has an active system: read from the copy alone, never from GDACS. */
+export async function copieActive(cache: Cache, now: Date): Promise<boolean> {
+  const avant = await cache.peek<Systeme[]>("cyclones:liste").catch(() => undefined);
+  return !!avant?.value.some((s) => isActive(s, now));
 }
 
 export function isActive(s: Systeme, now: Date): boolean {

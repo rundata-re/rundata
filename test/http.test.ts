@@ -143,6 +143,37 @@ describe("a body that does not come in time", () => {
   });
 });
 
+describe("a refusal's body said in the logs (4xx)", () => {
+  it("says the first 200 characters of the body of a 400, on one line, and still fails with the status alone", async () => {
+    // As GDACS's list to the Worker, 10/12/2026: « HTTP 400 » for half an hour, 200 from another machine.
+    vi.stubGlobal("fetch", async () => new Response(`<html>\n  <body>Bad   Request</body>${"x".repeat(400)}`, { status: 400 }));
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    const err = await getJson("gdacs_cyclones", "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH").catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 400, message: "gdacs_cyclones: HTTP 400" });
+    const ligne = said.mock.calls.map((c) => String(c[0])).find((l) => l.startsWith("source gdacs_cyclones : HTTP 400"));
+    expect(ligne).toBe(`source gdacs_cyclones : HTTP 400, réponse : <html> <body>Bad Request</body>${"x".repeat(200 - 31)}`);
+    said.mockRestore();
+  });
+
+  it("says an empty body as such", async () => {
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 403 }));
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    await getText("x", "https://example.org/").catch(() => undefined);
+    expect(said.mock.calls.map((c) => String(c[0]))).toContain("source x : HTTP 403, réponse : (vide)");
+    said.mockRestore();
+  });
+
+  it("says nothing of a page gone (404, 410) nor of a server's failure (5xx)", async () => {
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    for (const status of [404, 410, 500, 503]) {
+      vi.stubGlobal("fetch", async () => new Response("rien", { status }));
+      await getText("x", "https://example.org/").catch(() => undefined);
+    }
+    expect(said.mock.calls.filter((c) => String(c[0]).includes("réponse :"))).toEqual([]);
+    said.mockRestore();
+  });
+});
+
 describe("a site's failure said by Cloudflare itself (52x, 530)", () => {
   it("says Cloudflare's own error code, which tells why it could not reach the site (1016: the site's name not resolved)", async () => {
     // As La Possession's agenda, 6 days out of 8 (27/11 to 04/12/2026), its name served by two nameservers only.

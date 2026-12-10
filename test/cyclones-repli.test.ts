@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { counted, scheduled, SCHEDULED_BUDGET } from "../src/budget.js";
 import * as gdacs from "../src/providers/cyclones.js";
+import * as carte from "../src/providers/cmrs-carte.js";
 import * as trace from "../src/providers/cmrs-trace.js";
 import type { Store } from "../src/providers/vigilance-carte.js";
 import { activeRow, AVIS_ANCIEN, cyclones, memeSysteme } from "../src/tools/cyclones.js";
@@ -235,6 +236,51 @@ describe("GDACS's list read in two", () => {
     expect(await tache(11)).toBe(0);
     expect(await tache(25)).toBe(0);
     expect(await tache(31)).toBe(1);
+  });
+
+  // 10/12/2026: GDACS's last advisory of Bertrand more than ACTIVE_HOURS old, the RSMC still following it; the list read
+  // only by the map's turn, every 30 min, and the copy of 04:21 served until 05:37. The scheduled event over 6 hours, as
+  // worker.ts runs its turns every 5 minutes: GDACS's list read with no hour more than 10 min without a read.
+  async function lectures(suivi: boolean, todate: string) {
+    const lus: number[] = [];
+    let at = new Date("2026-12-08T06:00:00Z");
+    vi.stubGlobal("fetch", async (url: string | Request) => {
+      const u = typeof url === "string" ? url : url.url;
+      if (!u.includes("geteventlist") || !u.includes("fromDate=2026-11-2")) return new Response("", { status: 503 });
+      lus.push(at.getTime());
+      return new Response(JSON.stringify({ features: [feature(BERTRAND, "BERTRAND-27", 24, todate)] }));
+    });
+    if (suivi) await kv.put("cmrs:trace", JSON.stringify({ traces: [bertrand("2026-12-08T06:00:00.000Z", "cyclone tropical intense")] }));
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const store = new MemoryStore();
+    for (let i = 0; i < 72; i++, at = new Date(at.getTime() + 5 * 60_000)) {
+      const now = at;
+      const cache = new Cache(store, () => now.getTime());
+      const run = (f: () => Promise<string>) => counted(SCHEDULED_BUDGET, f).catch(() => undefined);
+      if (carte.due(now)) await run(() => carte.passage(cache, now));
+      if (trace.enLigne() && trace.due(now)) await run(() => trace.passage(cache, now));
+      if (trace.dueListe(now) && !carte.due(now)) await run(() => trace.passageListe(cache, now));
+    }
+    const ecarts = lus.slice(1).map((t, i) => (t - lus[i]) / 60_000);
+    return { n: lus.length, max: Math.max(...ecarts) };
+  }
+
+  it("leaves no hour more than 10 min without a read while the RSMC follows a system GDACS no longer says active (10/12/2026)", async () => {
+    const r = await lectures(true, "2026-12-07T06:00:00");
+    expect(r.max).toBeLessThanOrEqual(10);
+    expect(r.n).toBeGreaterThanOrEqual(36);
+  });
+
+  it("leaves no hour more than 10 min without a read while GDACS's copy has an active system, in and out of the bulletin's minutes", async () => {
+    const r = await lectures(false, "2026-12-08T06:00:00");
+    expect(r.max).toBeLessThanOrEqual(10);
+  });
+
+  it("reads it every 30 min only, by the map's turn, when no system is active nor followed", async () => {
+    const r = await lectures(false, "2026-12-01T06:00:00");
+    expect(r.max).toBe(30);
+    expect(r.n).toBeLessThanOrEqual(13);
   });
 
   it("merges each system once, its newest episode first", () => {

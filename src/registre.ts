@@ -274,13 +274,14 @@ const SCHEDULED: Entry[] = [
   // island (cold: the copy looked for in the data center and in KV, 2 pages, the copy written in both, 7), the RSMC's bulletins kept (KV, when GDACS has none),
   // the state (KV), one request to Météo-France, and the state written; for the image, the image written too (KV).
   // Outside a system, the list of GDACS and the bulletins kept alone. GDACS's list itself is read again every
-  // LIST_FRESH_SECONDS (30 min), every LIST_FRESH_ACTIVE_SECONDS (10 min) while a system of its copy is active, by
-  // whichever of these turns comes first (providers/cyclones.ts): counted cold in every run of each.
+  // LIST_FRESH_SECONDS (30 min) by whichever turn comes first, these or the bulletin's; while a system of its copy is
+  // active or the RSMC follows one, every 10 minutes, by the list's own turn outside the bulletin's minutes
+  // (cmrs:gdacs, providers/cyclones.ts): counted cold in every run of each.
   {
     id: "cmrs:liste",
     queue: "carte du CMRS",
     trigger: "planifiée",
-    what: "carte de prévision de trajectoire du CMRS : la liste de ses bulletins (Météo-France), pendant un système actif ou suivi par le CMRS\u00a0; la liste de GDACS relue toutes les 30 min, toutes les 10 min tant qu'un système est actif",
+    what: "carte de prévision de trajectoire du CMRS : la liste de ses bulletins (Météo-France), pendant un système actif ou suivi par le CMRS\u00a0; la liste de GDACS relue au passage quand sa copie a plus de 30 min, plus de 8 min tant qu'un système est actif ou suivi",
     every: CMRS_EVERY,
     offset: CMRS_LISTE_OFFSET,
     run: { subrequests: 11, kvReads: 4, kvWrites: 3, cpuMs: 10 },
@@ -301,17 +302,33 @@ const SCHEDULED: Entry[] = [
   // The RSMC's last bulletin (WTIO31), from 25 minutes to 2 h 30 after each synoptic hour: GDACS's list, a copy of the
   // island (cold, 7), the state (KV), one request to the NOAA's copy, and the state written. While GDACS has no system,
   // every QUIET_MINUTES; the state written then on a new position, or for the time of the read while a system is
-  // followed, at most once every QUIET_MINUTES (4 an hour). While GDACS has one, every 5 minutes, written on a new position.
+  // followed, at most once every QUIET_MINUTES (4 an hour). While GDACS has one active or the RSMC follows one, every 5
+  // minutes, written on a new position.
   // Counted all day, as if every hour were in those minutes, and each read written.
   {
     id: "cmrs:trace",
     queue: "trace du CMRS",
     trigger: "planifiée",
-    what: "bulletin du CMRS (WTIO31, copie de la NOAA) : position et stade gardés dans KV, et l'heure de la lecture tant qu'un système est suivi\u00a0; la liste de GDACS relue toutes les 30 min, toutes les 10 min tant qu'un système est actif",
+    what: "bulletin du CMRS (WTIO31, copie de la NOAA) : position et stade gardés dans KV, et l'heure de la lecture tant qu'un système est suivi, toutes les 5 min tant qu'un système est actif ou suivi\u00a0; la liste de GDACS relue au passage quand sa copie a plus de 30 min, plus de 8 min tant qu'un système est actif ou suivi",
     every: TRACE_EVERY,
     shortest: 5,
     offset: TRACE_FROM,
     run: { subrequests: 10, kvReads: 2, kvWrites: 2, cpuMs: 10 },
+    from: ["src/providers/cmrs-trace.ts"],
+    basis: "code",
+  },
+  // GDACS's list on its own, every 5 minutes outside the bulletin's minutes and the map's turns: the copy (data center,
+  // then KV), the RSMC's state (KV) when the copy has no active system; then, while a system is active or followed and the
+  // copy is past LIST_FRESH_ACTIVE_SECONDS (every second run), GDACS's list (cold, 7) and the copy written. Counted as if
+  // every run read it, all day.
+  {
+    id: "cmrs:gdacs",
+    queue: "liste de GDACS",
+    trigger: "planifiée",
+    what: "liste des systèmes tropicaux de GDACS, hors des minutes du bulletin du CMRS : relue toutes les 10 min tant qu'un système est actif dans sa copie ou suivi par le CMRS\u00a0; sinon la copie seule, sans requête à GDACS",
+    every: 5,
+    offset: 0,
+    run: { subrequests: 9, kvReads: 2, kvWrites: 1, cpuMs: 10 },
     from: ["src/providers/cmrs-trace.ts"],
     basis: "code",
   },

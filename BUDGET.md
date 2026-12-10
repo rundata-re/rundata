@@ -19,10 +19,11 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | contrôle | valeur | limite |
 |---|---:|---:|
 | pire passage planifié, sous-requêtes | 576 | 720 |
-| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 156 | 8 500 |
+| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 165 | 8 500 |
 | queue « envoi des alertes », sous-requêtes | 2 032 | 2 300 |
 | queue « carte du CMRS », sous-requêtes | 23 | 100 |
 | queue « trace du CMRS », sous-requêtes | 10 | 100 |
+| queue « liste de GDACS », sous-requêtes | 9 | 100 |
 | queue « sites sans réponse », sous-requêtes | 22 | 100 |
 | queue « copies de minuit », sous-requêtes | 400 | 400 |
 | queue « bornes de recharge », sous-requêtes | 2 | 100 |
@@ -40,8 +41,8 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | queue « connecteurs », sous-requêtes | 22 | 100 |
 | queue « veille », sous-requêtes | 2 | 100 |
 | queue « espace club », sous-requêtes | 4 | 100 |
-| pire passage planifié, appels KV et D1 | 199 | 1 000 |
-| pire passage planifié, CPU (ms) | 12 088 | 30 000 |
+| pire passage planifié, appels KV et D1 | 202 | 1 000 |
+| pire passage planifié, CPU (ms) | 12 098 | 30 000 |
 | pire passage planifié, mémoire déclarée (Mo) | 112 | 128 |
 | passage le plus chargé (cadences les plus courtes), sous-requêtes | 227 | 720 |
 | vue la plus chère, sous-requêtes | 100 | 200 |
@@ -52,7 +53,7 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | tâche planifiée à part meteor:jours, sous-requêtes | 2 | 100 |
 
 - Pire passage planifié : toutes les entrées planifiées dues ensemble, à froid (après un déploiement), sauf les queues, contre 720.
-- Queues : 20 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 156), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
+- Queues : 21 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 165), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
 - Mémoire : déclarée par les lectures d'un fichier de plusieurs Mo (irve:etat, 30 Mo au pic, antennes:hors-service, 15 Mo au pic, cpf:formations, 10 Mo au pic, radar:6h, 7 Mo au pic, radar:7j, 10 Mo au pic, emploi:offres, 5 Mo au pic, marches-publics:textes, 25 Mo au pic, clubs:annuaire, 10 Mo au pic), face aux 128 Mo d'un isolat ; les autres ne la déclarent pas.
 - Passage le plus chargé selon les décalages, cadences habituelles : 01:15 UTC, 165 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:mer, metar, seismes, web:volcan, web:agenda, alertes:etat, vigilance:carte, agendas:planifies, copies:echecs, meteofrance:jeton, meteofrance:stations).
 - Le même, cadences les plus courtes (volcan en alerte, satellites en retard, carburants en fin de mois) : 00:30 UTC, 227 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, mer:passages, web:volcan, web:enfants, web:chiffres:evenements, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
@@ -61,10 +62,10 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 | | sous-requêtes | lectures KV | écritures KV | appels D1 | lignes D1 lues | lignes D1 écrites | CPU (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| pire passage planifié | 3 156 | 63 | 79 | 57 | 4 006 | 2 294 | 12 088 |
-| tâche planifiée, par jour | 59 430 | 6 243 | 5 787 | 3 321 | 348 457 | 61 861 | 389 565 |
-| tâche planifiée, par jour, cadences les plus courtes | 80 146 | 8 067 | 8 283 | 3 801 | 353 497 | 61 861 | 537 845 |
-| tâche planifiée, par mois (30 jours) | 1 782 897 | 187 290 | 173 610 | 99 643 | 10 453 701 | 1 855 821 | 11 686 947 |
+| pire passage planifié | 3 165 | 65 | 80 | 57 | 4 006 | 2 294 | 12 098 |
+| tâche planifiée, par jour | 62 022 | 6 819 | 6 075 | 3 321 | 348 457 | 61 861 | 392 445 |
+| tâche planifiée, par jour, cadences les plus courtes | 82 738 | 8 643 | 8 571 | 3 801 | 353 497 | 61 861 | 540 725 |
+| tâche planifiée, par mois (30 jours) | 1 860 657 | 204 570 | 182 250 | 99 643 | 10 453 701 | 1 855 821 | 11 773 347 |
 | tâches planifiées à part, par jour | 5 810 | 169 | 169 |  |  |  | 2 933 |
 | tâches planifiées à part, par mois (30 jours) | 174 300 | 5 070 | 5 070 |  |  |  | 87 990 |
 | tâches GitHub, par jour | 0 |  | 5 | 2 |  | 28 700 |  |
@@ -72,7 +73,7 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 Les visites et les questions sont comptées par vue : leur total dépend du trafic.
 
-Écritures KV par mois (30 jours) : 178 830 pour les tâches ci-dessus, et 475 200 au plus pour les copies de pages de l'île (web/data.ts ISLAND_PAGES : 55 clés, une écriture par clé toutes les 5 minutes au plus, quel que soit le trafic). Soit 654 030 au pire, face aux 1 000 000 incluses par mois. Les visites qui écrivent une copie d'une source de l'île (ISLAND_READS) s'y ajoutent selon le trafic.
+Écritures KV par mois (30 jours) : 187 470 pour les tâches ci-dessus, et 475 200 au plus pour les copies de pages de l'île (web/data.ts ISLAND_PAGES : 55 clés, une écriture par clé toutes les 5 minutes au plus, quel que soit le trafic). Soit 662 670 au pire, face aux 1 000 000 incluses par mois. Les visites qui écrivent une copie d'une source de l'île (ISLAND_READS) s'y ajoutent selon le trafic.
 
 ## Tâche planifiée
 
@@ -110,9 +111,10 @@ Les visites et les questions sont comptées par vue : leur total dépend du tra
 | alertes:envoi:lot | alertes sur le téléphone, une fois ouvertes : un lot de 2000 abonnements (D1), un envoi chacun, les abonnements disparus effacés (queue « envoi des alertes ») | 864 min | 00:00 | 2 030 |  |  | 30 | 2 001 | 2 010 | 5 000 | code |
 | vigilance:carte | carte officielle de la vigilance : son état (KV), lu à chaque copie de la vigilance | 5 min | 00:00 | 1 | 1 |  |  |  |  |  | code |
 | vigilance:carte:bulletin | carte officielle de la vigilance : un nouveau bulletin gardé (le PDF et l'état, KV), puis son image par le navigateur de Cloudflare (l'image et l'état), 24 images par jour au plus | 60 min | 00:00 | 5 |  | 4 |  |  |  | 40 | code |
-| cmrs:liste | carte de prévision de trajectoire du CMRS : la liste de ses bulletins (Météo-France), pendant un système actif ou suivi par le CMRS ; la liste de GDACS relue toutes les 30 min, toutes les 10 min tant qu'un système est actif (queue « carte du CMRS ») | 30 min | 00:15 | 11 | 4 | 3 |  |  |  | 10 | code |
+| cmrs:liste | carte de prévision de trajectoire du CMRS : la liste de ses bulletins (Météo-France), pendant un système actif ou suivi par le CMRS ; la liste de GDACS relue au passage quand sa copie a plus de 30 min, plus de 8 min tant qu'un système est actif ou suivi (queue « carte du CMRS ») | 30 min | 00:15 | 11 | 4 | 3 |  |  |  | 10 | code |
 | cmrs:image | carte de prévision de trajectoire du CMRS : l'image (Météo-France), gardée dans KV sous son empreinte, pendant un système actif ou suivi par le CMRS (queue « carte du CMRS ») | 30 min | 00:20 | 12 | 4 | 4 |  |  |  | 10 | code |
-| cmrs:trace | bulletin du CMRS (WTIO31, copie de la NOAA) : position et stade gardés dans KV, et l'heure de la lecture tant qu'un système est suivi ; la liste de GDACS relue toutes les 30 min, toutes les 10 min tant qu'un système est actif (queue « trace du CMRS ») | 15 min (5 au plus court) | 00:25 | 10 | 2 | 2 |  |  |  | 10 | code |
+| cmrs:trace | bulletin du CMRS (WTIO31, copie de la NOAA) : position et stade gardés dans KV, et l'heure de la lecture tant qu'un système est suivi, toutes les 5 min tant qu'un système est actif ou suivi ; la liste de GDACS relue au passage quand sa copie a plus de 30 min, plus de 8 min tant qu'un système est actif ou suivi (queue « trace du CMRS ») | 15 min (5 au plus court) | 00:25 | 10 | 2 | 2 |  |  |  | 10 | code |
+| cmrs:gdacs | liste des systèmes tropicaux de GDACS, hors des minutes du bulletin du CMRS : relue toutes les 10 min tant qu'un système est actif dans sa copie ou suivi par le CMRS ; sinon la copie seule, sans requête à GDACS (queue « liste de GDACS ») | 5 min | 00:00 | 9 | 2 | 1 |  |  |  | 10 | code |
 | agendas:planifies | agendas lus par la tâche planifiée : leur copie commune (KV), lue à chaque passage, écrite après une lecture | 5 min | 00:00 | 1 | 1 |  |  |  |  |  | code |
 | agendas:planifies:ecriture | agendas lus par la tâche planifiée : l'écriture de leur copie commune | 60 min | 00:00 | 1 |  | 1 |  |  |  |  | code |
 | agenda:sainte_marie | agenda lu par la tâche planifiée : Ville de Sainte-Marie | 60 min | 00:00 | 1 |  |  |  |  |  | 30 | mesuré |
@@ -336,6 +338,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | cmrs:liste | providers/cmrs-carte, providers/cmrs-trace, providers/cyclones |
 | cmrs:image | providers/cmrs-carte, providers/cmrs-trace, providers/cyclones |
 | cmrs:trace | providers/cmrs-trace, providers/cyclones |
+| cmrs:gdacs | providers/cmrs-trace, providers/cyclones |
 | agenda:sainte_marie | connecteurs/helloasso, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/salles, providers/sport |
 | agenda:salazie | connecteurs/helloasso, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/salles, providers/sport |
 | agenda:saint_louis | connecteurs/helloasso, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/salles, providers/sport |

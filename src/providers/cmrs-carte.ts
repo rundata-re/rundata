@@ -215,12 +215,14 @@ export async function passage(cache: Cache, now = new Date()): Promise<string> {
   const quoi = due(now);
   const store = magasin();
   if (!store || !quoi) return "rien à lire";
-  // GDACS silent without a copy: no system known from it, the RSMC's own bulletins still say whether one is followed.
-  const list = await gdacs.systemesDeLaTache(cache, now, "carte du CMRS").catch((err) => {
+  // GDACS silent without a copy: no system known from it, the RSMC's own bulletins still say whether one is followed. A
+  // system followed reads GDACS's list every 10 minutes, as one active in its copy (cyclones.ts LIST_FRESH_ACTIVE_SECONDS).
+  const suivi = (await cmrsTrace.suivisKept(now)).length > 0;
+  const list = await gdacs.systemesDeLaTache(cache, now, "carte du CMRS", suivi).catch((err) => {
     console.error("carte du CMRS : liste de GDACS indisponible", why(err));
     return [] as gdacs.Systeme[];
   });
-  if (!list.some((s) => gdacs.isActive(s, now)) && !(await cmrsTrace.suivisKept(now)).length) return "aucun système actif";
+  if (!list.some((s) => gdacs.isActive(s, now)) && !suivi) return "aucun système actif";
   const before = (await etat()) ?? {};
   const { etat: after, dit } = quoi === "liste" ? await lireListe(before) : await lireImage(before, now);
   if (JSON.stringify(after) !== JSON.stringify(before)) {

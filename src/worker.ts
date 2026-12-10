@@ -511,6 +511,13 @@ export default {
         .then(({ value, used, reads }) => console.log(`trace du CMRS : ${value}, sous-requêtes : ${used}${readsSaid(reads)}`))
         .catch((err) => console.error("trace du CMRS : lecture impossible", why(err))));
     }
+    // Every 5 minutes outside the bulletin's minutes and the map's: GDACS's list read again every 10 minutes while a system
+    // of its copy is active or the RSMC follows one, else nothing (src/providers/cmrs-trace.ts `passageListe`).
+    if (kv && cmrsTrace.dueListe(now) && !cmrsCarte.due(now)) {
+      ctx.waitUntil(reads.then(() => counted(BUILD_BUDGET, () => cmrsTrace.passageListe(c, now)))
+        .then(({ value, used, reads }) => console.log(`liste de GDACS : ${value}, sous-requêtes : ${used}${readsSaid(reads)}`))
+        .catch((err) => console.error("liste de GDACS : lecture impossible", why(err))));
+    }
     // Once a day, at 06:00 in La Réunion: each public site that did not answer asked again (sans-reponse.ts), once the
     // reads above are done, so that its one GET is never part of a run of ours.
     if (sansReponse.heureDuPassage(now)) {

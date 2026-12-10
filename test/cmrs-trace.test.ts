@@ -345,7 +345,7 @@ describe("a system the RSMC follows before GDACS lists it", () => {
     expect(trace.parse(late)?.emis).toBe("2026-11-01T00:54:00.000Z");
   });
 
-  it("is read with GDACS empty, at the quiet minutes only, and an old bulletin adds nothing", async () => {
+  it("is read with GDACS empty, at the quiet minutes until a system is followed, and an old bulletin adds nothing", async () => {
     const calls = stubFetch(() => new Response(ZP2));
     expect(await trace.passage(cache(NOV6), new Date("2026-11-06T07:30:00Z"))).toBe("aucun système actif");
     expect(calls.some((u) => u === trace.URL)).toBe(false);
@@ -354,6 +354,9 @@ describe("a system the RSMC follows before GDACS lists it", () => {
     // The same bulletin 15 minutes later: written again for the time of the read alone, the system being followed.
     expect(await trace.passage(cache(NOV6), new Date("2026-11-06T07:40:00Z"))).toBe("bulletin 2/2 (système n° 2 (non baptisé))");
     expect(kv.puts).toBe(2);
+    // Followed by the RSMC, GDACS empty: read every 5 minutes, not at the quiet minutes alone (10/12/2026: « aucun système
+    // actif » from 04:45, Bertrand followed by the RSMC but past ACTIVE_HOURS in GDACS's copy).
+    expect(await trace.passage(cache(NOV6), new Date("2026-11-06T07:45:00Z"))).toBe("bulletin 2/2 (système n° 2 (non baptisé))");
     // The file keeps its last bulletin for weeks: 31 days after it, nothing added back, nothing written.
     kv.data.clear();
     expect(await trace.passage(cache(NOV6), new Date("2026-12-07T07:25:00Z"))).toBe("bulletin ancien");

@@ -356,6 +356,16 @@ describe("traces GPS", () => {
     expect(body(await sentiersRandonnee(c, t.nom, NOW)).sentiers_nommes[0]).toMatchObject(pageSays);
     expect(asked.length).toBe(reads);
     expect(reads).toBeGreaterThan(before);
+    // A trace its page read broken: neither climb nor descent, as its page, never the bundle's.
+    sections = "ecart";
+    const casse = cache();
+    expect((await buildTrail(casse, t, NOW)).profil_casse).toBe("écart");
+    for (const b of [body(await sentiersRandonnee(casse, "Cilaos", NOW)), body(await sentiersRandonnee(casse, undefined, NOW, { longueur_min_km: SENTIERS[t.nom].km, longueur_max_km: SENTIERS[t.nom].km }))]) {
+      const r = row(b)!;
+      expect(r).toMatchObject({ sentier: t.nom, trace_gpx: "https://rundata.re/sentiers/le-bloc-piton-des-neiges.gpx" });
+      expect(r).not.toHaveProperty("denivele_positif_m");
+      expect(r).not.toHaveProperty("denivele_negatif_m");
+    }
   });
 
   it("says an end is the highest or lowest point only at its very height, the « Altitudes » box's, else the top beside it", () => {
@@ -369,6 +379,11 @@ describe("traces GPS", () => {
     // A low point just after the start, lower than it: said with its kilometre, never the start « son point le plus bas ».
     const bas = profilDit("Le sentier", { km: 5, alt_min: 880, alt_max: 1263, profil: [{ km: 0, ele: 893 }, { km: 0.05, ele: 880 }, { km: 5, ele: 1263 }] })!.replace(/\s/g, " ");
     expect(bas).toContain("Le sentier part à 893 m d'altitude et arrive à 1 263 m, son point le plus haut, avec un point bas à 880 m au km 0,1.");
+    // A loop: its start is its top only at the box's height, else its top is said with its kilometre.
+    const boucle = (fin: number) => profilDit("Le sentier", { km: 5, boucle: true, alt_min: 893, alt_max: 1263, profil: [{ km: 0, ele: 1261 }, { km: 0.05, ele: 1263 }, { km: 2.5, ele: 893 }, { km: 5, ele: fin }] })!.replace(/\s/g, " ");
+    expect(boucle(1261)).toContain("Le sentier part et revient à 1 261 m d'altitude, avec un point haut à 1 263 m au km 0,1 et un point bas à 893 m au km 2,5.");
+    const sommet = profilDit("Le sentier", { km: 5, boucle: true, alt_min: 893, alt_max: 1263, profil: [{ km: 0, ele: 1263 }, { km: 2.5, ele: 893 }, { km: 5, ele: 1263 }] })!.replace(/\s/g, " ");
+    expect(sommet).toContain("Le sentier part et revient à 1 263 m d'altitude, avec un point bas à 893 m au km 2,5.");
   });
 
   it("tells each trail's course in words of its own: profile, communes and places, the ONF's map, the trails around with their state, the reception areas", async () => {

@@ -46,13 +46,18 @@ export function profilDit(sujet: string, d: { km: number; dplus?: number; dmoins
   const end = (i: number) => (p[last].km - p[i].km <= p[last].km * 0.02 ? "fin" : p[i].km - p[0].km <= p[last].km * 0.02 ? "depart" : undefined);
   const max = d.alt_max ?? p[hi].ele;
   const min = d.alt_min ?? p[lo].ele;
-  const [hiEnd, loEnd] = [end(hi), end(lo)];
+  // An end said « son point le plus haut » is that height to the metre, as the « Altitudes » box; a top just before the end
+  // is said beside it. A low point is an end only at its very height, else said with its kilometre.
+  const ici = (i: number, v: number) => Math.round(p[i].ele) === Math.round(v);
+  const hiEnd = end(hi);
+  const hiAt = (w: "depart" | "fin") => (hiEnd !== w ? "" : ici(w === "fin" ? last : 0, max) ? ", son point le plus haut" : `, juste sous son point le plus haut (${m(max)})`);
+  const loEnd = end(lo) && ici(end(lo) === "fin" ? last : 0, min) ? end(lo) : undefined;
   const out: string[] = [];
   if (d.boucle) {
-    const extras = [hiEnd ? "" : `un point haut à ${m(max)} au km ${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km ${km1(p[lo].km)}`].filter(Boolean);
+    const extras = [hiEnd && ici(hiEnd === "fin" ? last : 0, max) ? "" : `un point haut à ${m(max)} au km ${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km ${km1(p[lo].km)}`].filter(Boolean);
     out.push(`${sujet} part et revient à ${m(p[0].ele)} d'altitude${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);
   } else {
-    const at = (w: "depart" | "fin") => `${hiEnd === w ? ", son point le plus haut" : ""}${loEnd === w ? ", son point le plus bas" : ""}`;
+    const at = (w: "depart" | "fin") => `${hiAt(w)}${loEnd === w ? ", son point le plus bas" : ""}`;
     const extras = [hiEnd ? "" : `un point haut à ${m(max)} au km ${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km ${km1(p[lo].km)}`].filter(Boolean);
     const startSaid = at("depart");
     out.push(`${sujet} part à ${m(p[0].ele)} d'altitude${startSaid ? `${startSaid},` : ""} et arrive à ${m(p[last].ele)}${at("fin")}${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);

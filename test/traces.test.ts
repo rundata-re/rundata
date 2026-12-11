@@ -10,7 +10,7 @@ import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
 import { buildRandonnees, buildRoute, buildTrail, routeGpx, trailGpx } from "../src/web/data.js";
 import { tracePage } from "../src/web/domains.js";
 import { echappe } from "../src/web/html.js";
-import { descriptionSentier, titreSentier } from "../src/web/parcours.js";
+import { descriptionSentier, profilDit, titreSentier } from "../src/web/parcours.js";
 import { chiffresRandonnee, reliefOf, traceRandonnee } from "../src/tools/parcours.js";
 import { SECTEURS as SECTEURS_RANDO } from "../src/traces/secteurs.js";
 
@@ -336,6 +336,54 @@ describe("traces GPS", () => {
     expect(sec.indexOf("note soft\">Aires d&#39;accueil")).toBeGreaterThan(sec.indexOf("Aires d&#39;accueil de l&#39;ONF à moins de 300 m"));
     const b = body(await sentiersRandonnee(c, sentier("le-bloc-piton-des-neiges")!.nom, NOW));
     expect(b.aires_accueil.a_savoir).toBe(AIRES_A_SAVOIR);
+  });
+
+  it("gives each open trail around a place, or found by its length, the climb and descent of its page, from the trace its page read", async () => {
+    const c = cache();
+    const t = sentier("le-bloc-piton-des-neiges")!;
+    // Before its page: the bundle's figures, no read of the ONF more for the tool.
+    const row = (b: { autour?: { sentiers_ouverts: { sentier: string }[] }; sentiers_ouverts?: { sentier: string }[] }) => (b.autour?.sentiers_ouverts ?? b.sentiers_ouverts)!.find((s) => s.sentier === t.nom);
+    expect(row(body(await sentiersRandonnee(c, "Cilaos", NOW)))).toMatchObject({ denivele_positif_m: SENTIERS[t.nom].dplus, denivele_negatif_m: SENTIERS[t.nom].dmoins });
+    const before = asked.length;
+    const d = await buildTrail(c, t, NOW);
+    // 1 699 / 10 m in the bundle, 1 693 / 0 m on its page.
+    expect([SENTIERS[t.nom].dplus, SENTIERS[t.nom].dmoins, d.dplus, d.dmoins]).toEqual([1699, 10, 1693, 0]);
+    // After: its page's, in the list around a place and in the list by length, as for the trail asked by its name.
+    const pageSays = { denivele_positif_m: d.dplus, denivele_negatif_m: d.dmoins };
+    const reads = asked.length;
+    expect(row(body(await sentiersRandonnee(c, "Cilaos", NOW)))).toMatchObject(pageSays);
+    expect(row(body(await sentiersRandonnee(c, undefined, NOW, { longueur_min_km: SENTIERS[t.nom].km, longueur_max_km: SENTIERS[t.nom].km })))).toMatchObject(pageSays);
+    expect(body(await sentiersRandonnee(c, t.nom, NOW)).sentiers_nommes[0]).toMatchObject(pageSays);
+    expect(asked.length).toBe(reads);
+    expect(reads).toBeGreaterThan(before);
+    // A trace its page read broken: neither climb nor descent, as its page, never the bundle's.
+    sections = "ecart";
+    const casse = cache();
+    expect((await buildTrail(casse, t, NOW)).profil_casse).toBe("écart");
+    for (const b of [body(await sentiersRandonnee(casse, "Cilaos", NOW)), body(await sentiersRandonnee(casse, undefined, NOW, { longueur_min_km: SENTIERS[t.nom].km, longueur_max_km: SENTIERS[t.nom].km }))]) {
+      const r = row(b)!;
+      expect(r).toMatchObject({ sentier: t.nom, trace_gpx: "https://rundata.re/sentiers/le-bloc-piton-des-neiges.gpx" });
+      expect(r).not.toHaveProperty("denivele_positif_m");
+      expect(r).not.toHaveProperty("denivele_negatif_m");
+    }
+  });
+
+  it("says an end is the highest or lowest point only at its very height, the « Altitudes » box's, else the top beside it", () => {
+    // The Cascade de Bras Rouge's case: its top (1 263 m) 100 m before its end (1 261 m), within 2 % of its length.
+    const profil = (fin: number) => [{ km: 0, ele: 893 }, { km: 2, ele: 1100 }, { km: 4.9, ele: 1263 }, { km: 5, ele: fin }];
+    const dit = (fin: number) => profilDit("Le sentier", { km: 5, dplus: 459, dmoins: 372, alt_min: 893, alt_max: 1263, profil: profil(fin) })!.replace(/\s/g, " ");
+    expect(dit(1261)).toContain("Le sentier part à 893 m d'altitude, son point le plus bas, et arrive à 1 261 m, juste sous son point le plus haut (1 263 m).");
+    expect(dit(1263)).toContain("et arrive à 1 263 m, son point le plus haut.");
+    // The highest figure said is the box's, whatever the end.
+    for (const fin of [1261, 1263]) expect(dit(fin)).toContain("1 263 m");
+    // A low point just after the start, lower than it: said with its kilometre, never the start « son point le plus bas ».
+    const bas = profilDit("Le sentier", { km: 5, alt_min: 880, alt_max: 1263, profil: [{ km: 0, ele: 893 }, { km: 0.05, ele: 880 }, { km: 5, ele: 1263 }] })!.replace(/\s/g, " ");
+    expect(bas).toContain("Le sentier part à 893 m d'altitude et arrive à 1 263 m, son point le plus haut, avec un point bas à 880 m au km 0,1.");
+    // A loop: its start is its top only at the box's height, else its top is said with its kilometre.
+    const boucle = (fin: number) => profilDit("Le sentier", { km: 5, boucle: true, alt_min: 893, alt_max: 1263, profil: [{ km: 0, ele: 1261 }, { km: 0.05, ele: 1263 }, { km: 2.5, ele: 893 }, { km: 5, ele: fin }] })!.replace(/\s/g, " ");
+    expect(boucle(1261)).toContain("Le sentier part et revient à 1 261 m d'altitude, avec un point haut à 1 263 m au km 0,1 et un point bas à 893 m au km 2,5.");
+    const sommet = profilDit("Le sentier", { km: 5, boucle: true, alt_min: 893, alt_max: 1263, profil: [{ km: 0, ele: 1263 }, { km: 2.5, ele: 893 }, { km: 5, ele: 1263 }] })!.replace(/\s/g, " ");
+    expect(sommet).toContain("Le sentier part et revient à 1 263 m d'altitude, avec un point bas à 893 m au km 2,5.");
   });
 
   it("tells each trail's course in words of its own: profile, communes and places, the ONF's map, the trails around with their state, the reception areas", async () => {

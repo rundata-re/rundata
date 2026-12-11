@@ -668,6 +668,15 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   };
   // Said after the trails on the island: a list of the closures is what was asked.
   const fireSentence = fires?.detections.length ? ` ${fire.vigilanceLine(fires, now)!.replace(" Détails avec sentiers_randonnee.", "")}` : "";
+  // An open trail's figures as its page says them: those of its kept ONF trace when its page read it (web/data.ts enOrdre),
+  // none when that trace is broken, else the bundle's. Never a read of the ONF more for the tool.
+  const chiffresSentier = async (t: traces.SentierStats) => {
+    const kept = await cache.peek<traces.TraceOnf>(`onf:trace:${t.slug}`).catch(() => undefined);
+    if (!kept) return { denivele_positif_m: t.dplus, denivele_negatif_m: t.dmoins };
+    const { chaine, ecarts_km } = traces.enChaine(kept.value.troncons, kept.value.troncons[0]?.points[0]);
+    const r = reliefOf(chaine.map((x) => x.points), ecarts_km);
+    return !r ? { denivele_positif_m: t.dplus, denivele_negatif_m: t.dmoins } : r.casse ? {} : { denivele_positif_m: r.dplus, denivele_negatif_m: r.dmoins };
+  };
   if (canyon) return canyonAnswer(carte, lieu, filtre, common);
   if (famille) return familleAnswer(carte, lieu, filtre, common);
 
@@ -684,7 +693,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
       ...(warn ? { avertissement: { message: warn.message, sentiers_fermes: warn.sentiers_fermes } } : {}),
       resume: `${warn ? `${warn.message} ` : ""}${routes.length} itinéraire${routes.length > 1 ? "s" : ""} complet${routes.length > 1 ? "s" : ""} et ${open.length} sentier${open.length > 1 ? "s" : ""} ouvert${open.length > 1 ? "s" : ""} de l'ONF correspondent (listes limitées à ${PROPOSALS_MAX}). Préciser un lieu (cirque, commune, sommet) pour choisir.`,
       randonnees_avec_trace: routes.map((r) => routeBrief(r, carte, now)),
-      sentiers_ouverts: open.map(({ nom, t }) => ({ sentier: nom, longueur_km: t.km, denivele_positif_m: t.dplus, denivele_negatif_m: t.dmoins, secteur: (() => { const s = carte.sentiers.find((x) => x.nom === nom && x.points.length); return trailSecteur(nom, s && mid(s)); })(), trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx`, page: `${SITE_URL}/sentiers/${t.slug}` })),
+      sentiers_ouverts: await Promise.all(open.map(async ({ nom, t }) => ({ sentier: nom, longueur_km: t.km, ...(await chiffresSentier(t)), secteur: (() => { const s = carte.sentiers.find((x) => x.nom === nom && x.points.length); return trailSecteur(nom, s && mid(s)); })(), trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx`, page: `${SITE_URL}/sentiers/${t.slug}` }))),
       ...common,
     });
   }
@@ -870,10 +879,10 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
         const closedKm = Math.round(all.filter((x) => x.statut === "fermé").reduce((t, x) => t + x.longueur_km, 0) * 10) / 10;
         return { ...trailRow(s, zone!.from, now), longueur_km: trailKm(nom, all), ...(partly.includes(nom) ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}) };
       }),
-      sentiers_ouverts: ordered.slice(0, OPEN_MAX).map((nom) => {
+      sentiers_ouverts: await Promise.all(ordered.slice(0, OPEN_MAX).map(async (nom) => {
         const t = traces.SENTIERS[nom];
-        return t ? { sentier: nom, longueur_km: t.km, denivele_positif_m: t.dplus, denivele_negatif_m: t.dmoins, trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx` } : { sentier: nom, longueur_km: trailKm(nom, zone!.sentiers.filter((x) => x.nom === nom)) };
-      }),
+        return t ? { sentier: nom, longueur_km: t.km, ...(await chiffresSentier(t)), trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx` } : { sentier: nom, longueur_km: trailKm(nom, zone!.sentiers.filter((x) => x.nom === nom)) };
+      })),
       sentiers_ouverts_en_tout: cut ? ordered.length : undefined,
       hors_gestion_onf: zOther ? others : undefined,
       routes_forestieres: zone.routes.length ? zone.routes.map(roadRow) : undefined,

@@ -287,6 +287,16 @@ export function scheduled(): void {
 /** Whether this invocation is the scheduled event's; outside a counted invocation, not. */
 export const isScheduled = () => current.getStore()?.shared.get(SCHEDULED) === true;
 
+const ON_COPY = "budget:sur-copie";
+
+/** Marks this invocation as a search engine's robot (web/site.ts `robotIndex`): a recent copy does for it, as it is. */
+export function onCopy(): void {
+  current.getStore()?.shared.set(ON_COPY, true);
+}
+
+/** Whether this invocation is a search engine's robot (`onCopy`); outside a counted invocation, not. */
+export const isOnCopy = () => current.getStore()?.shared.get(ON_COPY) === true;
+
 /** One `make()` per invocation under `key`; outside a counted invocation, a new one each call. */
 export function perInvocation<T>(key: string, make: () => T): T {
   const t = current.getStore();

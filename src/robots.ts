@@ -13,7 +13,8 @@
  * same Chrome of Singapore read 139 of them, 165 ms of CPU each, a few a minute.
  *
  * Some robots are of no use to rundata.re and are refused everything but robots.txt (ROBOTS_REFUSES), which tells them
- * so: on 07/11/2026, 146 pages for DotBot (Moz) and 478 for ElevenlabsCrawler, 27 000 ms of CPU together.
+ * so: on 07/11/2026, 146 pages for DotBot (Moz) and 478 for ElevenlabsCrawler, 27 000 ms of CPU together; on 11/12/2026,
+ * 833 pages for SemrushBot (63 000 ms) and 1 585 for RiverBot (33 000 ms, 1 272 of them stops' pages).
  */
 import { HEBERGEURS, TEAM, visitor } from "./metrics.js";
 import { RENDU_PATH } from "./providers/vigilance-carte.js";
@@ -34,7 +35,7 @@ export const INTERDITS = [`${STOP_PATH}?q=`, `${TRIP_PATH}/`, RENDU_PATH, UV_PAT
 export const HEBERGEUR_INTERDITS = [...INTERDITS, `${STOP_PATH}/`];
 
 /** Robots refused every address but robots.txt, which forbids them everything (web/site.ts): they bring nothing. */
-export const ROBOTS_REFUSES = ["DotBot", "ElevenlabsCrawler"];
+export const ROBOTS_REFUSES = ["DotBot", "ElevenlabsCrawler", "SemrushBot", "RiverBot"];
 
 /** Robots that name themselves in their User-Agent and are refused what robots.txt forbids them. */
 export const ROBOTS_NOMMES = ["meta-externalagent", "GPTBot", "ClaudeBot", "Bytespider", "CCBot", "Amazonbot", "PerplexityBot"];

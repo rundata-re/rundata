@@ -10,7 +10,7 @@ import * as nuages from "../tools/nuages.js";
 import type { CielDeNuit, MerDeNuages } from "../tools/nuages.js";
 import type { Jour } from "../tools/volcan.js";
 import * as arome from "../providers/arome.js";
-import { isScheduled, left, measured, reserve, unmeasured } from "../budget.js";
+import { isOnCopy, isScheduled, left, measured, reserve, unmeasured } from "../budget.js";
 import { daysApart, distanceKm, localTime, sinceMidnight, toLineM } from "../geo.js";
 import * as coraux from "../providers/coraux.js";
 import { type Cache, type Cached, keepView, stampOf } from "../cache.js";
@@ -92,6 +92,13 @@ import { bloc as blocArretes, type BlocArretes } from "../providers/arretes-trav
 import { attendu } from "../attentes.js";
 
 export const FRESH_SECONDS = 5 * 60; // the stations publish every 6 minutes
+/**
+ * A copy younger than this is served as it is to a search engine's robot (web/site.ts `robotIndex`), without being built
+ * again behind its answer: its page says when it was made (« Mis à jour à … »). On 11/12/2026, OAI-SearchBot read the
+ * same pages of places some 40 times a day; 963 of its 1 704 views had their copy built again after the answer, 160 ms
+ * of CPU each against 74 ms for a copy served as it was (Worker logs), for pages few people opened in between.
+ */
+export const ROBOT_COPY_SECONDS = 2 * 3600;
 const KEEP_SECONDS = 24 * 3600;
 export const WAIT_MS = 4000;
 // Below this many subrequests left, a place page is built without its forecast rather than risk the limit.
@@ -2539,6 +2546,8 @@ async function snapshotOf<T>(
   const freshFor = Math.min(incomplete?.(got.value) ? INCOMPLETE_RETRY_SECONDS : FRESH_SECONDS, sinceMidnight(now));
   const age = now.getTime() - got.fetchedAt.getTime();
   if (age > freshFor * 1000) {
+    // A search engine's robot: a copy of the day younger than ROBOT_COPY_SECONDS, as it is, nothing built for it.
+    if (isOnCopy() && !yesterday && age < ROBOT_COPY_SECONDS * 1000) return got;
     const tooOld = old && (yesterday || age > old.afterMs);
     const waits = yesterday || (typeof reader === "function" ? reader(key, got.value, age) : reader);
     // A refresh no one waits for, while this isolate already has one of this copy going: the copy as it is, no second

@@ -60,8 +60,8 @@ class JourneeTest {
         // Citer : rundata.re et les producteurs, et l'heure de lecture.
         assertEquals("Source\u00a0: rundata.re, d'après Météo-France et d'autres sources. Lu le 21/11 à 19:35, heure de La Réunion.", Mots.source(j))
         // La mesure du jour de la lecture dit son heure seule ; sans lecture à laquelle la rapporter, son jour aussi.
-        assertEquals("mesurée à 19:30, heure de La Réunion, station Saint-Pierre Pierrefonds (aéroport), à 5,9 km", Mots.mesureA(j.mesure!!, j.lueA))
-        assertEquals("mesurée le 21/11 à 19:30, heure de La Réunion, station Saint-Pierre Pierrefonds (aéroport), à 5,9 km", Mots.mesureA(j.mesure!!))
+        assertEquals("mesurée à 19:30, heure de La Réunion, station Saint-Pierre Pierrefonds (aéroport), à 5,9 km", Mots.mesureA(j.mesure, j.lueA))
+        assertEquals("mesurée le 21/11 à 19:30, heure de La Réunion, station Saint-Pierre Pierrefonds (aéroport), à 5,9 km", Mots.mesureA(j.mesure))
         // Un seul appel : la mesure était dans le résumé, et la vigilance s'y lit. Le User-Agent dit qui lit.
         assertEquals(1, vues.size)
         assertTrue(vues.all { it.headers[HttpHeaders.UserAgent] == "rundata.re-android/test" })
@@ -225,8 +225,8 @@ class JourneeTest {
         // Les marchés du jour suivent les événements.
         val sp = JourneeSource(serveur(mapOf("resume_du_jour" to enregistree("resume-saint-pierre")))).journee(saintPierre)
         assertEquals(listOf("Marché forain de Saint-Pierre", "Marché couvert de Saint-Pierre"), sp.sorties!!.map { it.titre })
-        assertEquals("de 5\u00a0h à\u00a012\u00a0h", sp.sorties!!.first().quand)
-        assertTrue(sp.sorties!!.all { it.marche })
+        assertEquals("de 5\u00a0h à\u00a012\u00a0h", sp.sorties.first().quand)
+        assertTrue(sp.sorties.all { it.marche })
     }
 
     /**

@@ -10,6 +10,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 
 /**
  * Une réponse lue reste en copie quelques minutes sur le téléphone : l'écran, chaque widget et la mise à jour de fond
@@ -73,7 +74,7 @@ class CopieTest {
         val s = Serveur(resume, vigilance)
         val source = JourneeSource(s.mcp)
         s.panne = true
-        kotlin.runCatching { source.journeeEtAlertes(saintPierre) }
+        assertFails { source.journeeEtAlertes(saintPierre) }
         s.panne = false
         source.journeeEtAlertes(saintPierre)
         assertEquals(2, s.lectures["resume_du_jour"])

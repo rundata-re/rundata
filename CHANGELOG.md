@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Samedi 12 décembre 2026
+
+- Bus : le lien d'un départ mène à sa course même quand le bus a déjà passé l'arrêt, au lieu d'une page « ne figure plus ».
+
 ## Mercredi 9 décembre 2026
 
 - Sentiers : chaque aire d'accueil de l'ONF dite une fois, et ce que veulent dire « RF » et « pk » dans leurs noms.

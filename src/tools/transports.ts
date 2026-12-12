@@ -1202,8 +1202,9 @@ const LIVE_AROUND_MS = 3600_000;
  * while it is on the road after midnight, today's, or the next day it runs within two weeks. Its stops with their times,
  * and what the real-time feed says of it while it is on the road. Undefined when the network, the pattern or the trip is
  * not in the timetables, or the trip does not run that day: a link from before they were published again. Without the
- * day, `stop` (island-wide index), the stop clicked on: the run taken is the one that has not passed it yet, so that a
- * departure listed for tomorrow at a stop opens tomorrow's run, while today's still rolls further down the line.
+ * day, `stop` (island-wide index), the stop clicked on: the run taken is the one that has not passed it yet, else
+ * yesterday's or today's still on the road beyond it, else the next one within two weeks, else today's already over;
+ * never a page « not in the timetables » for a trip that runs today (12/12/2026).
  */
 export async function tripRun(net: string, local: number, trip: string, jour: number | undefined, now: Date, cache?: Cache, stop?: number): Promise<TripRun | undefined> {
   const n = transit.NETWORKS[net];
@@ -1225,10 +1226,18 @@ export async function tripRun(net: string, local: number, trip: string, jour: nu
     // there (its last pass, on a loop), else before its end.
     const passes = stop === undefined ? [] : (stops ?? []).filter(([id]) => id === stop).map(([, offset]) => offset);
     const until = passes.length ? Math.max(...passes) : last;
-    for (let back = 1; back >= -14 && ymd === undefined; back--) {
+    const before = (d: number, offset: number) => midnight(d) + (start + offset) * 1000 >= now.getTime() - 60_000;
+    const [yesterday, today] = [day(now, 1).ymd, day(now).ymd];
+    const near = [yesterday, today].filter((d) => runs(d));
+    // Then a run of yesterday or today beyond the stop but still on the road: the departure was listed a moment ago,
+    // late or not, and no page lists the next day's run of a trip while it still rolls (20 hours ahead, no bus running 4).
+    ymd = near.find((d) => before(d, until)) ?? (until < last ? near.find((d) => before(d, last)) : undefined);
+    for (let back = -1; back >= -14 && ymd === undefined; back--) {
       const d = day(now, back).ymd;
-      if (runs(d) && (back < 0 || midnight(d) + (start + until) * 1000 >= now.getTime() - 60_000)) ymd = d;
+      if (runs(d)) ymd = d;
     }
+    // Last, today's run already over, rather than a page saying it is not in the timetables: it runs today.
+    if (ymd === undefined && near.includes(today)) ymd = today;
     if (ymd === undefined) return undefined;
   } else if (!runs(ymd)) return undefined;
   const base = midnight(ymd) + start * 1000;

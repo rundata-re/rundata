@@ -187,7 +187,7 @@ describe("a trip", () => {
     expect(tripPage(ORIGIN, "/bus/trajet/carjaune/0/nuit?jour=20261023", friday, undefined, before)).toContain(">demain 00:30<");
   });
 
-  it("without a day, takes the run that has not passed the stop clicked on yet, the next day's once today's is beyond it", async () => {
+  it("without a day, takes the run that has not passed the stop clicked on yet, else today's still on the road beyond it", async () => {
     const local = 0;
     const id = CJ.first_pattern + local;
     // Services of Car Jaune running on Friday 23/10 and Saturday 24/10, and a trip from 07:00 to 07:40 on them.
@@ -200,28 +200,77 @@ describe("a trip", () => {
           : [{ feed: CJ.feed, id: local, route: transit.ENDS[id][0] - CJ.first_route, headsign: "Saint-Denis", trips: JSON.stringify([[service, 7 * 3600, "matin"]]) }]) as T[],
     };
     donnerTransit(db);
-    // Friday 07:25: today's run passed the second stop at 07:20 and rolls to the third, at 07:40.
+    // Friday 07:25: today's run passed the second stop at 07:20 and rolls to the third, at 07:40. The departure was
+    // listed a moment ago: its link opens today's run, still on the road, never tomorrow's, which no page lists yet.
     const t = new Date("2026-10-23T03:25:00Z");
     const [first, second, third] = [0, 1, 2].map((n) => CJ.first_stop + n);
-    expect((await tripRun("carjaune", local, "matin", undefined, t, undefined, second))!.jour).toBe(20261024);
-    expect((await tripRun("carjaune", local, "matin", undefined, t, undefined, first))!.jour).toBe(20261024);
+    expect((await tripRun("carjaune", local, "matin", undefined, t, undefined, second))!.jour).toBe(20261023);
+    expect((await tripRun("carjaune", local, "matin", undefined, t, undefined, first))!.jour).toBe(20261023);
     expect((await tripRun("carjaune", local, "matin", undefined, t, undefined, third))!.jour).toBe(20261023);
+    // Friday 07:45: today's run is over; tomorrow's opens.
+    const over = new Date("2026-10-23T03:45:00Z");
+    expect((await tripRun("carjaune", local, "matin", undefined, over, undefined, second))!.jour).toBe(20261024);
+    // Friday 06:50: today's run has not passed the stop yet.
+    expect((await tripRun("carjaune", local, "matin", undefined, new Date("2026-10-23T02:50:00Z"), undefined, second))!.jour).toBe(20261023);
     // Without the stop, or with one the trip does not serve, its end decides, as before.
     expect((await tripRun("carjaune", local, "matin", undefined, t))!.jour).toBe(20261023);
     expect((await tripRun("carjaune", local, "matin", undefined, t, undefined, CJ.first_stop + 9))!.jour).toBe(20261023);
     // A dated address still opens its day.
     expect((await tripRun("carjaune", local, "matin", 20261023, t, undefined, second))!.jour).toBe(20261023);
-    // The page highlights tomorrow's time at the stop clicked on.
+    // The page highlights today's time at the stop clicked on, already passed.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(t);
     try {
       const r = await handle(new Request(`${ORIGIN}/bus/trajet/carjaune/${local}/matin?arret=1`, { headers: { accept: "text/html" } }), new Cache());
       expect(r.status).toBe(200);
       const html = await r.text();
-      expect(html).toMatch(/<li id="arret-1" class="ici"[^>]*><span class="note">demain 07:20</);
+      expect(html).toMatch(/<li id="arret-1" class="ici"[^>]*><span class="note">07:20</);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("without a day, a trip of today that runs no other day of the two weeks opens today's run, beyond the stop or over", async () => {
+    const local = 0;
+    const id = CJ.first_pattern + local;
+    // A day and a service of Car Jaune running that day and on none of the 14 days after it (found in the timetables,
+    // which change: the end of a school period, a holiday).
+    const ymd = (d: Date) => d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+    const runs = (s: number, d: Date) => transit.serviceRuns("carjaune", s, ymd(d), (d.getUTCDay() + 6) % 7);
+    let found: [Date, number] | undefined;
+    for (let i = 0; i < 400 && !found; i++) {
+      const d = new Date(Date.UTC(2026, 8, 1 + i));
+      for (let s = 0; s < 2000 && !found; s++) {
+        if (runs(s, d) && Array.from({ length: 14 }, (_, k) => new Date(d.getTime() + (k + 1) * 86_400_000)).every((e) => !runs(s, e))) found = [d, s];
+      }
+    }
+    expect(found).toBeDefined();
+    const [day, service] = found!;
+    const at = (h: number, m: number, plus = 0) => new Date(day.getTime() + plus * 86_400_000 + (h - 4) * 3600_000 + m * 60_000);
+    donnerTransit({
+      all: async <T>(sql: string) =>
+        (/FROM pattern_stops/.test(sql)
+          ? [{ feed: CJ.stops_feed, id: local, sens: 0, stops: JSON.stringify([[0, 0], [1, 1200], [2, 2400]]) }]
+          : [{ feed: CJ.feed, id: local, route: transit.ENDS[id][0] - CJ.first_route, headsign: "Saint-Denis", trips: JSON.stringify([[service, 7 * 3600, "seul"]]) }]) as T[],
+    });
+    const second = CJ.first_stop + 1;
+    // 07:25: the bus passed the stop clicked on at 07:20 and still rolls: its run, not « no longer published ».
+    const rolling = at(7, 25);
+    expect((await tripRun("carjaune", local, "seul", undefined, rolling, undefined, second))!.jour).toBe(ymd(day));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(rolling);
+    try {
+      const r = await handle(new Request(`${ORIGIN}/bus/trajet/carjaune/${local}/seul?arret=1`, { headers: { accept: "text/html" } }), new Cache());
+      expect(r.status).toBe(200);
+      expect(await r.text()).toMatch(/<li id="arret-1" class="ici"[^>]*><span class="note">07:20</);
+    } finally {
+      vi.useRealTimers();
+    }
+    // 09:00: today's run is over, and runs no other day of the two weeks: still today's, not a 404.
+    expect((await tripRun("carjaune", local, "seul", undefined, at(9, 0), undefined, second))!.jour).toBe(ymd(day));
+    expect((await tripRun("carjaune", local, "seul", undefined, at(9, 0)))!.jour).toBe(ymd(day));
+    // The day after: it ran yesterday, not today nor in the two weeks to come: not in the timetables any more.
+    expect(await tripRun("carjaune", local, "seul", undefined, at(9, 0, 1), undefined, second)).toBeUndefined();
   });
 });
 

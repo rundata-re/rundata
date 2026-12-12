@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { BULLETIN_URL, CAMERA, CAMERA_PATH, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
+import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
+import { BULLETIN_URL, CAMERA, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
 import { bulletinText, volcanSeismes } from "../src/tools/volcan.js";
 import { bulletinSection } from "../src/web/volcan.js";
 import type { VolcanAnswer } from "../src/web/data.js";
@@ -26,7 +27,7 @@ function observatoire() {
   return asked;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks()));
 
 describe("the OVPF's preliminary bulletin", () => {
   it("reads its day, level, rockfalls and earthquakes as it writes them", () => {
@@ -126,5 +127,34 @@ describe("the camera's picture served by rundata.re", () => {
     expect(r.headers.get("last-modified")).toBe(PRISE);
     expect(new Uint8Array(await r.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
     expect(asked).toEqual([]);
+  });
+});
+
+// The camera cut at 12 s by the scheduled event 13 times a day from 10 to 12/12/2026, its views' reads under 12 s.
+describe("the camera's time read by the scheduled event and by a view", () => {
+  const timeouts = () => vi.spyOn(AbortSignal, "timeout");
+  const asked = (spy: ReturnType<typeof timeouts>) => spy.mock.calls.map(([ms]) => ms);
+
+  it("gives the scheduled event, which no one waits for, 30 s, and a view 12 s", async () => {
+    observatoire();
+    const spy = timeouts();
+    await counted(SCHEDULED_BUDGET, async () => {
+      scheduled();
+      await camera(new Cache(new MemoryStore(), () => NOW.getTime()));
+    });
+    expect(asked(spy)).toEqual([CAMERA_TIMEOUT_MS]);
+    expect(CAMERA_TIMEOUT_MS).toBe(30_000);
+    spy.mockClear();
+    const { prise } = (await camera(new Cache(new MemoryStore(), () => NOW.getTime()))).value;
+    expect(asked(spy)).toEqual([CAMERA_TIMEOUT_VIEW_MS]);
+    expect(CAMERA_TIMEOUT_VIEW_MS).toBe(12_000);
+    expect(prise).toBe("2026-12-09T03:30:40.000Z");
+  });
+
+  it("writes how long each read took, to set the delay from the Worker's own times", async () => {
+    observatoire();
+    const logs = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    await camera(new Cache(new MemoryStore(), () => NOW.getTime()));
+    expect(logs.mock.calls.flat()).toContainEqual(expect.stringMatching(/^source ovpf_cameras : image lue en \d+\.\d s$/));
   });
 });

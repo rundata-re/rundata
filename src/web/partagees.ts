@@ -149,7 +149,10 @@ export const SHARED: Shared[] = [
   // Its cold cost: 13, and 2 for the corals' grid a view of /mer kept (web/data.ts `corauxGardes`: the data center's
   // cache, then KV); and 2 for « En courbes », the buoys' series and the satellite's 30 days a view kept (web/data.ts
   // `serieLue`, `serieMerGardee`), never asked of NOAA here: 17 in the test.
-  { key: "web:mer", build: buildSea, every: 3 * 60, cold: 17, cpu: 110, offset: 75 },
+  // At 20:10 UTC and every 3 hours after: 00:10 in La Réunion, so that a view after midnight finds the day's copy rather
+  // than wait for its build (web/data.ts snapshot), 1.1 to 2.6 s from 00:24 to 01:59 from 05 to 12/12/2026, its slot then
+  // at 02:15 there.
+  { key: "web:mer", build: buildSea, every: 3 * 60, cold: 17, cpu: 110, offset: 130 },
   // /sport, every 30 minutes: its view rebuilt it from some 40 sources (the leagues' sites, the Grand Raid, the live
   // scores) whenever its copy was older than FRESH_SECONDS in that data center, and a robot waited for it, 2.7 s in the
   // middle over 7 days and up to 12 s (Loki, 20/11/2026); kept here, a reader gets it at once (web/site.ts `readerOf`).

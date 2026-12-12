@@ -70,7 +70,7 @@ describe("named robots on what robots.txt forbids them", () => {
     expect(robots).toBe(
       "User-agent: Googlebot\nUser-agent: GoogleOther\nUser-agent: Bingbot\nDisallow: /*?maj=\nDisallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nAllow: /\n\n" +
         "User-agent: *\nDisallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nAllow: /\n\n" +
-        "User-agent: DotBot\nUser-agent: ElevenlabsCrawler\nDisallow: /\n\nSitemap: https://rundata.re/sitemap.xml\n",
+        "User-agent: DotBot\nUser-agent: ElevenlabsCrawler\nUser-agent: SemrushBot\nUser-agent: RiverBot\nDisallow: /\n\nSitemap: https://rundata.re/sitemap.xml\n",
     );
   });
 });
@@ -155,13 +155,15 @@ describe("browsers of a hosting network on what robots.txt forbids every robot",
 describe("robots of no use to the site", () => {
   const DOTBOT = "Mozilla/5.0 (compatible; DotBot/1.2; +https://opensiteexplorer.org/dotbot; help@moz.com)";
   const ELEVENLABS = "Mozilla/5.0 (compatible; ElevenlabsCrawler/1.0; +https://elevenlabs.io/docs/bots)";
+  const SEMRUSH = "Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)";
+  const RIVER = "RiverBot/1.0 (+https://river.ai/bot)";
 
   it("are refused every page before anything is read, robots.txt excepted", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetch = vi.fn(async () => new Response(""));
     vi.stubGlobal("fetch", fetch);
     const env = new Proxy({}, { get: (_, k) => { throw new Error(`binding ${String(k)} read`); } });
-    for (const ua of [DOTBOT, ELEVENLABS, DOTBOT.toLowerCase()]) {
+    for (const ua of [DOTBOT, ELEVENLABS, SEMRUSH, RIVER, DOTBOT.toLowerCase()]) {
       for (const p of ["/", "/sentiers", "/bus/arret/saint-benoit/gare-de-saint-benoit", "/mcp"]) {
         const r = await worker.fetch(req(`https://rundata.re${p}`, ua), env as never, ctx);
         expect([r.status, await r.text()], `${ua} ${p}`).toEqual([403, "Interdit par https://rundata.re/robots.txt\n"]);
@@ -175,9 +177,9 @@ describe("robots of no use to the site", () => {
   });
 
   it("are forbidden everything by robots.txt, in a group of their own, and the other robots keep theirs", async () => {
-    expect(ROBOTS_REFUSES).toEqual(["DotBot", "ElevenlabsCrawler"]);
+    expect(ROBOTS_REFUSES).toEqual(["DotBot", "ElevenlabsCrawler", "SemrushBot", "RiverBot"]);
     const robots = await (await handle(new Request("https://rundata.re/robots.txt"), new Cache(new MemoryStore()))).text();
-    expect(robots.split("\n\n")).toContain("User-agent: DotBot\nUser-agent: ElevenlabsCrawler\nDisallow: /");
+    expect(robots.split("\n\n")).toContain("User-agent: DotBot\nUser-agent: ElevenlabsCrawler\nUser-agent: SemrushBot\nUser-agent: RiverBot\nDisallow: /");
     for (const ua of [GOOGLEBOT, BROWSER, UA.GPTBot]) expect(refusRobot(req("https://rundata.re/sentiers", ua))).toBeUndefined();
   });
 });

@@ -7,7 +7,7 @@
  */
 import { alerteVolcan, volcanNow, withVolcan } from "./volcan-alerte.js";
 import { varySaveData, withSaveData } from "./fonds.js";
-import { left, measured } from "../budget.js";
+import { left, measured, onCopy } from "../budget.js";
 import { secret } from "../contexte.js";
 import type { Cache, Cached } from "../cache.js";
 import { sinceMidnight } from "../geo.js";
@@ -416,6 +416,19 @@ export const indexeur = (request: Request) => {
   const ua = request.headers.get("user-agent") ?? "";
   return INDEXERS.test(ua) && !CHECK.test(ua) && !lecteurDirect(request);
 };
+// The robots of search engines that index the pages, for later: a copy of the day younger than ROBOT_COPY_SECONDS is
+// given to them as it is, its time written on the page, and not built again behind their answer (web/data.ts
+// `snapshot`). On 11/12/2026, they took some 400 000 ms of the Worker's CPU, most of it to rebuild copies few people
+// opened (OAI-SearchBot 209 000, Amazonbot 42 000, KeenableBot 39 000). The fetchers that answer someone now
+// (LIVE_READERS), a link's preview, the Search Console's URL inspection (asked once, to see the page as it is) and the
+// daily check of the sources are not among them, and keep their waits.
+const ROBOTS_INDEX = /OAI-SearchBot|Claude-SearchBot|Googlebot|bingbot|Applebot|KeenableBot|Amazonbot|ExaSearchBot|PerplexityBot|DuckDuckBot|YandexBot|Baiduspider/i;
+/** Whether `request` comes from a search engine's robot that a recent copy does for (`ROBOTS_INDEX`). */
+export const robotIndex = (request: Request) => {
+  const ua = request.headers.get("user-agent") ?? "";
+  return ROBOTS_INDEX.test(ua) && !CHECK.test(ua) && !PREVIEWS.test(ua) && !/Google-InspectionTool/i.test(ua) && !lecteurDirect(request);
+};
+
 /**
  * How a view of /communes/<commune>, /meteo/<lieu> or /aujourdhui/<commune> waits for its own copies (`snapshot`'s
  * `waitMs`, `reader`, `old`, `withoutCopyMs`): as `ownWaits`, `oldCopy` and `withoutCopy` say, but for a search engine's
@@ -667,6 +680,8 @@ export async function site(request: Request, cache: Cache, background: Backgroun
   // The bus trips, kept a minute at the edge (web/bord.ts): the copy as it was served.
   const copie = await bord.lire(request);
   if (copie) return copie;
+  // A search engine's robot: the recent copies as they are (`robotIndex`).
+  if (robotIndex(request)) onCopy();
   const volcan = await volcanNow(cache, now);
   const built = await withVolcan(volcan, () => withSaveData(request, () => pages(request, cache, background, now)));
   // An address not found, near a page's (« /Meteo/Saint-Paul », « /randonnee »): that page, the search kept.

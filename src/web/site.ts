@@ -268,6 +268,15 @@ const READER_WAIT_MS = 25_000;
 const VIGILANCE_WAIT_MS = 8000;
 // How long a view of /mer waits for the corals' grid (providers/coraux.ts) when no data center has it yet.
 const REEF_WAIT_MS = 2000;
+// How long it waits for the island's last grid in KV when its data center has none of the day: past a day the grid is
+// read again at the view, and from 05 to 12/12/2026 the first view of each day waited for NOAA 2 s, then went without the
+// section (ERDDAP answering in more). The last grid, with its own day, is shown at once, the new one read behind.
+const REEF_KEPT_WAIT_MS = 300;
+
+/** The last corals' grid a view of /mer kept, however old, or nothing: what the page says of it has its own day. */
+function reefKept(cache: Cache, now: Date): Promise<Cached<coraux.Coraux> | undefined> {
+  return cache.peek<coraux.Coraux>(coraux.KEY, now.getTime() - 24 * 3600_000, REEF_KEPT_WAIT_MS).catch(() => undefined);
+}
 // The subrequests a tile's build is assumed to take when it was measured neither in this isolate nor with its copy.
 const TILE_COST_UNKNOWN = 25;
 
@@ -955,7 +964,7 @@ async function pages(request: Request, cache: Cache, background: Background, now
       // The buoys as the tool reads them, never older than the copy's (seaWithBuoys).
       snapshot(cache, "web:mer", () => buildSea(cache, now), background, now, waitFor(request), readerOf(request)).then((d) => seaWithBuoys(cache, d, now)),
       alerte(cache, background, now),
-      Promise.race([reefRead, new Promise<undefined>((resolve) => setTimeout(resolve, REEF_WAIT_MS))]),
+      Promise.race([reefRead, reefKept(cache, now).then((kept) => kept ?? new Promise<undefined>((resolve) => setTimeout(resolve, REEF_WAIT_MS)))]),
     ]);
     return page(path, (live) => seaPage(origin, live ? data : null, now, a, reef), data, background, [rebuild(cache, "web:mer", () => buildSea(cache, now))]);
   }

@@ -204,4 +204,34 @@ describe("coraux", () => {
     // The corals' own request, with CRW_HOTSPOT: the curves' 30 days (providers/crw-serie.ts) ask the same dataset apart.
     expect(asked.filter((u) => u.includes("dhw_5km") && u.includes("CRW_HOTSPOT"))).toHaveLength(1);
   });
+
+  it("shows a view of /mer a day after the last grid that grid at once, with its own day, and reads the new one behind", async () => {
+    // From 05 to 12/12/2026 the first view of each day waited 2 s for NOAA's mirror, then went without the section.
+    let now = NOW.getTime();
+    let slow = false;
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const u = String(url);
+      if (u.includes("dhw_5km") && u.includes("CRW_HOTSPOT")) {
+        asked.push(u);
+        // The mirror that answers in more than the view's wait.
+        if (slow) await new Promise((resolve) => setTimeout(resolve, 3000));
+        return new Response(CSV);
+      }
+      throw new Error("offline");
+    });
+    const cache = new Cache(undefined, () => now);
+    const view = async () => (await handle(new Request("https://rundata.re/mer", { headers: { accept: "text/html" } }), cache)).text();
+    await view();
+    now += 30 * 3600_000;
+    slow = true;
+    const t = Date.now();
+    const page = await view();
+    expect(Date.now() - t).toBeLessThan(1500);
+    expect(page).toContain("Récif de Saint-Gilles et l&#39;Hermitage");
+    expect(page).toContain(coraux.nature("2025-04-11").replace(/'/g, "&#39;"));
+    expect(page).not.toContain("n&#39;a pas pu être lue");
+    // The new grid asked at that view, behind its answer.
+    expect(asked).toHaveLength(2);
+  }, 10_000);
 });

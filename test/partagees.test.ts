@@ -349,6 +349,16 @@ describe("the scheduled refresh of the shared copies", () => {
     expect(slotStart(T0 + 7 * 60_000, 30, 10)).toBe(T0 - 20 * 60_000);
   });
 
+  it("rebuilds the sea's copy a few minutes after midnight in La Réunion, so that a view after midnight need not wait for it", () => {
+    // A copy made before midnight is due at every view, which waits for its build (web/data.ts snapshot): from 05 to
+    // 12/12/2026, the views of /mer between 00:24 and 01:59 waited 1.1 to 2.6 s, its slot at 22:15 UTC (02:15 there).
+    const mer = SHARED.find((s) => s.key === "web:mer")!;
+    const midnight = Date.UTC(2026, 11, 12, 20, 0);
+    const slot = slotStart(midnight + 15 * 60_000, mer.every as number, mer.offset);
+    expect(slot).toBeGreaterThan(midnight);
+    expect(slot - midnight).toBeLessThanOrEqual(15 * 60_000);
+  });
+
   it("brings a copy written off its slots back on them at its next slot, or the one after within its margin", async () => {
     // web:mer, every 3 hours at 01:15 UTC and every 3 hours after: rebuilt at 20:46 for its version on 26 October 2026,
     // it then went by its rate, 5 minutes later at each refresh, out of its slots for two days.

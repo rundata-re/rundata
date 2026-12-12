@@ -6,6 +6,7 @@
  * writes it; « images OVPF-IPGP » under the pictures. The bulletin says itself that its figures are not all validated:
  * « données non validées » goes with them wherever they are shown.
  */
+import { isScheduled } from "../budget.js";
 import type { Cache, Cached } from "../cache.js";
 import { getFile, getText, keptFor } from "../http.js";
 import type { SourceInfo } from "../types.js";
@@ -75,6 +76,13 @@ export interface Bulletin {
 
 const FRESH_SECONDS = 30 * 60;
 const CAMERA_FRESH_SECONDS = 5 * 60;
+/**
+ * How long a read of the camera may take. A view waits 12 s at most: its reads took 3.1 s at the 95th percentile, 5 s at
+ * the 99th, 11 s at most (Worker, 05-12/12/2026). The scheduled event, which no one waits for, was cut at 12 s 13 times a
+ * day from 10 to 12/12/2026, and keeps the time of the previous picture then: it waits longer.
+ */
+export const CAMERA_TIMEOUT_MS = 30_000;
+export const CAMERA_TIMEOUT_VIEW_MS = 12_000;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** The page's text, its tags as spaces: « &eacute; » and the like are Latin-1 letters, decoded by their code. */
@@ -139,7 +147,10 @@ export async function bulletin(cache: Cache): Promise<Cached<Bulletin>> {
  */
 export async function camera(cache: Cache): Promise<Cached<{ prise: string }>> {
   return cache.get("volcan:ovpf:camera", CAMERA_FRESH_SECONDS, async () => {
-    const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, 12_000);
+    const debut = Date.now();
+    const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, isScheduled() ? CAMERA_TIMEOUT_MS : CAMERA_TIMEOUT_VIEW_MS);
+    // Its time against the delay given, from the Worker: only the cut reads were in its logs (12/12/2026).
+    console.log(`source ${SOURCE_CAMERAS.id} : image lue en ${((Date.now() - debut) / 1000).toFixed(1)} s`);
     const t = f.modifie ? Date.parse(f.modifie) : NaN;
     if (!Number.isFinite(t) || f.bytes.byteLength === 0) throw new Error("caméra de l'OVPF : image sans heure");
     return { prise: new Date(t).toISOString() };
@@ -158,7 +169,7 @@ export async function cameraImage(): Promise<Response> {
   const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera");
   const hit = await store?.match(CAMERA_CACHE);
   if (hit) return keptFor(hit, CAMERA_MAX_AGE);
-  const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, 12_000);
+  const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, CAMERA_TIMEOUT_VIEW_MS);
   const res = new Response(f.bytes, {
     headers: {
       "content-type": "image/jpeg",

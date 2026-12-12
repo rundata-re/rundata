@@ -31,8 +31,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            // Material 3 laissé de côté : sa version multiplateforme est en retard sur Compose 1.12 ; l'écran dessine
-            // ses propres surfaces avec les couleurs du site.
+            // Pas de Material 3 : l'écran dessine ses propres surfaces avec les couleurs du site.
             api("org.jetbrains.compose.runtime:runtime:1.13.0")
             api("org.jetbrains.compose.foundation:foundation:1.13.0")
             api("org.jetbrains.compose.ui:ui:1.13.0")

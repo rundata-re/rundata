@@ -75,10 +75,15 @@ export interface SentierStats {
   /** Its sector (src/traces/secteurs.ts): where the most of it lies. */
   secteur?: string;
   km: number;
-  dplus: number;
-  dmoins: number;
+  /**
+   * Its climb, descent and altitudes as its page computes them from the ONF's trace (scripts/relief-sentiers.ts): none
+   * when that relief is broken (`casse`, tools/parcours.ts reliefOf), as its page says none.
+   */
+  dplus?: number;
+  dmoins?: number;
   alt_min?: number;
   alt_max?: number;
+  casse?: "écart" | "saut" | "pente";
 }
 
 export const RANDONNEES = data.randonnees as unknown as Randonnee[];

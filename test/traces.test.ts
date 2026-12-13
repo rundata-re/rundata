@@ -41,6 +41,8 @@ describe("traces GPS", () => {
   // The IGN's altitude of each point of the Bloc's trace, by its coordinates: the same ground whatever the order asked.
   const BLOC = JSON.parse(fixture("traces/onf_le-bloc-piton-des-neiges.json")).features[0].geometry.paths[0] as [number, number][];
   const ALT = new Map<string, number>(BLOC.map(([lon, lat], i) => [`${lon.toFixed(6)}|${lat.toFixed(6)}`, JSON.parse(fixture("traces/ign_le-bloc-piton-des-neiges.json")).elevations[i] as number]));
+  // The Sentier Jacky Inard as the ONF and the IGN gave it on 13/12/2026, whole: its trace and the altitudes of its points.
+  const JACKY_LON = (JSON.parse(fixture("traces/onf_sentier-jacky-inard.json")).features[0].geometry.paths[0][0][0] as number).toFixed(6);
   const map = () => {
     const m = JSON.parse(fixture("onf/sentiers.json"));
     if (gone) m.features = m.features.filter((f: { attributes: { WS_NomIti: string } }) => !gone!.test(f.attributes.WS_NomIti));
@@ -69,6 +71,7 @@ describe("traces GPS", () => {
       if (url.includes("geopf.fr")) {
         const asked = JSON.parse(String(init?.body)) as { resource: string; lon: string; lat: string };
         expect(asked.resource).toBe("ign_rge_alti_wld");
+        if (asked.lon.startsWith(JACKY_LON)) return new Response(fixture("traces/ign_sentier-jacky-inard.json"));
         if (!sections) return new Response(fixture("traces/ign_le-bloc-piton-des-neiges.json"));
         const lats = asked.lat.split("|");
         // A point moved 1 km east keeps its ground's altitude: only the gap breaks the trace.
@@ -76,6 +79,7 @@ describe("traces GPS", () => {
       }
       if (url.includes("/5/query") && url.includes("WS_NomIti+IN")) {
         if (gone?.test(decodeURIComponent(url.replace(/\+/g, " ")))) return new Response(JSON.stringify({ features: [] }));
+        if (decodeURIComponent(url.replace(/\+/g, " ")).includes("Sentier Jacky Inard")) return new Response(fixture("traces/onf_sentier-jacky-inard.json"));
         const t = JSON.parse(fixture("traces/onf_le-bloc-piton-des-neiges.json"));
         if (sections) {
           const [f] = t.features;
@@ -346,8 +350,8 @@ describe("traces GPS", () => {
     expect(row(body(await sentiersRandonnee(c, "Cilaos", NOW)))).toMatchObject({ denivele_positif_m: SENTIERS[t.nom].dplus, denivele_negatif_m: SENTIERS[t.nom].dmoins });
     const before = asked.length;
     const d = await buildTrail(c, t, NOW);
-    // 1 699 / 10 m in the bundle, 1 693 / 0 m on its page.
-    expect([SENTIERS[t.nom].dplus, SENTIERS[t.nom].dmoins, d.dplus, d.dmoins]).toEqual([1699, 10, 1693, 0]);
+    // 1 699 / 11 m in the bundle, from its whole trace; 1 693 / 0 m on its page, from the fixture's one point in twenty.
+    expect([SENTIERS[t.nom].dplus, SENTIERS[t.nom].dmoins, d.dplus, d.dmoins]).toEqual([1699, 11, 1693, 0]);
     // After: its page's, in the list around a place and in the list by length, as for the trail asked by its name.
     const pageSays = { denivele_positif_m: d.dplus, denivele_negatif_m: d.dmoins };
     const reads = asked.length;
@@ -366,6 +370,17 @@ describe("traces GPS", () => {
       expect(r).not.toHaveProperty("denivele_positif_m");
       expect(r).not.toHaveProperty("denivele_negatif_m");
     }
+  });
+
+  it("gives an open trail whose page was not read the climb and descent its page will say: the bundle's, computed as its page", async () => {
+    // 13/12/2026: 707 m in the tool's list around L'Entre-Deux, 624 m on its page, before the bundle followed its page.
+    const t = sentier("sentier-jacky-inard")!;
+    const tool = body(await sentiersRandonnee(cache(), "L'Entre-Deux", NOW)).autour.sentiers_ouverts.find((s: { sentier: string }) => s.sentier === t.nom);
+    // No trace of it kept: the tool read neither the ONF's trace nor the IGN.
+    expect(asked.some((u) => u.includes("geopf") || u.includes("Jacky"))).toBe(false);
+    const d = await buildTrail(cache(), t, NOW);
+    expect([tool.denivele_positif_m, tool.denivele_negatif_m]).toEqual([d.dplus, d.dmoins]);
+    expect([d.dplus, d.dmoins, d.alt_min, d.alt_max]).toEqual([624, 269, SENTIERS[t.nom].alt_min, SENTIERS[t.nom].alt_max]);
   });
 
   it("says an end is the highest or lowest point only at its very height, the « Altitudes » box's, else the top beside it", () => {

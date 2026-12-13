@@ -669,7 +669,8 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   // Said after the trails on the island: a list of the closures is what was asked.
   const fireSentence = fires?.detections.length ? ` ${fire.vigilanceLine(fires, now)!.replace(" Détails avec sentiers_randonnee.", "")}` : "";
   // An open trail's figures as its page says them: those of its kept ONF trace when its page read it (web/data.ts enOrdre),
-  // none when that trace is broken, else the bundle's. Never a read of the ONF more for the tool.
+  // none when that trace is broken, else the bundle's, computed the same way from the same trace (scripts/relief-sentiers.ts).
+  // Never a read of the ONF more for the tool.
   const chiffresSentier = async (t: traces.SentierStats) => {
     const kept = await cache.peek<traces.TraceOnf>(`onf:trace:${t.slug}`).catch(() => undefined);
     if (!kept) return { denivele_positif_m: t.dplus, denivele_negatif_m: t.dmoins };

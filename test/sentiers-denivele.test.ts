@@ -9,8 +9,8 @@ import { readFileSync } from "node:fs";
 import type { TraceAnswer } from "../src/web/data.js";
 import { hikeCard, randonneesPage, stateHead, tracePage, trailLi, twinOf } from "../src/web/domains.js";
 
-// A trace runs the way it was drawn: the ONF draws the Sentier de la Roche Écrite downhill (bundle of 04/11/2026).
-const ROCHE = SENTIERS["Sentier de la Roche Écrite"];
+// A trace that runs downhill: the Sentier de la Roche Écrite as the bundle of 04/11/2026 gave it, the way the ONF draws it.
+const ROCHE = { slug: "sentier-de-la-roche-ecrite", km: 9.9, dplus: 0, dmoins: 1131, alt_min: 1108, alt_max: 2275 };
 const ENTITIES: Record<string, string> = { "&#39;": "'", "&quot;": '"', "&lt;": "<", "&gt;": ">", "&amp;": "&" };
 const meta = (html: string, name: string) =>
   (html.match(new RegExp(`<meta property="${name}" content="([^"]*)"`))?.[1] ?? "").replace(/&(?:#39|quot|lt|gt|amp);/g, (e) => ENTITIES[e]);
@@ -22,8 +22,10 @@ const answer = (nom: string, genre: TraceAnswer["genre"], x: { slug: string; km:
 const page = (d: TraceAnswer) => tracePage("https://rundata.re", d.genre, d.slug, d.nom, { value: d, fetchedAt: new Date("2026-11-04T10:00:00Z"), stale: false });
 
 describe("dénivelé d'un sentier tracé en descente", () => {
-  it("la Roche Écrite : 0 m en montée dans le paquet, 1 131 m en descente", () => {
-    expect(ROCHE).toMatchObject({ dplus: 0, dmoins: 1131, alt_min: 1108, alt_max: 2275 });
+  it("la Roche Écrite : ni montée ni descente dans le paquet, comme sa fiche, sa trace étant cassée", () => {
+    // Since 13/12/2026, the bundle's figures are its page's (scripts/relief-sentiers.ts): its sections leave a gap.
+    expect(SENTIERS["Sentier de la Roche Écrite"]).toMatchObject({ casse: "écart" });
+    expect(SENTIERS["Sentier de la Roche Écrite"]).not.toHaveProperty("dplus");
   });
 
   it("l'aperçu donne les altitudes, jamais « 0 m de dénivelé positif »", () => {
@@ -34,7 +36,7 @@ describe("dénivelé d'un sentier tracé en descente", () => {
 
   it("un sentier qui monte plus qu'il ne descend garde son dénivelé positif", () => {
     const scout = SENTIERS["Sentier Scout"];
-    expect(relief(scout)).toBe("959 m de dénivelé positif");
+    expect(relief(scout)).toBe("823 m de dénivelé positif");
     expect(relief({ dplus: 0, dmoins: 300 })).toBe("300 m de dénivelé négatif");
     expect(relief({})).toBeUndefined();
   });

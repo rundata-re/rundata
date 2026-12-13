@@ -629,9 +629,10 @@ describe("what crawlers and previews fetch", () => {
 
   it("lays the island's relief under the hero map, a WebP kept for good, light on a phone", async () => {
     const page = homePage("https://rundata.re", null);
-    // The light file named in the page, the home page's first screen; the pages' script takes the full one for a wider
-    // screen (RELIEF_SCRIPT). Any other map: no file in the page, the script names it once the page has loaded.
-    expect(page).toMatch(new RegExp(`<image data-relief width="1000"[^>]* href="${RELIEF_LEGER}"/>`));
+    // The full file named in the page, the home page's first screen: wider than the light one even on a phone, which
+    // the script would replace after the load (RELIEF_SCRIPT). Any other map: no file in the page, the script names it.
+    expect(page).toMatch(new RegExp(`<image data-relief width="1000"[^>]* href="${RELIEF_PATH}"/>`));
+    expect(page).not.toContain(RELIEF_LEGER);
     expect(page).not.toMatch(/<image href="\/relief-/);
     expect(page).toContain(RELIEF_SCRIPT);
     const other = islandMap({ label: "La Réunion" });

@@ -55,9 +55,10 @@ return p(d.getUTCDate())+"/"+p(d.getUTCMonth()+1)+(d.getUTCFullYear()===n.getUTC
 
 /**
  * The service worker, with the files of the page's shell it keeps (`shell`: addresses, the offline page first), and
- * the icon of the alerts' notifications (`icone`).
+ * the icon of the alerts' notifications (`icone`), and for an address it does not keep, the kept file it gives when the
+ * network fails (`repli`: the full relief named by the home page, the light one).
  */
-export function serviceWorker(shell: string[], icone?: string): string {
+export function serviceWorker(shell: string[], icone?: string, repli: Record<string, string> = {}): string {
   const files = [OFFLINE_PATH, ...shell.filter((f) => f !== OFFLINE_PATH)];
   return `// rundata.re : la lecture hors ligne (src/web/pwa.ts).
 const SHELL=${JSON.stringify(files)};
@@ -65,6 +66,7 @@ const STYLE=SHELL.find((f)=>/^\\/style-\\w+\\.css$/.test(f));
 const SHELL_CACHE="coquille-${hash(JSON.stringify(files) + REVISION)}";
 const PAGES="pages",STATE="etat",KEEP=${KEPT_PAGES},SLOW_MS=${SLOW_MS},STYLE_MS=${STYLE_MS},OFFLINE=${JSON.stringify(OFFLINE_PATH)};
 const AFTER=${JSON.stringify(OFFLINE_AFTER)},AFTER_DEFAULT=${JSON.stringify(OFFLINE_DEFAULT)};
+const REPLI=${JSON.stringify(repli)};
 const SKIP=/^\\/(?:mcp|sw\\.js|avis|alertes|\\.well-known)(?:\\/|$)|\\.(?:rss|gpx|xml|txt|webmanifest|json)$/;
 ${WHEN}
 self.addEventListener("install",(e)=>{e.waitUntil(caches.open(SHELL_CACHE).then((c)=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
@@ -120,6 +122,8 @@ if(r.mode==="navigate")return e.respondWith(page(e,u));
 // the new worker takes over) gets its own from the network; a page kept from an earlier version, its old address, gets
 // the shell's when the network fails or is too slow to bring it.
 if(STYLE&&u.pathname!==STYLE&&/^\\/style-\\w+\\.css$/.test(u.pathname))return e.respondWith(styleOf(r));
+const rp=REPLI[u.pathname];
+if(rp)return e.respondWith(fetch(r).catch(()=>caches.match(rp,{cacheName:SHELL_CACHE}).then((hit)=>hit||Response.error())));
 if(SHELL.includes(u.pathname))e.respondWith(caches.match(u.pathname,{cacheName:SHELL_CACHE}).then((hit)=>hit||fetch(r)))});
 `;
 }

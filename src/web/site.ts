@@ -94,7 +94,7 @@ import { coupuresCommunePage, indexable } from "./coupures.js";
 import { cloudSeaTold, hikesNear, summitOf } from "./liens.js";
 import { LOGO_PETIT_SVG } from "./logo.js";
 import { homePage } from "./home.js";
-import { RELIEF_LEGER } from "./map.js";
+import { RELIEF_LEGER, RELIEF_PATH } from "./map.js";
 import { ligne, mesure } from "./mesure.js";
 import icons from "./icons.json" with { type: "json" };
 import og from "./og.json" with { type: "json" };
@@ -1423,8 +1423,9 @@ async function pages(request: Request, cache: Cache, background: Background, now
   }
   if (path === SW_PATH) {
     // Checked again at each visit: a new version reaches the phones at once (web/pwa.ts). The light relief, the one
-    // a phone's maps take (RELIEF_SCRIPT): the full one, for a wider or zoomed map, kept by the browser's cache.
-    return new Response((swText ??= serviceWorker([STYLE_PATH, FONT_PATH, RELIEF_LEGER, ALLER_PATH, "/favicon.svg", icons["192"]], icons["192"])), {
+    // a phone's maps take (RELIEF_SCRIPT): the full one, for a wider or zoomed map and the home page's, kept by the
+    // browser's cache, and the light one in its place when the network fails.
+    return new Response((swText ??= serviceWorker([STYLE_PATH, FONT_PATH, RELIEF_LEGER, ALLER_PATH, "/favicon.svg", icons["192"]], icons["192"], { [RELIEF_PATH]: RELIEF_LEGER })), {
       headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff" },
     });
   }

@@ -53,7 +53,7 @@ class FakeCaches {
 type Listener = (e: any) => void;
 
 /** The service worker run against a fake browser: its network, its caches, its windows, its timer. */
-function worker(opts: { net?: (r: Request) => Promise<Response>; slow?: boolean; shell?: string[] } = {}) {
+function worker(opts: { net?: (r: Request) => Promise<Response>; slow?: boolean; shell?: string[]; repli?: Record<string, string> } = {}) {
   const on = new Map<string, Listener>();
   const caches = new FakeCaches();
   const asked: Request[] = [];
@@ -72,7 +72,7 @@ function worker(opts: { net?: (r: Request) => Promise<Response>; slow?: boolean;
   };
   // The page's wait for a slow network: at once when the test asks for it, never otherwise.
   const timer = (f: () => void) => (opts.slow ? queueMicrotask(f) : undefined);
-  new Function("self", "caches", "fetch", "setTimeout", serviceWorker(opts.shell ?? ["/font.woff2", "/favicon.svg"]))(self, caches, fetch, timer);
+  new Function("self", "caches", "fetch", "setTimeout", serviceWorker(opts.shell ?? ["/font.woff2", "/favicon.svg"], undefined, opts.repli))(self, caches, fetch, timer);
 
   const extend = async (type: string, extra: object = {}) => {
     const waits: Promise<unknown>[] = [];
@@ -134,6 +134,19 @@ describe("the service worker", () => {
     const asked = w.asked.length;
     expect(await (await ask("/style-ancien.css"))!.text()).toBe("shell /style-ancien.css");
     expect(w.asked.length).toBe(asked);
+  });
+
+  it("gives the full relief from the network, and the light one it keeps when the network fails", async () => {
+    const repli = { "/relief.webp": "/relief-leger.webp" };
+    const online = worker({ net: async (r) => basic(new Response(`réseau ${new URL(r.url).pathname}`)), shell: ["/relief-leger.webp"], repli });
+    await online.extend("install");
+    expect(await (await online.extend("fetch", { request: new Request(`${O}/relief.webp`) }))!.text()).toBe("réseau /relief.webp");
+    const off = worker({ net: offline, shell: ["/relief-leger.webp"], repli });
+    await off.extend("install");
+    expect(await (await off.extend("fetch", { request: new Request(`${O}/relief.webp`) }))!.text()).toBe("shell /relief-leger.webp");
+    // Nothing kept to give: the browser's own failure, as without the worker.
+    const empty = worker({ net: offline, shell: [], repli });
+    expect((await empty.extend("fetch", { request: new Request(`${O}/relief.webp`) }))!.type).toBe("error");
   });
 
   it("gives the shell's stylesheet when the network is too slow to bring the page's", async () => {

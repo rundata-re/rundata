@@ -24,8 +24,10 @@ export const RELIEF_LEGER_W = 800;
  * the page, shared a slow 4G with the style sheet, which the page's scripts wait for: on /randonnees at 390 px (4G slow,
  * CPU × 4, 07/11/2026), the text came 0.85 s later than without it. Without a script, the island is in its flat colour.
  * `href`: the file named in the page itself, for the home page's map, whose relief is the largest thing of its first
- * screen (its LCP). Named after the load, it came 0.96 s later than the full file named in the page; the light one named
- * in the page, 0.5 s sooner (same measure, 07/11/2026). RELIEF_SCRIPT still takes the full one for a wider screen.
+ * screen (its LCP). The full one: the map is wider than RELIEF_LEGER_W pixels on a phone of density 3 (358 px × 3) and
+ * on a computer, so the light one named there was replaced by RELIEF_SCRIPT after the load, and that second picture, the
+ * larger, made the LCP: 2.9 s at 390 px (4G slow, 150 ms and 1.6 Mbit/s, CPU × 4, 13/12/2026), 1.9 s with the full one
+ * named in the page, the style sheet no later (4.1 s and 2.7 s at 560 ms and 1.5 Mbit/s).
  */
 const reliefImage = (clip: string, href?: string) =>
   `<image data-relief width="${W}" height="${H}" preserveAspectRatio="none" clip-path="url(#${clip})"${href ? ` href="${href}"` : ""}/>`;
@@ -1172,7 +1174,7 @@ export function islandMap(opts: {
     return `<svg class="map relief${opts.cls ? ` ${esc(opts.cls)}` : ""}" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" ${role} aria-label="${esc(opts.label)}">` +
       (opts.defs === false ? "" : `<defs><g id="isl">${paths}</g>${defs}</defs>`) +
       `<use href="#isl" class="halo" filter="url(#glow)"/><use href="#isl" class="coast"/><use href="#isl" class="ground"/>` +
-      reliefImage("isl-clip", RELIEF_LEGER) +
+      reliefImage("isl-clip", RELIEF_PATH) +
       zones + peaks + markers + (opts.top ?? "") + `</svg>`;
   }
   const terrain = !fills;

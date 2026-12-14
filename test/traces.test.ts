@@ -4,7 +4,7 @@ import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { KV_KEEP_SECONDS, type KvBinding, KvStore } from "../src/kv.js";
 import { ALTI_SECONDS, decode, enChaine, gpx, measure, portionsOf, RANDONNEES, routePieces, SENTIERS, sentier, traceOnf } from "../src/providers/traces.js";
-import { AIRES_A_SAVOIR, REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
+import { AIRES_A_SAVOIR, horsCarte, REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
 import * as aires from "../src/traces/aires.js";
 import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
 import { buildRandonnees, buildRoute, buildTrail, routeGpx, trailGpx } from "../src/web/data.js";
@@ -283,30 +283,37 @@ describe("traces GPS", () => {
 
   it("never says « ouvert » a trail the ONF's map no longer lists: not on its map of the day, the official map, a deviation's main trail and its state, on the page, its copy and the tool", async () => {
     // 24/11/2026: the Trou de Fer's deviation gone from the ONF's map, the Trou de Fer closed; its page still said
-    // « Ouvert d'après la carte de l'ONF du 23/11 » from the trace kept.
-    gone = /déviation par RF Fleurs Jaunes/;
+    // « Ouvert d'après la carte de l'ONF du 23/11 » from the trace kept. The deviation has since left the bundle
+    // (14/12/2026): a trail of the bundle taken off the fixture's map stands for it.
+    gone = /^Variante de la Mare aux Cerfs$/;
     shut = /^Sentier du Trou de Fer$/;
-    const t = sentier("sentier-du-trou-de-fer-deviation-par-rf-fleurs-jaunes")!;
-    const d = await buildTrail(cache(), t, NOW);
+    const t = sentier("variante-de-la-mare-aux-cerfs")!;
+    const c = cache();
+    const d = await buildTrail(c, t, NOW);
     expect(d.etat).toMatch(/^Plus sur la carte de l'ONF du \d\d\/\d\d\u00a0: état non connu$/);
     expect(d.ferme).toBe(false);
     expect(d.troncons).toEqual([]);
     expect(d.lignes.every((l) => l.etat === "inconnu")).toBe(true);
-    expect(d.hors_carte).toMatchObject({
-      texte: expect.stringMatching(/^Sentier du Trou de Fer - déviation par RF Fleurs Jaunes n'est plus sur la carte de l'ONF du \d\d\/\d\d\u00a0: son état n'est pas connu ici, ni ouvert ni fermé\. C'est une déviation du Sentier du Trou de Fer, fermé d'après la même carte\u00a0: Éboulement\. Voir la carte officielle de l'ONF avant de partir\.$/),
+    expect(d.hors_carte).toEqual({
+      texte: expect.stringMatching(/^Variante de la Mare aux Cerfs n'est plus sur la carte de l'ONF du \d\d\/\d\d\u00a0: son état n'est pas connu ici, ni ouvert ni fermé\. Voir la carte officielle de l'ONF avant de partir\.$/),
       carte_officielle: expect.stringContaining("onf.fr"),
+    });
+    // A deviation off the map, on the same map: its main trail and that one's state, with its page.
+    const dev = "Sentier du Trou de Fer - déviation par RF Fleurs Jaunes";
+    const map = (await c.peek<Carte>(onfKey))!.value;
+    expect(horsCarte(dev, { onf: [dev] }, { ...map, sentiers: map.sentiers.filter((s) => s.nom !== dev) })).toMatchObject({
+      texte: expect.stringMatching(/^Sentier du Trou de Fer - déviation par RF Fleurs Jaunes n'est plus sur la carte de l'ONF du \d\d\/\d\d\u00a0: son état n'est pas connu ici, ni ouvert ni fermé\. C'est une déviation du Sentier du Trou de Fer, fermé d'après la même carte\u00a0: Éboulement\. Voir la carte officielle de l'ONF avant de partir\.$/),
       principal: { sentier: "Sentier du Trou de Fer", etat: "fermé", cause: "Éboulement", precision: "Réouverture prévue le 15/11/2026", page: "https://rundata.re/sentiers/sentier-du-trou-de-fer" },
     });
-    const page = await (await handle(new Request("https://rundata.re/sentiers/sentier-du-trou-de-fer-deviation-par-rf-fleurs-jaunes", BOT), cache())).text();
+    const page = await (await handle(new Request("https://rundata.re/sentiers/variante-de-la-mare-aux-cerfs", BOT), cache())).text();
     expect(page).not.toMatch(/Ouvert d'après/);
     expect(page).toContain("n&#39;est plus sur la carte de l&#39;ONF du");
-    expect(page).toContain(`<a href="/sentiers/sentier-du-trou-de-fer">Sentier du Trou de Fer</a>`);
     expect(page).toMatch(/<a href="https:\/\/www\.onf\.fr\/[^"]+" rel="noopener">carte officielle de l(&#39;|')ONF<\/a>/);
     // The tool, asked by the trail's name: the same sentence, never the trail as open.
-    const b = body(await sentiersRandonnee(cache(), "Sentier du Trou de Fer - déviation par RF Fleurs Jaunes", NOW));
+    const b = body(await sentiersRandonnee(cache(), "Variante de la Mare aux Cerfs", NOW));
     expect(b.hors_carte).toEqual([{ sentier: t.nom, ...d.hors_carte }]);
     expect(b.resume.startsWith(d.hors_carte!.texte)).toBe(true);
-    expect(JSON.stringify(b.autour?.sentiers_ouverts ?? [])).not.toContain("déviation");
+    expect(JSON.stringify(b.autour?.sentiers_ouverts ?? [])).not.toContain("Mare aux Cerfs");
     // A trail on the map is as before.
     gone = undefined;
     expect((await buildTrail(cache(), t, NOW)).hors_carte).toBeUndefined();
@@ -448,12 +455,12 @@ describe("traces GPS", () => {
   });
 
   it("builds a trail's page from a small index of the ONF's map, its date and the trails gone from it, never from the whole map", async () => {
-    gone = /déviation par RF Fleurs Jaunes/;
+    gone = /^Variante de la Mare aux Cerfs$/;
     const c = cache();
     const asked: string[] = [];
     const get = c.get.bind(c);
     c.get = ((key: string, ...rest: Parameters<Cache["get"]>[1][]) => (asked.push(key), (get as (...a: unknown[]) => unknown)(key, ...rest))) as Cache["get"];
-    const t = sentier("sentier-du-trou-de-fer-deviation-par-rf-fleurs-jaunes")!;
+    const t = sentier("variante-de-la-mare-aux-cerfs")!;
     const other = sentier("le-bloc-piton-des-neiges")!;
     const [d] = [await buildTrail(c, t, NOW), await buildTrail(c, other, NOW)];
     // The map read once, by the index's build; each page then reads only the index.
@@ -461,7 +468,7 @@ describe("traces GPS", () => {
     expect(asked.filter((k) => k === REPERE_KEY)).toHaveLength(2);
     const map = (await c.peek<Carte>(onfKey))!;
     const index = (await c.peek<RepereCarte>(REPERE_KEY))!.value;
-    // The deviation, and the fixture's other trails missing from it, never one on it.
+    // The trail taken off, and the fixture's other trails missing from it, never one on it.
     expect(Object.keys(index.hors)).toContain(t.nom);
     expect(Object.keys(index.hors)).not.toContain(other.nom);
     expect(Object.keys(index.hors).every((n) => !map.value.sentiers.some((s) => SENTIERS[n].onf.includes(s.nom)))).toBe(true);

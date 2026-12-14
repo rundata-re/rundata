@@ -4,7 +4,8 @@
 From Géo'DAE, the national base of automated external defibrillators (ministry of health, published every day on
 data.gouv.fr): the devices of the island declared working, without the duplicates and the mobile ones (in a vehicle),
 with where each one is, whether it is outside or freely reachable, its floor and its hours when declared.
-Most devices carry « Mo-Su off » as hours, the form's default: read as « not said », not as « never ».
+Most devices carry « Mo-Su off » as hours, the form's default: read as « not said », not as « never ». The same hours given
+by one operator to a great many devices are read as not said too (BULK), each device keeping the bundled list's hours.
 Also the compact list that the « Autour de moi » button of /defibrillateurs loads on the phone (public/dae/,
 src/dae/liste.json): served by Cloudflare before the Worker runs, its name changes with its content.
 The dataset gives the base as a CSV and as a GeoJSON. The CSV comes first: only it has the hours (c_dispo_horaires).
@@ -33,6 +34,11 @@ ROOT = Path(__file__).resolve().parent.parent
 DATASET = "https://www.data.gouv.fr/api/1/datasets/61556e1e9d6adb2df86eb0fc/"
 UA = {"User-Agent": (Path(__file__).parent / "user-agent.txt").read_text(encoding="ascii").strip()}
 LON0, LAT0, LON1, LAT1 = 55.1, -21.5, 55.9, -20.8
+# The same hours given by one operator to this many of the island's devices are its form filled in at once, not the hours
+# of each place: in the CSV of 13/12/2026, one operator gave « Mo-Fr 09:00-18:00; Sa-Su off » to 808 devices, all
+# « Intérieur », 776 of them edited that day; no other operator gave the same hours to more than 7. Read as not said, as
+# from the GeoJSON: a device keeps the hours of the bundled list, or has none.
+BULK = 50
 DAYS = {"Mo": "lundi", "Tu": "mardi", "We": "mercredi", "Th": "jeudi", "Fr": "vendredi", "Sa": "samedi", "Su": "dimanche"}
 
 
@@ -207,9 +213,19 @@ def devices(rows, bundled=None):
             d["_horaires"] = True
         elif hours(r["c_dispo_horaires"]):
             d["horaires"] = hours(r["c_dispo_horaires"])
+            d["_lot"] = (r["c_dispo_horaires"].strip(), tidy(r["c_expt_rais"]))
         if tidy(r["c_expt_rais"]) and tidy(r["c_expt_rais"]).lower() != d["nom"].lower():
             d["exploitant"] = tidy(r["c_expt_rais"])
         out.append(d)
+    lots = Counter(d["_lot"] for d in out if "_lot" in d)
+    bulk = {k: n for k, n in lots.items() if n >= BULK}
+    for d in out:
+        if d.pop("_lot", None) in bulk:
+            # The words set aside: the bundled list's hours are not taken back when they are the same filling, older.
+            d["_horaires"] = d.pop("horaires")
+            without += 1
+    for (said, operator), n in sorted(bulk.items()):
+        print(f"Géo'DAE : « {said} » donné par {operator or 'un exploitant sans nom'} à {n} défibrillateurs, lu comme non dit")
     if without:
         if bundled is None:
             bundled = json.loads((ROOT / "src/dae/dae.json").read_text())
@@ -218,7 +234,8 @@ def devices(rows, bundled=None):
         kept = {same(b): b["horaires"] for b in bundled["defibrillateurs"] if b.get("horaires")}
         carried = shared = 0
         for d in out:
-            if d.pop("_horaires", False) and same(d) in kept:
+            flag = d.pop("_horaires", False)
+            if flag and same(d) in kept and kept[same(d)] != flag:
                 if old[same(d)] == 1 and new[same(d)] == 1:
                     d["horaires"] = kept[same(d)]
                     carried += 1

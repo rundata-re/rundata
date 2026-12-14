@@ -117,6 +117,33 @@ for d in m.devices(rows, bundled):
     expect(r.out).toContain("repris pour 1 défibrillateurs, pas pour 2 qui partagent nom, lieu et adresse avec un autre");
   });
 
+  it("reads as not said the hours that one operator gave to a great many devices, each keeping the bundled list's", () => {
+    // CSV of 13/12/2026: one operator gave « Mo-Fr 09:00-18:00; Sa-Su off » to 808 devices of the island, its form filled
+    // in at once. The same hours from another operator, and an operator giving the same hours to a few devices, are kept.
+    const r = python(`
+base = {k: m.as_csv(v) for k, v in ${props("Mairie", 55.4481, -20.8789, "97411")}.items()}
+LOT = 'Mo-Fr 09:00-18:00; Sa-Su off'
+rows = [dict(base, c_nom=f'Bureau {i}', c_adr_voie=f'Rue {i}', c_expt_rais='LOUEUR', c_dispo_horaires=LOT, c__edit_datemaj=f'2026-12-{10 + i % 4} 11:41:05') for i in range(m.BULK)]
+rows += [dict(base, c_nom=f'Gymnase {i}', c_adr_voie=f'Allée {i}', c_expt_rais='COMMUNE', c_dispo_horaires='Mo-Fr 07:00-16:30') for i in range(m.BULK - 1)]
+rows.append(dict(base, c_nom='Cabinet', c_expt_rais='CABINET', c_dispo_horaires=LOT))
+bundled = {'construit': '2026-12-07', 'defibrillateurs': [
+    {'nom': 'Bureau 0', 'adresse': 'Rue 0', 'lon': 55.4481, 'lat': -20.8789, 'horaires': '24 h/24, 7 j/7'},
+    {'nom': 'Bureau 1', 'adresse': 'Rue 1', 'lon': 55.4481, 'lat': -20.8789, 'horaires': m.hours(LOT)}]}
+out = {d['nom']: d.get('horaires') for d in m.devices(rows, bundled)}
+print(json.dumps(out, ensure_ascii=False))`);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("Géo'DAE : « Mo-Fr 09:00-18:00; Sa-Su off » donné par LOUEUR à 50 défibrillateurs, lu comme non dit");
+    expect(r.out).toContain("ceux de la liste du 2026-12-07 repris pour 1 défibrillateurs");
+    const out = JSON.parse(r.out.trim().split("\n").at(-1)!) as Record<string, string | null>;
+    expect(out["Bureau 0"]).toBe("24 h/24, 7 j/7");
+    // The same filling in the bundled list, from an older week, is not taken back.
+    expect(out["Bureau 1"]).toBeNull();
+    expect(Object.entries(out).filter(([n, h]) => n.startsWith("Bureau") && h !== null)).toHaveLength(1);
+    expect(out.Cabinet).toBe("lundi au vendredi : 09:00 – 18:00\u00a0; samedi au dimanche : fermé");
+    expect(Object.entries(out).filter(([n, h]) => n.startsWith("Gymnase") && h === "lundi au vendredi : 07:00 – 16:30")).toHaveLength(49);
+    expect(r.out).not.toContain("_lot");
+  });
+
   it("drops the serial number an operator appends to the name, letters and digits after its dash", () => {
     const r = python(`
 for n in ['Hôtel de Ville - AF3-5A068723', 'ADECCO - St Pierre - X25L969856', 'Pharmacie - AF-123456', 'Salle - RN2']:

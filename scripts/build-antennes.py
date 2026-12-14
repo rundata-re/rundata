@@ -19,6 +19,7 @@ import csv
 import importlib.util
 import io
 import json
+import re
 import sys
 import tempfile
 import time
@@ -53,11 +54,20 @@ def opened(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=600)
 
 
-def newest(dataset, title=None):
-    """The newest zip of the dataset (whose title has this word), and the day in its name."""
-    meta = json.load(opened(dataset))
+def pick(meta, title=None):
+    """The newest zip of the dataset (whose title has this word), and its day: the eight digits of its file name, else of
+    its title, else the day it was last changed. The ANFR's names changed on 10/12/2026: « observatoireod-20261210.zip »
+    after « observatoireod-20261022-observatoire-2g-3g-4g-5g.zip »."""
     zips = [r for r in meta["resources"] if r["format"] == "zip" and (title is None or title in r["title"])]
-    return max(zips, key=lambda r: r["last_modified"])["url"]
+    r = max(zips, key=lambda r: r["last_modified"])
+    m = re.search(r"(?<!\d)(\d{8})(?!\d)", r["url"].split("/")[-1]) or re.search(r"(?<!\d)(\d{8})(?!\d)", r.get("title") or "")
+    x = m.group(1) if m else r["last_modified"][:10].replace("-", "")
+    return r["url"], f"{x[:4]}-{x[4:6]}-{x[6:8]}"
+
+
+def newest(dataset, title=None):
+    """pick() on the dataset's metadata, read from data.gouv.fr."""
+    return pick(json.load(opened(dataset)), title)
 
 
 def fetch(url, dest):
@@ -173,9 +183,7 @@ def main():
     if a.mobile:
         mob, mob_day = Path(a.mobile), a.mobile_du
     else:
-        url = newest(MOBILE)
-        # « observatoireod-20261022-observatoire-2g-3g-4g-5g.zip »
-        mob_day = next(f"{x[:4]}-{x[4:6]}-{x[6:8]}" for x in url.split("/")[-1].split("-") if x.isdigit() and len(x) == 8)
+        url, mob_day = newest(MOBILE)
         mob = fetch(url, work / "mobile.zip")
     if a.fiches_seules:
         write_fiches(mob, mob_day)
@@ -183,12 +191,10 @@ def main():
     if a.radio:
         data, ref, radio_day = Path(a.radio), Path(a.ref), a.radio_du
     else:
-        url = newest(RADIO, "Tables supports")
         # « 20260930-export-etalab-data.zip »
-        x = url.split("/")[-1][:8]
-        radio_day = f"{x[:4]}-{x[4:6]}-{x[6:8]}"
+        url, radio_day = newest(RADIO, "Tables supports")
         data = fetch(url, work / "radio.zip")
-        ref = fetch(newest(RADIO, "Tables de référence"), work / "ref.zip")
+        ref = fetch(newest(RADIO, "Tables de référence")[0], work / "ref.zip")
     nature = natures(zipfile.ZipFile(ref))
     supports, newest_service = mobile(mob, nature)
     radio = broadcast(data, zipfile.ZipFile(ref), nature)

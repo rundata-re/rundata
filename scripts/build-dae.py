@@ -34,10 +34,11 @@ ROOT = Path(__file__).resolve().parent.parent
 DATASET = "https://www.data.gouv.fr/api/1/datasets/61556e1e9d6adb2df86eb0fc/"
 UA = {"User-Agent": (Path(__file__).parent / "user-agent.txt").read_text(encoding="ascii").strip()}
 LON0, LAT0, LON1, LAT1 = 55.1, -21.5, 55.9, -20.8
-# The same hours given by one operator to this many of the island's devices are its form filled in at once, not the hours
-# of each place: in the CSV of 13/12/2026, one operator gave « Mo-Fr 09:00-18:00; Sa-Su off » to 808 devices, all
-# « Intérieur », 776 of them edited that day; no other operator gave the same hours to more than 7. Read as not said, as
-# from the GeoJSON: a device keeps the hours of the bundled list, or has none.
+# The same hours (in words: « …; PH off » says what « … » says) given by one operator (its SIREN, the same under its several
+# names) to this many of the island's devices are its form filled in at once, not the hours of each place: in the CSV of
+# 13/12/2026, one company gave « Mo-Fr 09:00-18:00; Sa-Su off » to 830 devices kept here, under three names, with and
+# without « PH off », all « Intérieur »; no other operator gave the same hours to more than 7. Read as not said, as from
+# the GeoJSON: a device keeps the hours of the bundled list, or has none.
 BULK = 50
 DAYS = {"Mo": "lundi", "Tu": "mardi", "We": "mercredi", "Th": "jeudi", "Fr": "vendredi", "Sa": "samedi", "Su": "dimanche"}
 
@@ -114,7 +115,8 @@ def json_rows(src, chunk=1 << 20):
 def hours(text):
     """The OpenStreetMap-like hours in words, or "" when not said."""
     text = text.strip()
-    if text in ("", "Mo-Su off"):
+    # « Mo-Su off » is the form's default, with or without « PH off » (the bank holidays): not said, not « never ».
+    if re.sub(r";\s*PH off\s*$", "", text).strip() in ("", "Mo-Su off"):
         return ""
     if text == "24/7":
         return "24 h/24, 7 j/7"
@@ -213,7 +215,8 @@ def devices(rows, bundled=None):
             d["_horaires"] = True
         elif hours(r["c_dispo_horaires"]):
             d["horaires"] = hours(r["c_dispo_horaires"])
-            d["_lot"] = (r["c_dispo_horaires"].strip(), tidy(r["c_expt_rais"]))
+            # The operator by its SIREN, which one company keeps under several names; by its name without one.
+            d["_lot"] = (tidy(r.get("c_expt_siren", "")) or tidy(r["c_expt_rais"]), d["horaires"])
         if tidy(r["c_expt_rais"]) and tidy(r["c_expt_rais"]).lower() != d["nom"].lower():
             d["exploitant"] = tidy(r["c_expt_rais"])
         out.append(d)
@@ -224,8 +227,8 @@ def devices(rows, bundled=None):
             # The words set aside: the bundled list's hours are not taken back when they are the same filling, older.
             d["_horaires"] = d.pop("horaires")
             without += 1
-    for (said, operator), n in sorted(bulk.items()):
-        print(f"Géo'DAE : « {said} » donné par {operator or 'un exploitant sans nom'} à {n} défibrillateurs, lu comme non dit")
+    for (operator, said), n in sorted(bulk.items()):
+        print(f"Géo'DAE : « {said} » donné par l'exploitant {operator or 'sans nom'} à {n} défibrillateurs, lu comme non dit")
     if without:
         if bundled is None:
             bundled = json.loads((ROOT / "src/dae/dae.json").read_text())

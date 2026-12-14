@@ -88,9 +88,9 @@ describe("the sheet of an antenna (ANFR)", () => {
     expect(FICHES_DU).toBe(antennes.MOBILE_DU);
     expect(Object.keys(s.s).sort()).toEqual(antennes.SUPPORTS.map((x) => String(x.id)).sort());
     const rows = Object.values(s.s).flatMap((x) => x.e);
-    // Counted on the file of 19/11/2026: 9 744 systems, of which 736 projects with no day in service.
-    expect(rows).toHaveLength(9744);
-    expect(rows.filter((r) => !r[3])).toHaveLength(736);
+    // Counted on the file of 10/12/2026: 9 476 systems, of which 758 projects with no day in service.
+    expect(rows).toHaveLength(9476);
+    expect(rows.filter((r) => !r[3])).toHaveLength(758);
     expect(rows.every((r) => !r[3] || /^\d{4}-\d\d-\d\d$/.test(r[3]))).toBe(true);
     expect(new Set(rows.map((r) => r[0]))).toEqual(new Set(["o", "s", "f", "z"]));
     expect(new Set(rows.map((r) => r[2]))).toEqual(new Set(["s", "o", "p"]));

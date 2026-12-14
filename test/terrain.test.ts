@@ -250,7 +250,7 @@ describe("fiche terrain", () => {
     expect(r.couverture_mobile_declaree.operateurs).toEqual(["Orange", "SFR Réunion", "Free", "Zeop"].map((operateur) => ({ operateur, internet_4g: "déclarée", appels: "déclarée" })));
     expect(r.couverture_mobile_declaree.note).toContain("déclarée par les opérateurs, vérifiée par sondage par l'Arcep");
     expect(r.sources.map((x: { source: string }) => x.source)).toContain("Mon Réseau Mobile, cartes de couverture théorique");
-    expect(r.antennes_a_moins_de_500_m.antennes_mobiles).toMatchObject({ fichier_du: "19/11/2026", supports: 3 });
+    expect(r.antennes_a_moins_de_500_m.antennes_mobiles).toMatchObject({ fichier_du: "10/12/2026", supports: 3 });
     expect(r.sources.map((x: { source: string }) => x.source)).toContain("Données sur les réseaux mobiles (antennes 2G, 3G, 4G, 5G)");
     // One file a year of the commune, from 2021; none of a sale, its parcel or its price alone in the answer.
     expect(urls.filter((u) => u.includes("geo-dvf"))).toEqual([2021, 2022, 2023, 2024, 2025, 2026].map((y) => `https://files.data.gouv.fr/geo-dvf/latest/csv/${y}/communes/974/97415.csv`));

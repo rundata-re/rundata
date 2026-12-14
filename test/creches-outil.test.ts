@@ -42,17 +42,17 @@ describe("the places in crèche, asked to annuaire_services_publics", () => {
   it("give a commune its own figures, the CAF's, in the words of its page", async () => {
     const r = await ask("crèche", "Saint-Paul");
     expect(r.isError).toBeFalsy();
-    expect(r.commune).toEqual({ nom: "Saint-Paul", en_creche_pour_100_enfants: 21.6, tous_modes_pour_100_enfants: 43.3, places_en_creche: 815 });
-    expect(r.resume).toBe("Saint-Paul : 21,6 places en crèche pour 100 enfants de moins de 3 ans · 43,3 pour 100 en comptant les assistantes maternelles, la garde à domicile et l'école · 815 places en crèche · offre théorique fin 2023, d'après la CAF. Ce sont des places d'accueil, pas des places libres aujourd'hui.");
+    expect(r.commune).toEqual({ nom: "Saint-Paul", en_creche_pour_100_enfants: 24.5, tous_modes_pour_100_enfants: 47.4, places_en_creche: 898 });
+    expect(r.resume).toBe("Saint-Paul : 24,5 places en crèche pour 100 enfants de moins de 3 ans · 47,4 pour 100 en comptant les assistantes maternelles, la garde à domicile et l'école · 898 places en crèche · offre théorique fin 2024, d'après la CAF. Ce sont des places d'accueil, pas des places libres aujourd'hui.");
     // The tile of the commune's page says the same figures in the same words.
     const tile = read(communePage(O, pageOf("saint-paul")!, { place: null }, NOW));
-    expect(tile).toContain("21,6 places");
-    expect(tile).toContain("en crèche pour 100 enfants de moins de 3 ans · 43,3 pour 100 en comptant les assistantes maternelles, la garde à domicile et l'école · 815 places en crèche · offre théorique fin 2023, d'après la CAF");
+    expect(tile).toContain("24,5 places");
+    expect(tile).toContain("en crèche pour 100 enfants de moins de 3 ans · 47,4 pour 100 en comptant les assistantes maternelles, la garde à domicile et l'école · 898 places en crèche · offre théorique fin 2024, d'après la CAF");
     // The island beside it, the page that shows the table, the day the CAF published, its source.
-    expect(r.ile).toEqual({ en_creche_pour_100_enfants: 22, tous_modes_pour_100_enfants: 38.5, places_en_creche: 8150 });
+    expect(r.ile).toEqual({ en_creche_pour_100_enfants: 23.5, tous_modes_pour_100_enfants: 40.6, places_en_creche: 8614 });
     expect(r.page).toBe(`${O}/enfants#creches`);
-    expect(r.annee).toBe(2023);
-    expect(r.publie_le).toBe("22/01/2026");
+    expect(r.annee).toBe(2024);
+    expect(r.publie_le).toBe("08/12/2026");
     expect(r.sources).toEqual([expect.objectContaining({ attribution: "Cnaf, data.caf.fr", licence: "Licence Ouverte Etalab 2.0" })]);
     // A place of the commune: its commune's figures.
     expect((await ask("crèche", "Saint-Gilles-les-Bains")).commune.nom).toBe("Saint-Paul");
@@ -61,14 +61,14 @@ describe("the places in crèche, asked to annuaire_services_publics", () => {
   it("never gives a commune under 10 000 inhabitants its intercommunalité's figure as its own", async () => {
     const r = await ask("places en crèche", "Cilaos");
     expect(r.commune).toBeUndefined();
-    expect(r.resume).toBe("Pas de chiffre pour Cilaos : la CAF ne le donne que pour les communes de plus de 10 000 habitants. Pour la CIVIS, ses 6 communes ensemble : 19,2 places en crèche pour 100 enfants de moins de 3 ans · offre théorique fin 2023, d'après la CAF. Ce sont des places d'accueil, pas des places libres aujourd'hui.");
-    expect(r.intercommunalite).toMatchObject({ nom: "la CIVIS", en_creche_pour_100_enfants: 19.2, tous_modes_pour_100_enfants: 39.8, places_en_creche: 1458 });
+    expect(r.resume).toBe("Pas de chiffre pour Cilaos : la CAF ne le donne que pour les communes de plus de 10 000 habitants. Pour la CIVIS, ses 6 communes ensemble : 19,2 places en crèche pour 100 enfants de moins de 3 ans · offre théorique fin 2024, d'après la CAF. Ce sont des places d'accueil, pas des places libres aujourd'hui.");
+    expect(r.intercommunalite).toMatchObject({ nom: "la CIVIS", en_creche_pour_100_enfants: 19.2, tous_modes_pour_100_enfants: 41, places_en_creche: 1446 });
     expect(r.intercommunalite.communes).toHaveLength(6);
     expect(r.intercommunalite.communes).toContain("Cilaos");
     // As its page says it.
     const tile = read(communePage(O, pageOf("cilaos")!, { place: null }, NOW));
     expect(tile).toContain("Pas de chiffre pour la commune");
-    expect(tile).toContain("la CAF ne le donne que pour les communes de plus de 10 000 habitants · pour la CIVIS, ses 6 communes ensemble : 19,2 places en crèche pour 100 enfants de moins de 3 ans · offre théorique fin 2023, d'après la CAF");
+    expect(tile).toContain("la CAF ne le donne que pour les communes de plus de 10 000 habitants · pour la CIVIS, ses 6 communes ensemble : 19,2 places en crèche pour 100 enfants de moins de 3 ans · offre théorique fin 2024, d'après la CAF");
     // The 7 communes without a figure, every one of them.
     for (const nom of creches.sansChiffre()) expect((await ask("crèche", nom)).commune, nom).toBeUndefined();
     expect(creches.sansChiffre()).toHaveLength(7);
@@ -76,7 +76,7 @@ describe("the places in crèche, asked to annuaire_services_publics", () => {
 
   it("without a place, gives the island, each commune that has a figure and each intercommunalité, as the table of /enfants", async () => {
     const r = await ask("crèches");
-    expect(r.resume).toBe("La Réunion : 22,0 places en crèche pour 100 enfants de moins de 3 ans · 38,5 pour 100 en comptant les assistantes maternelles, la garde à domicile et l'école · 8 150 places en crèche · offre théorique fin 2023, d'après la CAF. Ce sont des places d'accueil, pas des places libres aujourd'hui.");
+    expect(r.resume).toBe("La Réunion : 23,5 places en crèche pour 100 enfants de moins de 3 ans · 40,6 pour 100 en comptant les assistantes maternelles, la garde à domicile et l'école · 8 614 places en crèche · offre théorique fin 2024, d'après la CAF. Ce sont des places d'accueil, pas des places libres aujourd'hui.");
     expect(r.communes).toHaveLength(17);
     expect(r.intercommunalites.map((e: { nom: string }) => e.nom)).toEqual(["la CINOR", "la CIREST", "le TCO", "la CIVIS", "la CASUD"]);
     expect(r.sans_chiffre).toEqual(creches.sansChiffre());
@@ -84,8 +84,8 @@ describe("the places in crèche, asked to annuaire_services_publics", () => {
     const table = read(crechesSection());
     const fr = (n: number) => n.toFixed(1).replace(".", ",");
     for (const c of r.communes) expect(table, c.nom).toContain(`${esc(c.nom)} ${fr(c.en_creche_pour_100_enfants)} ${fr(c.tous_modes_pour_100_enfants)} ${plain(c.places_en_creche.toLocaleString("fr-FR"))}`);
-    expect(table).toContain("La Réunion 22,0 38,5 8 150");
-    expect(r.communes.find((c: { nom: string }) => c.nom === "Saint-Paul")).toEqual({ nom: "Saint-Paul", en_creche_pour_100_enfants: 21.6, tous_modes_pour_100_enfants: 43.3, places_en_creche: 815 });
+    expect(table).toContain("La Réunion 23,5 40,6 8 614");
+    expect(r.communes.find((c: { nom: string }) => c.nom === "Saint-Paul")).toEqual({ nom: "Saint-Paul", en_creche_pour_100_enfants: 24.5, tous_modes_pour_100_enfants: 47.4, places_en_creche: 898 });
   });
 
   it("says what the figures are not, and where to find a crèche: never a crèche's name, never a free place", async () => {

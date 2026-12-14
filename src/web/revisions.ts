@@ -104,7 +104,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The commune of a station, a sensor or a trail given by a point, from its outline (24/11/2026).
   // Its mairie and justice at the point of OpenStreetMap or the Base adresse nationale when the annuaire's is far from
   // the address, with « Position d'après … » (position_annuaire, 24/11/2026); the journée of the commune reads this copy.
-  commune: 34,
+  // The fibre's share at the end of September 2026 (Arcep) and the places for the children under 3 of the Cnaf's latest release (14/12/2026).
+  commune: 35,
   // A La Créole notice with the hours and the streets it writes (« de 8h à 15h », « secteur suivant : »).
   // A commune whose water the ARS shares between distributors read when one of them is (L'Étang-Salé, runéo's notices).
   // What to know after a cut in the words of the ARS La Réunion's leaflet, with its link (14/11/2026).
@@ -178,8 +179,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   emploi: 10,
   // Azenda.re said « Source : Azenda.re » once, not « Source : Source : Azenda.re » (03/12/2026).
   // The children's trails (sentiers marmailles) by the commune of their outline (24/11/2026).
+  // The places for the children under 3 of the Cnaf's latest release (14/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 18,
+  enfants: 19,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).

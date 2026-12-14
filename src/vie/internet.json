@@ -1,144 +1,141 @@
 {
-"construit": "2026-10-26",
-"au": "2026-06-30",
+"construit": "2026-12-14",
+"au": "2026-09-30",
 "source": "Ma connexion internet, ARCEP, Licence Ouverte 2.0",
 "communes": {
 "97401": {
-"locaux": 6788,
-"fibre": 6492,
-"4g_fixe": 296
+"locaux": 6801,
+"fibre": 6502,
+"4g_fixe": 299
 },
 "97402": {
-"locaux": 6760,
-"fibre": 6561,
+"locaux": 6777,
+"fibre": 6596,
 "cuivre_30": 5,
-"4g_fixe": 193,
-"satellite": 1
+"4g_fixe": 176
 },
 "97403": {
-"locaux": 3935,
-"fibre": 3802,
-"4g_fixe": 130,
-"satellite": 3
+"locaux": 3946,
+"fibre": 3808,
+"4g_fixe": 135
 },
 "97404": {
-"locaux": 9112,
-"fibre": 8677,
-"cuivre_30": 95,
-"4g_fixe": 340
+"locaux": 9085,
+"fibre": 8754,
+"cuivre_30": 7,
+"4g_fixe": 324
 },
 "97405": {
-"locaux": 7482,
-"fibre": 7385,
-"cuivre_30": 5,
+"locaux": 7500,
+"fibre": 7402,
+"cuivre_30": 6,
 "4g_fixe": 92
 },
 "97406": {
-"locaux": 4324,
-"fibre": 4280,
-"4g_fixe": 44
+"locaux": 4335,
+"fibre": 4292,
+"4g_fixe": 43
 },
 "97407": {
-"locaux": 17027,
-"fibre": 15789,
-"cuivre_30": 27,
-"4g_fixe": 1211
+"locaux": 17185,
+"fibre": 16148,
+"cuivre_30": 26,
+"4g_fixe": 1011
 },
 "97408": {
-"locaux": 23931,
-"fibre": 22453,
-"4g_fixe": 1478
+"locaux": 22177,
+"fibre": 20794,
+"4g_fixe": 1383
 },
 "97409": {
-"locaux": 28618,
-"fibre": 28097,
-"cuivre_30": 142,
-"4g_fixe": 379
+"locaux": 28485,
+"fibre": 28083,
+"cuivre_30": 133,
+"4g_fixe": 269
 },
 "97410": {
-"locaux": 23910,
-"fibre": 23392,
+"locaux": 23746,
+"fibre": 23221,
 "cuivre_30": 63,
-"4g_fixe": 455
+"4g_fixe": 462
 },
 "97411": {
-"locaux": 96059,
-"fibre": 93292,
-"4g_fixe": 2767
+"locaux": 94058,
+"fibre": 91265,
+"4g_fixe": 2791
 },
 "97412": {
-"locaux": 21115,
-"fibre": 20693,
-"cuivre_30": 84,
-"4g_fixe": 338
+"locaux": 21266,
+"fibre": 20814,
+"cuivre_30": 86,
+"4g_fixe": 366
 },
 "97413": {
-"locaux": 22280,
-"fibre": 19371,
-"4g_fixe": 2909
+"locaux": 22306,
+"fibre": 19389,
+"4g_fixe": 2917
 },
 "97414": {
-"locaux": 27738,
-"fibre": 26825,
-"cuivre_30": 31,
-"4g_fixe": 882
+"locaux": 27859,
+"fibre": 26935,
+"cuivre_30": 204,
+"4g_fixe": 720
 },
 "97415": {
-"locaux": 65308,
-"fibre": 62108,
-"cuivre_30": 547,
-"4g_fixe": 2611
+"locaux": 63640,
+"fibre": 60494,
+"cuivre_30": 610,
+"4g_fixe": 2535
 },
 "97416": {
-"locaux": 61520,
-"fibre": 59312,
-"cuivre_30": 508,
-"4g_fixe": 1700
+"locaux": 60042,
+"fibre": 56945,
+"cuivre_30": 588,
+"cuivre_8": 1,
+"4g_fixe": 2508
 },
 "97417": {
-"locaux": 2846,
-"fibre": 2715,
+"locaux": 2847,
+"fibre": 2716,
 "4g_fixe": 131
 },
 "97418": {
-"locaux": 19895,
-"fibre": 19090,
-"cuivre_30": 51,
-"4g_fixe": 749,
-"satellite": 5
+"locaux": 20715,
+"fibre": 20078,
+"cuivre_30": 38,
+"4g_fixe": 593
 },
 "97419": {
-"locaux": 3326,
-"fibre": 3213,
+"locaux": 3329,
+"fibre": 3216,
 "4g_fixe": 113
 },
 "97420": {
-"locaux": 12163,
-"fibre": 11827,
-"cuivre_30": 23,
-"4g_fixe": 313
+"locaux": 12214,
+"fibre": 11886,
+"cuivre_30": 18,
+"4g_fixe": 310
 },
 "97421": {
-"locaux": 3919,
-"fibre": 3756,
-"4g_fixe": 163
+"locaux": 3924,
+"fibre": 3762,
+"4g_fixe": 162
 },
 "97422": {
-"locaux": 45883,
-"fibre": 42993,
-"4g_fixe": 2890
+"locaux": 45923,
+"fibre": 43416,
+"4g_fixe": 2507
 },
 "97423": {
-"locaux": 3950,
-"fibre": 3814,
+"locaux": 4005,
+"fibre": 3893,
 "cuivre_30": 6,
-"4g_fixe": 130
+"4g_fixe": 106
 },
 "97424": {
-"locaux": 3583,
-"fibre": 3455,
-"4g_fixe": 127,
-"satellite": 1
+"locaux": 3585,
+"fibre": 3451,
+"4g_fixe": 133
 }
 }
 }

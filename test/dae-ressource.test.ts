@@ -95,6 +95,14 @@ print(out[0]['horaires'])`);
     expect(r.out).not.toContain("sans les horaires");
   });
 
+  it("reads the form's default as not said, with or without the bank holidays, and keeps real hours closed on them", () => {
+    const r = python(`
+for t in ['Mo-Su off', 'Mo-Su off; PH off', ' Mo-Su off ; PH off ', 'Mo-Fr 09:00-18:00; Sa-Su off; PH off']:
+    print(repr(m.hours(t)))`);
+    expect(r.status).toBe(0);
+    expect(r.out.trim().split("\n")).toEqual(["''", "''", "''", "'lundi au vendredi : 09:00 – 18:00\\xa0; samedi au dimanche : fermé'"]);
+  });
+
   it("gives no device the hours of a neighbour with the same name and place but another address, nor of a twin", () => {
     // Four devices of one operator side by side: the hours of the one in « Zone Industrielle N°2 » are its own.
     const fromagerie = (voie: string, lon: number, lat: number) =>
@@ -115,6 +123,36 @@ for d in m.devices(rows, bundled):
     expect(r.out).toContain("2 Zone Industrielle N 2 | None");
     expect(r.out.match(/Chemin Village Expo \| None/g)).toHaveLength(2);
     expect(r.out).toContain("repris pour 1 défibrillateurs, pas pour 2 qui partagent nom, lieu et adresse avec un autre");
+  });
+
+  it("reads as not said the hours that one operator gave to a great many devices, each keeping the bundled list's", () => {
+    // CSV of 13/12/2026: one company gave « Mo-Fr 09:00-18:00; Sa-Su off » to most devices of the island, under three names
+    // and with or without « PH off », its form filled in at once. The same hours from another operator (another SIREN,
+    // even under the same name), and an operator giving the same hours to fewer devices, are kept.
+    const r = python(`
+base = {k: m.as_csv(v) for k, v in ${props("Mairie", 55.4481, -20.8789, "97411")}.items()}
+LOT = 'Mo-Fr 09:00-18:00; Sa-Su off'
+# One company under two names (one SIREN), the hours with and without « PH off »: one lot.
+rows = [dict(base, c_nom=f'Bureau {i}', c_adr_voie=f'Rue {i}', c_expt_siren='500000001', c_expt_rais='LOUEUR' if i % 2 else 'LOUEUR BUREAU',
+             c_dispo_horaires=LOT + ('; PH off' if i % 3 else ''), c__edit_datemaj=f'2026-12-{10 + i % 4} 11:41:05') for i in range(m.BULK)]
+rows += [dict(base, c_nom=f'Gymnase {i}', c_adr_voie=f'Allée {i}', c_expt_rais='COMMUNE', c_dispo_horaires='Mo-Fr 07:00-16:30') for i in range(m.BULK - 1)]
+rows.append(dict(base, c_nom='Cabinet', c_expt_siren='500000002', c_expt_rais='LOUEUR', c_dispo_horaires=LOT))
+bundled = {'construit': '2026-12-07', 'defibrillateurs': [
+    {'nom': 'Bureau 0', 'adresse': 'Rue 0', 'lon': 55.4481, 'lat': -20.8789, 'horaires': '24 h/24, 7 j/7'},
+    {'nom': 'Bureau 1', 'adresse': 'Rue 1', 'lon': 55.4481, 'lat': -20.8789, 'horaires': m.hours(LOT)}]}
+out = {d['nom']: d.get('horaires') for d in m.devices(rows, bundled)}
+print(json.dumps(out, ensure_ascii=False))`);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("Géo'DAE : « lundi au vendredi : 09:00 – 18:00\u00a0; samedi au dimanche : fermé » donné par l'exploitant 500000001 à 50 défibrillateurs, lu comme non dit");
+    expect(r.out).toContain("ceux de la liste du 2026-12-07 repris pour 1 défibrillateurs");
+    const out = JSON.parse(r.out.trim().split("\n").at(-1)!) as Record<string, string | null>;
+    expect(out["Bureau 0"]).toBe("24 h/24, 7 j/7");
+    // The same filling in the bundled list, from an older week, is not taken back.
+    expect(out["Bureau 1"]).toBeNull();
+    expect(Object.entries(out).filter(([n, h]) => n.startsWith("Bureau") && h !== null)).toHaveLength(1);
+    expect(out.Cabinet).toBe("lundi au vendredi : 09:00 – 18:00\u00a0; samedi au dimanche : fermé");
+    expect(Object.entries(out).filter(([n, h]) => n.startsWith("Gymnase") && h === "lundi au vendredi : 07:00 – 16:30")).toHaveLength(49);
+    expect(r.out).not.toContain("_lot");
   });
 
   it("drops the serial number an operator appends to the name, letters and digits after its dash", () => {

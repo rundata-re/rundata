@@ -8,7 +8,7 @@ by several children. The communes only above 10 000 inhabitants: 17 of the 24, t
 figure alone. Kept: the latest year, the crèches' (EAJE) rate and places, and those of every formal care together
 (crèches, assistantes maternelles, at home, school before 3). Never a crèche's name nor a person: the list of the
 crèches is on monenfant.fr, which does not allow its reuse.
-One year a year (the Cnaf put 2023 online on 22/01/2026): run again when the next one comes. Seven requests, a minute apart.
+One year a year (the Cnaf put 2023 online on 22/01/2026, 2024 on 08/12/2026): run again when the next one comes. Seven requests, a minute apart.
 Usage: python3 -I scripts/build-creches.py [--verifier]
 """
 import argparse
@@ -100,9 +100,11 @@ def main():
     assert year == y2 == y3, (year, y2, y3)
     assert set(epci) == set(EPCI), sorted(epci)
     for code, (nom, members) in EPCI.items():
-        # A commune counted in the wrong intercommunalité would give it more crèche places than it has.
+        # A commune counted in the wrong intercommunalité would give it more crèche places than it has: tens or hundreds
+        # (the fewest of the 17 communes, 47 in 2023). The Cnaf's own counts may not add up to the place: for 2024,
+        # Saint-Denis, Sainte-Marie and Sainte-Suzanne make 3 037 places, the CINOR 3 036. A place or two over is that.
         known = sum(communes[c]["places_creche"] for c in members if c in communes)
-        assert known <= epci[code]["places_creche"], (nom, known, epci[code]["places_creche"])
+        assert known <= epci[code]["places_creche"] + 2, (nom, known, epci[code]["places_creche"])
         epci[code] |= {"nom": nom, "communes": members}
     dest = ROOT / "src/vie/creches.json"
     dest.write_text(json.dumps({

@@ -239,7 +239,7 @@ describe("fiche terrain", () => {
     expect(r.loyers_d_annonce).toMatchObject({ commune: "Saint-Paul", millesime: 2025, maison: { loyer_m2_charges_comprises: "15,57\u00a0€/m²" } });
     expect(r.sources.map((x: { attribution: string }) => x.attribution)).toContain("Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin");
     // Then the commune's fibre, from the bundled statistics of the Arcep.
-    expect(r.resume).toContain("\u00a0; 95,1\u00a0% des logements et locaux professionnels de Saint-Paul sont éligibles à la fibre au 30/06/2026, ce qui ne veut pas dire raccordés (Arcep)\u00a0; ");
+    expect(r.resume).toContain("\u00a0; 95,1\u00a0% des logements et locaux professionnels de Saint-Paul sont éligibles à la fibre au 30/09/2026, ce qui ne veut pas dire raccordés (Arcep)\u00a0; ");
     expect(r.internet_dans_la_commune).toMatchObject({ commune: "Saint-Paul", eligibles_a_la_fibre: "95,1\u00a0%" });
     expect(r.sources.map((x: { source: string }) => x.source)).toContain("Ma connexion internet (statistiques d'éligibilité par commune)");
     // Then the antennas around, from the bundled files of the ANFR.

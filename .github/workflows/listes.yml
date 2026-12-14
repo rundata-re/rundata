@@ -78,7 +78,9 @@ jobs:
         id: canyons
         continue-on-error: true
         run: python3 -I scripts/verifier.py build-canyons.py --verifier 0
-      # Any trace added, gone or changed fails it.
+      # Any trace added, gone or changed fails it, the ONF trails each follows included: those are read on the ONF's map
+      # of the day, and named only when src/traces/traces.json has them. build-traces.py checks them again when it
+      # writes a list whose ONF trails changed, so that the two lists leave together.
       - name: Sentiers marmailles (data.regionreunion.com)
         id: marmailles
         continue-on-error: true

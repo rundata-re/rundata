@@ -180,8 +180,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Azenda.re said « Source : Azenda.re » once, not « Source : Source : Azenda.re » (03/12/2026).
   // The children's trails (sentiers marmailles) by the commune of their outline (24/11/2026).
   // The places for the children under 3 of the Cnaf's latest release (14/12/2026).
+  // The children's trails with the ONF trails they follow of today: the boucle de Dioré along the ONF's own (14/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 19,
+  enfants: 20,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).
@@ -244,7 +245,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its length, and each hike card's figures, from that main trace too (tools/parcours.ts kmRandonnee, 09/12/2026).
   // Its reception areas once each by name, with the tool's words on their codes under them (09/12/2026).
   // Each ONF trail's climb from the bundle computed as its page does, none when its trace is broken (13/12/2026).
-  randonnees: 23,
+  // The ONF's trails of 14/12/2026: the Boucle de Dioré added, the Trou de Fer's deviation by the RF Fleurs Jaunes gone.
+  randonnees: 24,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
@@ -263,7 +265,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its list of hikes with their length and climb from their main trace (tools/parcours.ts kmRandonnee, 09/12/2026).
   // Its reception areas once each by name, with the tool's words on their codes under them (09/12/2026).
   // The figures of a trail whose altitudes were not read: the bundle's, computed as its page does (13/12/2026).
-  sentiers: 31,
+  // The ONF's trails of 14/12/2026: the Boucle de Dioré added, the Trou de Fer's deviation by the RF Fleurs Jaunes gone.
+  sentiers: 32,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.

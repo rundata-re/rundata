@@ -17,6 +17,8 @@ Usage: python3 -I scripts/build-traces.py [--cache DIR] [--relief | --verifier S
   the ONF, one to the IGN per trail), the rest kept.
   --verifier SEUIL writes nothing: the ONF's trails by name and OpenStreetMap's hikes by id against src/traces/traces.json,
   without their lines nor altitudes (two small requests); fails past SEUIL trails or hikes added or gone.
+A list written whose ONF trails were added or gone checks the sentiers marmailles again (build-marmailles.py --verifier 0),
+which name only trails of this list: when they moved, build them in the same PR.
 """
 import hashlib
 import importlib.util
@@ -556,6 +558,7 @@ def main():
         time.sleep(0.5)
 
     OUT.parent.mkdir(exist_ok=True)
+    before = set(json.loads(OUT.read_text())["sentiers"]) if OUT.exists() else set()
     OUT.write_text(json.dumps({
         "construit": date.today().isoformat(),
         "attribution": "Itinéraires © les contributeurs d'OpenStreetMap (ODbL)\u00a0; sentiers ONF La Réunion\u00a0; altitudes IGN, RGE ALTI (Licence Ouverte 2.0)",
@@ -563,6 +566,18 @@ def main():
         "randonnees": randonnees,
     }, ensure_ascii=False, separators=(",", ":")))
     print(f"{OUT.relative_to(ROOT)} : {len(sentiers)} sentiers ONF, {len(randonnees)} randonnées, {OUT.stat().st_size // 1024} Ko")
+    if set(sentiers) != before:
+        marmailles_again()
+
+
+def marmailles_again():
+    """The ONF's trails changed: the sentiers marmailles are checked again against them (build-marmailles.py names only
+    trails of this list, which its test holds), so that both lists leave in the same PR. On 14/12/2026 the ONF's new
+    « Boucle de Dioré » made the marmailles list aged while this one, under its threshold, was not."""
+    print("Sentiers ONF ajoutés ou disparus : sentiers marmailles vérifiés à nouveau (scripts/build-marmailles.py --verifier 0)…")
+    args = [sys.executable, "-I", str(ROOT / "scripts/build-marmailles.py"), "--verifier", "0", *(["--cache", str(CACHE)] if CACHE else [])]
+    if subprocess.run(args).returncode:
+        print("-> lancer scripts/build-marmailles.py et joindre sa liste à la même PR")
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@
  */
 // First: lienNom() below uses it while the modules that import this one call it as they load (eau-cyclone.ts).
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
+import { CONTACTS_RELEVES_LE, type ContactReseau, siteDit } from "../tools/transports.js";
 import * as transit from "../providers/transit.js";
 import { LINE_NETWORKS, LINE_PATH, linePages } from "./ligne.js";
 import { enLigne } from "./associations-drapeau.js";
@@ -586,6 +587,12 @@ export function linesList(): string {
 </section>`.texte;
 }
 
+/** A network's information line and site under its name on /bus, as the tool gives them (CONTACTS). */
+const contactLine = (c: ContactReseau) =>
+  html`<br><span class="note">${c.telephone
+    ? html`${c.service ? `${c.service} ` : ""}<a href="tel:${c.telephone.replace(/\s/g, "")}">${c.telephone}</a>`
+    : html`pas de numéro sur son site : <a href="${c.formulaire!}">formulaire en ligne</a> et <a href="${c.points_info!}">points Info/Vente</a>`} · <a href="${c.site}">${siteDit(c.site)}</a></span>`.texte;
+
 export function busPage(origin: string, data: Cached<BusData> | null, now = new Date(), alerte?: Alerte): string {
   const d = data?.value;
   const url = `${origin}/bus`;
@@ -599,7 +606,7 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
     : html`<div class="now"><span class="big">${bus}</span><p>réseaux de bus et le téléphérique de Saint-Denis : <b>${fr(lines)} lignes</b>, de Car Jaune qui fait le tour de l'île aux bus de chaque commune.</p></div>`;
 
   const networks = d
-    ? html`<ul class="plain">${d.reseaux.map((r) => html`<li><b>${r.nom}</b> : ${fr(r.lignes)} ligne${r.lignes > 1 ? "s" : ""} <span class="note">· ${r.exploitant}</span></li>`)}</ul>`
+    ? html`<ul class="plain">${d.reseaux.map((r) => html`<li><b>${r.nom}</b> : ${fr(r.lignes)} ligne${r.lignes > 1 ? "s" : ""} <span class="note">· ${r.exploitant}</span>${r.contact ? brut(contactLine(r.contact)) : ""}</li>`)}</ul>${d.reseaux.some((r) => r.contact) ? html`<p class="note">Numéros et sites relevés sur le site de chaque réseau le ${CONTACTS_RELEVES_LE}.</p>` : ""}`
     : "";
 
   const gares = d?.gares.length

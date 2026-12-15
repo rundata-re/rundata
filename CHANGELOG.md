@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mardi 15 décembre 2026
+
+- Bus : le numéro et le site d'information de chaque réseau, sur /bus et dans l'outil transports, pour ce que les horaires ne disent pas.
+
 ## Samedi 12 décembre 2026
 
 - Bus : le lien d'un départ mène à sa course même quand le bus a déjà passé l'arrêt, au lieu d'une page « ne figure plus ».

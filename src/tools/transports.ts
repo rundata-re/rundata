@@ -593,8 +593,47 @@ const timetables = (live: string[], feeds: Map<string, rt.Realtime>) => {
     : "théoriques, publiés par chaque réseau : retards, suppressions et déviations ne sont pas pris en compte";
 };
 
+/** Where to ask a network (a school bus, a lost item, a fare): its information line and its site, as its own site gives them. */
+export interface ContactReseau {
+  /** The line's name on the site (« Allo Carsud », « Service clients »), when it has one. */
+  service?: string;
+  telephone?: string;
+  site: string;
+  /** No number on its site: its contact form and its sales points. */
+  formulaire?: string;
+  points_info?: string;
+  /** The page of the network's site that gives them. */
+  source: string;
+}
+/** The day they were read on each network's site. */
+export const CONTACTS_RELEVES_LE = "15/12/2026";
+/** By network (src/transit/network.json): read on each network's own site, the page in `source`. */
+export const CONTACTS: Record<string, ContactReseau> = {
+  carjaune: { site: "https://www.carjaune.re", formulaire: "https://www.carjaune.re/fr/demandes-et-reclamations/14/Contact", points_info: "https://www.carjaune.re/fr/nos-points-infovente/177", source: "https://www.carjaune.re/fr/contactez-nous/8" },
+  citalis: { telephone: "0800 655 655", site: "https://www.citalis.re", source: "https://www.citalis.re/" },
+  papang: { telephone: "0800 655 655", site: "https://www.citalis.re", source: "https://www.citalis.re/" },
+  karouest: { telephone: "0800 605 605", site: "https://www.karouest.re", source: "https://www.karouest.re/" },
+  alterneo: { telephone: "0810 34 33 42", site: "https://www.alterneo.re", source: "https://www.alterneo.re/fr/contactez-nous/14/Contact" },
+  carsud: { service: "Allo Carsud", telephone: "02 62 22 11 00", site: "https://www.carsud.re", source: "https://www.carsud.re/fr/contactez-nous/14/Contact" },
+  estival: { service: "Service clients", telephone: "0692 911 974", site: "https://www.estival.re", source: "https://www.estival.re/" },
+};
+/** « carsud.re »: a site as people say it. */
+export const siteDit = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+/** A network's contact, as the tool gives it. */
+const informations = (net: string) => {
+  const c = CONTACTS[net];
+  if (!c) return undefined;
+  return {
+    ...(c.telephone ? { telephone: c.service ? `${c.service} : ${c.telephone}` : c.telephone } : { telephone: "aucun numéro sur le site du réseau : formulaire en ligne et points Info/Vente" }),
+    site: c.site,
+    ...(c.formulaire ? { formulaire: c.formulaire } : {}),
+    ...(c.points_info ? { points_info: c.points_info } : {}),
+    source: `${c.source}, relevé le ${CONTACTS_RELEVES_LE}`,
+  };
+};
+
 const networksOf = (nets: string[]) =>
-  [...new Set(nets)].map((n) => ({ nom: transit.NETWORKS[n].nom, exploitant: transit.NETWORKS[n].exploitant, horaires_valables_jusqu_au: transit.NETWORKS[n].valide_jusqu_au ?? undefined }));
+  [...new Set(nets)].map((n) => ({ nom: transit.NETWORKS[n].nom, exploitant: transit.NETWORKS[n].exploitant, horaires_valables_jusqu_au: transit.NETWORKS[n].valide_jusqu_au ?? undefined, informations: informations(n) }));
 
 /** The words between a trip's start and its end (« Trou d'Eau vers Saint-Pierre »), the apostrophe written either way. */
 const TRIP_WORDS = new Set(["vers", "jusqu'à", "jusqu'au", "jusqu'a", "→", "->"]);

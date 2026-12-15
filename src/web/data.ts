@@ -44,7 +44,7 @@ import { previsionMeteo } from "../tools/prevision.js";
 import type { Bloc as UvMesureBloc } from "../providers/uv-mesure.js";
 import { buildChiffres, type Chiffres } from "./en-chiffres.js";
 import { named } from "../tools/annuaire.js";
-import { alertsFor, applyRealtime, busiestStops, completeMinutes, departures, findStops, nearStops, type PageRow, pageRow, realtimeFeeds, spread, stationDepartures, stopIds } from "../tools/transports.js";
+import { alertsFor, applyRealtime, busiestStops, completeMinutes, CONTACTS, type ContactReseau, departures, findStops, nearStops, type PageRow, pageRow, realtimeFeeds, spread, stationDepartures, stopIds } from "../tools/transports.js";
 import * as prefecture from "../providers/prefecture.js";
 import type { Cyclone } from "../providers/prefecture.js";
 import type { ReleveEntree } from "../providers/prefecture-copie.js";
@@ -1897,7 +1897,7 @@ export interface GareNow {
 
 export interface BusData {
   gares: GareNow[];
-  reseaux: { nom: string; exploitant: string; lignes: number; valide_jusqu_au: string | null }[];
+  reseaux: { nom: string; exploitant: string; lignes: number; valide_jusqu_au: string | null; contact?: ContactReseau }[];
   /** The networks whose departures come with their real-time feed, and the time of the feed (« 20:56 »). */
   temps_reel?: { reseau: string; heure: string }[];
   /** Their traffic alerts in force. */
@@ -1927,7 +1927,7 @@ const feedTimes = (feeds: Map<string, rt.Realtime>) =>
 export async function buildBus(now = new Date(), cache?: Cache): Promise<BusData> {
   const lines = new Map<string, number>();
   for (const [net] of transit.ROUTES) lines.set(net, (lines.get(net) ?? 0) + 1);
-  const reseaux = Object.entries(transit.NETWORKS).map(([id, n]) => ({ nom: n.nom, exploitant: n.exploitant, lignes: lines.get(id) ?? 0, valide_jusqu_au: n.valide_jusqu_au }));
+  const reseaux = Object.entries(transit.NETWORKS).map(([id, n]) => ({ nom: n.nom, exploitant: n.exploitant, lignes: lines.get(id) ?? 0, valide_jusqu_au: n.valide_jusqu_au, ...(CONTACTS[id] ? { contact: CONTACTS[id] } : {}) }));
   const gares: GareNow[] = [];
   const feeds = cache && transit.enabled() ? await realtimeFeeds(rt.withRealtime(), cache, now) : new Map<string, rt.Realtime>();
   if (transit.enabled()) {

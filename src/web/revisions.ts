@@ -76,7 +76,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Two quoted stop names of a network alert joined by a bare comma spaced (« "Bourg du 23ème", "Gare…" »).
   // A departure of today's service links its trip without « ?jour= » (robots.txt forbids the trips: one address a trip).
   // Every departure links its trip without « ?jour= », tomorrow's and yesterday's after midnight too (19/11/2026).
-  bus: 16,
+  // Each network with its information line and site, as its own site gives them (15/12/2026).
+  bus: 17,
   // The Moon between its main phases said once in the summary: « Lune décroissante », not « Lune : Lune décroissante ».
   // Every public holiday named as people say it (« Jour de l'an », « Armistice de 1918 »), the 20 December « Fête de
   // l'abolition de l'esclavage » (24/11/2026).

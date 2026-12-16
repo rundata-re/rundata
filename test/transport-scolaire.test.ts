@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { INSEE } from "../src/places/insee.js";
 import type * as transit from "../src/providers/transit.js";
+import { cite } from "../src/tools/citer.js";
 import { SCOLAIRE, SCOLAIRE_DIT, SCOLAIRE_RELEVE_LE, transports } from "../src/tools/transports.js";
 import { busPage } from "../src/web/domains.js";
 import { bases, horsWorker } from "./contexte.js";
@@ -41,6 +42,21 @@ describe("the desk of school transport", () => {
     const all = await body("transport scolaire");
     expect(all.resume).toBe(SCOLAIRE_DIT);
     expect(all.transport_scolaire).toHaveLength(5);
+  });
+
+  it("gives one link once cited, to its part of /bus, and the answer to nothing asked one too", async () => {
+    bases({ transit: { all: async () => [] } as unknown as transit.TransitDb });
+    const cited = async (asked?: string) => cite("transports", await transports(asked, undefined, NOW)).content[0].text;
+    for (const [asked, lien] of [
+      ["transport scolaire Saint-Leu", "https://rundata.re/bus?ref=mcp#h-scolaire"],
+      ["transport scolaire", "https://rundata.re/bus?ref=mcp#h-scolaire"],
+      [undefined, "https://rundata.re/bus?ref=mcp"],
+    ] as const) {
+      const written = await cited(asked);
+      // The text itself: JSON.parse would keep the last of two keys and hide the first.
+      expect(written.match(/"lien":/g)).toHaveLength(1);
+      expect(JSON.parse(written).lien).toBe(lien);
+    }
   });
 
   it("is in the answer to nothing asked, and never taken for a stop's name", async () => {

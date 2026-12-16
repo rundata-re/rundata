@@ -5,7 +5,7 @@
  * former avec le CPF »: how many formations eligible to the CPF have an open session at La Réunion, by theme, without
  * a body's name nor a fee (03/11/2026); the tool gives them for words asked.
  */
-import type { Cache, Cached } from "../cache.js";
+import { type Cache, type Cached, keepView } from "../cache.js";
 import { localTime } from "../geo.js";
 import { offres, prochaineLecture } from "../providers/emploi.js";
 import { SITE as CPF_SITE } from "../providers/cpf.js";
@@ -39,6 +39,24 @@ export interface EmploiAnswer {
   /** The formations eligible to the CPF, counted by theme; absent without a copy. */
   cpf?: NonNullable<Awaited<ReturnType<typeof themesCpf>>>;
 }
+
+/**
+ * What the home page's tile reads of /emploi's copy (cache.ts `keepView`): the count, the time of the read, the next
+ * read when there is none yet, the sources; not the offers nor the formations. A view of / read the whole copy, 232 Ko
+ * on 15/12/2026, before its answer, for one number.
+ */
+export const EMPLOI_TUILE = "web:emploi:tuile";
+export const emploiTuile = (v: EmploiAnswer): EmploiAnswer => ({
+  resume: "",
+  nombre: v.nombre,
+  offres: [],
+  couverture: v.couverture,
+  sources: v.sources,
+  ...(v.lu && { lu: v.lu }),
+  ...(v.prochaine && { prochaine: v.prochaine }),
+});
+// Written with the copy (cache.ts `keepView`): the tile finds it as current as /emploi's.
+keepView("web:emploi", EMPLOI_TUILE, emploiTuile);
 
 /**
  * The page's copy: every offer open, from the tool's answer. Without a copy of the offers in the store, when they are

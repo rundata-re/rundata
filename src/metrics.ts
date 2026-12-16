@@ -219,6 +219,14 @@ export function teamVisit(headers: Headers, url: URL): boolean {
 }
 
 /**
+ * A page view in the installed app: marked by its service worker (header `rundata-mode: app`, web/pwa.ts), or opened from
+ * its icon (`?ref=pwa`, the manifest's addresses), a request the worker leaves as the browser made it.
+ */
+export function appVisit(headers: Headers, url: URL): boolean {
+  return headers.get("rundata-mode") === "app" || url.searchParams.get("ref") === "pwa";
+}
+
+/**
  * The device of a person's page view: « mobile », « tablette » or « ordinateur », from the Sec-CH-UA-Mobile hint that
  * Chromium browsers send (?1 on a phone), then the User-Agent (iPad, Android without « Mobile »: a tablet). Empty for
  * robots and assistants. An iPad or an Android tablet asking for the desktop site says it is a computer, and is counted so.
@@ -279,7 +287,7 @@ export interface Visit {
   /** For pages: audience() and language(). */
   audience: string;
   language: string;
-  /** For pages: « app » when asked by the installed app's service worker (web/pwa.ts), else empty. */
+  /** For pages: « app » in the installed app (appVisit), else empty. */
   mode?: string;
   /** For pages: device(). */
   device?: string;

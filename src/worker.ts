@@ -15,7 +15,7 @@ import { Cache, CACHE_FORMAT, MemoryStore, TieredStore, type CacheEntry, type Ca
 import { KvStore } from "./kv.js";
 import { toutesLesSources, VERSION } from "./server.js";
 import { appliDe } from "./appli.js";
-import { audience, device, language, origin, point, sansLieu, TEAM, teamVisit, visitor, type Hit } from "./metrics.js";
+import { appVisit, audience, device, language, origin, point, sansLieu, TEAM, teamVisit, visitor, type Hit } from "./metrics.js";
 import * as irve from "./providers/irve.js";
 import { HOTES_MEDIAS } from "./providers/actualites.js";
 import { HOTES_AGENDAS } from "./providers/agenda.js";
@@ -202,7 +202,7 @@ function recorder(env: Env, request: Request) {
       // A signal comes from a page's browser: read as a page view is (web/signaux.ts), but for the bus pages crawlers
       // read (metrics.ts, PAGES_BUS): a signal is the browser running the page, which they do not.
       const page = hit.kind === "page" || hit.kind === "signal";
-      usage.writeDataPoint(point(hit, { who, country, from, audience: page ? (team ? TEAM : audience(headers, asn, hit.kind === "page" ? { path: hit.name, country } : undefined)) : "", language: page ? language(headers.get("accept-language")) : "", mode: page && headers.get("rundata-mode") === "app" ? "app" : "", device: page ? device(headers, asn) : "" }));
+      usage.writeDataPoint(point(hit, { who, country, from, audience: page ? (team ? TEAM : audience(headers, asn, hit.kind === "page" ? { path: hit.name, country } : undefined)) : "", language: page ? language(headers.get("accept-language")) : "", mode: page && appVisit(headers, new URL(request.url)) ? "app" : "", device: page ? device(headers, asn) : "" }));
     } catch (err) {
       console.error("analytics : écriture impossible", why(err));
     }

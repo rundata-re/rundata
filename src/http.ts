@@ -30,6 +30,13 @@ export function httpUrl(raw: string | null | undefined, base?: string): string |
 }
 
 /**
+ * A link without the « /index.php » some sites write at the head of their addresses, on one reading and not on the next
+ * (petite-ile.re, 14 to 16/12/2026): the same page either way. For comparing or keying links only, never shown: the
+ * link of the source is kept as it gives it.
+ */
+export const sansIndexPhp = (lien: string): string => lien.replace(/^(https?:\/\/[^/?#]+)\/index\.php(?=\/)/i, "$1");
+
+/**
  * The ticket offices that count who sends them buyers, by a « ref » in the address: each host was checked on a real
  * event page on 05/11/2026, which answered 200 with the same page with « ?ref=rundata ». A link to one of them leaves
  * rundata.re with it; any other link, a commune's site included, is left as it is.

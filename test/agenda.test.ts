@@ -7,7 +7,7 @@ import { annonceEvenement, extrait, premiere } from "../src/providers/agenda-mot
 import { parseBisik, SOURCE as SALLES_SOURCE } from "../src/providers/salles.js";
 import { ID as CONNECTEURS_ID } from "../src/providers/agenda-connecteurs.js";
 import { ID as PROPOSITIONS_ID } from "../src/providers/agenda-propositions.js";
-import { agenda, AGENDAS_LUS, COUVERTURE, COUVERTURE_OUTIL, MAIRIES_ACTUALITES, type EventRow, LISTED_OUTIL, gather, inPeriod, MAIRIES_LUES, matcher, order, periode, plannedDue, refreshPlanned, repris, rienAnnonce, sourcesServies, when, MARCHES_REGULIERS, longRun, nombreDuJour, occurrences, parJour } from "../src/tools/agenda.js";
+import { agenda, AGENDAS_LUS, COUVERTURE, COUVERTURE_OUTIL, MAIRIES_ACTUALITES, type EventRow, ficheDe, LISTED_OUTIL, gather, inPeriod, MAIRIES_LUES, matcher, order, periode, plannedDue, refreshPlanned, repris, rienAnnonce, sourcesServies, when, MARCHES_REGULIERS, longRun, nombreDuJour, occurrences, parJour } from "../src/tools/agenda.js";
 import { FICHE_REUNION_FR, mentionReunionFr, noteReunionFr, RESUME_REUNION_FR } from "../src/tools/non-repris.js";
 import { handle } from "../src/app.js";
 import { buildAgenda } from "../src/web/data.js";
@@ -995,6 +995,18 @@ describe("agenda", () => {
     expect(list.find((e) => e.titre === "Spectacle - La vie d’Oursin")).toMatchObject({ seances: [{ debut: "2026-10-14T14:00", fin: "2026-10-14T15:00" }], lieu: "Bibliothèque du Centre-Ville" });
     expect(list.find((e) => e.titre.startsWith("Bibliobus"))!.lieu).toBeUndefined();
     expect(list.every((e) => !e.description || e.description.length <= 200)).toBe(true);
+  });
+
+  it("gives a Petite-Île event the same page whether its site writes its links with « /index.php/ » or not (16/12/2026)", () => {
+    const sans = fixture("petite-ile.html");
+    const avec = sans.replaceAll('href="/actualites/agenda/', 'href="/index.php/actualites/agenda/');
+    const a = parsePetiteIle(sans, NOW), b = parsePetiteIle(avec, NOW);
+    expect(a.length).toBeGreaterThan(3);
+    expect(b.map(ficheDe)).toEqual(a.map(ficheDe));
+    expect(new Set(a.map(ficheDe)).size).toBe(new Set(a.map((e) => e.lien)).size);
+    // The link shown stays the one the site gave.
+    expect(a.every((e) => e.lien.startsWith("https://www.petite-ile.re/actualites/agenda/"))).toBe(true);
+    expect(b.every((e) => e.lien.startsWith("https://www.petite-ile.re/index.php/actualites/agenda/"))).toBe(true);
   });
 
   it("never takes the start of a Petite-Île event's text for its place when the place block is empty", () => {

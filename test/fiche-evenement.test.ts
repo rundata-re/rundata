@@ -228,6 +228,25 @@ describe("an event's page", () => {
       expect(ficheIssue(path, "0a1b2c3d", [], [{ ...toCome, texte: true }], "2026-11-20")).toEqual({ statut: 410 });
     });
 
+    it("sends the key taken from a link with « /index.php/ » on to the event's page (301), never the other way round", () => {
+      const lien = "https://www.petite-ile.re/actualites/agenda/festival-lambians-creole-2";
+      const avec = lien.replace(".re/", ".re/index.php/");
+      const publie_par = "Ville de Petite-Île";
+      const [cle, ancienne] = [ficheDe({ publie_par, id: lien }), ficheDe({ publie_par, id: avec })];
+      // The two addresses the site had on 15 and 16/12/2026.
+      expect([cle, ancienne]).toEqual(["49a70c46", "abb9dc23"]);
+      const r = row({ titre: "Festival Lambians Créole", publie_par, commune: "Petite-Île", fiche: cle, lien: avec });
+      const old: Fiche = { ...toCome, f: ancienne, titre: r.titre, publie_par, commune: "Petite-Île", lien: avec };
+      const at = `/evenements/festival-lambians-creole-${ancienne}`;
+      expect(ficheIssue(at, ancienne, [a, r], [old], "2026-11-20")).toEqual({ vers: fichePath(r) });
+      expect(ficheIssue(fichePath(r), cle, [a, r], [old], "2026-11-20")).toEqual({ page: r });
+      // No longer announced: gone, under both keys.
+      const now: Fiche = { ...old, f: cle };
+      expect(ficheIssue(at, ancienne, [a], [old, now], "2026-11-20")).toEqual({ statut: 410 });
+      expect(ficheIssue(fichePath(r), cle, [a], [old, now], "2026-11-20")).toEqual({ statut: 410 });
+      expect(ficheIssue(at, ancienne, undefined, [old], "2026-11-20")).toEqual({ statut: 503 });
+    });
+
     it("says gone (410) an event to come no agenda announces any more, never seen not found (404), and without the copy come back (503)", () => {
       expect(ficheIssue(path, "0a1b2c3d", [], [toCome], "2026-11-20")).toEqual({ statut: 410 });
       expect(ficheIssue(path, "0a1b2c3d", [], [], "2026-11-20")).toEqual({ statut: 404 });

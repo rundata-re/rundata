@@ -3,6 +3,7 @@
  * read back from one, its last day, and the register of the events seen, written by buildAgenda (web/data.ts). Kept
  * apart so that data.ts and domains.ts import it without the pages' modules.
  */
+import { sansIndexPhp } from "../http.js";
 import type { AgendaAnswer } from "./data.js";
 import { slugify } from "./places.js";
 
@@ -133,6 +134,16 @@ export function registre(prev: Entree[] | undefined, rows: Row[], today: string)
   return [...out.values()];
 }
 
+/**
+ * The key an event of the register has now, when its own came from a link written with « /index.php/ » (sansIndexPhp):
+ * such a key was given while the id was the link as read. Undefined for any other event. Only this way round, from
+ * the old key to the one kept: no address ever sends back to the one it came from.
+ */
+const cleActuelle = (x: Fiche): string | undefined => {
+  const lien = x.lien && sansIndexPhp(x.lien);
+  return lien && lien !== x.lien ? hash(`${x.publie_par}|${lien}`) : undefined;
+};
+
 /** What an event's address answers, from the copy of /evenements (none yet: undefined) and the register. */
 export type Issue =
   | { page: Row }
@@ -147,6 +158,7 @@ export type Issue =
  * more. An event over whose page was indexed sends its address to its commune instead, all that time (suivie, 301),
  * when `connue` knows the commune. An address with another title is sent on to the page's own (301). Without the copy, an event the register
  * does not say over cannot be told: come back (503), never « over » for one that may be on. A key never seen: 404.
+ * An event to come listed under the key that replaced this one (cleActuelle): sent on to it (301).
  */
 export function ficheIssue(path: string, fiche: string, rows: Row[] | undefined, kept: Entree[] | undefined, today: string, connue: (commune: string) => boolean = () => true): Issue {
   const bare = path.replace(/\/$/, "");
@@ -158,6 +170,9 @@ export function ficheIssue(path: string, fiche: string, rows: Row[] | undefined,
   if (x && !vivante(x)) return commune ? { commune } : { statut: 410 };
   if (x && (x.fin ?? x.date.slice(0, 10)) < today) return commune ? { commune } : bare === fichePath(x) ? { passee: x } : { vers: fichePath(x) };
   if (!rows) return { statut: 503 };
+  const cle = x && cleActuelle(x);
+  const suite = cle && rows.find((y) => y.fiche === cle);
+  if (suite) return { vers: fichePath(suite) };
   return { statut: x ? 410 : 404 };
 }
 

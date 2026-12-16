@@ -550,7 +550,7 @@ describe("a source's entry listed in SOURCE_REVISION, after a deploy", () => {
     expect(sourceRevision("actualites:autre")).toBeUndefined();
     expect(sourceRevision("meteofrance:veille")).toBeUndefined();
     // An agenda without a key of its own: the agendas' key.
-    expect(sourceRevision("agenda:petite_ile")).toBe(SOURCE_REVISION.agenda);
+    expect(sourceRevision("agenda:cirest")).toBe(SOURCE_REVISION.agenda);
     expect(sourceRevision("agenda:le_port")).toBe(SOURCE_REVISION["agenda:le_port"]);
   });
 
@@ -600,7 +600,7 @@ describe("an entry of a bundle, after a deploy that raises its source's revision
 
   it("is named by its own key, not by the bundle's", () => {
     expect(sourceRevision(`agendas|${k}`)).toBe(n);
-    expect(sourceRevision("agendas:planifies|agenda:petite_ile")).toBe(SOURCE_REVISION.agenda);
+    expect(sourceRevision("agendas:planifies|agenda:cirest")).toBe(SOURCE_REVISION.agenda);
     expect(sourceRevision("agendas|echec:le_port")).toBeUndefined();
     expect(sourceRevision("arome:calculs|liste")).toBeUndefined();
     expect(sourceRevision("meteofrance:6min|horaire")).toBeUndefined();
@@ -611,20 +611,20 @@ describe("an entry of a bundle, after a deploy that raises its source's revision
     const store = new MemoryStore();
     const old = new Cache(store, c.now, false, undefined, "1.0.0");
     const b = await old.bundle("agendas", 60);
-    b.set("agenda:petite_ile", ["posé"]);
+    b.set("agenda:cirest", ["posé"]);
     await b.get(k, 3600, async () => ["lu"]);
     await b.save();
     const kept = (await store.get("agendas"))!.value as Record<string, { version?: string }>;
-    expect(kept["agenda:petite_ile"].version).toBe(`source-${SOURCE_REVISION.agenda}`);
+    expect(kept["agenda:cirest"].version).toBe(`source-${SOURCE_REVISION.agenda}`);
     expect(kept[k].version).toBe(`source-${n}`);
     // Read by the code before the one that raised the number, and one written before the bundles were stamped.
-    await store.put("agendas", { value: { [k]: { value: ["avant"], fetchedAt: c.now(), version: `source-${n - 1}` }, "agenda:petite_ile": { value: ["sans"], fetchedAt: c.now() } }, fetchedAt: c.now() });
+    await store.put("agendas", { value: { [k]: { value: ["avant"], fetchedAt: c.now(), version: `source-${n - 1}` }, "agenda:cirest": { value: ["sans"], fetchedAt: c.now() } }, fetchedAt: c.now() });
     c.advance(10);
     let reads = 0;
     const next = await new Cache(store, c.now, false, undefined, "2.0.0").bundle("agendas", 60);
     expect(next.has(k)).toBe(false);
     expect(next.peek(k)).toBeUndefined();
-    expect(next.peek("agenda:petite_ile")).toBeUndefined();
+    expect(next.peek("agenda:cirest")).toBeUndefined();
     expect((await next.get(k, 3600, async () => (reads++, ["nouveau"]))).value).toEqual(["nouveau"]);
     expect((await next.get(k, 3600, async () => (reads++, ["encore"]))).value).toEqual(["nouveau"]);
     expect(reads).toBe(1);

@@ -23,7 +23,7 @@
  */
 import { de } from "../articles.js";
 import type { Bundle, Cache, Cached } from "../cache.js";
-import { getBytes, getText, httpUrl, sharedSite, UA_RUNDATA } from "../http.js";
+import { getBytes, getText, httpUrl, sansIndexPhp, sharedSite, UA_RUNDATA } from "../http.js";
 import { inReunion } from "../geo.js";
 import { INSEE } from "../places/insee.js";
 import { normalize, resolvePlace } from "../places/resolve.js";
@@ -1250,7 +1250,9 @@ export function parsePetiteIle(html: string, now: Date, nom = "Ville de Petite-�
     const statut = statusOf(titre, texte);
     out.push({
       ...(statut ? { statut } : {}),
-      id: lien,
+      // The site writes its links with « /index.php/ » on one reading, without on the next: the key of the event's page
+      // (tools/agenda.ts, ficheDe) comes from this id, and must not move with them.
+      id: sansIndexPhp(lien),
       titre,
       seances,
       lieu: lieu && !/^commune(?: de |$)/i.test(lieu) ? lieu : undefined,

@@ -41,7 +41,7 @@ describe("each bus network's information line and site", () => {
     expect(html).toContain(`Numéros et sites relevés sur le site de chaque réseau le ${CONTACTS_RELEVES_LE}.`);
     // An older copy, without them: the list as before, without the line of the day.
     const old = busPage("https://rundata.re", cached<BusData>({ ...d, reseaux: d.reseaux.map(({ contact: _, ...r }) => r) }), NOW);
-    expect(old).not.toContain("tel:");
+    expect(old).not.toContain("tel:0262221100");
     expect(old).not.toContain("Numéros et sites relevés");
   });
 

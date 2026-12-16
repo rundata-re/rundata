@@ -7,7 +7,7 @@
  * `non_inclus`, with the tool that answers it; the oldest of them is brought up to date after the answer when what
  * its build took last time is left of the invocation's subrequests.
  */
-import { costOf, left, measured } from "../budget.js";
+import { afterAnswer, costOf, left, measured } from "../budget.js";
 import { breakerMs, type Cache, type Cached } from "../cache.js";
 import { deNom } from "../articles.js";
 import { distributeur, nomDit, partageLu, SITES_DISTRIBUTEURS } from "../eau/distributeurs.js";
@@ -851,7 +851,8 @@ export function refresh(cache: Cache, stale: Stale[], background: Background, un
     room -= cost;
     planned += cost;
     started.push(s.key);
-    background(apart(() => cache.get(s.key, FRESH_SECONDS, () => measured(s.key, s.build))).catch((err) => console.error(`page ${s.key} : rafraîchissement impossible`, why(err))));
+    // Once the response is given (budget.ts `afterAnswer`): the page's own reads first.
+    background(afterAnswer(() => apart(() => cache.get(s.key, FRESH_SECONDS, () => measured(s.key, s.build)))).catch((err) => console.error(`page ${s.key} : rafraîchissement impossible`, why(err))));
   }
   return started;
 }

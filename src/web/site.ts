@@ -7,7 +7,7 @@
  */
 import { alerteVolcan, volcanNow, withVolcan } from "./volcan-alerte.js";
 import { varySaveData, withSaveData } from "./fonds.js";
-import { left, measured, onCopy } from "../budget.js";
+import { afterAnswer, left, measured, onCopy } from "../budget.js";
 import { secret } from "../contexte.js";
 import type { Cache, Cached } from "../cache.js";
 import { sinceMidnight } from "../geo.js";
@@ -463,7 +463,7 @@ function page(path: string, render: (live: boolean) => string, data: unknown, ba
     return new Response(render(true), { headers: htmlFor(data) });
   } catch (err) {
     console.error(`page ${path} : rendu impossible avec ses copies, rendue sans elles`, why(err));
-    for (const build of again) background(build().catch((e) => console.error(`page ${path} : reconstruction impossible`, why(e))));
+    for (const build of again) background(afterAnswer(build).catch((e) => console.error(`page ${path} : reconstruction impossible`, why(e))));
     return new Response(render(false), { headers: htmlFor(null) });
   }
 }

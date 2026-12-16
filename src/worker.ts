@@ -329,6 +329,7 @@ export default {
       PAGE_BUDGET,
       () => withAttentes(() => handle(request, c, later, recorder(env, request)).catch((err) => failed(path, err))),
       (p) => ctx.waitUntil(p),
+      true,
     );
     // Once the work after the response is done too: it counts against the same budget.
     ctx.waitUntil(settled().then((total) => {

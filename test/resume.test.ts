@@ -864,6 +864,27 @@ describe("reading the copies", () => {
     expect(refresh(cache, [{ ...dear, cost: 50 }, { ...dear, key: "web:volcan", cost: 11 }], () => {}, 25)).toEqual(["web:trafic"]);
   });
 
+  it("starts its builds once the view's response is given, never before", async () => {
+    const cache = new Cache(new MemoryStore(), () => NOW.getTime());
+    const asked = vi.spyOn(cache, "get");
+    let built = 0;
+    const stale = [{ key: "web:sport", age: Infinity, outdated: true, cost: 10, build: async () => (built++, {}) }];
+    const pending: Promise<unknown>[] = [];
+    const { value, settled } = await counted(PAGE_BUDGET, async () => {
+      const started = refresh(cache, stale, (p) => pending.push(p), 25);
+      await new Promise((r) => setTimeout(r, 20));
+      return started;
+    }, undefined, true);
+    // Planned, but nothing of its copy read nor built before the answer.
+    expect(value).toEqual(["web:sport"]);
+    expect(asked).not.toHaveBeenCalled();
+    expect(built).toBe(0);
+    await settled();
+    await Promise.all(pending);
+    expect(asked).toHaveBeenCalledWith("web:sport", expect.any(Number), expect.any(Function));
+    expect(built).toBe(1);
+  });
+
   it("leaves out a build that just failed, uncounted, and tries those of another revision the longest ago first", async () => {
     // The sport's build fails at 12:00 (its source silent): the breaker writes it with its copy, peek says when.
     let clock = NOW.getTime();

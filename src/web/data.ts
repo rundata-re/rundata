@@ -10,7 +10,7 @@ import * as nuages from "../tools/nuages.js";
 import type { CielDeNuit, MerDeNuages } from "../tools/nuages.js";
 import type { Jour } from "../tools/volcan.js";
 import * as arome from "../providers/arome.js";
-import { isOnCopy, isScheduled, left, measured, reserve, unmeasured } from "../budget.js";
+import { afterAnswer, isOnCopy, isScheduled, left, measured, reserve, unmeasured } from "../budget.js";
 import { daysApart, distanceKm, localTime, sinceMidnight, toLineM } from "../geo.js";
 import * as coraux from "../providers/coraux.js";
 import { type Cache, type Cached, keepView, stampOf } from "../cache.js";
@@ -2553,8 +2553,14 @@ async function snapshotOf<T>(
     // A refresh no one waits for, while this isolate already has one of this copy going: the copy as it is, no second
     // build (the Worker shares no build between requests, cache.ts `dedupe`).
     if (!tooOld && !waits && behind.has(key)) return got;
-    const fresh = written(cache.getFrom(key, got, freshFor, run, island ? FRESH_SECONDS : undefined));
-    const logged = fresh.catch((err) => console.error(`page ${key} : rafraîchissement impossible`, why(err)));
+    const refreshed = () => written(cache.getFrom(key, got, freshFor, run, island ? FRESH_SECONDS : undefined)).catch((err) => console.error(`page ${key} : rafraîchissement impossible`, why(err)));
+    // No one waits for it: started once the response is given (budget.ts `afterAnswer`), the copy served as it is.
+    if (!tooOld && !waits) {
+      behind.add(key);
+      background(afterAnswer(refreshed).finally(() => behind.delete(key)));
+      return got;
+    }
+    const logged = refreshed();
     if (tooOld) {
       const newer = await within(logged, Math.max(0, old.waitMs - (Date.now() - start)));
       // A refresh that failed gives the same copy back: refused as well.

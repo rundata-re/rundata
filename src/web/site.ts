@@ -75,7 +75,7 @@ import { dessinsAccueil } from "./accueil-dessins.js";
 import { OLD_MINUTES } from "../tools/meteo.js";
 import { COMMUNES, communePage, communesPage, electionsPage, electionsPath } from "./commune.js";
 import { type Entree, FICHES, ficheAttente, ficheIssue, fichePage, fichePassee, ficheOf, ficheTerminee } from "./fiche-evenement.js";
-import { buildEmploi, emploiPage } from "./emploi.js";
+import { buildEmploi, EMPLOI_TUILE, emploiPage } from "./emploi.js";
 import { buildMarches, marchesPage } from "./marches-publics.js";
 import { actualitesPage, bornesPage, busOutran, busPage, coupuresPage, daePage, eauPage, electricitePage, randonneesPage, secheressePage, tracePage, velosPage } from "./domains.js";
 import { volcanPage } from "./volcan.js";
@@ -562,7 +562,7 @@ export const tileFreshMs = (now: Date) => Math.min(FRESH_SECONDS, sinceMidnight(
  * undefined: a page without data of its own (a feed), which never holds up a refresh.
  */
 /** The small view a tile reads of a large copy (data.ts `randonneesTuiles`), by the copy's key: its build and refresh stay the copy's. */
-const TILE_VIEWS: Record<string, string> = { "web:randonnees": RANDONNEES_TUILES, "web:volcan": VOLCAN_ETAT };
+const TILE_VIEWS: Record<string, string> = { "web:randonnees": RANDONNEES_TUILES, "web:volcan": VOLCAN_ETAT, "web:emploi": EMPLOI_TUILE };
 const peekTile = (cache: Cache, key: string, freshAfter: number) => cache.peek<any>(TILE_VIEWS[key] ?? key, freshAfter);
 
 async function tileCopies(cache: Cache, keys: string[], background: Background, own: Cached<unknown> | null | undefined, now: Date): Promise<(Cached<any> | null)[]> {

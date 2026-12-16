@@ -6,7 +6,7 @@
  */
 // First: lienNom() below uses it while the modules that import this one call it as they load (eau-cyclone.ts).
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
-import { CONTACTS_RELEVES_LE, type ContactReseau, siteDit } from "../tools/transports.js";
+import { CONTACTS_RELEVES_LE, type ContactReseau, SCOLAIRE, SCOLAIRE_DIT, SCOLAIRE_RELEVE_LE, siteDit } from "../tools/transports.js";
 import * as transit from "../providers/transit.js";
 import { LINE_NETWORKS, LINE_PATH, linePages } from "./ligne.js";
 import { enLigne } from "./associations-drapeau.js";
@@ -593,6 +593,12 @@ const contactLine = (c: ContactReseau) =>
     ? html`${c.service ? `${c.service} ` : ""}<a href="tel:${c.telephone.replace(/\s/g, "")}">${c.telephone}</a>`
     : html`pas de numéro sur son site : <a href="${c.formulaire!}">formulaire en ligne</a> et <a href="${c.points_info!}">points Info/Vente</a>`} · <a href="${c.site}">${siteDit(c.site)}</a></span>`.texte;
 
+/** Who runs the school buses of each commune, and the number to call, as the tool gives them (SCOLAIRE). */
+const scolaireSection = () => html`<section aria-labelledby="h-scolaire"><div class="sec-h"><h2 id="h-scolaire">Transport scolaire\u00a0: qui contacter</h2>
+  <p>${SCOLAIRE_DIT}</p></div>
+  <div class="card"><ul class="plain">${SCOLAIRE.map((g) => html`<li><b>${g.nom}</b>\u00a0: <span class="jm"><a href="tel:${g.telephone.replace(/\s/g, "")}">${g.telephone}</a></span>${g.touche ? `, ${g.touche}` : ""} · <a href="${g.page}">inscription</a><br><span class="note">${g.communes.join(", ")}</span></li>`)}</ul>
+  <p class="note">Relevé sur le site de chaque service le ${SCOLAIRE_RELEVE_LE}.</p></div></section>`.texte;
+
 export function busPage(origin: string, data: Cached<BusData> | null, now = new Date(), alerte?: Alerte): string {
   const d = data?.value;
   const url = `${origin}/bus`;
@@ -649,6 +655,7 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
 </section>
 ${d?.alertes?.length ? html`<section aria-labelledby="h-trafic"><h2 id="h-trafic">Info trafic</h2><div class="card">${brut(alertList(d.alertes))}<p class="note">Publié par les réseaux dans leur flux en direct, repris tel quel.</p></div></section>` : ""}
 ${brut(linesList())}
+${brut(scolaireSection())}
 ${brut(texteStable(busLire(d ? bus : undefined, d ? lines : undefined), busFaq()))}
 ${brut(connectorCta("transports", "les bus de l'île"))}`;
 

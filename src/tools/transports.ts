@@ -635,6 +635,58 @@ const informations = (net: string) => {
 const networksOf = (nets: string[]) =>
   [...new Set(nets)].map((n) => ({ nom: transit.NETWORKS[n].nom, exploitant: transit.NETWORKS[n].exploitant, horaires_valables_jusqu_au: transit.NETWORKS[n].valide_jusqu_au ?? undefined, informations: informations(n) }));
 
+/**
+ * Where a family asks for school transport: each intercommunality runs its own, with its own registration and its own
+ * number, which is not always its bus network's.
+ */
+export interface GuichetScolaire {
+  nom: string;
+  communes: string[];
+  telephone: string;
+  /** What to press once the line answers. */
+  touche?: string;
+  /** Its registration, or the page that leads to it. */
+  page: string;
+  /** The page that gives the number. */
+  source: string;
+}
+/** The day they were read. */
+export const SCOLAIRE_RELEVE_LE = "16/12/2026";
+/** North, West, South, East: read on the intercommunality's own site, its registration's or its network's. */
+export const SCOLAIRE: GuichetScolaire[] = [
+  { nom: "CINOR", communes: ["Saint-Denis", "Sainte-Marie", "Sainte-Suzanne"], telephone: "02 62 92 49 35", page: "https://cinor.montransportscolaire.net/transcol/web/", source: "https://cinor.montransportscolaire.net/transcol/web/contact" },
+  { nom: "Territoire de l'Ouest (TCO)", communes: ["La Possession", "Le Port", "Saint-Paul", "Les Trois-Bassins", "Saint-Leu"], telephone: "0800 605 605", touche: "puis touche 2", page: "https://www.karouest.re/fr/inscription-aux-transports-scolaires-20262027/1011", source: "https://www.karouest.re/fr/inscription-aux-transports-scolaires-20262027/1011/le-n-vert-votre-meilleur-allie-pour-finaliser-lins/20178" },
+  { nom: "CIVIS", communes: ["Les Avirons", "L'Étang-Salé", "Saint-Louis", "Cilaos", "Saint-Pierre", "Petite-Île"], telephone: "0810 34 33 42", page: "https://www.alterneo.re/fr/transports-scolaires/36", source: "https://www.alterneo.re/fr/transports-scolaires/36" },
+  { nom: "CASUD", communes: ["Le Tampon", "Entre-Deux", "Saint-Joseph", "Saint-Philippe"], telephone: "0800 000 253", page: "https://www.casud.re/au-quotidien/se-deplacer/le-transport-scolaire", source: "https://casud.montransportscolaire.net/transcol/web/contact" },
+  { nom: "CIREST", communes: ["Saint-André", "Salazie", "Bras-Panon", "Saint-Benoît", "La Plaine-des-Palmistes", "Sainte-Rose"], telephone: "0263 150 150", page: "https://cirest.montransportscolaire.net/transcol/web/", source: "https://cirest.montransportscolaire.net/transcol/web/contact" },
+];
+/** Said on /bus and by the tool. */
+export const SCOLAIRE_DIT = "Chaque intercommunalité organise le transport scolaire de ses communes, avec ses propres inscriptions\u00a0: pour un circuit, un horaire ou une carte, c'est elle qu'il faut contacter.";
+const scolaireRow = (g: GuichetScolaire) => ({
+  intercommunalite: g.nom,
+  communes: g.communes.join(", "),
+  telephone: g.touche ? `${g.telephone}, ${g.touche}` : g.telephone,
+  inscription: g.page,
+  source: `${g.source}, relevé le ${SCOLAIRE_RELEVE_LE}`,
+});
+
+// « transport scolaire », « cars scolaires à Saint-Leu »: never a stop's name (« Groupe scolaire… »).
+const SCOLAIRE_ASKED = /\b(?:transports?|bus|cars?|ramassages?) scolaires?\b/i;
+/** The desks of school transport, when they are what is asked: the one of the commune named, else the five. */
+function scolaireAnswer(q: string) {
+  if (!SCOLAIRE_ASKED.test(q)) return undefined;
+  const rest = q.replace(SCOLAIRE_ASKED, " ").replace(/^[\s,:]*(?:(?:à|a|au|aux|de|du|des|pour)\s+)?/i, "").trim();
+  const commune = rest ? resolvePlace(rest)?.lieu.commune : undefined;
+  const one = commune ? SCOLAIRE.find((g) => g.communes.includes(commune)) : undefined;
+  const rows = (one ? [one] : SCOLAIRE).map(scolaireRow);
+  return text({
+    resume: one ? `Transport scolaire, ${commune} : ${one.nom}, ${rows[0].telephone}. Inscription : ${one.page}` : SCOLAIRE_DIT,
+    a_savoir: one ? SCOLAIRE_DIT : undefined,
+    transport_scolaire: rows,
+    lien: `${SITE_URL}/bus#h-scolaire`,
+  });
+}
+
 /** The words between a trip's start and its end (« Trou d'Eau vers Saint-Pierre »), the apostrophe written either way. */
 const TRIP_WORDS = new Set(["vers", "jusqu'à", "jusqu'au", "jusqu'a", "→", "->"]);
 
@@ -704,12 +756,15 @@ export async function transports(asked: string | undefined, ligne: string | unde
   const q = asked?.trim() ?? "";
   // A boat to Mauritius has no timetable to look for: the answer is that there is none.
   if (asksCrossing(q)) return text({ resume: FERRY.outil });
+  // School transport: who runs it, and the number to call.
+  const scolaire = scolaireAnswer(q);
+  if (scolaire) return scolaire;
   if (!transit.enabled()) {
     return { ...text({ erreur: "Les horaires de bus ne sont disponibles que sur le serveur en ligne (https://rundata.re/mcp)." }), isError: true };
   }
   // Nothing asked (22/11/2026, an index of tools trying each one): what to give, and where the networks are, not an error.
   if (!q && !ligne?.trim()) {
-    return text({ resume: `Donner un arrêt, un lieu ou une ligne pour ses prochains départs. Les réseaux de l'île et les départs des gares routières\u00a0: ${SITE_URL}/bus.`, conseil: STOP_HELP, lien: `${SITE_URL}/bus`, reseaux: networksOf(Object.keys(transit.NETWORKS)) });
+    return text({ resume: `Donner un arrêt, un lieu ou une ligne pour ses prochains départs. Les réseaux de l'île et les départs des gares routières\u00a0: ${SITE_URL}/bus.`, conseil: STOP_HELP, lien: `${SITE_URL}/bus`, reseaux: networksOf(Object.keys(transit.NETWORKS)), transport_scolaire: SCOLAIRE.map(scolaireRow) });
   }
   try {
     if (ligne?.trim()) {

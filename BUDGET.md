@@ -18,8 +18,8 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 | contrôle | valeur | limite |
 |---|---:|---:|
-| pire passage planifié, sous-requêtes | 576 | 720 |
-| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 165 | 8 500 |
+| pire passage planifié, sous-requêtes | 577 | 720 |
+| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 166 | 8 500 |
 | queue « envoi des alertes », sous-requêtes | 2 032 | 2 300 |
 | queue « carte du CMRS », sous-requêtes | 23 | 100 |
 | queue « trace du CMRS », sous-requêtes | 10 | 100 |
@@ -44,7 +44,7 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | pire passage planifié, appels KV et D1 | 202 | 1 000 |
 | pire passage planifié, CPU (ms) | 12 098 | 30 000 |
 | pire passage planifié, mémoire déclarée (Mo) | 112 | 128 |
-| passage le plus chargé (cadences les plus courtes), sous-requêtes | 227 | 720 |
+| passage le plus chargé (cadences les plus courtes), sous-requêtes | 228 | 720 |
 | vue la plus chère, sous-requêtes | 100 | 200 |
 | question la plus chère, sous-requêtes | 82 | 200 |
 | construction de copie la plus chère, sous-requêtes | 48 | 100 |
@@ -53,19 +53,19 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | tâche planifiée à part meteor:jours, sous-requêtes | 2 | 100 |
 
 - Pire passage planifié : toutes les entrées planifiées dues ensemble, à froid (après un déploiement), sauf les queues, contre 720.
-- Queues : 21 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 165), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
+- Queues : 21 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 166), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
 - Mémoire : déclarée par les lectures d'un fichier de plusieurs Mo (irve:etat, 30 Mo au pic, antennes:hors-service, 15 Mo au pic, cpf:formations, 10 Mo au pic, radar:6h, 7 Mo au pic, radar:7j, 10 Mo au pic, emploi:offres, 5 Mo au pic, marches-publics:textes, 25 Mo au pic, clubs:annuaire, 10 Mo au pic), face aux 128 Mo d'un isolat ; les autres ne la déclarent pas.
-- Passage le plus chargé selon les décalages, cadences habituelles : 02:10 UTC, 162 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, web:actualites, web:coupures, web:mer, web:calendrier, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
-- Le même, cadences les plus courtes (volcan en alerte, satellites en retard, carburants en fin de mois) : 00:30 UTC, 227 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, mer:passages, web:volcan, web:enfants, web:chiffres:evenements, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
-- Sans les décalages des copies partagées (toutes dues à 00:00 UTC), cadences les plus courtes : 528 sous-requêtes à 06:00 UTC.
+- Passage le plus chargé selon les décalages, cadences habituelles : 02:10 UTC, 163 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, web:actualites, web:coupures, web:mer, web:calendrier, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
+- Le même, cadences les plus courtes (volcan en alerte, satellites en retard, carburants en fin de mois) : 00:30 UTC, 228 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, mer:passages, web:volcan, web:enfants, web:chiffres:evenements, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
+- Sans les décalages des copies partagées (toutes dues à 00:00 UTC), cadences les plus courtes : 529 sous-requêtes à 06:00 UTC.
 - Vue la plus chère : /communes/*, 100. Question la plus chère : resume_du_jour, 82. Construction la plus chère : web:chiffres:evenements, 48.
 
 | | sous-requêtes | lectures KV | écritures KV | appels D1 | lignes D1 lues | lignes D1 écrites | CPU (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| pire passage planifié | 3 165 | 65 | 80 | 57 | 4 006 | 2 294 | 12 098 |
-| tâche planifiée, par jour | 62 022 | 6 819 | 6 075 | 3 321 | 348 457 | 61 861 | 392 445 |
-| tâche planifiée, par jour, cadences les plus courtes | 82 738 | 8 643 | 8 571 | 3 801 | 353 497 | 61 861 | 540 725 |
-| tâche planifiée, par mois (30 jours) | 1 860 657 | 204 570 | 182 250 | 99 643 | 10 453 701 | 1 855 821 | 11 773 347 |
+| pire passage planifié | 3 166 | 65 | 80 | 57 | 4 006 | 2 294 | 12 098 |
+| tâche planifiée, par jour | 62 310 | 6 819 | 6 075 | 3 321 | 348 457 | 61 861 | 392 445 |
+| tâche planifiée, par jour, cadences les plus courtes | 83 026 | 8 643 | 8 571 | 3 801 | 353 497 | 61 861 | 540 725 |
+| tâche planifiée, par mois (30 jours) | 1 869 297 | 204 570 | 182 250 | 99 643 | 10 453 701 | 1 855 821 | 11 773 347 |
 | tâches planifiées à part, par jour | 5 810 | 169 | 169 |  |  |  | 2 933 |
 | tâches planifiées à part, par mois (30 jours) | 174 300 | 5 070 | 5 070 |  |  |  | 87 990 |
 | tâches GitHub, par jour | 0 |  | 5 | 2 |  | 28 700 |  |
@@ -82,7 +82,7 @@ Les visites et les questions sont comptées par vue : leur total dépend du tra
 | arome:veille | AROME : le dernier run publié, et les grilles qu'il reste à lire | 5 min | 00:00 | 3 | 1 |  |  |  |  | 15 | mesuré |
 | arome:grilles | AROME : les grilles d'un nouveau run, 40 au plus par passage, 3 de relief | 180 min | 00:20 | 43 |  | 2 |  |  |  | 60 | code |
 | partagees:liste | copies partagées : la liste des clés KV, une pour les copies et celles d'après | 5 min | 00:00 | 1 |  | 1 |  |  |  |  | code |
-| vigilance | copie partagée (KV) | 5 min | 00:00 | 4 |  | 1 |  |  |  | 70 | estimé |
+| vigilance | copie partagée (KV) | 5 min | 00:00 | 5 |  | 1 |  |  |  | 70 | estimé |
 | actualites:fil | copie partagée (KV) | 5 min | 00:00 | 12 |  | 1 |  |  |  | 140 | mesuré |
 | web:bus | copie partagée (KV) | 5 min | 00:00 | 21 |  | 1 | 2 | 840 |  | 190 | mesuré |
 | web:crues | copie partagée (KV) | 15 min (5 au plus court) | 00:10 | 31 | 3 | 4 |  |  |  | 50 | estimé |

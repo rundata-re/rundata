@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mercredi 16 décembre 2026
+
+- Cyclones : si Météo-France n'a pas répondu, la page et l'outil disent de quand date la lecture de l'alerte.
+
 ## Mardi 15 décembre 2026
 
 - Bus : le numéro et le site d'information de chaque réseau, sur /bus et dans l'outil transports, pour ce que les horaires ne disent pas.

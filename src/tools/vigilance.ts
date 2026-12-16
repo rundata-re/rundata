@@ -1,4 +1,4 @@
-import type { Cache } from "../cache.js";
+import type { Cache, Cached } from "../cache.js";
 import { localTime } from "../geo.js";
 import { offIsland, resolvePlace } from "../places/resolve.js";
 import * as feux from "../providers/feux.js";
@@ -25,6 +25,15 @@ export const CYCLONE_STEPS: Record<number, string> = {
 };
 
 const day = (iso: string) => localTime(new Date(iso));
+/**
+ * The vigilance served from its last copy, said with the time of that read; undefined when it was just read. It is
+ * Météo-France's API that did not answer, not its site. In the tools vigilance_meteo and cyclones, and on /cyclones.
+ */
+export function lectureGardee(c: Pick<Cached<unknown>, "stale" | "illisible" | "fetchedAt">): string | undefined {
+  if (!c.stale) return undefined;
+  const lue = `Vigilance de Météo-France lue le ${localTime(c.fetchedAt).replace(" ", " à ")} (heure de La Réunion).`;
+  return `${lue} ${c.illisible ? "Depuis, Météo-France répond, mais rundata.re n'arrive pas à lire son bulletin" : "Météo-France n'a pas répondu à notre dernière lecture"}\u00a0: un bulletin plus récent est peut-être paru.`;
+}
 /** A zone and phenomenon where Météo-France issued nothing, not even green. */
 export const NONE_ISSUED = "pas de vigilance émise";
 
@@ -234,6 +243,7 @@ export async function vigilanceMeteo(cache: Cache, lieu: string | undefined, now
   }
   const v = cached.value;
   const r = raised(v);
+  const gardee = lectureGardee(cached);
   const fires = await seen;
   const link = mf.officiel(mf.OFFICIEL_VIGILANCE);
   const fireLine = fires ? vigilanceLine(fires, now) : undefined;
@@ -242,7 +252,7 @@ export async function vigilanceMeteo(cache: Cache, lieu: string | undefined, now
     alerte_cyclonique: cyclone(v, now),
     feux_detectes: fireLine,
     suivi_meteo_france: v.suivi.length ? v.suivi.map(({ domaine: _, ...t }) => t) : undefined,
-    avertissements: [OFFICIAL, ...(cached.stale ? ["Météo-France momentanément injoignable : dernière vigilance connue."] : [])],
+    avertissements: [OFFICIAL, ...(gardee ? [gardee] : [])],
     carte_officielle: carteOfficielle(v.carte),
     consulter: mf.SOURCE.url,
     officiel: link,

@@ -10,7 +10,7 @@
 import { isScheduled, unmeasured } from "../budget.js";
 import type { Cache, Cached } from "../cache.js";
 import { getBytes } from "../http.js";
-import type { SourceInfo } from "../types.js";
+import { type SourceInfo, UpstreamError } from "../types.js";
 import { unzipBytes } from "../zip.js";
 import { download, session } from "./mf-auth.js";
 import { type Carte, configured as carteConfigured, kept as carteKept, passage } from "./vigilance-carte.js";
@@ -189,13 +189,33 @@ export function parse(map: MapJson, texts?: TextsJson): Vigilance {
 /** Where the last reading is kept (web/data.ts serves it while Météo-France is late). */
 export const KEY = "vigilance";
 
+/** How long the scheduled event waits before its second try, ms: a test sets it to 0 not to wait. */
+export const secondEssai = { ms: 2000 };
+
+/**
+ * The zip, asked a second time by the scheduled event when the API answers with an HTTP 5xx: it writes the one copy every
+ * data center reads, and on the night of 15 to 16/12/2026 the API answered 500 to one read in several, the next one
+ * answered. A view never tries again: it has that copy. A read past its time is not tried again either (20 s each).
+ */
+async function archive(): Promise<ArrayBuffer> {
+  const once = () => download(URL, session(SOURCE.id), getBytes, 20_000);
+  try {
+    return await once();
+  } catch (err) {
+    if (!isScheduled() || !(err instanceof UpstreamError) || (err.status ?? 0) < 500) throw err;
+    console.log(`source ${SOURCE.id} : HTTP ${err.status}, second essai`);
+    await new Promise((resolve) => setTimeout(resolve, secondEssai.ms));
+    return once();
+  }
+}
+
 /**
  * Météo-France's vigilance as it is now: one download (the scheduled event's copy, web/partagees.ts), with the state of
  * the official map kept in KV. In the scheduled event, the bulletin in PDF goes to vigilance-carte.ts, which keeps it
  * when it changes and has its page 1 photographed.
  */
 export async function read(): Promise<Vigilance> {
-  const zip = await download(URL, session(SOURCE.id), getBytes, 20_000);
+  const zip = await archive();
   const scheduled = isScheduled() && carteConfigured();
   const files = await unzipBytes(zip, (name) => name === MAP || name === TEXTS || (scheduled && name === BULLETIN));
   const map = files.get(MAP);

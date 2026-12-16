@@ -143,7 +143,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The advisory read by the scheduled event, never by the view: an older one of the same system, or none, said (AVIS_ANCIEN, AVIS_NON_LU, 05/12/2026).
   // The RSMC's bulletin newer than GDACS's advisory: its stage and time, said as the bulletin's (d_apres); a system the RSMC follows shown beside those GDACS lists (08/12/2026).
   // A system the RSMC follows said at its advisory's time, no longer its bulletin's issue (08/12/2026).
-  cyclones: 16,
+  // An alert read from the vigilance's last copy said with the time of that read (lecture_alerte, 16/12/2026).
+  cyclones: 17,
   // A device's name written all in capitals in the base, as people read it (« FEAR - Saint-Paul »), an article starting a
   // part of it after « - » (« Station Service - Les Sables »), each part in capitals of a name with lowercase letters
   // (« Lycée Polyvalent Paul Moreau - Loge »). Its floor as people read it, without « étage » before a text that says it

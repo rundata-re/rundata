@@ -331,13 +331,14 @@ export class Cache {
 
   /**
    * `backoffSeconds`: how long a failure is remembered (in this process) before the source is asked again. `behindSilent`:
-   * once the source is found silent, its next try goes on after the answer, the last copy served (`serve`).
+   * once the source is found silent, its next try goes on after the answer, the last copy served (`serve`). `insist`: the
+   * source is asked even when a read failed a moment ago (the breaker and the back-off are not looked at).
    */
-  get<T>(key: string, freshSeconds: number, load: () => Promise<T>, backoffSeconds = FAILURE_BACKOFF_SECONDS, behindSilent = false, graceSeconds?: number): Promise<Cached<T>> {
+  get<T>(key: string, freshSeconds: number, load: () => Promise<T>, backoffSeconds = FAILURE_BACKOFF_SECONDS, behindSilent = false, graceSeconds?: number, insist = false): Promise<Cached<T>> {
     // Noted for a slow view's line (attentes.ts): what the request waited for.
     return attendu(key, (async () => {
       const hit = await this.store.get(key, this.now() - freshSeconds * 1000);
-      return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, load, (e) => this.put(key, e), backoffSeconds, behindSilent, graceSeconds));
+      return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, load, (e) => this.put(key, e), backoffSeconds, behindSilent, graceSeconds, insist));
     })());
   }
 
@@ -574,6 +575,7 @@ export class Cache {
     backoffSeconds = FAILURE_BACKOFF_SECONDS,
     behindSilent = false,
     graceSeconds?: number,
+    insist = false,
   ): Promise<Cached<T>> {
     // A copy the code can no longer read is not one: built as if there were none, and nothing to serve if that fails.
     if (unreadable(key, hit, this.version)) hit = undefined;
@@ -583,9 +585,9 @@ export class Cache {
     }
     cacheTally().loads++;
     // The breaker: another process found the source silent a moment ago and wrote it in the stores.
-    if (hit?.echec && this.now() - hit.echec.at < breakerMs(freshSeconds, backoffSeconds)) return failedCopy<T>({ ...hit, echec: hit.echec });
+    if (!insist && hit?.echec && this.now() - hit.echec.at < breakerMs(freshSeconds, backoffSeconds)) return failedCopy<T>({ ...hit, echec: hit.echec });
     const failed = this.failures.get(key);
-    if (failed && this.now() - failed.at < backoffSeconds * 1000) {
+    if (!insist && failed && this.now() - failed.at < backoffSeconds * 1000) {
       if (hit) return lastCopy<T>(hit, failed.error);
       throw failed.error;
     }

@@ -24,7 +24,7 @@ import { seaPage } from "../src/web/mer-page.js";
 import { meteoPage } from "../src/web/meteo-page.js";
 import { CSS, FONT_PATH, STYLE_PATH } from "../src/web/style.js";
 import { PAGES, pageOf, PRINCIPAL } from "../src/web/places.js";
-import { htmlFor, isReader, site } from "../src/web/site.js";
+import { homeWaits, htmlFor, isReader, site } from "../src/web/site.js";
 import { NOMBRE as SITEMAP_NOMBRE, NOMBRE_MINCES } from "../src/web/sitemap-gardees.js";
 import { unzip } from "../src/zip.js";
 import { RANDONNEES, SENTIERS } from "../src/providers/traces.js";
@@ -199,6 +199,48 @@ describe("home page", () => {
     expect(warm.text).toContain("Piton Maïdo");
     expect(warm.used).toBeLessThanOrEqual(PAGE_BUDGET);
     expect(warm.refused).toBe(0);
+  });
+
+  it("serves its weather's copy as it is and reads nothing of its refresh, nor of the tiles', before its answer", async () => {
+    const edge = new EdgeLike();
+    await serve(isolate(edge), "/");
+    // 20 minutes later, the same day: the copy is served as it is, its refresh after the answer.
+    const later20 = new Date(NOW.getTime() + 20 * 60_000);
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      asked.push(String(url));
+      return upstream(String(url), init);
+    });
+    const pending: Promise<unknown>[] = [];
+    const cache = new Cache(new TieredStore(new MemoryStore(), edge), () => later20.getTime(), false, new MemoryStore());
+    const { value, settled } = await counted(PAGE_BUDGET, async () => (await site(html("/"), cache, (p) => pending.push(p), later20))!, undefined, true);
+    const text = await value.text();
+    expect(text).toContain("Piton Maïdo");
+    // Before the answer: at most the vigilance, which the banner waits for as before.
+    expect(asked.filter((u) => !u.includes("DPVigilance") && !u.includes("/token"))).toEqual([]);
+    expect(pending.length).toBeGreaterThan(0);
+    // Once the response is given, the weather is read again.
+    await settled();
+    await Promise.all(pending);
+    expect(asked.some((u) => u.includes("DPPaquetObs"))).toBe(true);
+  });
+
+  it("still waits, within a view, for a copy made before midnight and for an assistant's refresh", async () => {
+    // A copy of yesterday: every view waits for the new one, up to WAIT_MS (web/data.ts `snapshot`).
+    let t = new Date("2026-10-21T19:50:00Z").getTime(); // 23:50 in La Réunion
+    const c = new Cache(new MemoryStore(), () => t);
+    let n = 0;
+    const build = async () => ++n;
+    await snapshot(c, "web:meteo", build, () => {}, new Date(t));
+    t = NOW.getTime();
+    const yesterday = await counted(PAGE_BUDGET, () => snapshot(c, "web:meteo", build, () => {}, NOW), undefined, true);
+    expect(yesterday.value?.value).toBe(2);
+    // An assistant's fetcher waits up to 800 ms for the refresh of a copy 20 minutes old, as before.
+    t = NOW.getTime() + 20 * 60_000;
+    const reader = new Request("https://rundata.re/", { headers: { "user-agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot" } });
+    const w = homeWaits(reader);
+    const read = await counted(PAGE_BUDGET, () => snapshot(c, "web:meteo", build, () => {}, new Date(t), w.meteo, w.reader), undefined, true);
+    expect(read.value?.value).toBe(3);
   });
 
   it("takes the sea from the copy of /mer, however old, and never asks the satellites itself, nor does a place on the coast", async () => {
@@ -1003,6 +1045,29 @@ describe("a copy the code can no longer read", () => {
     expect((await cache.peek<object>("web:mer"))!.value).not.toHaveProperty("ancienne");
     const next = await serve(cache, "/mer");
     expect(next.r.headers.get("cache-control")).toBe("public, max-age=60");
+    errors.mockRestore();
+  });
+
+  it("builds it again only once the response is given", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cache = isolate();
+    await cache.get("web:mer", 3600, async () => ({ ancienne: true }));
+    const asked = vi.spyOn(cache, "get");
+    const rebuilt = () => asked.mock.calls.filter((c) => c[0] === "web:mer" && c[1] === 0).length;
+    const pending: Promise<unknown>[] = [];
+    const { value, settled } = await counted(PAGE_BUDGET, async () => {
+      const r = (await site(html("/mer"), cache, (p) => pending.push(p), NOW))!;
+      await new Promise((t) => setTimeout(t, 20));
+      return r;
+    }, undefined, true);
+    expect(value.headers.get("cache-control")).toBe("no-store");
+    // Before the answer: the page's own reads only, its copy not built again.
+    expect(rebuilt()).toBe(0);
+    expect((await cache.peek<object>("web:mer"))!.value).toHaveProperty("ancienne");
+    await settled();
+    await Promise.all(pending);
+    expect(rebuilt()).toBe(1);
+    expect((await cache.peek<object>("web:mer"))!.value).not.toHaveProperty("ancienne");
     errors.mockRestore();
   });
 

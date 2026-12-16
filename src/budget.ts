@@ -63,6 +63,12 @@ interface Tally {
   copies: Map<string, number>;
   /** Subrequests set aside for work running beside the rest (`reserve`): left out of what `left` says is left. */
   reserved: number;
+  /**
+   * For a view only (`counted`'s `view`): settled once the response is given (`settled`), the work no one waits for
+   * starting then (`afterAnswer`). Undefined elsewhere (the scheduled event, the tests), where it starts at once.
+   */
+  answered?: Promise<void>;
+  answer: () => void;
 }
 
 /** A part of the invocation whose subrequests are measured (a page's build), within the ones it is part of. */
@@ -115,16 +121,23 @@ export async function partOfLoad<T>(fn: () => Promise<T>): Promise<{ value: T; s
 
 /**
  * Runs `fn` with its own tally; returns its result, the number of subrequests it made by then, and `settled`: the
- * numbers once the work handed to `later` is done too, since that work counts against the same budget.
+ * numbers once the work handed to `later` is done too, since that work counts against the same budget. `view`: a
+ * page's or a tool's request, whose response is given when `settled` is asked, and the work kept for after it
+ * (`afterAnswer`) started then: whoever counts a view asks `settled`, or that work never starts.
  */
 export async function counted<T>(
   limit: number,
   fn: () => Promise<T>,
   keep?: (work: Promise<unknown>) => void,
+  view = false,
 ): Promise<{ value: T; used: number; reads: Map<string, number>; settled: () => Promise<{ used: number; refused: number; reads: Map<string, number>; copies: Map<string, number> }> }> {
-  const tally: Tally = { used: 0, refused: 0, limit, shared: new Map<string, unknown>(), later: [], keep, reads: new Map(), copies: new Map(), reserved: 0 };
+  let answer = () => {};
+  const answered = view ? new Promise<void>((ok) => (answer = ok)) : undefined;
+  const tally: Tally = { used: 0, refused: 0, limit, shared: new Map<string, unknown>(), later: [], keep, reads: new Map(), copies: new Map(), reserved: 0, answered, answer };
   const value = await current.run(tally, fn);
   const settled = async () => {
+    // Asked once the response is given (worker.ts): the work kept for after it starts now.
+    tally.answer();
     // Work done later may hand over more work.
     for (let n = -1; n !== tally.later.length; ) {
       n = tally.later.length;
@@ -152,6 +165,19 @@ export function later(work: Promise<unknown>) {
   if (!t) return;
   t.later.push(work);
   t.keep?.(work);
+}
+
+/**
+ * Starts `start` once the response of a view is given (worker.ts, `counted`'s `view`); at once elsewhere. For a
+ * build no one waits for (a copy served as it is, a tile due): started before the answer, its reads held the Worker's
+ * six connections while the page's own reads waited behind them. On 15 and 16/12/2026, 15 of the 19 slow views of the
+ * home page from La Réunion still had the weather's reads going (FFVL, Météo-France's 6-minute packages) when they
+ * answered, after 1.0 to 1.5 s, with some 300 ms of waits of their own and 88 ms of CPU. Never to be awaited before
+ * the answer: it would wait for ever.
+ */
+export function afterAnswer<T>(start: () => Promise<T>): Promise<T> {
+  const answered = current.getStore()?.answered;
+  return answered ? answered.then(start) : start();
 }
 
 /** The part of the budget kept for the cache: writes may use all of it, reads of a stored copy half of it. */

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import type { Hit } from "../src/metrics.js";
-import { point } from "../src/metrics.js";
+import { appVisit, point } from "../src/metrics.js";
 import { offlinePage } from "../src/web/pages.js";
 import { legalPage } from "../src/web/legal-page.js";
 import { placePage } from "../src/web/lieu-page.js";
@@ -243,11 +243,27 @@ describe("the service worker", () => {
     w.windows[1].focused = true;
     await w.navigate("/meteo");
     expect(w.asked.at(-1)!.headers.get("rundata-mode")).toBe("app");
-    // The first page from the icon, before the app's window has said anything.
-    const fresh = worker();
-    await fresh.navigate("/?ref=pwa");
-    expect(fresh.asked.at(-1)!.headers.get("rundata-mode")).toBe("app");
-    expect([...fresh.asked.at(-1)!.headers.keys()].filter((k) => k.startsWith("rundata"))).toEqual(["rundata-mode"]);
+    expect([...w.asked.at(-1)!.headers.keys()].filter((k) => k.startsWith("rundata"))).toEqual(["rundata-mode"]);
+  });
+
+  // An iPhone gives the answer it already asked for only to the same request: another one is a second page built.
+  it("passes the browser's own request on for the page opened from the icon, and any page outside the app", async () => {
+    for (const path of ["/?ref=pwa", "/meteo?ref=pwa", "/meteo"]) {
+      const w = worker();
+      const request = new Request(`${O}${path}`);
+      Object.defineProperty(request, "mode", { value: "navigate" });
+      await w.extend("fetch", { request });
+      expect(w.asked, path).toHaveLength(1);
+      expect(w.asked[0], path).toBe(request);
+    }
+  });
+
+  it("still marks the page a phone of the team opens from the icon", async () => {
+    const w = worker();
+    await w.message("interne", "appli");
+    await w.navigate("/?ref=pwa");
+    expect(w.asked).toHaveLength(1);
+    expect(w.asked[0].headers.get("rundata-equipe")).toBe("1");
   });
 });
 
@@ -354,6 +370,13 @@ describe("the site's part", () => {
     const v = { who: "navigateur", country: "RE", from: "", audience: "humain", language: "fr" };
     expect(point({ kind: "page", name: "/meteo", ok: true }, { ...v, mode: "app" }).blobs[10]).toBe("app");
     expect(point({ kind: "page", name: "/meteo", ok: true }, v).blobs[10]).toBe("");
+    // The worker's mark, or the address the icon opens: that request has no header of ours.
+    const app = (path: string, headers: Record<string, string> = {}) => appVisit(new Headers(headers), new URL(`${O}${path}`));
+    expect(app("/meteo", { "rundata-mode": "app" })).toBe(true);
+    expect(app("/?ref=pwa")).toBe(true);
+    expect(app("/meteo?ref=pwa")).toBe(true);
+    expect(app("/")).toBe(false);
+    expect(app("/?ref=fb")).toBe(false);
   });
 
   // User agents as each browser sends them (iOS 18, Android 14, Windows, macOS); an iPad's Safari says « Macintosh ».

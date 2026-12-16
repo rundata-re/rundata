@@ -14,7 +14,10 @@
  *
  * In the installed app it marks each page it asks for with `rundata-mode: app`, and nothing else: the page view is
  * then counted as one in the app (metrics.ts, blob11). The page tells it which windows are the app's
- * (`display-mode: standalone`); the first page opened from the icon has `?ref=pwa`.
+ * (`display-mode: standalone`). The page opened from the icon has `?ref=pwa`, which says it alone (metrics.ts, appVisit):
+ * the browser's own request goes out as it is. An iPhone starts that request while it wakes the worker, and gives its
+ * answer only to a worker that passes the same request on: a request made anew for a header had the home page built
+ * twice (39 openings out of 41 in ten days, none on Android).
  *
  * On a phone of the team, it also marks each page with `rundata-equipe: 1`, so that the team's visits stay out of the
  * figures (metrics.ts, teamVisit). The phone is marked by opening `/?interne=1` (unmarked by `/?interne=0`): the page
@@ -102,7 +105,7 @@ function styleOf(r){const got=fetch(r);const slow=new Promise((ok)=>setTimeout((
 return Promise.race([got,slow]).catch(()=>shellStyle().then((c)=>c||Response.error()))}
 async function page(e,u){const key=keyOf(u);let req=e.request;
 const mode=await inApp(u).catch(()=>false),mine=await inTeam().catch(()=>false);
-if(mode||mine){const h=new Headers(req.headers);if(mode)h.set("rundata-mode","app");if(mine)h.set("rundata-equipe","1");req=new Request(req,{headers:h})}
+if((mode&&u.searchParams.get("ref")!=="pwa")||mine){const h=new Headers(req.headers);if(mode)h.set("rundata-mode","app");if(mine)h.set("rundata-equipe","1");req=new Request(req,{headers:h})}
 let kept;const got=fetch(req).then((res)=>{if(keepable(res)&&u.pathname!==OFFLINE)kept=keep(key,res.clone());return res});
 e.waitUntil(got.then(()=>kept).catch(()=>{}));
 const copy=()=>caches.open(PAGES).then((c)=>c.match(key));

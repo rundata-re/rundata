@@ -594,9 +594,9 @@ const contactLine = (c: ContactReseau) =>
     : html`pas de numéro sur son site : <a href="${c.formulaire!}">formulaire en ligne</a> et <a href="${c.points_info!}">points Info/Vente</a>`} · <a href="${c.site}">${siteDit(c.site)}</a></span>`.texte;
 
 /** Who runs the school buses of each commune, and the number to call, as the tool gives them (SCOLAIRE). */
-const scolaireSection = () => html`<section aria-labelledby="h-scolaire"><div class="sec-h"><h2 id="h-scolaire">Transport scolaire : qui contacter</h2>
+const scolaireSection = () => html`<section aria-labelledby="h-scolaire"><div class="sec-h"><h2 id="h-scolaire">Transport scolaire\u00a0: qui contacter</h2>
   <p>${SCOLAIRE_DIT}</p></div>
-  <div class="card"><ul class="plain">${SCOLAIRE.map((g) => html`<li><b>${g.nom}</b> : <a href="tel:${g.telephone.replace(/\s/g, "")}">${g.telephone}</a>${g.touche ? `, ${g.touche}` : ""} · <a href="${g.page}">inscription</a><br><span class="note">${g.communes.join(", ")}</span></li>`)}</ul>
+  <div class="card"><ul class="plain">${SCOLAIRE.map((g) => html`<li><b>${g.nom}</b>\u00a0: <span class="jm"><a href="tel:${g.telephone.replace(/\s/g, "")}">${g.telephone}</a></span>${g.touche ? `, ${g.touche}` : ""} · <a href="${g.page}">inscription</a><br><span class="note">${g.communes.join(", ")}</span></li>`)}</ul>
   <p class="note">Relevé sur le site de chaque service le ${SCOLAIRE_RELEVE_LE}.</p></div></section>`.texte;
 
 export function busPage(origin: string, data: Cached<BusData> | null, now = new Date(), alerte?: Alerte): string {

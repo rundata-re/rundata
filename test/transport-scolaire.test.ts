@@ -23,9 +23,9 @@ describe("the desk of school transport", () => {
 
   it("is on /bus, with its number, its registration and the day it was read", () => {
     const html = busPage("https://rundata.re", null, NOW);
-    expect(html).toContain('id="h-scolaire"');
+    expect(html).toContain('id="h-scolaire">Transport scolaire\u00a0: qui contacter</h2>');
     for (const g of SCOLAIRE) {
-      expect(html).toContain(`<a href="tel:${g.telephone.replaceAll(" ", "")}">${g.telephone}</a>`);
+      expect(html).toContain(`<span class="jm"><a href="tel:${g.telephone.replaceAll(" ", "")}">${g.telephone}</a></span>`);
       expect(html).toContain(`<a href="${g.page}">inscription</a>`);
     }
     expect(html).toContain(`le ${SCOLAIRE_RELEVE_LE}.`);

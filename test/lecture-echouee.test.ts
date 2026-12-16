@@ -80,8 +80,8 @@ describe("a read that failed: the source silent, or its answer not read", () => 
     const now = new Date("2026-10-22T14:00:00Z");
     const page = (more: object) => vigilancePage("https://rundata.re", { value: v, fetchedAt: new Date("2026-10-22T12:10:00Z"), stale: true, ...more }, now);
     const lue = page({ illisible: true });
-    expect(lue).toContain("Depuis, le site de Météo-France répond, mais rundata.re n'arrive pas à lire son bulletin : c'est le dernier bulletin lu, un plus récent est peut-être paru.");
+    expect(lue).toContain("Depuis, Météo-France répond, mais rundata.re n'arrive pas à lire son bulletin : c'est le dernier bulletin lu, un plus récent est peut-être paru.");
     expect(lue).not.toContain("ne répond pas");
-    expect(page({ source: "mf_vigilance" })).toContain("Depuis, le site de Météo-France ne répond pas : c'est le dernier bulletin que rundata.re a pu lire, un plus récent est peut-être paru.");
+    expect(page({ source: "mf_vigilance" })).toContain("Météo-France n'a pas répondu à notre dernière lecture : c'est le dernier bulletin que rundata.re a pu lire, un plus récent est peut-être paru.");
   });
 });

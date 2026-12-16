@@ -61,6 +61,11 @@ export interface Shared {
    * would otherwise wait for (warmShared's `hold`).
    */
   alongside?: boolean;
+  /**
+   * Its source asked at every turn, even when a read of it failed a moment ago, the last turn's or a view's: a failure
+   * would otherwise also cost the turn after it (cache.ts `breakerMs`).
+   */
+  insist?: boolean;
 }
 
 // About 1 670 KV writes a day in all: 48 for /sport, every 30 minutes, 288 for the vigilance, 288 for the news and 288 for /bus, every 5 minutes, 144 for the earthquakes, every 10 minutes, 96 for the rivers, every 15 minutes (288 while a river is in yellow flood vigilance or above), 24 for the ONF's map, 96 for the water cuts, every 15 minutes, 48 a day for each of the four every 30 minutes, 24 for the air (36 at most, while Atmo's forecast of the day is late) and 24 for the counts
@@ -87,8 +92,10 @@ export const SHARED: Shared[] = [
   // and a data center's own copy, kept while Météo-France was late, could be hours old where no one had asked
   // (26 October 2026). Its cold cost: the token and the zip, plus one. Its CPU: unzipping and parsing La Réunion's two
   // files, 63 ms the first time in Node and 6 ms after, rounded up. The official map's turn (providers/vigilance-carte.ts)
-  // is outside its cost, declared apart (src/registre.ts).
-  { key: mf.KEY, build: () => mf.read(), every: 5, cold: 3, cpu: 70, offset: 0 },
+  // is outside its cost, declared apart (src/registre.ts). One request more since 16/12/2026, its second try after an
+  // HTTP 5xx (providers/vigilance.ts). Asked at every turn (`insist`): of the 287 events of the day before, 43 left this
+  // copy as it was, 13 of them without asking Météo-France, for a read that had failed in the five minutes before.
+  { key: mf.KEY, build: () => mf.read(), every: 5, cold: 4, cpu: 70, offset: 0, insist: true },
   // The rivers, every 15 minutes, every 5 while a river is in yellow flood vigilance or above: the home page's tile
   // read a data center's own copy, which no view had brought up to date for two hours while Vigicrues Réunion answered
   // (26 October 2026). Its cold cost: Vigicrues' vigilance, and its heights and flows in 4 batches each, 9 reads, with their copies: 24 in KV on 05/11/2026 (21 in the test), 10 declared before. Its CPU: parsing them, 43 ms
@@ -554,7 +561,7 @@ async function warmOne(cache: Cache, kv: Kv, now: Date, s: Shared, at: number | 
   try {
     // Never the data center's copy that KV already has: at 5 minutes, the one of the last event would still be fresh.
     const fresh = at == null ? FRESH_SECONDS : Math.min(FRESH_SECONDS, Math.floor((now.getTime() - at) / 1000) - 1);
-    const got = await cache.get(s.key, fresh, () => measured(s.key, () => s.build(cache, now)));
+    const got = await cache.get(s.key, fresh, () => measured(s.key, () => s.build(cache, now)), undefined, false, undefined, s.insist);
     // The source failed and the cache served its last copy: spread all the same when KV has none as new, so that
     // every data center serves the same last copy (26/10/2026: the IPGP's catalogue silent, /volcan said the copy of
     // 17:59 kept where the event falls, volcan_seismes the one of the day before, kept where the assistant asked).

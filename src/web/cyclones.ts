@@ -99,7 +99,8 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
 
   const title = "Cyclone en ce moment : trajectoire, alerte · 974";
   const short = "Cyclones autour de La Réunion (974) : systèmes actifs et leur stade selon le CMRS de Météo-France, alerte cyclonique, saisons passées, lien officiel.";
-  const description = d ? describe(`${d.resume}`, short) : short;
+  // The time of the vigilance's read is said beside the alert, not in the description search engines keep for days.
+  const description = d ? describe(d.lecture_alerte ? d.resume.replace(`${d.lecture_alerte} `, "") : d.resume, short) : short;
 
   // crumbBar(), ask(), basinFigure(): HTML the site writes itself.
   const band = html`${brut(crumbBar("Cyclones"))}
@@ -110,6 +111,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
     ${status}
     ${official}
     ${d?.alerte_cyclonique ? html`<p class="lead"><b>${d.alerte_cyclonique}</b></p>` : ""}
+    ${d?.lecture_alerte ? html`<p class="note">${d.lecture_alerte}</p>` : ""}
     ${d && kitAvantOrange(d.ecoles) ? html`<p class="lead"><a href="/kit-cyclone">Se préparer : le kit d'urgence du plan →</a></p>` : ""}
     ${brut(ask(`Néna in siklone pa loin La Rényon ? Gèt si ${url} é di amwin sak Météo-France é la préfektir i di.`,
       `Y a-t-il un cyclone près de La Réunion ? Lis ${url} et dis-moi ce qu'en disent Météo-France et la préfecture.`))}

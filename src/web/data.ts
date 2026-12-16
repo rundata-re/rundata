@@ -1514,6 +1514,8 @@ export async function buildSport(cache: Cache, now = new Date()): Promise<SportA
 export interface CyclonesAnswer {
   resume: string;
   alerte_cyclonique?: string;
+  /** The alert read from the vigilance's last copy: the time of that read (tools/vigilance.ts `lectureGardee`). */
+  lecture_alerte?: string;
   vie_quotidienne?: string;
   ecoles?: ReturnType<typeof ecolesBlock>;
   systemes_actifs?: ReturnType<typeof activeRow>[];

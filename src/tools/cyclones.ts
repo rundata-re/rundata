@@ -9,7 +9,7 @@ import { why } from "../types.js";
 import { credits, text } from "./format.js";
 import * as prefecture from "../providers/prefecture.js";
 import { ecolesBlock, ORSEC, quotidienLine } from "./ecoles.js";
-import { cyclone as cycloneAlert } from "./vigilance.js";
+import { cyclone as cycloneAlert, lectureGardee } from "./vigilance.js";
 import { jourFr, kmh, mesures, PASSES, passeOf, rafale, RAIN_NOTE, records, total, type Passe } from "../historique/cyclones-passes.js";
 import { SOURCE as CLIMAT } from "../providers/climat.js";
 
@@ -142,10 +142,11 @@ async function alert(cache: Cache, now: Date) {
   try {
     // The prefecture's last decision beside the bulletin: never more than the bulletin's wait, and none when it fails.
     const decision = prefecture.cyclone(cache).then((x) => x.value).catch(() => null);
-    const [v, c] = await Promise.all([mf.vigilance(cache).then((x) => x.value), Promise.race([decision, new Promise<null>((r) => setTimeout(() => r(null), PREFECTURE_WAIT_MS))])]);
+    const [lue, c] = await Promise.all([mf.vigilance(cache), Promise.race([decision, new Promise<null>((r) => setTimeout(() => r(null), PREFECTURE_WAIT_MS))])]);
+    const v = lue.value;
     // The cyclone's section of the prefecture not read: a decision may be missing, said beside the alert.
     const silent = await prefecture.rubriqueNonLue(cache, now).catch(() => undefined);
-    return { texte: cycloneAlert(v, now), ecoles: ecolesBlock(v, now, c), vie_quotidienne: quotidienLine(v, now), injoignable: silent };
+    return { texte: cycloneAlert(v, now), ecoles: ecolesBlock(v, now, c), vie_quotidienne: quotidienLine(v, now), injoignable: silent, lecture: lectureGardee(lue) };
   } catch (err) {
     console.error(`source ${mf.SOURCE.id} indisponible:`, why(err));
     return { non_lue: ALERTE_NON_LUE };
@@ -236,6 +237,7 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
         resume: suivis.length ? `${suiviPhrase(suivis)} ${officiel}` : undefined,
         suivi_cmrs: suivis.length ? suivis : undefined,
         alerte_cyclonique: a?.texte ?? a?.non_lue,
+        lecture_alerte: a?.lecture,
         injoignable: a?.injoignable,
         ecoles: a?.ecoles,
         ...COMMON,
@@ -270,6 +272,8 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
 
   const parts: string[] = [];
   if (alerte) parts.push(alerte);
+  // An alert from a copy: said with the time of its read, beside it.
+  if (a?.lecture) parts.push(a.lecture);
   if (a?.non_lue) parts.push(a.non_lue);
   if (a?.injoignable) parts.push(a.injoignable);
   if (rows.length) {
@@ -295,6 +299,7 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
   return text({
     resume: parts.join(" "),
     alerte_cyclonique: alerte ?? a?.non_lue,
+    lecture_alerte: a?.lecture,
     injoignable: a?.injoignable,
     vie_quotidienne: a?.vie_quotidienne,
     ecoles: a?.ecoles,

@@ -683,7 +683,8 @@ function scolaireAnswer(q: string) {
     resume: one ? `Transport scolaire, ${commune} : ${one.nom}, ${rows[0].telephone}. Inscription : ${one.page}` : SCOLAIRE_DIT,
     a_savoir: one ? SCOLAIRE_DIT : undefined,
     transport_scolaire: rows,
-    lien: `${SITE_URL}/bus#h-scolaire`,
+    // `page`, which the answer's `lien` cites (citer.ts): a `lien` written here would be a second key of that name.
+    page: `${SITE_URL}/bus#h-scolaire`,
   });
 }
 
@@ -764,7 +765,7 @@ export async function transports(asked: string | undefined, ligne: string | unde
   }
   // Nothing asked (22/11/2026, an index of tools trying each one): what to give, and where the networks are, not an error.
   if (!q && !ligne?.trim()) {
-    return text({ resume: `Donner un arrêt, un lieu ou une ligne pour ses prochains départs. Les réseaux de l'île et les départs des gares routières\u00a0: ${SITE_URL}/bus.`, conseil: STOP_HELP, lien: `${SITE_URL}/bus`, reseaux: networksOf(Object.keys(transit.NETWORKS)), transport_scolaire: SCOLAIRE.map(scolaireRow) });
+    return text({ resume: `Donner un arrêt, un lieu ou une ligne pour ses prochains départs. Les réseaux de l'île et les départs des gares routières\u00a0: ${SITE_URL}/bus.`, conseil: STOP_HELP, reseaux: networksOf(Object.keys(transit.NETWORKS)), transport_scolaire: SCOLAIRE.map(scolaireRow) });
   }
   try {
     if (ligne?.trim()) {

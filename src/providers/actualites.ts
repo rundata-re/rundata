@@ -408,8 +408,11 @@ export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
 
 // In the State's own releases, who is « mobilisé » is at work: « Logement et hébergement : les acteurs mobilisés face aux
 // enjeux de 2027 » (17/12/2026), « Mobilisation des services de l'État ». The noun alone still names a protest (« en marge
-// des mobilisations du 17 octobre »), and so do the words of the streets (MOBILISES).
-const AU_TRAVAIL = new RegExp(String.raw` ?\bmobilis(?:(?!ations?\b)\w*|ations? (?:de la|de l|des|du|de) (?:${ORGANISME}|services|acteurs|partenaires|forces)\b)`, "g");
+// des mobilisations du 17 octobre »), and so do the words of the streets (MOBILISES). So does a group of the streets right
+// before the word, its « de … » between them or not: « Agriculteurs mobilisés : la circulation perturbée ». Agents counted
+// are means, not a protest (« 300 agents mobilisés »), and so are those « de l'État ».
+const GROUPE = String.raw`(?:(?:agriculteurs?|eleveurs?|planteurs?|transporteurs?|routiers?|taxis?|pecheurs?|salaries?|syndicats?|collectifs?|habitants?|riverains?|usagers?|parents?)(?: (?:de|du|des|d)(?: \w+){1,3})?|(?<!\d )agents?)`;
+const AU_TRAVAIL = new RegExp(String.raw` ?(?<!\b${GROUPE}(?: (?:est|sont|reste|restent|se|s est|se sont|toujours))* )\bmobilis(?:(?!ations?\b)\w*|ations? (?:de la|de l|des|du|de) (?:${ORGANISME}|services|acteurs|partenaires|forces)\b)`, "g");
 
 /**
  * The subjects of a headline and its lead (`text`); `titre`, the headline alone, when known: « mobilisation » said there

@@ -205,13 +205,20 @@ describe("actualités", () => {
     expect(sujets(acteurs)).not.toContain("mobilisation");
     // Built for this test: its other ways to say it, without losing the release's own subject.
     expect(sujets("Épidémie de dengue : mobilisation des services de l'État")).toEqual(["sante"]);
-    expect(sujets("Les forces de l'ordre se mobilisent pour la sécurité routière")).not.toContain("mobilisation");
+    for (const t of ["Les forces de l'ordre se mobilisent pour la sécurité routière", "Cyclone : 300 agents mobilisés", "Les agents de l'État mobilisés face à la sécheresse"])
+      expect(sujets(t), t).not.toContain("mobilisation");
     for (const t of [
       "Violences et dégradations en marge des mobilisations du 17 octobre",
       "Mobilisation du 24 octobre : point de situation",
       "Les forces de l'ordre mobilisées face aux blocages",
       "Grève du 5 novembre : les services de l'État mobilisés",
       "Manifestation du 24 octobre : la préfecture mobilisée",
+      // A group of the streets, without a word of the streets.
+      "Agriculteurs mobilisés : la circulation perturbée",
+      "Les transporteurs se mobilisent : circulation difficile sur la route du Littoral",
+      "Les taxis sont mobilisés ce lundi",
+      "Pêcheurs de Saint-Gilles mobilisés : accès au port réglementé",
+      "Agents mobilisés devant la mairie",
     ]) expect(sujets(t), t).toContain("mobilisation");
     // The media's headlines are read as before.
     expect(sujetsOf("Les agriculteurs mobilisés face à la préfecture", "Les agriculteurs mobilisés face à la préfecture")).toContain("mobilisation");

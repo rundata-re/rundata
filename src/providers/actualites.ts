@@ -19,7 +19,6 @@ import { type Cache, type Cached, illisible } from "../cache.js";
 import { de } from "../articles.js";
 import { getText, httpUrl, UA_RUNDATA } from "../http.js";
 import gazetteer from "../places/gazetteer.js";
-import { INSEE } from "../places/insee.js";
 import { normalize } from "../places/resolve.js";
 import { type SourceInfo, UpstreamError, why } from "../types.js";
 import { ACCUEIL, ACCUEILS } from "./accueils-medias.js";
@@ -349,16 +348,21 @@ const LUTTE = String.raw`${LUTTES}|\d`;
 // (« Budget 2027 : mobilisation contre la réforme des retraites ») or a word of the streets says it (MOBILISES).
 const ARGENT = String.raw`budget\w*|loi de finances|financ\w*|subventions?|dotations?|fonds`;
 const CAUSE = String.raw`(?= (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b)`;
-// Nor a public body at work on a problem: « La Civis mobilisée face aux défis de l'habitat » (Imaz Press, 17/12/2026). Who
-// is mobilised decides, never « face à » alone: « Les agriculteurs mobilisés face à la préfecture » is a protest. The body
-// must be the subject itself, right before the word: not « les agents de la mairie mobilisés face à … », nor « les
-// syndicats et la mairie ». A protest's own cause within the four words after it keeps it, whoever is mobilised: « Le CHU
-// mobilisé face aux suppressions de postes ».
+// « Mobilisé » and « se mobiliser » say a protest for a group of the streets right before the word (« Les agriculteurs
+// mobilisés », « les agents de la mairie se mobilisent »), before a protest's own cause (« Le CHU mobilisé face aux
+// suppressions de postes »; « Vie chère : … se mobilisent ») or before a place (« mobilisés devant la préfecture »). Anyone else is at work: « La Civis
+// mobilisée face aux défis de l'habitat » (Imaz Press, 17/12/2026), « les acteurs mobilisés face aux enjeux de 2027 » (the
+// prefecture, the same day), « 80 pompiers mobilisés ». The police called out for a night is unrest (« 400 policiers et
+// gendarmes mobilisés la nuit dernière », 24/10/2026). The noun says it but of those at work (« mobilisation des services
+// de l'État »), unless a protest's cause follows.
 const SOCIAL = String.raw`${LUTTES}|suppressions? (?:de |d )?(?:postes?|emplois?)|plans? (?:social|sociaux)|effectifs?`;
-const VILLES = Object.keys(INSEE).map((c) => normalize(c).replace(/^(?:la|les?|l) /, "")).join("|");
-const ORGANISME = String.raw`(?:civis|cinor|tco|casud|cirest|territoire de l ouest|intercommunalites?|collectivites?|region|departement|conseil (?:regional|departemental|municipal|communautaire)|(?:mairies?|villes?|communes?|municipalites?)(?: (?:de la|de l|du|des|de) (?:${VILLES}))?|prefecture|sous prefecture|etat|services de (?:l etat|secours)|rectorat|academie|ars|agence regionale de sante|chu|sdis|caf)(?: (?:de la |la )?reunion)?`;
-const SUJET_PUBLIC = String.raw`(?<!\b(?:de|du|des|d|et|ou|a|au|aux|contre|devant|la|les?|l) )\b(?:(?:la|les?|l) )?${ORGANISME}(?: (?:et |(?:la|les?|l) )+${ORGANISME})*(?: (?:est|sont|reste|restent|se|s est|se sont|toujours|pleinement|fortement))* `;
-const MOBILISATION = String.raw`mobilis\w*(?!(?<=${SUJET_PUBLIC}mobilis\w*) face (?:a|aux?)\b(?! (?:\w+ ){0,3}?(?:${SOCIAL})\b))(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
+const GROUPE = String.raw`(?:(?:agriculteurs?|eleveurs?|planteurs?|rhumiers?|pecheurs?|transporteurs?|routiers?|taxis?|chauffeurs?|ambulanciers?|dockers?|eboueurs?|postiers?|salarie\w*|employe\w*|ouvrier\w*|personnels?|soignant\w*|infirmier\w*|medecins?|enseignant\w*|professeurs?|profs?|aesh|etudiant\w*|lyceen\w*|eleves?|parents?|retraites|avocat\w*|commercants?|artisans?|forains?|intermittents?|syndicats?|syndicalistes?|collectifs?|militant\w*|opposant\w*|habitants?|riverains?|usagers?)|(?<!\d )agents?(?! de l etat\b))(?: (?:de|du|des|d)(?: \w+){1,6}?)?(?: (?:reunionnais\w*|routiers|hospitaliers|municipaux|territoriaux|independants|en colere))?`;
+const ETAT_VERBE = String.raw`(?: (?:est|sont|reste|restent|se|s est|se sont|toujours|encore|deja|fortement))*`;
+const POUR_QUOI = String.raw`(?:(?: \w+){0,2}? (?:contre|pour|en faveur d\w*|autour d\w*) (?:(?:la|le|les|l|des|du|de) )?(?:${SOCIAL})| face (?:a|aux?) (?:\w+ ){0,3}?(?:${SOCIAL})| devant)\b`;
+const MOBILISE = String.raw`mobilis(?!ations?\b)\w*(?:(?<=\b${GROUPE}${ETAT_VERBE} mobilis\w*)|(?=${POUR_QUOI})|(?<=\b(?:vie chere|pouvoir d achat|salaires?|retraites?|licenciements?|suppressions? (?:de |d )?(?:postes?|emplois?))\b.* mobilis\w*)|(?<=\b(?:policiers?|gendarmes?)${ETAT_VERBE} mobilis\w*)(?= (?:\w+ ){0,2}?nuit\b))`;
+const AU_TRAVAIL = String.raw`(?:services|acteurs|partenaires|forces|secours|equipes|moyens|benevoles|civis|cinor|tco|casud|cirest|territoire de l ouest|intercommunalites?|collectivites?|region|departement|conseil (?:regional|departemental|municipal|communautaire)|mairies?|villes?|communes?|municipalites?|prefecture|sous prefecture|etat|rectorat|academie|ars|agence regionale de sante|chu|sdis|caf)`;
+const MOBILISATION_NOM = String.raw`mobilisations?\b(?! (?:de la|de l|des|du|de) ${AU_TRAVAIL}\b(?! (?:\w+ ){0,4}?(?:${SOCIAL})\b))`;
+const MOBILISATION = String.raw`(?:${MOBILISE}|${MOBILISATION_NOM})(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE}|${SOCIAL})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
 
 // An accident of the road, not « un accident vasculaire cérébral » nor a day « sans accident » at work (Freedom, 29/10/2026:
 // two articles on health and safety at work under « routes et circulation »). On normalised text.
@@ -384,13 +388,30 @@ const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )rassemblement\w*(?! (?:national|
 // la municipalité », Freedom, 29/11/2026) and a hall's name (« la Halle des manifestations du Port »): the noun says it
 // in the headline only, as « mobilisation »; its marchers (« manifestants ») and « manifester » wherever they are.
 const MANIFESTATION = String.raw`(?<!halle des )manifestations?`;
-const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|(?<!halle des )manifest(?!ations?\b)\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|emeute\w*|affrontement\w*`;
+const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|(?<!halle des )manifest(?!(?:ations?|ante?)\b)\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|emeute\w*|affrontement\w*`;
 const MOBILISES_RE = new RegExp(String.raw`\b(?:${MOBILISES})\b`);
-const MOBILISATION_RE = new RegExp(String.raw`\b(?:${MANIFESTATION}|${MOBILISATION})\b`);
+// One marcher in a lead is a person (« une vidéo montrant l'interpellation d'une manifestante », Parallèle Sud,
+// 15/12/2026): the singular says it in the headline only.
+const MOBILISATION_RE = new RegExp(String.raw`\b(?:${MANIFESTATION}|manifestante?|${MOBILISATION})\b`);
+
+// What a court judged is over: « la manifestante interpellée écope de 10 mois d'emprisonnement » (Imaz Press, 17/12/2026,
+// « mobilisation en cours » above it). In a headline it makes the whole article a trial's, in a sentence of the lead that
+// sentence: only what goes on in the streets says it then (EN_COURS). On the text as written, in lower case: « condamné »
+// is a court's, « le préfet condamne les blocages » is not, and « jugé dangereux » is an opinion.
+const JUSTICE = new RegExp(String.raw`(?<![\p{L}])(?:écop(?:e|ent|é|ée|és|ées|er|era)|condamnée?s?|relaxée?s?|relaxe|acquitt\p{L}*|jugée?s?(?=\s*(?:$|[.,:;!?»]|(?:pour|en|au|à|ce|cet|cette|après|devant|hier|aujourd['’]hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|coupables?)(?![\p{L}])))|(?:avec|de) sursis|sursis probatoire|(?:mois|ans?) (?:de prison|ferme|d['’]emprisonnement)|prison ferme|peines? de prison|échapp\p{L}* à la prison|comparutions?|compara(?:î|i)(?:t|tra|tront|ssent)|procès)(?![\p{L}])`, "u");
+const EN_COURS = new RegExp(String.raw`\b(?:${RASSEMBLEMENT}|greve\w*|manifeste(?:nt|r|ront|ra)?|bloquent|bloquera\w*|(?:est|sont|reste|restent|toujours|encore|routes?|rue|acces|circulation) bloque\w*|(?:${BARRAGE}|blocages?|manifestations?|mobilisations?)(?: \w+){0,2}? (?:en cours|maintenue?s?|toujours|filtrants?|se poursui\w*|continu\w*|prevue?s?|devant)|mobilis\w* devant)\b`);
+const phrases = (s: string) => s.split(/(?<=[.!?…])\s+/);
+/** Whether a headline and its lead say people in the streets or roads blocked, now or that day: a headline alone, else a sentence of the lead. */
+function dansLaRue(text: string, titre = text): boolean {
+  if (JUSTICE.test(titre.toLowerCase())) return EN_COURS.test(normalize(text));
+  const t = normalize(titre);
+  if (MOBILISES_RE.test(t) || MOBILISATION_RE.test(t)) return true;
+  return phrases(text.startsWith(titre) ? text.slice(titre.length) : text).some((p) => (JUSTICE.test(p.toLowerCase()) ? EN_COURS : MOBILISES_RE).test(normalize(p)));
+}
 
 /** The subjects, for the questions people ask on a day like this. */
 export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
-  { id: "mobilisation", nom: "manifestations et blocages", re: new RegExp(String.raw`\b(?:${MOBILISES}|${MANIFESTATION}|${MOBILISATION})\b`) },
+  { id: "mobilisation", nom: "manifestations et blocages", re: new RegExp(String.raw`\b(?:${MOBILISES}|${MANIFESTATION}|manifestante?|${MOBILISATION})\b`) },
   { id: "route", nom: "routes et circulation", re: new RegExp(String.raw`\b(?:routes?|circulation|${TRAFIC}|bouchons?|embouteillage\w*|${ACCIDENT}|rn ?\d+|quatre voies|littoral|basculement|radiers?|deviation|chaussee|inforoutes?)\b`) },
   // « Vigilance » with its colour or a word of the weather only: « le CROS prône la vigilance » is no weather (24/10/2026).
   { id: "meteo", nom: "météo et cyclones", re: new RegExp(`\\b(?:${WEATHER}|vigilance (?:jaune|orange|rouge|violette|meteo\\w*|cyclon\\w*|fortes?)|alerte cyclonique)\\b`) },
@@ -406,22 +427,12 @@ export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
   { id: "sport", nom: "sport", re: /\b(?:sport\w*|match\w*|football|handball|volley|basket|rugby|surf|trail|grand raid|championn\w*|competition\w*)\b/ },
 ];
 
-// In the State's own releases, who is « mobilisé » is at work: « Logement et hébergement : les acteurs mobilisés face aux
-// enjeux de 2027 » (17/12/2026), « Mobilisation des services de l'État ». The noun alone still names a protest (« en marge
-// des mobilisations du 17 octobre »), and so do the words of the streets (MOBILISES). So does a group of the streets right
-// before the word, its « de … » between them or not: « Agriculteurs mobilisés : la circulation perturbée ». Agents counted
-// are means, not a protest (« 300 agents mobilisés »), and so are those « de l'État ».
-const GROUPE = String.raw`(?:(?:agriculteurs?|eleveurs?|planteurs?|transporteurs?|routiers?|taxis?|pecheurs?|salaries?|syndicats?|collectifs?|habitants?|riverains?|usagers?|parents?)(?: (?:de|du|des|d)(?: \w+){1,3})?|(?<!\d )agents?)`;
-const AU_TRAVAIL = new RegExp(String.raw` ?(?<!\b${GROUPE}(?: (?:est|sont|reste|restent|se|s est|se sont|toujours))* )\bmobilis(?:(?!ations?\b)\w*|ations? (?:de la|de l|des|du|de) (?:${ORGANISME}|services|acteurs|partenaires|forces)\b)`, "g");
-
 /**
  * The subjects of a headline and its lead (`text`); `titre`, the headline alone, when known: « mobilisation » said there
- * only. `etat`: a release of the prefecture.
+ * only.
  */
-export function sujetsOf(text: string, titre?: string, etat = false): string[] {
-  const lu = (s: string) => (etat ? normalize(s).replace(AU_TRAVAIL, "") : normalize(s));
-  const t = lu(text);
-  const seule = titre !== undefined && !MOBILISES_RE.test(t) && !MOBILISATION_RE.test(lu(titre));
+export function sujetsOf(text: string, titre?: string): string[] {
+  const t = normalize(text);
   // A headline that opens on a place off the island (« Mayotte : les policiers réunionnais appelés en renfort
   // confrontés à des violences », its lead « barrages enflammés », Freedom, 29/11/2026) is local news, but its barrages
   // are not the island's: no « mobilisation », which the home's tile says « en cours ». Not a quote at its head
@@ -429,7 +440,7 @@ export function sujetsOf(text: string, titre?: string, etat = false): string[] {
   // names a place of the island too.
   const tete = titre && /^([^:«"“]{2,40}?)\s*:/.exec(titre)?.[1];
   const ailleurs = !!tete && ELSEWHERE.test(normalize(tete)) && !HERE.test(tete) && hits(titre!).size === 0;
-  const ids = SUJETS.filter((s) => s.re.test(t) && !((seule || ailleurs) && s.id === "mobilisation")).map((s) => s.id);
+  const ids = SUJETS.filter((s) => (s.id === "mobilisation" ? !ailleurs && dansLaRue(text, titre) : s.re.test(t))).map((s) => s.id);
   // « Retour en phase de vigilance » of the volcano: not the weather, unless a word of the weather says it too.
   return ids.includes("volcan") && ids.includes("meteo") && !WEATHER_WORD.test(t) ? ids.filter((id) => id !== "meteo") : ids;
 }
@@ -510,7 +521,7 @@ function info(media: string, titre: string, raw: string, publie: Date, whole = "
     ...places(found, lead && new Set(places(hits(titre)).communes)),
     // The subject is in the headline and the lead, cut at a word: « cette manifestati » (Freedom, 01/12/2026, a fair « qui
     // réunira 19 exposants ») read as « manifest… », the marchers' word, and the home's tile said « mobilisation en cours ».
-    sujets: sujetsOf(`${titre} ${aUnMot(body, SUJETS_MAX)}`, titre, media === PREFECTURE),
+    sujets: sujetsOf(`${titre} ${aUnMot(body, SUJETS_MAX)}`, titre),
   };
 }
 

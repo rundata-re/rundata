@@ -224,6 +224,52 @@ describe("actualités", () => {
     expect(sujetsOf("Les agriculteurs mobilisés face à la préfecture", "Les agriculteurs mobilisés face à la préfecture")).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » for what a court judged, but for what is happening in the streets (17/12/2026)", () => {
+    // Imaz Press, 17/12/2026 at 17:04, its headline alone: the home's tile said « mobilisation en cours » above it.
+    const ecope = "Aéroport Roland-Garros : la manifestante interpellée écope de 10 mois d'emprisonnement avec sursis probatoire de deux ans";
+    expect(sujetsOf(ecope, ecope)).toEqual(["securite"]);
+    // Built for this test, but the last but one: Parallèle Sud, 15/12/2026, its headline and the start of its lead.
+    for (const [titre, suite] of [
+      ["Barrages de 2024 : trois hommes condamnés à de la prison ferme", ""],
+      ["Émeutes du Chaudron : deux ans de prison pour l'incendiaire", " Il avait bloqué la route avec d'autres manifestants."],
+      ["Blocage du port : les syndicalistes relaxés", ""],
+      ["Manifestation du 24 octobre : le casseur jugé en comparution immédiate", ""],
+      ["Saint-Louis : un homme écroué", " Il a été condamné à six mois de prison pour avoir tenu un barrage en octobre."],
+      ["L’extrême droite vole et détourne nos images pour diffuser une fake news", " À partir d’une vidéo de Parallèle Sud montrant l’interpellation d’une manifestante à l’aéroport Roland-Garros,"],
+      ["Procès des gilets jaunes : le parquet demande des peines de prison", ""],
+    ]) expect(sujetsOf(titre + suite, titre), titre).not.toContain("mobilisation");
+    for (const [titre, suite] of [
+      // Clicanoo, 17/12/2026.
+      ["« Nout patrimoine, ce n’est pas la pile plate » : les rhumiers manifestent, le Département défend sa « taxe mandoze »", ""],
+      // Built for this test: what goes on, beside a judgment or not.
+      ["Des manifestants interpellés, la route reste bloquée", ""],
+      ["Une manifestante interpellée à Gillot", ""],
+      ["Manifestants condamnés : la route reste bloquée à Saint-Benoît", ""],
+      ["Syndicaliste condamné : appel à la grève lundi", ""],
+      ["Procès des gilets jaunes : un rassemblement devant le tribunal", ""],
+      ["Gilets jaunes condamnés : le barrage est maintenu au Port", ""],
+      ["Trois hommes jugés après les émeutes", " Leurs proches manifestent devant le palais de justice."],
+      ["Manifestation à Saint-Denis contre la réforme des peines", ""],
+      // Who condemns is no court.
+      ["Le préfet condamne les blocages", ""],
+      ["Projet jugé dangereux : une manifestation samedi", ""],
+    ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
+  });
+
+  it("says « mobilisé » of people in a protest only, whoever writes it (17/12/2026)", () => {
+    // Built for this test: people and means at work, in a medium's headline.
+    for (const t of [
+      "Incendie au Maïdo : 80 pompiers mobilisés", "Cyclone : les équipes d'EDF mobilisées toute la nuit", "Les acteurs du logement mobilisés à Saint-Pierre",
+      "La Croix-Rouge se mobilise après les inondations", "Marmailles et bénévoles mobilisés sur la plage de l'Hermitage", "Mobilisation des services de l'État après les pluies",
+      "Un hélicoptère et deux équipes mobilisés au Piton des Neiges",
+    ]) expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    for (const t of [
+      "Les enseignants se mobilisent jeudi", "Les parents d'élèves toujours mobilisés à La Possession", "Les soignants du CHU Sud restent mobilisés", "Les agents du Département mobilisés ce lundi",
+      "Mobilisés devant la préfecture, les rhumiers demandent des comptes", "Le personnel de la clinique mobilisé contre les licenciements", "Mobilisation des agents du CHU contre les suppressions de postes",
+      "Mobilisation du CHU contre les suppressions de postes", "Mobilisation des pompiers lundi", "Les agriculteurs en colère se mobilisent", "Vie chère : les Réunionnais se mobilisent samedi",
+    ]) expect(sujetsOf(t, t), t).toContain("mobilisation");
+  });
+
   let down: RegExp | undefined;
   // Hosts that answer 404: a site that answers, our read refused.
   let refused: RegExp | undefined;
@@ -723,11 +769,13 @@ describe("actualités", () => {
   // A change that keeps something else (a link, a field, a medium, a filter) changes it: add its fingerprint here and
   // raise SOURCE_REVISION["actualites:fil"] (and RENDU_REVISION.actualites), so that the entry read by the old code is
   // read again after the deploy. A fixture changed alone: add its fingerprint and raise the number all the same.
-  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054"];
+  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d"];
 
   it("keeps, from the same pages, what its revision says: one fingerprint per revision of actualites:fil", async () => {
     const { value } = await fil(cache(), NOW);
-    const now = createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
+    // Since revision 14, with the subjects of a headline the pages of October do not have: what a court judged (Imaz Press, 17/12/2026).
+    const juge = "Aéroport Roland-Garros : la manifestante interpellée écope de 10 mois d'emprisonnement avec sursis probatoire de deux ans";
+    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge)])).digest("hex").slice(0, 16);
     expect(FIL).toHaveLength(SOURCE_REVISION["actualites:fil"]);
     expect(new Set(FIL).size).toBe(FIL.length);
     expect(now, "ce que garde actualites:fil a changé : ajoute son empreinte à FIL et monte SOURCE_REVISION").toBe(FIL.at(-1));

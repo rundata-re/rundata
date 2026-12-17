@@ -303,7 +303,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each line of « Puis-je monter au volcan ? » with a link names its source: the prefecture's release, the ONF's map (24/11/2026).
   // The OVPF's daily preliminary bulletin and its camera's last picture, with its agreement (09/12/2026).
   // Each earthquake with its magnitude's type, the catalogue's (`type_magnitude`), and the strongest with its own (17/12/2026).
-  volcan: 21,
+  // No strongest magnitude after a count of 0, of the bulletin or of the catalogue (17/12/2026).
+  volcan: 22,
 };
 
 /**
@@ -380,6 +381,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // An event without a place no longer takes the start of its text for one (20/11/2026).
   // Its events' ids without the « /index.php » their links have on some readings only (16/12/2026).
   "agenda:petite_ile": 4,
+  // Without the « 0.00 » the OVPF's bulletin writes as the strongest of a count of 0 (17/12/2026).
+  "volcan:ovpf:bulletin": 1,
   // With the time Atmo Réunion diffused the index (date_dif, `diffuse_le`), which an older entry lacks.
   atmo: 1,
   // A notice that awaits the return to normal keeps « ne pas boire » (#723), and a sector followed by the advice without

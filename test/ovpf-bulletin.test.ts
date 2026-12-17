@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
 import { BULLETIN_URL, CAMERA, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
-import { bulletinText, volcanSeismes } from "../src/tools/volcan.js";
+import { bulletinField, bulletinText, volcanSeismes } from "../src/tools/volcan.js";
 import { bulletinSection } from "../src/web/volcan.js";
 import type { VolcanAnswer } from "../src/web/data.js";
 
@@ -40,6 +40,18 @@ describe("the OVPF's preliminary bulletin", () => {
       vt_profonds: { nombre: 16, plus_fort: { magnitude: 1, duree_s: 8.64 } },
       locaux: { nombre: 1, plus_fort: { magnitude: 1.98, duree_s: 23.32 } },
     });
+  });
+
+  it("gives no strongest magnitude after a count of 0, though the bulletin writes one at 0.00", async () => {
+    const zero = BULLETIN.replace(/(Nombre de s&eacute;ismes locaux[^:]*: )1\b/, "$10").replace(/23\.32/, "0.00").replace(/1\.98/, "0.00");
+    expect(zero).not.toBe(BULLETIN);
+    const b = parseBulletin(zero);
+    expect(b.locaux).toEqual({ nombre: 0 });
+    expect(b.vt_profonds).toEqual({ nombre: 16, plus_fort: { magnitude: 1, duree_s: 8.64 } });
+    expect(bulletinText(b)).toContain("et 0 séisme local hors du massif.");
+    const html = String(bulletinSection({ bulletin_ovpf: bulletinField(b) } as unknown as VolcanAnswer));
+    expect(html).toContain("Séisme local hors du massif : <b>0</b></li>");
+    expect(html).toContain("(magnitude de durée max 1,48)");
   });
 
   it("refuses a page without its day or level rather than guess them", () => {

@@ -81,6 +81,19 @@ describe("the volcano put forward during an alert", () => {
     }
   });
 
+  it("gives no strongest magnitude where the catalogue has no earthquake, on the page and in the tool", async () => {
+    for (const titre of [undefined, ALERT_1]) {
+      const cache = sources(titre);
+      await cache.store.put("seismes", { value: [], fetchedAt: NOW.getTime() });
+      const v = await buildVolcan(cache, NOW);
+      const main = volcanPage("https://rundata.re", { value: v, fetchedAt: NOW, stale: false }, NOW);
+      expect(main).toMatch(/Sous le volcan : .*<b>0<\/b> en 30.jours<\/span>/);
+      expect(main).toMatch(/Ailleurs sur l'île : <b>0<\/b>(?: en 30.jours)?<\/span>/);
+      expect(main).not.toMatch(/magnitude[^<]* max/);
+      expect(v.resume).not.toMatch(/magnitude[^.]* max/);
+    }
+  });
+
   it("dresses /volcan for the alert: title, heading, the Enclos forbidden, never « partiellement »", async () => {
     const v = await answer(ALERT_1);
     const page = volcanPage("https://rundata.re", { value: v, fetchedAt: NOW, stale: false }, NOW);

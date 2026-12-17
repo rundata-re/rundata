@@ -140,6 +140,11 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
     const at = `${s.lieu === SOMMET ? "sommet" : s.lieu}, ${s.profondeur_km < 0 ? "−" : ""}${fr(Math.abs(s.profondeur_km))} km`;
     return at.length <= PLACE_WHOLE ? at.replace(/ /g, " ") : at;
   };
+  // Nothing after a count of 0.
+  const max = (p: Parameters<typeof magnitudeMax>[0]) => {
+    const m = magnitudeMax(p);
+    return m && `, ${m}`;
+  };
   // On the one-line rows of an alert the code alone, « 1,2 (Md) »: the note under them gives its words.
   const code = (type?: string) => {
     const c = type && /\([^)]*\)$/.exec(type);
@@ -151,8 +156,8 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
       : html`<li><b>${md(s.magnitude)}</b> <span>${brut(virgulesTenues(echappe(`${s.lieu}, ${depthText(s.profondeur_km)}`)))}${s.type_magnitude ? html` <span class="note ya">${s.type_magnitude}</span>` : ""}</span> <span class="note">${s.heure.replace(" heure de La Réunion", "")}</span></li>`;
   const quakes = q
     ? html`<div class="card">${brut(icon("gauge"))}<h3>Séismes localisés par l'OVPF</h3>${quakeDays(q.par_jour_sous_le_volcan, e?.image_ovpf_plus_recente && !folded && !a ? apres : undefined)}${a
-        ? html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["7_jours"]}</b> en 7 jours, <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours, ${magnitudeMax(q.sous_le_volcan)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b> en 30 jours, ${magnitudeMax(q.ailleurs_sur_l_ile)}</span></p>`
-        : html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours, ${magnitudeMax(q.sous_le_volcan)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b>, ${magnitudeMax(q.ailleurs_sur_l_ile)}</span></p>`}${
+        ? html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["7_jours"]}</b> en 7 jours, <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours${max(q.sous_le_volcan)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b> en 30 jours${max(q.ailleurs_sur_l_ile)}</span></p>`
+        : html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours${max(q.sous_le_volcan)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b>${max(q.ailleurs_sur_l_ile)}</span></p>`}${
       q.derniers.length ? html`<ul class="rows${a ? " seismes" : ""}">${q.derniers.slice(0, a ? 5 : undefined).map(quakeRow)}</ul>` : ""}${
       // The short rows give a depth above the sea level as « −1,2 km »: said once under them.
       a && q.derniers.slice(0, 5).some((s) => s.profondeur_km < 0) ? html`<p class="note">${ABOVE_SEA}</p>` : ""}${

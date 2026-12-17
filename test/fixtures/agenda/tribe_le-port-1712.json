@@ -1,0 +1,21 @@
+{
+ "events": [
+  {
+   "id": 1,
+   "title": "Inscription scolaire 2027/2028",
+   "description": "<p>La Ville du Port invite les parents des enfants nés en 2024 entrant en petite section et ceux nés en 2021 entrant en CP, à retirer le formulaire de demande d’inscription scolaire à la Direction Vie Éducative, du 09 novembre 2026 au 31 janvier 2027 ou à le télécharger plus bas.</p>\n<p>Vous y trouverez également les modalités d’inscription ainsi que les pièces à fournir.</p>\n<p>Le dossier complet (formulaire + copie des pièces) devra être déposé avant le 15 février 2027 à la Direction Vie Éducative- Mairie du Port.</p>\n<p>La préinscription en classe passerelle des enfants nés en 2025 se fera aux mêmes dates.</p>",
+   "url": "https://www.ville-port.re/event/inscription-scolaire-2027-2028/",
+   "all_day": false,
+   "start_date": "2026-11-09 09:00:00",
+   "end_date": "2027-01-31 15:00:00",
+   "timezone": "Indian/Reunion",
+   "cost": "",
+   "categories": [
+    {
+     "name": "Pratique"
+    }
+   ],
+   "venue": []
+  }
+ ]
+}

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 17 décembre 2026
 
+- Une inscription à l'école ou à la cantine n'est plus rangée avec les sorties pour les enfants.
 - Un conseil municipal n'est plus rangé avec les marchés ni avec le sport dans l'agenda des sorties.
 - Page volcan : le type de magnitude de chaque séisme est indiqué, magnitude de durée (Md) ou magnitude locale (ML)
 

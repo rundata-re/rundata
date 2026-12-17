@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-17T17:47:00+04:00", texte: "Une inscription à l'école ou à la cantine n'est plus rangée avec les sorties pour les enfants." },
   { date: "2026-12-17T13:52:00+04:00", texte: "Un conseil municipal n'est plus rangé avec les marchés ni avec le sport dans l'agenda des sorties." },
   { date: "2026-12-17T08:07:00+04:00", texte: "Page volcan\u00a0: le type de magnitude de chaque séisme est indiqué, magnitude de durée (Md) ou magnitude locale (ML)" },
   { date: "2026-12-16T11:57:00+04:00", texte: "Bus\u00a0: qui appeler pour le transport scolaire de chaque commune, sur /bus et dans l'outil transports." },

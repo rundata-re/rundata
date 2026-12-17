@@ -68,6 +68,19 @@ describe("the volcano put forward during an alert", () => {
     expect((await answer(ALERT_2)).resume).toMatch(/^ÉRUPTION EN COURS au Piton de la Fournaise, annoncée par la préfecture le \S+\./);
   });
 
+  it("writes on /volcan the type the catalogue gives each earthquake, out of an alert and during one", async () => {
+    const ml = "x|2026-10-24T10:10:14.612423|-21.208332|55.583678|20.80078125|a||OVPF|x|ML|3.850497991|a|Mauritius-Reunion Region";
+    for (const titre of [undefined, ALERT_1]) {
+      const cache = sources(titre);
+      await cache.store.put("seismes", { value: parse(`${fixture("ipgp_seismes.txt")}\n${ml}`), fetchedAt: NOW.getTime() });
+      const main = volcanPage("https://rundata.re", { value: await buildVolcan(cache, NOW), fetchedAt: NOW, stale: false }, NOW);
+      expect(main).toContain(titre ? "magnitude\u00a0<b>3,9</b> (ML) ·" : '<span class="note ya">magnitude locale (ML)</span></span> <span class="note">24/10 14:10</span>');
+      expect(main).toContain(titre ? "</b> (Md) ·" : '<span class="note ya">magnitude de durée (Md)</span>');
+      expect(main).toMatch(/Ailleurs sur l'île : <b>8<\/b>[^<]*, magnitude locale max 3,9</);
+      expect(main).toContain("en magnitude de durée (Md) ou magnitude locale (ML) selon le séisme");
+    }
+  });
+
   it("dresses /volcan for the alert: title, heading, the Enclos forbidden, never « partiellement »", async () => {
     const v = await answer(ALERT_1);
     const page = volcanPage("https://rundata.re", { value: v, fetchedAt: NOW, stale: false }, NOW);
@@ -109,7 +122,7 @@ describe("the volcano put forward during an alert", () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(5);
     // A depth above the sea level, under the summit, « −0,4 km », said once under the rows.
-    for (const r of rows) expect(r).toMatch(/^<li>\d\d\/\d\d \d\d:\d\d · magnitude\u00a0<b>[\d,—]+<\/b> · [^<]+,[ \u00a0]−?[\d,]+\u00a0km<\/li>$/);
+    for (const r of rows) expect(r).toMatch(/^<li>\d\d\/\d\d \d\d:\d\d · magnitude\u00a0<b>[\d,—]+<\/b> \(M[dL]\) · [^<]+,[ \u00a0]−?[\d,]+\u00a0km<\/li>$/);
     expect(rows.some((r) => r.includes("−"))).toBe(true);
     expect(main).toContain("<p class=\"note\">Profondeur comptée depuis le niveau de la mer\u00a0; «\u00a0−\u00a0» : au-dessus, sous le sommet (vers 2,6\u00a0km d&#39;altitude).</p>");
     // « sommet, 0 km » never broken inside: the line breaks before it, whole (seen at 390 px).

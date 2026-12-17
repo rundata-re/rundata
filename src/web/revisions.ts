@@ -302,7 +302,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // access, the past alerts' heads), and a no-break space before « : » (23/11/2026).
   // Each line of « Puis-je monter au volcan ? » with a link names its source: the prefecture's release, the ONF's map (24/11/2026).
   // The OVPF's daily preliminary bulletin and its camera's last picture, with its agreement (09/12/2026).
-  volcan: 20,
+  // Each earthquake with its magnitude's type, the catalogue's (`type_magnitude`), and the strongest with its own (17/12/2026).
+  volcan: 21,
 };
 
 /**

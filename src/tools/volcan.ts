@@ -206,6 +206,10 @@ export function depthText(km: number): string {
   return `${d.toLocaleString("fr-FR")}\u00a0km ${km < 0 && d > 0 ? "au-dessus du" : "sous le"} niveau de la mer`;
 }
 
+/** The strongest magnitude with its type in words, « magnitude locale max 3,9 »; a copy kept before the types says « magnitude max 3,9 ». */
+export const magnitudeMax = (p: { magnitude_max_30j: number | null; type_magnitude_max_30j?: string }) =>
+  `${(p.type_magnitude_max_30j ?? "magnitude").replace(/ \([^)]*\)$/, "")} max ${p.magnitude_max_30j == null ? "—" : fr(Math.round(p.magnitude_max_30j * 10) / 10)}`;
+
 /**
  * Counts and the most notable events of the last 30 days, under the volcano and elsewhere. `lu`: served from the last
  * copy, read then: the counts are of the 7 and 30 days before that read, `lus_jusqu_au` says it.
@@ -215,23 +219,33 @@ export function quakeSummary(list: seismes.Seisme[], now: Date, lu?: Date) {
   const recent = (s: seismes.Seisme, days: number) => at - Date.parse(s.time) <= days * DAY;
   const volcano = list.filter(seismes.underSummit);
   const elsewhere = list.filter((s) => !seismes.underSummit(s));
-  const max = (l: seismes.Seisme[]) => (l.length ? Math.round(Math.max(...l.map((s) => s.magnitude)) * 10) / 10 : null);
+  // The strongest with its own type: one event in ML among others in Md (15/12/2026).
+  const max = (l: seismes.Seisme[]) => {
+    const fort = l.reduce<seismes.Seisme | undefined>((m, s) => (m && m.magnitude >= s.magnitude ? m : s), undefined);
+    return {
+      magnitude_max_30j: fort ? Math.round(fort.magnitude * 10) / 10 : null,
+      ...(fort && { type_magnitude_max_30j: seismes.typeMagnitude(fort.type_magnitude).texte }),
+    };
+  };
+  const types = [...new Set(list.map((s) => seismes.typeMagnitude(s.type_magnitude)).filter((t) => t.code).map((t) => t.texte))].sort();
   const one = (s: seismes.Seisme) => ({
     heure: `${localTime(new Date(s.time))} heure de La Réunion`,
     magnitude: Math.round(s.magnitude * 10) / 10,
+    type_magnitude: seismes.typeMagnitude(s.type_magnitude).texte,
     profondeur_km: Math.round(s.profondeur_km * 10) / 10,
     profondeur: depthText(s.profondeur_km),
     lieu: seismes.where(s.lon, s.lat),
   });
   return {
-    sous_le_volcan: { "30_jours": volcano.length, "7_jours": volcano.filter((s) => recent(s, 7)).length, magnitude_max_30j: max(volcano) },
-    ailleurs_sur_l_ile: { "30_jours": elsewhere.length, magnitude_max_30j: max(elsewhere) },
+    sous_le_volcan: { "30_jours": volcano.length, "7_jours": volcano.filter((s) => recent(s, 7)).length, ...max(volcano) },
+    ailleurs_sur_l_ile: { "30_jours": elsewhere.length, ...max(elsewhere) },
     par_jour_sous_le_volcan: perDay(volcano, now, lu),
     ...(lu && { lus_jusqu_au: atTime(lu.toISOString()) }),
     derniers: list.slice(0, 8).map(one),
     // Nothing of what the counts may announce: only the OVPF's or the prefecture's words say that.
     note:
-      "Séismes localisés par l'OVPF (magnitude de durée Md). La plupart sont trop faibles pour être ressentis " +
+      `Séismes localisés par l'OVPF${types.length ? `, en ${types.join(" ou ")}${types.length > 1 ? " selon le séisme" : ""}, d'après son catalogue` : ""}. ` +
+      "La plupart sont trop faibles pour être ressentis " +
       `(en général pas avant magnitude 2,5 à 3). ${LOCALISES}`,
     bulletin_quotidien: { texte: TROP_FAIBLES, lien: BULLETIN_QUOTIDIEN },
   };
@@ -486,7 +500,7 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
   // The catalogue silent: its counts are of its last copy, said with the time of that read.
   const q = quakes ? quakeSummary(quakes, now, seen?.stale ? seen.fetchedAt : undefined) : null;
   if (q) {
-    const max = q.sous_le_volcan.magnitude_max_30j != null ? ` (magnitude max ${fr(Math.round(q.sous_le_volcan.magnitude_max_30j * 10) / 10)})` : "";
+    const max = q.sous_le_volcan.magnitude_max_30j != null ? ` (${magnitudeMax(q.sous_le_volcan)})` : "";
     parts.push(
       q.lus_jusqu_au
         ? `Séismes localisés par l'OVPF ${jusquALecture(q.lus_jusqu_au)} : ${q.sous_le_volcan["7_jours"]} sous le volcan en 7 jours et ${q.sous_le_volcan["30_jours"]} en 30 jours${max}\u00a0; ${q.ailleurs_sur_l_ile["30_jours"]} ailleurs sur l'île en 30 jours. ${JOURS_NON_COMPTES}`

@@ -101,7 +101,7 @@ describe("the located earthquakes per day under the volcano", () => {
   it("keeps each quake's comma with the place before it, never alone at the start of a line", async () => {
     const r = body(await volcanSeismes(cacheWith(), NOW));
     const html = volcanPage("https://rundata.re", { value: r, fetchedAt: NOW, stale: false }, NOW);
-    const rows = [...html.matchAll(/<li><b>[^<]*<\/b> <span>(.*?)<\/span> <span class="note">/g)].map((m) => m[1]);
+    const rows = [...html.matchAll(/<li><b>[^<]*<\/b> <span>(.*?) <span class="note ya">[^<]*<\/span><\/span> <span class="note">/g)].map((m) => m[1]);
     expect(rows.length).toBeGreaterThan(0);
     // « …de la Fournaise, 1 km… »: Chrome and Safari put « , 1 km » on the next line at 160 px, the word alone fitting.
     for (const row of rows) {

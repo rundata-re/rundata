@@ -406,10 +406,22 @@ export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
   { id: "sport", nom: "sport", re: /\b(?:sport\w*|match\w*|football|handball|volley|basket|rugby|surf|trail|grand raid|championn\w*|competition\w*)\b/ },
 ];
 
-/** The subjects of a headline and its lead (`text`); `titre`, the headline alone, when known: « mobilisation » said there only. */
-export function sujetsOf(text: string, titre?: string): string[] {
-  const t = normalize(text);
-  const seule = titre !== undefined && !MOBILISES_RE.test(t) && !MOBILISATION_RE.test(normalize(titre));
+// In the State's own releases, who is « mobilisé » is at work: « Logement et hébergement : les acteurs mobilisés face aux
+// enjeux de 2027 » (17/12/2026), « Mobilisation des services de l'État ». The noun alone still names a protest (« en marge
+// des mobilisations du 17 octobre »), and so do the words of the streets (MOBILISES). So does a group of the streets right
+// before the word, its « de … » between them or not: « Agriculteurs mobilisés : la circulation perturbée ». Agents counted
+// are means, not a protest (« 300 agents mobilisés »), and so are those « de l'État ».
+const GROUPE = String.raw`(?:(?:agriculteurs?|eleveurs?|planteurs?|transporteurs?|routiers?|taxis?|pecheurs?|salaries?|syndicats?|collectifs?|habitants?|riverains?|usagers?|parents?)(?: (?:de|du|des|d)(?: \w+){1,3})?|(?<!\d )agents?)`;
+const AU_TRAVAIL = new RegExp(String.raw` ?(?<!\b${GROUPE}(?: (?:est|sont|reste|restent|se|s est|se sont|toujours))* )\bmobilis(?:(?!ations?\b)\w*|ations? (?:de la|de l|des|du|de) (?:${ORGANISME}|services|acteurs|partenaires|forces)\b)`, "g");
+
+/**
+ * The subjects of a headline and its lead (`text`); `titre`, the headline alone, when known: « mobilisation » said there
+ * only. `etat`: a release of the prefecture.
+ */
+export function sujetsOf(text: string, titre?: string, etat = false): string[] {
+  const lu = (s: string) => (etat ? normalize(s).replace(AU_TRAVAIL, "") : normalize(s));
+  const t = lu(text);
+  const seule = titre !== undefined && !MOBILISES_RE.test(t) && !MOBILISATION_RE.test(lu(titre));
   // A headline that opens on a place off the island (« Mayotte : les policiers réunionnais appelés en renfort
   // confrontés à des violences », its lead « barrages enflammés », Freedom, 29/11/2026) is local news, but its barrages
   // are not the island's: no « mobilisation », which the home's tile says « en cours ». Not a quote at its head
@@ -475,6 +487,8 @@ export const aUnMot = (text: string, max: number) => {
  * An item; `body` is the text the source gives with it, read for its subjects, of which only the first sentence is
  * kept. Its communes and places are those of its headline and that sentence: what is shown of it says why it is listed.
  */
+const PREFECTURE = "Préfecture de La Réunion";
+
 function info(media: string, titre: string, raw: string, publie: Date, whole = "", opts: { heure?: boolean; direct?: boolean } = {}): Info | null {
   // An item is its link: one that is not an http(s) address is not kept.
   const lien = httpUrl(raw);
@@ -496,7 +510,7 @@ function info(media: string, titre: string, raw: string, publie: Date, whole = "
     ...places(found, lead && new Set(places(hits(titre)).communes)),
     // The subject is in the headline and the lead, cut at a word: « cette manifestati » (Freedom, 01/12/2026, a fair « qui
     // réunira 19 exposants ») read as « manifest… », the marchers' word, and the home's tile said « mobilisation en cours ».
-    sujets: sujetsOf(`${titre} ${aUnMot(body, SUJETS_MAX)}`, titre),
+    sujets: sujetsOf(`${titre} ${aUnMot(body, SUJETS_MAX)}`, titre, media === PREFECTURE),
   };
 }
 
@@ -587,7 +601,7 @@ export function parseQuotidien(html: string, now: Date, origin = "https://www.le
 export function parsePrefecture(html: string, origin = "https://www.reunion.gouv.fr"): Info[] {
   return [...html.matchAll(/<a class="fr-card__link" href="([^"]+)">([\s\S]*?)<\/a>[\s\S]*?Publié le (\d\d)\/(\d\d)\/(\d{4})/g)].map(([, href, t, d, m, y]) =>
     // The day at noon, La Réunion's time: the hour is not given.
-    info("Préfecture de La Réunion", plain(t), httpUrl(href, origin) ?? "", new Date(`${y}-${m}-${d}T12:00:00+04:00`), undefined, { heure: false }),
+    info(PREFECTURE, plain(t), httpUrl(href, origin) ?? "", new Date(`${y}-${m}-${d}T12:00:00+04:00`), undefined, { heure: false }),
   ).filter((x): x is Info => x !== null);
 }
 

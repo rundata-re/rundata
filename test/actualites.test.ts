@@ -166,6 +166,32 @@ describe("actualités", () => {
     ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » for a public body at work « face à » a problem, but for people before one (17/12/2026)", () => {
+    // Imaz Press, 17/12/2026 at 10:11, its headline alone (its sitemap gives no lead): the home's tile said
+    // « mobilisation en cours » above it.
+    const civis = "La Civis mobilisée face aux défis de l'habitat";
+    expect(sujetsOf(civis, civis)).not.toContain("mobilisation");
+    // Built for this test: the other public bodies, with their town, two together, or with a verb.
+    for (const t of [
+      "Chikungunya : l'ARS mobilisée face à l'épidémie",
+      "La mairie de Saint-Denis mobilisée face aux dépôts sauvages",
+      "La commune de L'Étang-Salé se mobilise face à l'érosion",
+      "La Région et le Département mobilisés face au décrochage scolaire",
+      "Les services de l'État sont mobilisés face à la sécheresse",
+    ]) expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    // « Face à » alone leaves nothing out: who is mobilised decides.
+    for (const [titre, suite] of [
+      ["Les agriculteurs mobilisés face à la préfecture", ""],
+      ["Les salariés mobilisés face aux licenciements", ""],
+      ["Les agents de la mairie de Saint-Denis mobilisés face à la direction", ""],
+      ["Mairie de Saint-Denis : les agents mobilisés face à la direction", ""],
+      ["Les employés du Département mobilisés face aux suppressions de postes", ""],
+      ["Les syndicats et la mairie mobilisés face à la fermeture de l'usine", ""],
+      ["La Civis mobilisée face à la grève des éboueurs", ""],
+      [civis, " Des manifestants bloquent l'entrée du siège depuis ce matin."],
+    ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
+  });
+
   let down: RegExp | undefined;
   // Hosts that answer 404: a site that answers, our read refused.
   let refused: RegExp | undefined;

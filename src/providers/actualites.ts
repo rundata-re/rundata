@@ -19,6 +19,7 @@ import { type Cache, type Cached, illisible } from "../cache.js";
 import { de } from "../articles.js";
 import { getText, httpUrl, UA_RUNDATA } from "../http.js";
 import gazetteer from "../places/gazetteer.js";
+import { INSEE } from "../places/insee.js";
 import { normalize } from "../places/resolve.js";
 import { type SourceInfo, UpstreamError, why } from "../types.js";
 import { ACCUEIL, ACCUEILS } from "./accueils-medias.js";
@@ -347,7 +348,14 @@ const LUTTE = String.raw`vie chere|salaires?|retraites?|reformes?|prix|carburant
 // (« Budget 2027 : mobilisation contre la réforme des retraites ») or a word of the streets says it (MOBILISES).
 const ARGENT = String.raw`budget\w*|loi de finances|financ\w*|subventions?|dotations?|fonds`;
 const CAUSE = String.raw`(?= (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b)`;
-const MOBILISATION = String.raw`mobilis\w*(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
+// Nor a public body at work on a problem: « La Civis mobilisée face aux défis de l'habitat » (Imaz Press, 17/12/2026). Who
+// is mobilised decides, never « face à » alone: « Les agriculteurs mobilisés face à la préfecture » is a protest. The body
+// must be the subject itself, right before the word: not « les agents de la mairie mobilisés face à … », nor « les
+// syndicats et la mairie ».
+const VILLES = Object.keys(INSEE).map((c) => normalize(c).replace(/^(?:la|les?|l) /, "")).join("|");
+const ORGANISME = String.raw`(?:civis|cinor|tco|casud|cirest|territoire de l ouest|intercommunalites?|collectivites?|region|departement|conseil (?:regional|departemental|municipal|communautaire)|(?:mairies?|villes?|communes?|municipalites?)(?: (?:de la|de l|du|des|de) (?:${VILLES}))?|prefecture|sous prefecture|etat|services de (?:l etat|secours)|rectorat|academie|ars|agence regionale de sante|chu|sdis|caf)(?: (?:de la |la )?reunion)?`;
+const SUJET_PUBLIC = String.raw`(?<!\b(?:de|du|des|d|et|ou|a|au|aux|contre|devant|la|les?|l) )\b(?:(?:la|les?|l) )?${ORGANISME}(?: (?:et |(?:la|les?|l) )+${ORGANISME})*(?: (?:est|sont|reste|restent|se|s est|se sont|toujours|pleinement|fortement))* `;
+const MOBILISATION = String.raw`mobilis\w*(?!(?<=${SUJET_PUBLIC}mobilis\w*) face (?:a|aux?)\b)(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
 
 // An accident of the road, not « un accident vasculaire cérébral » nor a day « sans accident » at work (Freedom, 29/10/2026:
 // two articles on health and safety at work under « routes et circulation »). On normalised text.

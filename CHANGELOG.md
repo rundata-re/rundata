@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Jeudi 17 décembre 2026
+
+- Page volcan : le type de magnitude de chaque séisme est indiqué, magnitude de durée (Md) ou magnitude locale (ML)
+
 ## Mercredi 16 décembre 2026
 
 - Bus : qui appeler pour le transport scolaire de chaque commune, sur /bus et dans l'outil transports.

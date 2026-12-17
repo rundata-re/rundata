@@ -213,15 +213,13 @@ describe("the prefect's fuel prices", () => {
     expect(page).not.toMatch(/se charge|rechargez/);
   });
 
-  it("are served at /carburants and dated in the sitemap by the prefect's order", async () => {
+  it("are served at /carburants", async () => {
     const prix = carburants.parseRelease(fixture("carburants_octobre.html"), LIEN, NOW)!;
     dansLeWorker({ [carburants.KV_KEY]: () => prix });
     const cache = new Cache();
     const r = await handle(new Request("https://rundata.re/carburants", { headers: { accept: "text/html" } }), cache);
     expect(r.status).toBe(200);
     expect(flat(await r.text())).toContain("sans plomb 2,00 €/litre (+0,17 €)");
-    const map = await (await handle(new Request("https://rundata.re/sitemap.xml"), cache)).text();
-    expect(map).toContain("<loc>https://rundata.re/carburants</loc><lastmod>2026-10-01</lastmod>");
   });
 });
 
@@ -345,19 +343,6 @@ describe("a new order read before its 1st", () => {
     copy = { ...copy, titre: "relu encore" };
     clock += 16 * 60_000;
     expect((await carburants.prix(cache, new Date(clock))).value.titre).not.toBe("relu encore");
-  });
-
-  it("dates the page in the sitemap the day it is read, never ahead", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(READ);
-    dansLeWorker({ [carburants.KV_KEY]: () => nov() });
-    const cache = new Cache();
-    // Before any copy is stored, no day is known: no date.
-    const before = await (await handle(new Request("https://rundata.re/sitemap.xml"), cache)).text();
-    expect(before).toContain("<loc>https://rundata.re/carburants</loc><changefreq>daily</changefreq>");
-    await handle(new Request("https://rundata.re/carburants", { headers: { accept: "text/html" } }), cache);
-    const map = await (await handle(new Request("https://rundata.re/sitemap.xml"), cache)).text();
-    expect(map).toContain("<loc>https://rundata.re/carburants</loc><lastmod>2025-10-31</lastmod>");
   });
 });
 

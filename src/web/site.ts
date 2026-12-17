@@ -99,7 +99,6 @@ import icons from "./icons.json" with { type: "json" };
 import og from "./og.json" with { type: "json" };
 import presse from "./presse.json" with { type: "json" };
 import rubriques from "./og-rubriques.json" with { type: "json" };
-import { NOUVEAUTES } from "../nouveautes.js";
 import { nouveautesPage } from "./nouveautes.js";
 import { bathingPage, PATH as BAIGNADE } from "./baignade.js";
 import { buildMerHistorique, KEY as MER_HISTORIQUE_KEY, merHistoriquePage, PATH as MER_HISTORIQUE } from "./mer-historique.js";
@@ -158,7 +157,6 @@ import { COMMUNIQUE_PATH, communique } from "./communiques.js";
 import { INFOROUTE_PATH, inforoutePost } from "./inforoute.js";
 import * as inforoute from "../inforoute.js";
 import * as formulaires from "./propositions.js";
-import * as dae from "../providers/dae.js";
 import * as traces from "../providers/traces.js";
 import { SECTEURS, secteurOf } from "../traces/secteurs.js";
 import { secteurPage } from "./randonnees.js";
@@ -177,6 +175,7 @@ import { APK_PATH, APK_URL, appliPage, PATH as APPLI } from "./appli.js";
 import { ouvrirDonneesPage, PATH as GUIDE } from "./ouvrir-donnees.js";
 import { ALIASES as ENTREPRISES_ALIASES, DISCRETE as ENTREPRISES_DISCRETE, entreprisesPage, PATH as ENTREPRISES } from "./entreprises.js";
 import { gardee } from "./sitemap-gardees.js";
+import { enDirect, lireDates, preparerDates, type Registre } from "./dates-pages.js";
 import { PATH as SANS_REPONSE, sansReponsePage } from "./sans-reponse.js";
 import { chiffres, type Copie, inventaire, KEY as CHIFFRES_KEY, PATH as CHIFFRES } from "../chiffres.js";
 import { chiffresPage } from "./chiffres.js";
@@ -580,53 +579,45 @@ async function tileCopies(cache: Cache, keys: string[], background: Background, 
   return copies.map((c) => c ?? null);
 }
 
-/** A page of the sitemap: its path, the day its content last changed when known, how often it changes. */
-type Url = [string, string | undefined, string];
-
 const localDay = (d: string | Date) => new Date(new Date(d).getTime() + 4 * 3600_000).toISOString().slice(0, 10);
 
 /**
- * Every page, with a <lastmod> only where the day its content last changed is known: the latest entry of /nouveautes,
- * the day the defibrillators' list was rebuilt, the day of the fuel prices. Search engines use it only when it is
- * always exact; « today » on a live page, or the day the traces were built for a trail whose state changed since,
- * would not be.
+ * The pages of the list (web/sitemap-gardees.ts) that are open, each with the day it last changed what it says, from the
+ * register the scheduled event keeps (web/dates-pages.ts); no <lastmod> for one it does not know yet. Search engines
+ * use that date only when it is always exact: never « today » nor the day of a reading. No <changefreq>, which they ignore.
  */
-function sitemap(origin: string, now: Date, fuelDay?: string): string {
-  // Only the pages of the list (web/sitemap-gardees.ts) that are open (siteUrls). The others stay online and linked, in
-  // noindex (web/pages.ts `layout`).
+function sitemap(origin: string, dates: Registre | undefined): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    siteUrls(now, fuelDay).filter(([u]) => gardee(u)).map(([u, day, freq]) => `<url><loc>${origin}${u}</loc>${day ? `<lastmod>${day}</lastmod>` : ""}<changefreq>${freq}</changefreq></url>`).join("\n") +
+    adressesSitemap().map((u) => `<url><loc>${origin}${u}</loc>${dates?.[u]?.[1] ? `<lastmod>${localDay(new Date(dates[u][1]))}</lastmod>` : ""}</url>`).join("\n") +
     `\n</urlset>\n`;
 }
 
-/** Every page of the site, in the list or not (an address written another way leads to them too, `proche`), each with its day and how often it changes. */
-function siteUrls(now: Date, fuelDay?: string): Url[] {
-  const today = localDay(now);
-  const live = (u: string): Url => [u, undefined, "hourly"];
-  const fixed = (u: string): Url => [u, undefined, "monthly"];
-  const trace = (u: string): Url => [u, undefined, "daily"];
-  // The defibrillators are a list bundled with the server: their page changes when it is rebuilt.
-  const urls: Url[] = [...["/", ...Object.keys(DOMAINS).filter((u) => u !== "/defibrillateurs"), "/vigilance", "/ecoles-cyclone", "/alerte-cyclone", "/mer", "/peche", CARTE, "/collecte", ...COLLECTE_COMMUNES.map((c) => `/collecte/${communeSlug(c)}`)].map(live), ["/defibrillateurs", dae.BUILT, "monthly"], fixed("/communes"), fixed("/kit-cyclone"), fixed(TERRAIN), fixed(ECOLES), fixed("/publier"), ...COMMUNES.map((p) => live(`/communes/${p.slug}`)), ...COMMUNES.map((p) => fixed(electionsPath(p))), ...COMMUNES.map((p) => live(`/coupures-eau/${p.slug}`)), ...COMMUNES.map((p) => live(`/aujourdhui/${p.slug}`)), ...COMMUNES.map((p) => live(enfantsPath(p))),
+/** The addresses of the sitemap: those of the list that are open. The others stay online and linked, in noindex (web/pages.ts `layout`). */
+export const adressesSitemap = (): string[] => siteUrls().filter(gardee);
+
+/** Every page of the site, in the list or not (an address written another way leads to them too, `proche`). */
+function siteUrls(): string[] {
+  const urls: string[] = [...["/", ...Object.keys(DOMAINS), "/vigilance", "/ecoles-cyclone", "/alerte-cyclone", "/mer", "/peche", CARTE, "/collecte", ...COLLECTE_COMMUNES.map((c) => `/collecte/${communeSlug(c)}`)], "/communes", "/kit-cyclone", TERRAIN, ECOLES, "/publier", ...COMMUNES.map((p) => `/communes/${p.slug}`), ...COMMUNES.map((p) => electionsPath(p)), ...COMMUNES.map((p) => `/coupures-eau/${p.slug}`), ...COMMUNES.map((p) => `/aujourdhui/${p.slug}`), ...COMMUNES.map((p) => enfantsPath(p)),
     // The busiest stops only (scripts/build-transit.py): the others' pages are not indexed.
-    ...[...transit.stopPages().values()].filter((p) => p.indexe).map((p) => live(`${STOP_PATH}/${p.slug}`)),
-    ...PAGES.filter((p) => !PRINCIPAL[p.slug]).map((p) => live(`/meteo/${p.slug}`)), ...STATIONS.map((x) => live(stationPath(x.id))), ...SECTEURS.map((x) => live(`/randonnees/${x.slug}`)), ...traces.RANDONNEES.map((r) => trace(`/randonnees/${r.slug}`)),
-    ...Object.values(traces.SENTIERS).map((t) => trace(`/sentiers/${t.slug}`)), ...["/presse", "/a-propos", VALEURS, EN, JEUX_TRANSPORT, APPLICATION, GUIDE, "/mcp", "/confidentialite", "/conditions", BAIGNADE, ...PASSES.map((c) => `/cyclones/${c.slug}`)].map(fixed),
-    ...(formulaires.enLigne() ? [live(ASSOCIATIONS_PATH), fixed(formulaires.PROPOSER_PATH)] : []),
+    ...[...transit.stopPages().values()].filter((p) => p.indexe).map((p) => `${STOP_PATH}/${p.slug}`),
+    ...PAGES.filter((p) => !PRINCIPAL[p.slug]).map((p) => `/meteo/${p.slug}`), ...STATIONS.map((x) => stationPath(x.id)), ...SECTEURS.map((x) => `/randonnees/${x.slug}`), ...traces.RANDONNEES.map((r) => `/randonnees/${r.slug}`),
+    ...Object.values(traces.SENTIERS).map((t) => `/sentiers/${t.slug}`), ...["/presse", "/a-propos", VALEURS, EN, JEUX_TRANSPORT, APPLICATION, GUIDE, "/mcp", "/confidentialite", "/conditions", BAIGNADE, ...PASSES.map((c) => `/cyclones/${c.slug}`)],
+    ...(formulaires.enLigne() ? [ASSOCIATIONS_PATH, formulaires.PROPOSER_PATH] : []),
     // The alerts on the phone once open (web/alertes-drapeau.ts): before, the page answers 404.
-    ...(alertesEnLigne() ? [fixed(ALERTES_PAGE)] : []),
-    ["/nouveautes", localDay(NOUVEAUTES[0].date), "daily"], [ANTENNES, undefined, "weekly"], [SANS_REPONSE, undefined, "daily"], live(CHIFFRES), ["/carburants", fuelDay ? (fuelDay < today ? fuelDay : today) : undefined, "daily"],
+    ...(alertesEnLigne() ? [ALERTES_PAGE] : []),
+    "/nouveautes", ANTENNES, SANS_REPONSE, CHIFFRES, "/carburants",
     // The fires' page only once FIRMS's key is there: before, it says the detection is not active.
-    ...(feux.enabled() ? [live(FEUX_PATH)] : []),
+    ...(feux.enabled() ? [FEUX_PATH] : []),
     // The companies' space once it is announced: in noindex before (web/entreprises.ts DISCRETE).
-    ...(ENTREPRISES_DISCRETE ? [] : [fixed(ENTREPRISES)])];
+    ...(ENTREPRISES_DISCRETE ? [] : [ENTREPRISES])];
   return urls;
 }
 
 // The sitemap's pages as a set, made at the first address not found, again only when a page comes in or goes out.
 let known: { cle: string; chemins: Set<string> } | undefined;
-const pagesConnues = (now: Date) => {
+const pagesConnues = () => {
   const cle = `${feux.enabled()} ${formulaires.enLigne()} ${alertesEnLigne()}`;
-  if (known?.cle !== cle) known = { cle, chemins: new Set(siteUrls(now).map(([u]) => u)) };
+  if (known?.cle !== cle) known = { cle, chemins: new Set(siteUrls()) };
   return known.chemins;
 };
 
@@ -636,7 +627,7 @@ const pagesConnues = (now: Date) => {
  * Only a page of the sitemap, never the address asked itself: no redirect to another 404, no loop. Not /mcp, the
  * connector's address, answered in place (app.ts).
  */
-export function proche(path: string, now = new Date()): string | undefined {
+export function proche(path: string): string | undefined {
   if (path === "/" || /^\/mcp(\/|$)/i.test(path)) return undefined;
   let decoded: string;
   try {
@@ -646,7 +637,7 @@ export function proche(path: string, now = new Date()): string | undefined {
   }
   const n = decoded.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/['’]/g, "").replace(/_/g, "-")
     .split("/").map((x) => x.replace(/(^|-)st(e?)-/g, (_, a: string, e: string) => `${a}saint${e}-`)).join("/").replace(/\/+$/, "") || "/";
-  const pages = pagesConnues(now);
+  const pages = pagesConnues();
   const [, first, ...rest] = n.split("/");
   return [n, `/${[`${first}s`, ...rest].join("/")}`].find((c) => c !== path && pages.has(c));
 }
@@ -667,12 +658,13 @@ export async function site(request: Request, cache: Cache, background: Backgroun
   if (copie) return copie;
   // A search engine's robot: the recent copies as they are (`robotIndex`).
   if (robotIndex(request)) onCopy();
-  const volcan = await volcanNow(cache, now);
+  // The register of the pages' dates too, for a page whose date it gives (web/dates-pages.ts).
+  const [volcan] = await Promise.all([volcanNow(cache, now), gardee(file) && !enDirect(file) ? preparerDates(cache) : undefined]);
   const built = await withVolcan(volcan, () => withSaveData(request, () => pages(request, cache, background, now)));
   // An address not found, near a page's (« /Meteo/Saint-Paul », « /randonnee »): that page, the search kept.
   if ((!built.value || built.value.status === 404) && (request.method === "GET" || request.method === "HEAD")) {
     const url = new URL(request.url);
-    const to = proche(url.pathname, now);
+    const to = proche(url.pathname);
     if (to) return new Response(null, { status: 301, headers: { location: `${to}${url.search}`, "cache-control": STATIC } });
   }
   const typed = await typoPage(built.value);
@@ -1397,10 +1389,8 @@ async function pages(request: Request, cache: Cache, background: Background, now
     });
   }
   if (path === "/sitemap.xml") {
-    // The fuel page changes with the prefect's order: its date, from the stored copy when there is one. An order read
-    // before its 1st changes the page the day it is read, not on its 1st: never a day ahead of today.
-    const fuel = await cache.peek<carburants.Prix>("carburants:prix").catch(() => undefined);
-    return new Response(sitemap(origin, now, fuel?.value.depuis), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
+    // An hour: the dates come in page by page all day long.
+    return new Response(sitemap(origin, await lireDates(cache)), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
   }
   if (path === SW_PATH) {
     // Checked again at each visit: a new version reaches the phones at once (web/pwa.ts). The light relief, the one

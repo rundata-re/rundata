@@ -53,7 +53,7 @@ describe("the budget's registry (src/registre.ts)", () => {
     const event = src.slice(src.indexOf("async scheduled("));
     // The collectors of the table (collecteurs.ts) run by one loop of the event, each in its own counted(BUILD_BUDGET).
     const blocks = [
-      ...event.split(/counted\((?:BUILD_BUDGET|MINUIT_BUDGET|envoiAlertes\.ENVOI_BUDGET)/).slice(1).map((b) => b.match(/console\.log\(`([^`$:]+?) :/)?.[1]).filter((x) => x && x !== "stations MétéoR-OI"),
+      ...event.split(/counted\((?:BUILD_BUDGET|MINUIT_BUDGET|RELEVE_BUDGET|envoiAlertes\.ENVOI_BUDGET)/).slice(1).map((b) => b.match(/console\.log\(`([^`$:]+?) :/)?.[1]).filter((x) => x && x !== "stations MétéoR-OI"),
       ...COLLECTEURS.map((c) => c.nom),
     ];
     expect(new Set(blocks).size).toBe(blocks.length);

@@ -60,7 +60,7 @@ describe("/valeurs, what rundata.re stands for", () => {
   it("is linked from the footer, next to the code, from /a-propos and from the sitemap", async () => {
     expect(await text("/")).toContain(`<a href="${GITHUB}">code libre (MIT)</a> · <a href="/valeurs">valeurs</a>`);
     expect(await text("/a-propos")).toContain('Voir aussi\u00a0: <a href="/valeurs">les valeurs</a>,');
-    expect(await text("/sitemap.xml")).toContain("<loc>https://rundata.re/valeurs</loc><changefreq>monthly</changefreq>");
+    expect(await text("/sitemap.xml")).toContain("<loc>https://rundata.re/valeurs</loc>");
   });
 });
 
@@ -95,7 +95,7 @@ describe("/ouvrir-ses-donnees, the guide to making one's information reusable", 
     expect(await text("/a-propos")).toContain('<a href="/valeurs">les valeurs</a>, <a href="/ouvrir-ses-donnees">rendre ses données accessibles</a>, ');
     expect((await text("/valeurs")).split("<footer")[0].match(/href="\/ouvrir-ses-donnees"/g)).toHaveLength(2);
     expect(await text("/sites-sans-reponse")).toContain('Et pour rendre ses informations faciles à reprendre\u00a0: <a href="/ouvrir-ses-donnees">le guide</a>.</p>');
-    expect(await text("/sitemap.xml")).toContain("<loc>https://rundata.re/ouvrir-ses-donnees</loc><changefreq>monthly</changefreq>");
+    expect(await text("/sitemap.xml")).toContain("<loc>https://rundata.re/ouvrir-ses-donnees</loc>");
   });
 
   it("is linked after a notice that a site's terms forbid reuse, not after a refusal, on the pages and not in the tools", async () => {

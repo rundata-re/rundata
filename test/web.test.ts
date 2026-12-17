@@ -632,9 +632,9 @@ describe("what crawlers and previews fetch", () => {
     expect(map).toContain("<loc>https://rundata.re/bornes</loc>");
     expect(map).toContain("<loc>https://rundata.re/confidentialite</loc>");
     expect(map).toContain("<loc>https://rundata.re/baignade</loc>");
-    expect(map).toMatch(/<loc>https:\/\/rundata.re\/nouveautes<\/loc><lastmod>\d{4}-\d\d-\d\d<\/lastmod>/);
+    expect(map).toContain("<loc>https://rundata.re/nouveautes</loc>");
     expect(map).toContain("<loc>https://rundata.re/vigilance</loc>");
-    expect(map).toContain("<loc>https://rundata.re/meteo/maido</loc><changefreq>hourly</changefreq>");
+    expect(map).toContain("<loc>https://rundata.re/meteo/maido</loc>");
   });
 
   it("serves the privacy policy and the terms, linked from every page's footer", async () => {

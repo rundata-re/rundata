@@ -9,6 +9,8 @@
 import { failed, handle } from "./app.js";
 import { contexte, fichiersStatiques, installer, stockageKv, type Ecriture, type Lecture, type Secrets } from "./contexte.js";
 import { lenteSaid, withAttentes } from "./attentes.js";
+import { RELEVE_BUDGET, releveDit, releveDu, relever } from "./web/dates-releve.js";
+import { adressesSitemap, site } from "./web/site.js";
 import { minuit, minuitDu, minuitSaid, MINUIT_BUDGET } from "./web/minuit.js";
 import { BUILD_BUDGET, PAGE_BUDGET, SCHEDULED_BUDGET, copiesSaid, copyRead, count, counted, later, readsSaid, reponseSaid, scheduled, spent } from "./budget.js";
 import { Cache, CACHE_FORMAT, MemoryStore, TieredStore, type CacheEntry, type CacheStore } from "./cache.js";
@@ -462,6 +464,13 @@ export default {
       ctx.waitUntil(reads.then(() => counted(MINUIT_BUDGET, () => minuit(c, new Date()), (p) => ctx.waitUntil(p)))
         .then(({ value, used }) => console.log(`copies de minuit : ${minuitSaid(value, used)}`))
         .catch((err) => console.error("copies de minuit impossibles", why(err))));
+    }
+    // Every 15 minutes: a few pages of the sitemap looked at, each once a day, for the day it last changed what it says
+    // (web/dates-releve.ts), once the reads above are done, in a budget of their own.
+    if (kv && releveDu(now)) {
+      ctx.waitUntil(reads.then(() => counted(RELEVE_BUDGET, () => relever(c, adressesSitemap(), (path) => site(new Request(`https://rundata.re${path}`, { headers: { accept: "text/html" } }), c, later, now), now), (p) => ctx.waitUntil(p)))
+        .then(({ value, used }) => value.vues && console.log(`dates des pages : ${releveDit(value, used)}`))
+        .catch((err) => console.error("dates des pages : relevé impossible", why(err))));
     }
     // The collectors that keep one copy in KV (collecteurs.ts), each in a budget of its own once the reads above are done.
     if (kv) {

@@ -31,7 +31,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // « Rassemblement » no gathering of all ages, party or game: the subjects kept in the copy changed (26/11/2026).
   // A medium whose site answers but whose read failed said apart from one that does not answer (`illisibles`, 01/12/2026).
   // No floor: an older copy without it reads as before, « n'a pas répondu ».
-  actualites: 30,
+  // Its subjects narrowed: what a court judged and who is at work (« 80 pompiers mobilisés ») no « mobilisation » (17/12/2026).
+  actualites: 31,
   // La veille demandée aux agendas WordPress : un spectacle de ce soir revient (#795).
   // L'agenda de L'Étang-Salé repris avec l'accord écrit de la mairie du 06/11/2026.
   // Le week-end du connecteur compté comme sa page (vendredi dès 17:00, lundi férié), ce qui y commence d'abord.
@@ -296,7 +297,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its news of the roads by commune: a headline « Saint-Denis : … » to the communes it names (communesEnTete).
   // The Région's daily bulletin beside its communiqués, grouped and folded (inforoute.ts ordre).
   // Its first group: the last 24 hours' communiqués, then what ends first, a « Fin accident » last (07/12/2026).
-  trafic: 13,
+  // Its news of the roads: what a court judged and who is at work (« 80 pompiers mobilisés ») no « mobilisation » (17/12/2026).
+  trafic: 14,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
   velos: 8,
   // « Puis-je monter au volcan ? »: the Enclos' closed trails too, each with the ONF's reason (20/11/2026).
@@ -350,7 +352,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // Freedom's home page at its own address, https://freedom.fr/ (accueils-medias.ts), no longer through a redirection.
   // An article that opens on a quote told local from the sentence after it (chapeau, 25/11/2026).
   // « Rassemblement » no gathering of all ages, party or game (« intergénérationnel », « festif », « sportif »), 26/11/2026.
-  "actualites:fil": 13,
+  // What a court judged and who is at work (« 80 pompiers mobilisés ») no « mobilisation » (sujetsOf, 17/12/2026).
+  "actualites:fil": 14,
   // Every agenda's first sentence whole or none, never cut with « … » (lead()): the agendas without a key of their own
   // (CIREST, the halls' agenda:<hall> included), and the seven below raised with it.
   // An event's start time alone (« à partir de 8h », datesIn), the whole text's hour for a cut excerpt (parseRss) and

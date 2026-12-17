@@ -198,6 +198,25 @@ describe("actualités", () => {
     ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » for the prefecture's releases on who is at work, but for a protest (17/12/2026)", () => {
+    const sujets = (titre: string) => parsePrefecture(`<a class="fr-card__link" href="/a">${titre}</a><p>Publié le 17/12/2026</p>`)[0].sujets;
+    // The prefecture, 17/12/2026, seen in the tool under « manifestations et blocages ».
+    const acteurs = "Logement et hébergement : les acteurs mobilisés face aux enjeux de 2027";
+    expect(sujets(acteurs)).not.toContain("mobilisation");
+    // Built for this test: its other ways to say it, without losing the release's own subject.
+    expect(sujets("Épidémie de dengue : mobilisation des services de l'État")).toEqual(["sante"]);
+    expect(sujets("Les forces de l'ordre se mobilisent pour la sécurité routière")).not.toContain("mobilisation");
+    for (const t of [
+      "Violences et dégradations en marge des mobilisations du 17 octobre",
+      "Mobilisation du 24 octobre : point de situation",
+      "Les forces de l'ordre mobilisées face aux blocages",
+      "Grève du 5 novembre : les services de l'État mobilisés",
+      "Manifestation du 24 octobre : la préfecture mobilisée",
+    ]) expect(sujets(t), t).toContain("mobilisation");
+    // The media's headlines are read as before.
+    expect(sujetsOf("Les agriculteurs mobilisés face à la préfecture", "Les agriculteurs mobilisés face à la préfecture")).toContain("mobilisation");
+  });
+
   let down: RegExp | undefined;
   // Hosts that answer 404: a site that answers, our read refused.
   let refused: RegExp | undefined;

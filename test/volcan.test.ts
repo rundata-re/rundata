@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { parse, where } from "../src/providers/seismes.js";
+import { parse, typeMagnitude, where } from "../src/providers/seismes.js";
 import type { Info } from "../src/providers/actualites.js";
 import { activityPosts, phaseOf } from "../src/providers/volcan.js";
 import * as copie from "../src/providers/prefecture-copie.js";
-import { A_LIRE, COURT, depthText, MONTER_COURT, quakeSummary, volcanSeismes } from "../src/tools/volcan.js";
+import { A_LIRE, COURT, depthText, MONTER_COURT, magnitudeMax, quakeSummary, volcanSeismes } from "../src/tools/volcan.js";
 import { noteCourte } from "../src/tools/volcan-historique.js";
 import { buildVolcan } from "../src/web/data.js";
 import { volcanPage } from "../src/web/volcan.js";
@@ -44,6 +44,28 @@ describe("earthquakes", () => {
     expect(where(55.7131, -21.2391)).toBe("sous le sommet du Piton de la Fournaise");
     expect(where(55.488, -21.0)).toBe("à 6 km au nord-ouest de Salazie");
     expect(where(55.55, -21.2)).toMatch(/du Tampon$/);
+  });
+
+  it("says each earthquake's magnitude type, the catalogue's, in the tool", () => {
+    const ML = "ovpf2026yopccp|2026-10-20T21:10:14.612423|-21.208332|55.583678|20.80078125|a||OVPF|x|ML|3.850497991|a|Mauritius-Reunion Region";
+    const md = quakeSummary(parse(fixture("ipgp_seismes.txt")), NOW);
+    expect(md.derniers.every((s) => s.type_magnitude === "magnitude de durée (Md)")).toBe(true);
+    expect(md.note).toContain("en magnitude de durée (Md), d'après son catalogue.");
+    expect(md.note).not.toContain("ML");
+    const q = quakeSummary(parse(`${fixture("ipgp_seismes.txt")}\n${ML}`), NOW);
+    expect(q.derniers.find((s) => s.magnitude === 3.9)!.type_magnitude).toBe("magnitude locale (ML)");
+    expect(q.ailleurs_sur_l_ile).toMatchObject({ magnitude_max_30j: 3.9, type_magnitude_max_30j: "magnitude locale (ML)" });
+    expect(q.sous_le_volcan.type_magnitude_max_30j).toBe("magnitude de durée (Md)");
+    expect(magnitudeMax(q.ailleurs_sur_l_ile)).toBe("magnitude locale max 3,9");
+    expect(q.note).toContain("en magnitude de durée (Md) ou magnitude locale (ML) selon le séisme, d'après son catalogue.");
+  });
+
+  it("keeps a type it does not know as the catalogue writes it, and says none for an empty one", () => {
+    expect(typeMagnitude("ml").texte).toBe("magnitude locale (ML)");
+    expect(typeMagnitude("Mw").texte).toBe("magnitude Mw");
+    expect(typeMagnitude("").texte).toBe("magnitude");
+    expect(magnitudeMax({ magnitude_max_30j: 1.4 })).toBe("magnitude max 1,4");
+    expect(quakeSummary([], NOW).note).toMatch(/^Séismes localisés par l'OVPF\. La plupart/);
   });
 
   it("counts under the volcano and elsewhere", () => {
@@ -192,7 +214,7 @@ describe("volcano", () => {
     expect(r.resume).toContain("Accès à l'Enclos : « réouverture partielle » selon le communiqué de la préfecture du 07/05.");
     expect(r.resume).not.toMatch(/« partiel »|2026-627/);
     expect(r.etat.source).toBe("préfecture de La Réunion (communiqués) et OVPF-IPGP (publications)");
-    expect(r.resume).toContain("11 sous le volcan (magnitude max 1)");
+    expect(r.resume).toContain("11 sous le volcan (magnitude de durée max 1)");
     // pitonlive.com said nowhere, so not credited.
     expect(r.sources.map((s: { source: string }) => s.source)).toHaveLength(3);
   });
@@ -210,7 +232,7 @@ describe("volcano", () => {
     expect(r.resume.length).toBeLessThan(800);
     expect(r.resume).not.toMatch(/Alertes précédentes|Définition|avec detail/);
     expect(r.resume).toContain(`Niveau du dispositif ORSEC volcan : Vigilance. ${MONTER_COURT} Dernière éruption : du 13 février au 12 avril 2026, selon l'OVPF`);
-    expect(r.resume).toMatch(/Séismes localisés par l'OVPF sous le volcan : 2 ces 7 derniers jours \(11 en 30 jours, magnitude max [\d,]+\)\.$/);
+    expect(r.resume).toMatch(/Séismes localisés par l'OVPF sous le volcan : 2 ces 7 derniers jours \(11 en 30 jours, magnitude de durée max [\d,]+\)\.$/);
     expect(r.alertes_precedentes.episodes).toEqual(f.alertes_precedentes.episodes.slice(0, 3).map(({ citations: _, ...e }: { citations?: unknown }) => e));
     expect(r.alertes_precedentes.note).toBe(noteCourte(3, f.alertes_precedentes.episodes.length));
     expect(r.alertes_precedentes.plus_recente).toBeUndefined();

@@ -37,7 +37,20 @@ export interface Seisme {
   /** Below sea level; negative under the summit, which stands 2.6 km above it. */
   profondeur_km: number;
   magnitude: number;
+  /** As the catalogue writes it for this event, « Md » or « ML »: the observatory does not use the same one for all. */
   type_magnitude: string;
+}
+
+const TYPES: Record<string, { code: string; nom: string }> = {
+  md: { code: "Md", nom: "magnitude de durée" },
+  ml: { code: "ML", nom: "magnitude locale" },
+};
+/** The magnitude's type in words and its code; one without a known name keeps the catalogue's code, none is said for an empty one. */
+export function typeMagnitude(type: string | undefined): { code?: string; nom: string; texte: string } {
+  const brut = (type ?? "").trim();
+  const t = TYPES[brut.toLowerCase()];
+  if (t) return { ...t, texte: `${t.nom} (${t.code})` };
+  return brut ? { code: brut, nom: `magnitude ${brut}`, texte: `magnitude ${brut}` } : { nom: "magnitude", texte: "magnitude" };
 }
 
 /** The FDSN text format: a header line starting with #, then one event per line, fields separated by |. */

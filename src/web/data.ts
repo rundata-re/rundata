@@ -575,8 +575,8 @@ export interface VolcanAnswer {
   /** `texte_lu_dans_l_image`: the text read in the first image (providers/ovpf-ocr.ts), its paragraphs separated by a blank line. */
   publications_ovpf?: { date: string; texte: string; lien?: string; image?: boolean; images?: number; texte_lu_dans_l_image?: string; a_lire?: string }[];
   seismes?: {
-    sous_le_volcan: { "30_jours": number; "7_jours": number; magnitude_max_30j: number | null };
-    ailleurs_sur_l_ile: { "30_jours": number; magnitude_max_30j: number | null };
+    sous_le_volcan: { "30_jours": number; "7_jours": number; magnitude_max_30j: number | null; type_magnitude_max_30j?: string };
+    ailleurs_sur_l_ile: { "30_jours": number; magnitude_max_30j: number | null; type_magnitude_max_30j?: string };
     /**
      * Day of La Réunion « 2026-10-24 », oldest first; today `en_cours`. The catalogue silent: the day of its last read
      * counted `jusqu_a` its time, the days after `non_lu`, without a count (tools/volcan.ts `perDay`).
@@ -584,7 +584,8 @@ export interface VolcanAnswer {
     par_jour_sous_le_volcan?: Jour[];
     /** Served from the last copy: the counts end at that read, « 26/10 à 19:00 ». */
     lus_jusqu_au?: string;
-    derniers: { heure: string; magnitude: number; profondeur_km: number; lieu: string }[];
+    /** `type_magnitude`: « magnitude locale (ML) », the catalogue's for that event; absent from an older copy. */
+    derniers: { heure: string; magnitude: number; type_magnitude?: string; profondeur_km: number; lieu: string }[];
     note: string;
     /** The OVPF's daily bulletin, which counts the events too small to be located: its link only. */
     bulletin_quotidien?: { texte: string; lien: string };

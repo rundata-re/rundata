@@ -1,0 +1,1 @@
+Page volcan : le type de magnitude de chaque séisme est indiqué, magnitude de durée (Md) ou magnitude locale (ML)

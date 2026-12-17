@@ -5,7 +5,7 @@
 import { lienAlertes } from "./alertes-drapeau.js";
 import { OVPF, OVPF_FACEBOOK, PREFECTURE } from "../providers/volcan.js";
 import { CAMERA, CAMERA_HEURE, CAMERA_PATH, IMAGES, NON_VALIDEES } from "../providers/ovpf-bulletin.js";
-import { BULLETIN_QUOTIDIEN, CAMERAS_OVPF, depthText, jourBulletin, enImages, enImagesApres, IMAGE_APRES, IMAGE_LUE_APRES, givenAt, JOURS_SUIVANTS, type Jour, jusquALecture, LOCALISES, LOCALISES_LIEN, LU_DANS_L_IMAGE, NIVEAU_ILLISIBLE, NON_ANNONCEE, NON_LU, ORSEC_BAN, ovpfNiveau, pitonLines, VIGILANCE_ENCLOS } from "../tools/volcan.js";
+import { BULLETIN_QUOTIDIEN, CAMERAS_OVPF, depthText, jourBulletin, enImages, enImagesApres, IMAGE_APRES, IMAGE_LUE_APRES, givenAt, JOURS_SUIVANTS, type Jour, jusquALecture, LOCALISES, LOCALISES_LIEN, magnitudeMax, LU_DANS_L_IMAGE, NIVEAU_ILLISIBLE, NON_ANNONCEE, NON_LU, ORSEC_BAN, ovpfNiveau, pitonLines, VIGILANCE_ENCLOS } from "../tools/volcan.js";
 import { type Ligne, NIVEAUX, TITRE, VERSION } from "../tools/volcan-acces.js";
 import { PATH as SANS_REPONSE } from "./sans-reponse.js";
 import { SOMMET } from "../providers/seismes.js";
@@ -140,14 +140,19 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
     const at = `${s.lieu === SOMMET ? "sommet" : s.lieu}, ${s.profondeur_km < 0 ? "−" : ""}${fr(Math.abs(s.profondeur_km))} km`;
     return at.length <= PLACE_WHOLE ? at.replace(/ /g, " ") : at;
   };
+  // On the one-line rows of an alert the code alone, « 1,2 (Md) »: the note under them gives its words.
+  const code = (type?: string) => {
+    const c = type && /\([^)]*\)$/.exec(type);
+    return c ? ` ${c[0]}` : "";
+  };
   const quakeRow = (s: NonNullable<typeof q>["derniers"][number]) =>
     a
-      ? html`<li>${s.heure.replace(" heure de La Réunion", "")} · magnitude <b>${md(s.magnitude)}</b> · ${where(s)}</li>`
-      : html`<li><b>${md(s.magnitude)}</b> <span>${brut(virgulesTenues(echappe(`${s.lieu}, ${depthText(s.profondeur_km)}`)))}</span> <span class="note">${s.heure.replace(" heure de La Réunion", "")}</span></li>`;
+      ? html`<li>${s.heure.replace(" heure de La Réunion", "")} · magnitude <b>${md(s.magnitude)}</b>${code(s.type_magnitude)} · ${where(s)}</li>`
+      : html`<li><b>${md(s.magnitude)}</b> <span>${brut(virgulesTenues(echappe(`${s.lieu}, ${depthText(s.profondeur_km)}`)))}${s.type_magnitude ? html` <span class="note ya">${s.type_magnitude}</span>` : ""}</span> <span class="note">${s.heure.replace(" heure de La Réunion", "")}</span></li>`;
   const quakes = q
     ? html`<div class="card">${brut(icon("gauge"))}<h3>Séismes localisés par l'OVPF</h3>${quakeDays(q.par_jour_sous_le_volcan, e?.image_ovpf_plus_recente && !folded && !a ? apres : undefined)}${a
-        ? html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["7_jours"]}</b> en 7 jours, <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours, magnitude max ${md(q.sous_le_volcan.magnitude_max_30j)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b> en 30 jours, magnitude max ${md(q.ailleurs_sur_l_ile.magnitude_max_30j)}</span></p>`
-        : html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours, magnitude max ${md(q.sous_le_volcan.magnitude_max_30j)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b>, magnitude max ${md(q.ailleurs_sur_l_ile.magnitude_max_30j)}</span></p>`}${
+        ? html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["7_jours"]}</b> en 7 jours, <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours, ${magnitudeMax(q.sous_le_volcan)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b> en 30 jours, ${magnitudeMax(q.ailleurs_sur_l_ile)}</span></p>`
+        : html`<p class="facts"><span>Sous le volcan${jusqua} : <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours, ${magnitudeMax(q.sous_le_volcan)}</span> <span>Ailleurs sur l'île : <b>${q.ailleurs_sur_l_ile["30_jours"]}</b>, ${magnitudeMax(q.ailleurs_sur_l_ile)}</span></p>`}${
       q.derniers.length ? html`<ul class="rows${a ? " seismes" : ""}">${q.derniers.slice(0, a ? 5 : undefined).map(quakeRow)}</ul>` : ""}${
       // The short rows give a depth above the sea level as « −1,2 km »: said once under them.
       a && q.derniers.slice(0, 5).some((s) => s.profondeur_km < 0) ? html`<p class="note">${ABOVE_SEA}</p>` : ""}${

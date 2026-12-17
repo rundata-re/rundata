@@ -124,18 +124,17 @@ export const SENTIERS_TUILE = 3;
 
 /**
  * The trails the commune's hiking tile names: among those of the commune, those with a state, the ones people look for first
- * (web/sitemap-gardees.ts): the closed first, then in alphabetical order. Their state is the copy's,
+ * (web/sitemap-gardees.ts): the closed first, then in alphabetical order. One of them at least is closed when the commune
+ * has a closed trail, which the tile counts above them (« 2 sentiers fermés »). Their state is the copy's,
  * the one of /randonnees and of each trail's page, said with the ONF map's date in the tile; a trail off the map is not
  * in it, and one without a state is never named: never said open.
  */
 export function communeTrails(trails: TrailItem[]): TrailItem[] {
   const closedFirst = (x: TrailItem, y: TrailItem) => Number(y.etat === "fermé") - Number(x.etat === "fermé") || x.slug!.localeCompare(y.slug!);
   const listed = (t: TrailItem) => Number(gardee(`/sentiers/${t.slug}`));
-  return trails
-    .filter((t) => t.slug && t.etat !== "inconnu")
-    .sort((x, y) => listed(y) - listed(x) || closedFirst(x, y))
-    .slice(0, SENTIERS_TUILE)
-    .sort(closedFirst);
+  const ranked = trails.filter((t) => t.slug && t.etat !== "inconnu").sort((x, y) => listed(y) - listed(x) || closedFirst(x, y));
+  const closed = ranked.find((t) => t.etat === "fermé");
+  return [...(closed ? [closed] : []), ...ranked.filter((t) => t !== closed)].slice(0, SENTIERS_TUILE).sort(closedFirst);
 }
 
 const trailRow = (t: TrailItem) =>

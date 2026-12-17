@@ -45,12 +45,13 @@ describe("the commune's hiking tile", () => {
       const states = list.map((m) => m[5]);
       // The closed first: no open one before a closed one.
       expect(states.join(","), c.nom).toMatch(/^(fermé( en partie)?,)*(fermé( en partie)?|ouvert)?(,ouvert)*$/);
-      if (listed.some((t) => t.etat === "fermé")) {
+      // One closed at least where the commune has one: the tile says how many are.
+      if (kept.some((t) => t.etat === "fermé")) {
         withClosed++;
         expect(states[0], c.nom).toMatch(/^fermé/);
       }
-      // One off the sitemap only where those of the sitemap do not fill the tile.
-      expect(list.filter((m) => gardee(`/sentiers/${m[1]}`)).length, c.nom).toBe(Math.min(SENTIERS_TUILE, listed.length));
+      // One off the sitemap only where those of the sitemap do not fill the tile, or for its closed trail.
+      expect(list.filter((m) => gardee(`/sentiers/${m[1]}`)).length, c.nom).toBeGreaterThanOrEqual(Math.min(SENTIERS_TUILE - 1, listed.length));
       for (const [, slug, nom, small, cls, state] of list) {
         // Running through the commune, as the tile counts « sur N dans la commune ».
         const t = mine.find((x) => x.slug === slug)!;
@@ -84,6 +85,8 @@ describe("the commune's hiking tile", () => {
     expect(picked.map((x) => x.slug)).toEqual(["cilaos-bras-sec-par-bras-de-benjoin", "sentier-des-branles", "tour-du-rond"]);
     // Two of the list: a third, off it, closed, comes first.
     expect(communeTrails([t("tour-du-rond", "ouvert"), t("sentier-des-branles", "ouvert"), t("sentier-tapage", "fermé")]).map((x) => x.slug)).toEqual(["sentier-tapage", "sentier-des-branles", "tour-du-rond"]);
+    // Three of the list, all open, and one off it closed, as at La Possession: the closed one takes a place.
+    expect(communeTrails([t("tour-du-rond", "ouvert"), t("sentier-des-branles", "ouvert"), t("sentier-berenice", "ouvert"), t("sentier-tapage", "fermé"), t("sentier-mario", "fermé")]).map((x) => x.slug)).toEqual(["sentier-mario", "sentier-berenice", "sentier-des-branles"]);
   });
 
   it("keeps its text of today without a copy of the trails, or with none that has a page in the commune: no empty list", () => {

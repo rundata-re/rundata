@@ -221,6 +221,26 @@ describe("events' state and kind", () => {
     expect(matcher("marché")!.test(ev("Journée du quartier", "2026-12-17", text))).toBe(true);
   });
 
+  it("never gives a school registration as an outing for the children, and still finds it by its words", () => {
+    // Le Port, 17/12/2026: « enfants » came from the text (« les parents des enfants nés en 2024 »).
+    const [school] = parseTribe(JSON.parse(utf8("tribe_le-port-1712.json")), "Ville du Port", "Le Port");
+    expect(school).toMatchObject({ titre: "Inscription scolaire 2027/2028", seances: [{ debut: "2026-11-09T09:00" }] });
+    expect(genres(school)).toEqual([]);
+    expect(matcher("enfants")!.test(school)).toBe(false);
+    expect(matcher("inscription scolaire")!.test(school)).toBe(true);
+    const text = { description: "Pour les enfants de 3 à 11 ans.", themes: ["enfants"] };
+    for (const titre of ["Inscriptions scolaires des enfants de 3 ans", "Préinscriptions à l'école maternelle", "Réinscription à la cantine", "Inscriptions restauration scolaire",
+      "Inscription pour la rentrée scolaire 2027-2028", "Rentrée scolaire 2027 : les inscriptions sont ouvertes", "Inscriptions en crèche", "Inscriptions au transport scolaire"]) {
+      expect(genres(ev(titre, "2026-12-17", text)), titre).toEqual([]);
+      expect(matcher("enfants")!.test(ev(titre, "2026-12-17", text)), titre).toBe(false);
+    }
+    // What one signs up to do stays: the holidays' activities, a music school, a school's fête.
+    for (const titre of ["Inscriptions aux activités des vacances scolaires", "Inscriptions vacances scolaires : centre de loisirs", "Rentrée scolaire : inscriptions aux activités sportives", "Inscriptions à l'école de musique", "Inscriptions à l'école municipale des sports",
+      "Fête de l'école : inscriptions des stands", "Atelier cuisine, sur inscription"]) {
+      expect(matcher("enfants")!.test(ev(titre, "2026-12-17", text)), titre).toBe(true);
+    }
+  });
+
   it("does not take a workshop or a meeting for a show, nor a word inside another", () => {
     // Les Trois-Bassins, 28/10: a public workshop of the train project, its description full of page-builder codes.
     const train = parseTribe(JSON.parse(utf8("tribe_trois-bassins.json")), "Mairie des Trois-Bassins", "Les Trois-Bassins").find((e) => e.titre.includes("Atelier grand public"))!;

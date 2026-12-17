@@ -175,6 +175,16 @@ const isCouncil = (e: src.Evenement) => COUNCIL.test(e.titre);
 /** What an event's genres are read from; a search by words (`body`) still reads the whole of it. */
 const kindText = (e: src.Evenement) => (isCouncil(e) ? head(e) : about(e));
 
+/**
+ * A registration at school, at its canteen or transport, or at a crèche is a formality, no outing for the children,
+ * though its text names them (« les parents des enfants nés en 2024 », Le Port, 17/12/2026). Only words of link may
+ * stand between the two: « Inscriptions vacances scolaires » and « Inscriptions à l'école de musique » are for
+ * something to do, and stay.
+ */
+const SCHOOL = String.raw`(?:scolaires?|p[ée]riscolaires?|(?:rentr[ée]e|restauration|transports?|cantines?) scolaires?|cantines?|cr[èe]ches?|maternelles?|coll[èe]ges?|lyc[ée]es?|[ée]coles?(?! (?:municipales? |intercommunales? )?(?:de |d['’]|des |du )))(?![\p{L}])`;
+const REGISTRATION = W(String.raw`(?:(?:pr[ée]|r[ée])-?)?inscriptions?(?: ?:)?(?: (?:à|au|aux|en|et|pour|dans|de|des|du|la|le|les)| l['’](?= ?[ée]cole))* ?${SCHOOL}|rentr[ée]e scolaire[^.!?]{0,30}inscriptions?(?![\p{L}]| (?:à|au|aux) )`);
+const isRegistration = (e: src.Evenement) => REGISTRATION.test(e.titre);
+
 const kindsOf = (text: string) => THEMES.filter((t) => names(t, text)).map((t) => t.genre);
 /** The genres of its title, categories and first sentence, and those the rest of its text named (`themes`), in THEMES' order. */
 const aboutKinds = (e: src.Evenement) => {
@@ -190,14 +200,17 @@ const unlessWorkshop = (e: src.Evenement, list: string[]) => {
   return own.includes("marché") ? list.filter((g) => !SHOWS.has(g) || own.includes(g)) : list;
 };
 
+/** Without « enfants » for a registration at school. */
+const unlessRegistration = (e: src.Evenement, list: string[]) => (isRegistration(e) ? list.filter((g) => g !== "enfants") : list);
+
 /** The genres of an event, for the page's filter: from its title and categories, else its description. */
 export function genres(e: src.Evenement): string[] {
   const own = kindsOf(head(e));
-  return unlessWorkshop(e, own.length ? own : aboutKinds(e).slice(0, 2));
+  return unlessRegistration(e, unlessWorkshop(e, own.length ? own : aboutKinds(e).slice(0, 2)));
 }
 
 /** Every genre an event may answer to, its description included. */
-const kinds = (e: src.Evenement) => new Set(unlessWorkshop(e, aboutKinds(e)));
+const kinds = (e: src.Evenement) => new Set(unlessRegistration(e, unlessWorkshop(e, aboutKinds(e))));
 
 export function matcher(quoi: string | undefined): { nom?: string; test: (e: src.Evenement) => boolean } | null {
   const q = normalize(quoi ?? "");

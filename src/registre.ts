@@ -16,6 +16,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { BUILD_BUDGET, PAGE_BUDGET, SCHEDULED_BUDGET, SERVICE_OPS_LIMIT, SUBREQUEST_LIMIT } from "./budget.js";
 import { MINUIT_BUDGET, MINUIT_PAR_PASSAGE } from "./web/minuit.js";
+import { PAR_PASSAGE as DATES_PAR_PASSAGE, RELEVE_BUDGET, RELEVE_EVERY, RELEVE_OFFSET } from "./web/dates-releve.js";
 import { ENVOI_BUDGET, ENVOI_MAX } from "./push/envoi.js";
 import { DETAILS_MAX as CONNECTEUR_DETAILS, PAGES_MAX as CONNECTEUR_PAGES } from "./connecteurs/helloasso.js";
 import { IN_FLIGHT } from "./http.js";
@@ -416,6 +417,21 @@ const SCHEDULED: Entry[] = [
     run: { subrequests: MINUIT_BUDGET, kvReads: 4 * MINUIT_PAR_PASSAGE, kvWrites: 2 * MINUIT_PAR_PASSAGE, cpuMs: 300 * MINUIT_PAR_PASSAGE },
     from: ["src/web/minuit.ts"],
     basis: "mesuré",
+  },
+  // The pages of the sitemap looked at for the day they last changed (web/dates-releve.ts), DATES_PAR_PASSAGE an event
+  // in its own budget (RELEVE_BUDGET), each once a day: some 205 pages, so 52 of the day's 96 events, the others one
+  // read of KV. Declared at every event, its ceiling. A page's CPU as a view of its kind, some 100 ms.
+  {
+    id: "pages:dates",
+    queue: "dates des pages",
+    queueBudget: RELEVE_BUDGET,
+    trigger: "planifiée",
+    what: `dates des pages : ${DATES_PAR_PASSAGE} pages du sitemap relues par passage, chacune une fois par jour, pour la date de leur dernier changement`,
+    every: RELEVE_EVERY,
+    offset: RELEVE_OFFSET,
+    run: { subrequests: RELEVE_BUDGET, kvReads: 1 + 4 * DATES_PAR_PASSAGE, kvWrites: 1, cpuMs: 100 * DATES_PAR_PASSAGE },
+    from: ["src/web/dates-releve.ts"],
+    basis: "estimé",
   },
   // The national file (about 9 Mo, 125 000 lines), read after the event's other reads. In the Worker's logs (26/10, its
   // first four runs against the sixteen runs of the same minutes before): about 160 ms of CPU more on average, 260 at

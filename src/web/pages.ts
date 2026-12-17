@@ -53,6 +53,7 @@ import { PASSES } from "../historique/cyclones-passes.js";
 import { ditAmateur, reseauAmateur } from "../tools/meteo.js";
 import { script } from "./scripts-declares.js";
 import { gardee } from "./sitemap-gardees.js";
+import { changeeLe, enDirect } from "./dates-pages.js";
 import { TETE_SCRIPT, THEME_SCRIPT } from "./theme.js";
 
 export const SITE = "rundata.re";
@@ -1162,9 +1163,13 @@ export const cityLd = (p: { nom: string; place: { lat: number; lon: number } }) 
 
 /**
  * The page itself in its structured data (JSON-LD WebPage): its title, its description and its address, as the page
- * gives them, the day its copy was read when it shows one, and what it is about. Nothing the page does not show.
+ * gives them, and what it is about. Nothing the page does not show. `lue`: when its copy was read, for a page that shows
+ * one: its date for a page of the moment, and for the others the day it last changed what it says (web/dates-pages.ts),
+ * none while that is not known.
  */
-export const webPageLd = (origin: string, path: string, title: string, description: string, modified?: Date, about: object = ISLAND) => ({
+export const webPageLd = (origin: string, path: string, title: string, description: string, lue?: Date, about: object = ISLAND) => {
+  const modified = lue && (enDirect(path) ? lue : changeeLe(path));
+  return {
   "@context": "https://schema.org",
   "@type": "WebPage",
   name: title,
@@ -1173,7 +1178,8 @@ export const webPageLd = (origin: string, path: string, title: string, descripti
   url: `${origin}${path}`,
   ...(modified ? { dateModified: modified.toISOString() } : {}),
   about,
-});
+  };
+};
 
 /** What a page shows about a category in a few words, for the tiles of the home page. */
 export interface Live {

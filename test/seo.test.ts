@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { gardee } from "../src/web/sitemap-gardees.js";
 import { describe, expect, it } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { RANDONNEES, SENTIERS } from "../src/providers/traces.js";
@@ -22,7 +23,6 @@ import { passePage } from "../src/web/cyclones-passes.js";
 import { PASSES } from "../src/historique/cyclones-passes.js";
 import { pageOf, PAGES } from "../src/web/places.js";
 import { site } from "../src/web/site.js";
-import { BUILT as DAE_BUILT } from "../src/providers/dae.js";
 
 const NOW = new Date("2026-10-24T04:00:00Z");
 const O = "https://rundata.re";
@@ -70,17 +70,10 @@ describe("search engines", () => {
     expect(placePage(O, pageOf("cilaos")!, null, NOW)).toContain(`data-maj="${O}/meteo/cilaos"`);
   });
 
-  it("date a page of the sitemap only with the day its content really changed", async () => {
+  it("date no page of the sitemap before the day its content changed is known (web/dates-pages.ts)", async () => {
     const map = await get("/sitemap.xml");
-    // A live page changes all day, a trail when the ONF changes its state: no day would be exact.
-    expect(map).toContain(`<loc>${O}/evenements</loc><changefreq>hourly</changefreq>`);
-    expect(map).toContain(`<loc>${O}/meteo/maido</loc><changefreq>hourly</changefreq>`);
-    expect(map).toContain(`<loc>${O}/randonnees/${RANDONNEES[0].slug}</loc><changefreq>daily</changefreq>`);
-    expect(map).toContain(`<loc>${O}/conditions</loc><changefreq>monthly</changefreq>`);
-    // A list bundled with the server: the day it was rebuilt; the latest change for /nouveautes.
-    expect(map).toContain(`<loc>${O}/defibrillateurs</loc><lastmod>${DAE_BUILT}</lastmod><changefreq>monthly</changefreq>`);
-    expect(map).toMatch(new RegExp(`<loc>${O}/nouveautes</loc><lastmod>\\d{4}-\\d\\d-\\d\\d</lastmod>`));
-    expect(map.match(/<lastmod>/g)).toHaveLength(2);
+    for (const p of ["/evenements", "/meteo/maido", `/randonnees/${RANDONNEES.find((r) => gardee(`/randonnees/${r.slug}`))!.slug}`, "/conditions", "/defibrillateurs", "/nouveautes"]) expect(map, p).toContain(`<url><loc>${O}${p}</loc></url>`);
+    expect(map).not.toContain("<lastmod>");
   });
 
   it("see the query first in titles that fit in 60 characters", () => {

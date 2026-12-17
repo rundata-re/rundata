@@ -19,13 +19,14 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | contrôle | valeur | limite |
 |---|---:|---:|
 | pire passage planifié, sous-requêtes | 577 | 720 |
-| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 166 | 8 500 |
+| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 566 | 8 500 |
 | queue « envoi des alertes », sous-requêtes | 2 032 | 2 300 |
 | queue « carte du CMRS », sous-requêtes | 23 | 100 |
 | queue « trace du CMRS », sous-requêtes | 10 | 100 |
 | queue « liste de GDACS », sous-requêtes | 9 | 100 |
 | queue « sites sans réponse », sous-requêtes | 22 | 100 |
 | queue « copies de minuit », sous-requêtes | 400 | 400 |
+| queue « dates des pages », sous-requêtes | 400 | 400 |
 | queue « bornes de recharge », sous-requêtes | 2 | 100 |
 | queue « mesures de l'air », sous-requêtes | 6 | 100 |
 | queue « sites mobiles hors service », sous-requêtes | 3 | 100 |
@@ -41,8 +42,8 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | queue « connecteurs », sous-requêtes | 22 | 100 |
 | queue « veille », sous-requêtes | 2 | 100 |
 | queue « espace club », sous-requêtes | 4 | 100 |
-| pire passage planifié, appels KV et D1 | 202 | 1 000 |
-| pire passage planifié, CPU (ms) | 12 098 | 30 000 |
+| pire passage planifié, appels KV et D1 | 220 | 1 000 |
+| pire passage planifié, CPU (ms) | 12 498 | 30 000 |
 | pire passage planifié, mémoire déclarée (Mo) | 112 | 128 |
 | passage le plus chargé (cadences les plus courtes), sous-requêtes | 228 | 720 |
 | vue la plus chère, sous-requêtes | 100 | 200 |
@@ -53,7 +54,7 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | tâche planifiée à part meteor:jours, sous-requêtes | 2 | 100 |
 
 - Pire passage planifié : toutes les entrées planifiées dues ensemble, à froid (après un déploiement), sauf les queues, contre 720.
-- Queues : 21 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 166), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
+- Queues : 22 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 566), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
 - Mémoire : déclarée par les lectures d'un fichier de plusieurs Mo (irve:etat, 30 Mo au pic, antennes:hors-service, 15 Mo au pic, cpf:formations, 10 Mo au pic, radar:6h, 7 Mo au pic, radar:7j, 10 Mo au pic, emploi:offres, 5 Mo au pic, marches-publics:textes, 25 Mo au pic, clubs:annuaire, 10 Mo au pic), face aux 128 Mo d'un isolat ; les autres ne la déclarent pas.
 - Passage le plus chargé selon les décalages, cadences habituelles : 02:10 UTC, 163 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, web:actualites, web:coupures, web:mer, web:calendrier, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
 - Le même, cadences les plus courtes (volcan en alerte, satellites en retard, carburants en fin de mois) : 00:30 UTC, 228 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, mer:passages, web:volcan, web:enfants, web:chiffres:evenements, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
@@ -62,10 +63,10 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 | | sous-requêtes | lectures KV | écritures KV | appels D1 | lignes D1 lues | lignes D1 écrites | CPU (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| pire passage planifié | 3 166 | 65 | 80 | 57 | 4 006 | 2 294 | 12 098 |
-| tâche planifiée, par jour | 62 310 | 6 819 | 6 075 | 3 321 | 348 457 | 61 861 | 392 445 |
-| tâche planifiée, par jour, cadences les plus courtes | 83 026 | 8 643 | 8 571 | 3 801 | 353 497 | 61 861 | 540 725 |
-| tâche planifiée, par mois (30 jours) | 1 869 297 | 204 570 | 182 250 | 99 643 | 10 453 701 | 1 855 821 | 11 773 347 |
+| pire passage planifié | 3 566 | 82 | 81 | 57 | 4 006 | 2 294 | 12 498 |
+| tâche planifiée, par jour | 100 710 | 8 451 | 6 171 | 3 321 | 348 457 | 61 861 | 430 845 |
+| tâche planifiée, par jour, cadences les plus courtes | 121 426 | 10 275 | 8 667 | 3 801 | 353 497 | 61 861 | 579 125 |
+| tâche planifiée, par mois (30 jours) | 3 021 297 | 253 530 | 185 130 | 99 643 | 10 453 701 | 1 855 821 | 12 925 347 |
 | tâches planifiées à part, par jour | 5 810 | 169 | 169 |  |  |  | 2 933 |
 | tâches planifiées à part, par mois (30 jours) | 174 300 | 5 070 | 5 070 |  |  |  | 87 990 |
 | tâches GitHub, par jour | 0 |  | 5 | 2 |  | 28 700 |  |
@@ -73,7 +74,7 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 Les visites et les questions sont comptées par vue : leur total dépend du trafic.
 
-Écritures KV par mois (30 jours) : 187 470 pour les tâches ci-dessus, et 475 200 au plus pour les copies de pages de l'île (web/data.ts ISLAND_PAGES : 55 clés, une écriture par clé toutes les 5 minutes au plus, quel que soit le trafic). Soit 662 670 au pire, face aux 1 000 000 incluses par mois. Les visites qui écrivent une copie d'une source de l'île (ISLAND_READS) s'y ajoutent selon le trafic.
+Écritures KV par mois (30 jours) : 190 350 pour les tâches ci-dessus, et 475 200 au plus pour les copies de pages de l'île (web/data.ts ISLAND_PAGES : 55 clés, une écriture par clé toutes les 5 minutes au plus, quel que soit le trafic). Soit 665 550 au pire, face aux 1 000 000 incluses par mois. Les visites qui écrivent une copie d'une source de l'île (ISLAND_READS) s'y ajoutent selon le trafic.
 
 ## Tâche planifiée
 
@@ -144,6 +145,7 @@ Les visites et les questions sont comptées par vue : leur total dépend du tra
 | copies:echecs | copies partagées : l'échec d'une copie en retard, lu avec elle et écrit après un essai manqué (KV), au plus une fois toutes les 5 minutes par copie pour tous les centres de données, seulement quand sa source ne répond pas | 5 min | 00:00 | 2 | 1 | 1 |  |  |  |  | code |
 | sans-reponse:reverification | sites sans réponse : la revérification quotidienne, une lecture par site (D1 et sites), à 06:00 heure de La Réunion (queue « sites sans réponse ») | 1440 min | 02:00 | 22 |  |  | 2 | 20 | 21 | 30 | estimé |
 | minuit:communes | copies de minuit : web:lieu et web:commune de 4 communes par passage, de 00:00 à 00:40 heure de La Réunion, celles d'avant minuit seulement (queue « copies de minuit ») | 240 min | 00:00 | 400 | 16 | 8 |  |  |  | 1 200 | mesuré |
+| pages:dates | dates des pages : 4 pages du sitemap relues par passage, chacune une fois par jour, pour la date de leur dernier changement (queue « dates des pages ») | 15 min | 00:10 | 400 | 17 | 1 |  |  |  | 400 | estimé |
 | irve:etat | bornes de recharge : la part de La Réunion du fichier national (environ 9 Mo), écrite dans KV après les autres lectures (queue « bornes de recharge ») | 15 min | 00:05 | 2 |  | 1 |  |  |  | 300 | estimé |
 | air:mesures | qualité de l'air : les mesures horaires des stations d'Atmo Réunion, leurs lignes du fichier national du LCSQA (jusqu'à 12,5 Mo, lu ligne à ligne), écrites dans KV quand la dernière heure change (queue « mesures de l'air ») | 60 min | 00:45 | 6 | 1 | 1 |  |  |  | 260 | mesuré |
 | antennes:hors-service | sites mobiles hors service : les lignes de La Réunion du fichier quotidien de l'Arcep (0,5 à 2,2 Mo), écrites dans KV une fois par jour (queue « sites mobiles hors service ») | 1440 min | 10:30 | 3 | 1 | 1 |  |  |  | 40 | estimé |
@@ -365,6 +367,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | sans-reponse:echecs | connecteurs/helloasso, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/salles, providers/sport |
 | sans-reponse:reverification | connecteurs/helloasso, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/salles, providers/sport |
 | minuit:communes | connecteurs/helloasso, providers/acspo, providers/actualites, providers/agenda-azenda, providers/agenda, providers/air-mesures, providers/annuaire, providers/arome, providers/arretes-travaux, providers/atmo, providers/avis-eau, providers/baignades, providers/calendrier, providers/candhis, providers/capteurs, providers/carburants, providers/casud, providers/cmrs-carte, providers/cmrs-trace, providers/coraux, providers/coupures-courant, providers/cpf, providers/crw-serie, providers/cyclones, providers/eaupotable, providers/edf, providers/emploi, providers/ensemble, providers/feux, providers/ffck, providers/ffvl, providers/gtfsrt, providers/houle, providers/irve, providers/marches-publics, providers/maregraphes, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/modis, providers/openmeteo, providers/ovpf-bulletin, providers/prefecture, providers/radar, providers/salles, providers/seismes, providers/sentiers, providers/sites-hs, providers/sport-avis, providers/sport, providers/tco-communiques, providers/tco, providers/terrain, providers/traces, providers/uv-mesure, providers/uv, providers/velos, providers/vigicrues, providers/vigieau, providers/vigilance, providers/viirs, providers/volcan |
+| pages:dates | connecteurs/helloasso, providers/acspo, providers/actualites, providers/agenda-azenda, providers/agenda, providers/air-mesures, providers/annuaire, providers/arome, providers/arretes-travaux, providers/atmo, providers/avis-eau, providers/baignades, providers/calendrier, providers/candhis, providers/capteurs, providers/carburants, providers/casud, providers/cmrs-carte, providers/cmrs-trace, providers/coraux, providers/coupures-courant, providers/cpf, providers/crw-serie, providers/cyclones, providers/eaupotable, providers/edf, providers/emploi, providers/ensemble, providers/feux, providers/ffck, providers/ffvl, providers/gtfsrt, providers/houle, providers/irve, providers/marches-publics, providers/maregraphes, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/modis, providers/openmeteo, providers/ovpf-bulletin, providers/prefecture, providers/radar, providers/salles, providers/seismes, providers/sentiers, providers/sites-hs, providers/sport-avis, providers/sport, providers/tco-communiques, providers/tco, providers/terrain, providers/traces, providers/uv-mesure, providers/uv, providers/velos, providers/vigicrues, providers/vigieau, providers/vigilance, providers/viirs, providers/volcan |
 | irve:etat | providers/irve |
 | air:mesures | providers/air-mesures |
 | antennes:hors-service | providers/sites-hs |

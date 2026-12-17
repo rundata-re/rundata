@@ -206,9 +206,9 @@ export function depthText(km: number): string {
   return `${d.toLocaleString("fr-FR")}\u00a0km ${km < 0 && d > 0 ? "au-dessus du" : "sous le"} niveau de la mer`;
 }
 
-/** The strongest magnitude with its type in words, « magnitude locale max 3,9 »; a copy kept before the types says « magnitude max 3,9 ». */
+/** The strongest magnitude with its type in words, « magnitude locale max 3,9 »; a copy kept before the types says « magnitude max 3,9 ». Nothing without an event. */
 export const magnitudeMax = (p: { magnitude_max_30j: number | null; type_magnitude_max_30j?: string }) =>
-  `${(p.type_magnitude_max_30j ?? "magnitude").replace(/ \([^)]*\)$/, "")} max ${p.magnitude_max_30j == null ? "—" : fr(Math.round(p.magnitude_max_30j * 10) / 10)}`;
+  p.magnitude_max_30j == null ? "" : `${(p.type_magnitude_max_30j ?? "magnitude").replace(/ \([^)]*\)$/, "")} max ${fr(Math.round(p.magnitude_max_30j * 10) / 10)}`;
 
 /**
  * Counts and the most notable events of the last 30 days, under the volcano and elsewhere. `lu`: served from the last
@@ -500,7 +500,8 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
   // The catalogue silent: its counts are of its last copy, said with the time of that read.
   const q = quakes ? quakeSummary(quakes, now, seen?.stale ? seen.fetchedAt : undefined) : null;
   if (q) {
-    const max = q.sous_le_volcan.magnitude_max_30j != null ? ` (${magnitudeMax(q.sous_le_volcan)})` : "";
+    const fort = magnitudeMax(q.sous_le_volcan);
+    const max = fort && ` (${fort})`;
     parts.push(
       q.lus_jusqu_au
         ? `Séismes localisés par l'OVPF ${jusquALecture(q.lus_jusqu_au)} : ${q.sous_le_volcan["7_jours"]} sous le volcan en 7 jours et ${q.sous_le_volcan["30_jours"]} en 30 jours${max}\u00a0; ${q.ailleurs_sur_l_ile["30_jours"]} ailleurs sur l'île en 30 jours. ${JOURS_NON_COMPTES}`

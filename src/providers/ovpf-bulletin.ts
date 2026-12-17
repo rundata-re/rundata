@@ -59,6 +59,7 @@ export interface Plus {
 
 export interface Comptes {
   nombre: number;
+  /** Absent for a count of 0, whose strongest the bulletin writes « 0.00 » (15/12/2026). */
   plus_fort?: Plus;
 }
 
@@ -108,7 +109,8 @@ function comptes(text: string, quoi: string): Comptes | undefined {
   const after = text.slice(n.index + n[0].length).split(" - Nombre ")[0];
   const m = /Magnitude de durée : (-?\d+(?:[.,]\d+)?)/.exec(after);
   const d = /Durée : (\d+(?:[.,]\d+)?) s/.exec(after);
-  return { nombre: Number(n[1]), ...(m && { plus_fort: { magnitude: num(m[1])!, ...(d && { duree_s: num(d[1]) }) } }) };
+  const nombre = Number(n[1]);
+  return { nombre, ...(nombre > 0 && m && { plus_fort: { magnitude: num(m[1])!, ...(d && { duree_s: num(d[1]) }) } }) };
 }
 
 /** The bulletin's figures, as it writes them; a page without its day or its level is not a bulletin we can read. */

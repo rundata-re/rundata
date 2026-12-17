@@ -188,6 +188,12 @@ describe("actualités", () => {
       ["Les employés du Département mobilisés face aux suppressions de postes", ""],
       ["Les syndicats et la mairie mobilisés face à la fermeture de l'usine", ""],
       ["La Civis mobilisée face à la grève des éboueurs", ""],
+      // A public body too, before a protest's own cause.
+      ["Le CHU mobilisé face aux suppressions de postes", ""],
+      ["Le CHU mobilisé face au manque d'effectifs", ""],
+      ["La mairie de Saint-Louis mobilisée face à un plan social", ""],
+      ["La Région mobilisée face aux licenciements", ""],
+      ["La commune de Salazie mobilisée face à la menace de fermeture de l'école", ""],
       [civis, " Des manifestants bloquent l'entrée du siège depuis ce matin."],
     ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
   });

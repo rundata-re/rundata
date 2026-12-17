@@ -342,7 +342,8 @@ const WEATHER_WORD = new RegExp(`\\b(?:${WEATHER})\\b`);
 // Nor who it gathers: « une importante mobilisation réunissant parents et enseignants » (a college's lead, seen in the
 // tool on 26/11/2026) is people rallying to a cause; « réunissant », « rassemblant » or « regroupant » leave it out unless
 // a protest's cause or a figure follows within six words (« réunissant 3 000 personnes », « … contre la réforme »).
-const LUTTE = String.raw`vie chere|salaires?|retraites?|reformes?|prix|carburants?|licenciements?|fermetures?|lois?|projets? de loi|octroi de mer|pouvoir d achat|\d`;
+const LUTTES = String.raw`vie chere|salaires?|retraites?|reformes?|prix|carburants?|licenciements?|fermetures?|lois?|projets? de loi|octroi de mer|pouvoir d achat`;
+const LUTTE = String.raw`${LUTTES}|\d`;
 // Nor a budget's cause named before it, anywhere: « Budget 2027 : une première victoire pour les Missions Locales de La
 // Réunion, mais « la mobilisation continue » » (Freedom, 03/12/2026, the State's budget), unless a protest's cause follows
 // (« Budget 2027 : mobilisation contre la réforme des retraites ») or a word of the streets says it (MOBILISES).
@@ -351,11 +352,13 @@ const CAUSE = String.raw`(?= (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour 
 // Nor a public body at work on a problem: « La Civis mobilisée face aux défis de l'habitat » (Imaz Press, 17/12/2026). Who
 // is mobilised decides, never « face à » alone: « Les agriculteurs mobilisés face à la préfecture » is a protest. The body
 // must be the subject itself, right before the word: not « les agents de la mairie mobilisés face à … », nor « les
-// syndicats et la mairie ».
+// syndicats et la mairie ». A protest's own cause within the four words after it keeps it, whoever is mobilised: « Le CHU
+// mobilisé face aux suppressions de postes ».
+const SOCIAL = String.raw`${LUTTES}|suppressions? (?:de |d )?(?:postes?|emplois?)|plans? (?:social|sociaux)|effectifs?`;
 const VILLES = Object.keys(INSEE).map((c) => normalize(c).replace(/^(?:la|les?|l) /, "")).join("|");
 const ORGANISME = String.raw`(?:civis|cinor|tco|casud|cirest|territoire de l ouest|intercommunalites?|collectivites?|region|departement|conseil (?:regional|departemental|municipal|communautaire)|(?:mairies?|villes?|communes?|municipalites?)(?: (?:de la|de l|du|des|de) (?:${VILLES}))?|prefecture|sous prefecture|etat|services de (?:l etat|secours)|rectorat|academie|ars|agence regionale de sante|chu|sdis|caf)(?: (?:de la |la )?reunion)?`;
 const SUJET_PUBLIC = String.raw`(?<!\b(?:de|du|des|d|et|ou|a|au|aux|contre|devant|la|les?|l) )\b(?:(?:la|les?|l) )?${ORGANISME}(?: (?:et |(?:la|les?|l) )+${ORGANISME})*(?: (?:est|sont|reste|restent|se|s est|se sont|toujours|pleinement|fortement))* `;
-const MOBILISATION = String.raw`mobilis\w*(?!(?<=${SUJET_PUBLIC}mobilis\w*) face (?:a|aux?)\b)(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
+const MOBILISATION = String.raw`mobilis\w*(?!(?<=${SUJET_PUBLIC}mobilis\w*) face (?:a|aux?)\b(?! (?:\w+ ){0,3}?(?:${SOCIAL})\b))(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
 
 // An accident of the road, not « un accident vasculaire cérébral » nor a day « sans accident » at work (Freedom, 29/10/2026:
 // two articles on health and safety at work under « routes et circulation »). On normalised text.

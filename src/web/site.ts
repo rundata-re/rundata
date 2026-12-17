@@ -63,7 +63,6 @@ import {
   cycloneDecisionNow,
   withoutForecast,
   type ActualitesAnswer,
-  type CoupuresAnswer,
   type Alerte,
   type Background,
   type AgendaAnswer,
@@ -90,7 +89,7 @@ import { historiquePage } from "./historique.js";
 import { agendaPage } from "./agenda.js";
 import { concertsPage, weekendPage } from "./evenements.js";
 import { communePath as enfantsPath, enfantsCommunePage, enfantsPage } from "./enfants.js";
-import { coupuresCommunePage, indexable } from "./coupures.js";
+import { coupuresCommunePage } from "./coupures.js";
 import { cloudSeaTold, hikesNear, summitOf } from "./liens.js";
 import { LOGO_PETIT_SVG } from "./logo.js";
 import { homePage } from "./home.js";
@@ -177,7 +176,7 @@ import { applicationPage, PATH as APPLICATION } from "./application.js";
 import { APK_PATH, APK_URL, appliPage, PATH as APPLI } from "./appli.js";
 import { ouvrirDonneesPage, PATH as GUIDE } from "./ouvrir-donnees.js";
 import { ALIASES as ENTREPRISES_ALIASES, DISCRETE as ENTREPRISES_DISCRETE, entreprisesPage, PATH as ENTREPRISES } from "./entreprises.js";
-import { coupureSansCours, gardee, mince } from "./sitemap-gardees.js";
+import { gardee } from "./sitemap-gardees.js";
 import { PATH as SANS_REPONSE, sansReponsePage } from "./sans-reponse.js";
 import { chiffres, type Copie, inventaire, KEY as CHIFFRES_KEY, PATH as CHIFFRES } from "../chiffres.js";
 import { chiffresPage } from "./chiffres.js";
@@ -592,29 +591,15 @@ const localDay = (d: string | Date) => new Date(new Date(d).getTime() + 4 * 3600
  * always exact; « today » on a live page, or the day the traces were built for a trail whose state changed since,
  * would not be.
  */
-function sitemap(origin: string, now: Date, fuelDay?: string, sansCoupure?: Set<string>): string {
-  // Only the pages of the validated list of 24/11/2026 (web/sitemap-gardees.ts), and the companies' space once it is
-  // announced (siteUrls). The events' pages, the stops' and the others stay online, linked and indexable.
+function sitemap(origin: string, now: Date, fuelDay?: string): string {
+  // Only the pages of the list (web/sitemap-gardees.ts) that are open (siteUrls). The others stay online and linked, in
+  // noindex (web/pages.ts `layout`).
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    siteUrls(now, fuelDay).filter(([u]) => (gardee(u) || u === ENTREPRISES) && !horsSitemap.has(u) && !mince(u) && !coupureSansCours(u, sansCoupure)).map(([u, day, freq]) => `<url><loc>${origin}${u}</loc>${day ? `<lastmod>${day}</lastmod>` : ""}<changefreq>${freq}</changefreq></url>`).join("\n") +
+    siteUrls(now, fuelDay).filter(([u]) => gardee(u)).map(([u, day, freq]) => `<url><loc>${origin}${u}</loc>${day ? `<lastmod>${day}</lastmod>` : ""}<changefreq>${freq}</changefreq></url>`).join("\n") +
     `\n</urlset>\n`;
 }
 
-/**
- * Pages online, linked and known (an address written another way still leads to them), but left out of the sitemap:
- * - a commune's water cuts whose distributor's notices are not read: nothing of its own to show, and in noindex until
- *   a source is read, unless it has a text of its own on where they are published (web/coupures.ts indexable);
- * - the weather stations' pages (#523), while Google judges the site again after the fall of 30/10/2026: they come
- *   back once its November 2026 core update is over;
- * And, from 24/11/2026, every page that is not in the validated list of that day (web/sitemap-gardees.ts): a page of
- * the list that is in noindex here stays out all the same.
- */
-const horsSitemap = new Set([
-  ...COMMUNES.filter((p) => !indexable(p.nom)).map((p) => `/coupures-eau/${p.slug}`),
-  ...STATIONS.map((x) => stationPath(x.id)),
-]);
-
-/** The pages of the sitemap, each with its day and how often it changes. */
+/** Every page of the site, in the list or not (an address written another way leads to them too, `proche`), each with its day and how often it changes. */
 function siteUrls(now: Date, fuelDay?: string): Url[] {
   const today = localDay(now);
   const live = (u: string): Url => [u, undefined, "hourly"];
@@ -1415,11 +1400,7 @@ async function pages(request: Request, cache: Cache, background: Background, now
     // The fuel page changes with the prefect's order: its date, from the stored copy when there is one. An order read
     // before its 1st changes the page the day it is read, not on its 1st: never a day ahead of today.
     const fuel = await cache.peek<carburants.Prix>("carburants:prix").catch(() => undefined);
-    // The communes whose water is cut, will be, or is not to drink, from the island's copy of the notices (every 15
-    // minutes): the others' pages stay out (web/sitemap-gardees.ts coupureSansCours), the sitemap a day at most behind.
-    const water = await cache.peek<CoupuresAnswer>("web:coupures").catch(() => undefined);
-    const avecCoupure = water && new Set(COMMUNES.filter((p) => water.value.avis.some((a) => a.coupure?.etat !== "terminée" && a.communes.includes(p.nom)) || water.value.ne_pas_boire?.includes(p.nom)).map((p) => p.slug));
-    return new Response(sitemap(origin, now, fuel?.value.depuis, avecCoupure), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
+    return new Response(sitemap(origin, now, fuel?.value.depuis), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=86400" } });
   }
   if (path === SW_PATH) {
     // Checked again at each visit: a new version reaches the phones at once (web/pwa.ts). The light relief, the one

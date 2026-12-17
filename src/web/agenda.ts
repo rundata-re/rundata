@@ -314,7 +314,7 @@ export function agendaPage(origin: string, data: Cached<AgendaAnswer> | null, no
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Salles de spectacle, mairies et tourisme</p>
-    <h1>Événements <span class="n974">974</span></h1>
+    <h1>Les événements à La Réunion</h1>
     ${status}
     ${brut(ask(`Kosa néna pou fé sé wikenn la ? Gèt si ${url} é di amwin.`,
       `Que faire ce week-end à La Réunion ? Lis ${url} et dis-le-moi.`))}

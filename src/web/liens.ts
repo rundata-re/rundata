@@ -123,16 +123,19 @@ export function forecastLinks(communes: (string | undefined)[]): string {
 export const SENTIERS_TUILE = 3;
 
 /**
- * The trails the commune's hiking tile names: among those of the commune, the ones people look for (the sitemap's
- * list, web/sitemap-gardees.ts) and with a state, the closed first, then in alphabetical order. Their state is the copy's,
+ * The trails the commune's hiking tile names: among those of the commune, those with a state, the ones people look for first
+ * (web/sitemap-gardees.ts): the closed first, then in alphabetical order. Their state is the copy's,
  * the one of /randonnees and of each trail's page, said with the ONF map's date in the tile; a trail off the map is not
  * in it, and one without a state is never named: never said open.
  */
 export function communeTrails(trails: TrailItem[]): TrailItem[] {
+  const closedFirst = (x: TrailItem, y: TrailItem) => Number(y.etat === "fermé") - Number(x.etat === "fermé") || x.slug!.localeCompare(y.slug!);
+  const listed = (t: TrailItem) => Number(gardee(`/sentiers/${t.slug}`));
   return trails
-    .filter((t) => t.slug && gardee(`/sentiers/${t.slug}`) && t.etat !== "inconnu")
-    .sort((x, y) => Number(y.etat === "fermé") - Number(x.etat === "fermé") || x.slug!.localeCompare(y.slug!))
-    .slice(0, SENTIERS_TUILE);
+    .filter((t) => t.slug && t.etat !== "inconnu")
+    .sort((x, y) => listed(y) - listed(x) || closedFirst(x, y))
+    .slice(0, SENTIERS_TUILE)
+    .sort(closedFirst);
 }
 
 const trailRow = (t: TrailItem) =>

@@ -32,7 +32,7 @@ describe("the pages people find by a question, titled by its answer", () => {
     expect(x.title).toBe("Sentiers fermés ONF : la liste à jour · La Réunion (974)");
     expect(x.og).toBe(x.title);
     expect(x.meta).toBe("Sentier fermé ? La liste des sentiers fermés par l'ONF à La Réunion (974), d'après sa carte du 23/11 : la commune, le sentier et la raison de chaque fermeture.");
-    expect(x.h1).toBe(`Sentiers fermés par l'ONF <span class="n974">974</span>`);
+    expect(x.h1).toBe(`Sentiers fermés par l'ONF à La Réunion`);
     // Its first line stays: the map's own date.
     expect(x.hook).toBe("Avant de partir : les sentiers fermés d'après la carte de l'ONF du 23/11, et pourquoi.");
     fits(x, "/sentiers");
@@ -53,7 +53,7 @@ describe("the pages people find by a question, titled by its answer", () => {
     expect(x.meta).toBe("Les crues à La Réunion (974) d'après Vigicrues Réunion : la vigilance rivière par rivière, la hauteur et le débit mesurés aux stations de la DEAL.");
     expect(x.hook).toBe("Fortes pluies ? La vigilance crues et la hauteur des rivières en ce moment, station par station, d'après Vigicrues Réunion.");
     // Its h1 stays, and neither the title nor the h1 starts with the service's name.
-    expect(x.h1).toBe(`Crues des rivières <span class="n974">974</span>`);
+    expect(x.h1).toBe(`Crues des rivières à La Réunion`);
     expect(x.title).not.toMatch(/^Vigicrues/);
     fits(x, "/crues");
   });
@@ -65,7 +65,7 @@ describe("the pages people find by a question, titled by its answer", () => {
     expect(x.og).toBe(x.title);
     expect(x.meta).toBe("Prix de l'essence à La Réunion en octobre 2026 : sans plomb 2,00 €/L, gazole (gasoil) 1,80 €/L, gaz 20,81 € la bouteille. Prix maximum du préfet.");
     // Its h1 stays, and no GNR in the title: the prefect does not set its price.
-    expect(x.h1).toBe(`Prix des carburants à La Réunion, octobre 2026 <span class="n974">974</span>`);
+    expect(x.h1).toBe(`Prix des carburants à La Réunion, octobre 2026`);
     expect(x.title).not.toMatch(/GNR/i);
     fits(x, "/carburants");
     // The longest month still fits, in fewer words when it has to; a price the order lacks is left out.

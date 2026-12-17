@@ -886,7 +886,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Fiche de la commune</p>
-    <h1>${p.nom} <span class="n974">974</span> : la fiche de la commune</h1>
+    <h1>${p.nom}\u00a0: la fiche de la commune</h1>
     ${headline}
     <p class="hero-cta"><a class="btn glass" href="/aujourdhui/${p.slug}">${LINK(p)}</a></p>
     ${brut(ask(`Kosa i spas ${p.nom} astèr ? Gèt si ${url} é di amwin.`,
@@ -969,7 +969,7 @@ export function communesPage(origin: string, alerte?: Alerte): string {
   const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Communes</li></ol></nav></div>
 <div class="wrap intro">
   <div class="pitch">
-    <h1>Les 24 communes <span class="n974">974</span></h1>
+    <h1>Les 24 communes de La Réunion</h1>
     <p class="lead">Une page par commune, avec tout ce qui la concerne en ce moment : la météo de sa station, la vigilance de sa zone, la qualité de son air, la mer sur la côte, les prochains bus, sa mairie ouverte ou non, le lever et le coucher du soleil.</p>
   </div>
   <figure class="card mapcard noms">${brut(islandMap({ links: Object.fromEntries(COMMUNES.map((c) => [c.nom, { href: hub(c) }])), names: communeNames((nom) => hub(COMMUNES.find((c) => c.nom === nom)!), true), label: "Carte des 24 communes de La Réunion (974)" }))}

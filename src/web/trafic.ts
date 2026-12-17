@@ -97,7 +97,7 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
 <div class="wrap intro solo">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Bouchons, accidents, travaux : ${adresseCoupable("info\u00ADtrafic.re")}</p>
-    <h1>Circulation à La Réunion <span class="n974">974</span></h1>
+    <h1>Circulation à La Réunion</h1>
     <p class="lead">Les bouchons, accidents et travaux en direct sont sur la carte officielle d'${lienNom(INFOTRAFIC, "infotrafic.re")}, le site de la Région, qui ne s'affiche que chez elle. Plus bas, la carte de Waze les montre aussi. rundata.re n'a pas la mesure des bouchons : la Région ne la rend pas réutilisable pour l'instant.</p>
     <p class="lead">La route du Littoral est basculée ou fermée ? L'état officiel est sur ${lienNom(INFOTRAFIC, "infotrafic.re")}.</p>
     <p class="hero-cta"><a class="btn sun" href="${INFOTRAFIC}">${icon("car")}Carte officielle ↗</a></p>

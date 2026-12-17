@@ -364,7 +364,7 @@ export function electricitePage(origin: string, data: Cached<ElectriciteAnswer> 
 <div class="wrap intro">
   <div class="pitch">
     ${stale ? html`<p class="pill">Dernière mesure lue chez EDF</p>` : html`<p class="pill"><span class="dot"></span>Production en direct</p>`}
-    <h1>Électricité <span class="n974">974</span></h1>
+    <h1>L'électricité à La Réunion</h1>
     ${status}
     ${brut(ask(`Kouran la koupé dann mon kartié ? Gèt si ${url} é di amwin, é d'ousa i sort lo kouran astèr.`,
       `D'où vient l'électricité de La Réunion en ce moment ? Lis ${url} et dis-moi la part renouvelable.`))}
@@ -633,7 +633,7 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Horaires du jour</p>
-    <h1>Bus et cars <span class="n974">974</span></h1>
+    <h1>Les prochains bus et cars à La Réunion</h1>
     ${status}
     ${brut(stopSearch())}
     ${brut(arretsAutour())}
@@ -742,7 +742,7 @@ export function velosPage(origin: string, data: Cached<VelosAnswer> | null, now 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>En direct</p>
-    <h1>Vélos en libre-service <span class="n974">974</span></h1>
+    <h1>Vélos en libre-service à La Réunion</h1>
     ${status}
     ${brut(ask(`Néna in vélo Altervélo i rès dan la stasion IUT ? Gèt si ${url} é di amwin.`,
       `Reste-t-il des vélos Altervélo à la station IUT de Saint-Pierre ? Lis ${url} et dis-le-moi.`))}
@@ -839,7 +839,7 @@ export function bornesPage(origin: string, data: Cached<BornesAnswer> | null, no
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>En direct</p>
-    <h1>Bornes de recharge à La Réunion <span class="n974">974</span></h1>
+    <h1>Bornes de recharge à La Réunion</h1>
     ${status}
     ${brut(ask(`Ousa mi pé roshar mon loto élèktrik vitman koté Sin-Pyèr ? Gèt si ${url} é di amwin.`,
       `Où recharger rapidement ma voiture électrique à Saint-Pierre ? Lis ${url} et dis-le-moi.`))}
@@ -990,7 +990,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Analyses de l'ARS${firstSample && lastSample ? html` · ${duAu(firstSample, lastSample)}` : ""}</p>
-    <h1>Qualité de l'eau à La Réunion <span class="n974">974</span></h1>
+    <h1>Qualité de l'eau à La Réunion</h1>
     ${status}
     ${brut(ask(`Dlo lé bon pou bengn La Rényon ? Gèt si ${url} é di amwin pou la plaj l'Ermitaz é pou dlo robinè Sin-Pyèr.`,
       `L'eau est-elle bonne pour se baigner à La Réunion ? Lis ${url} et dis-moi pour la plage de l'Hermitage et l'eau du robinet à Saint-Pierre.`))}
@@ -1211,7 +1211,7 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">${brut(onfDot(d?.carte_mise_a_jour, now))}${onfPill(d?.carte_mise_a_jour)}</p>
-    <h1>Randonnée à La Réunion <span class="n974">974</span></h1>
+    <h1>Randonnée à La Réunion</h1>
     ${status}
     <p class="hero-cta"><a class="btn sun" href="#itineraires">${brut(icon("mountain"))}Choisir une rando</a><a class="btn glass" href="/sentiers">${brut(icon("alert"))}Sentiers fermés${d ? ` (${d.fermes})` : ""}</a></p>
     ${brut(ask(`Mi rod inn rando 10 km dan Silaos, lé ouvèr ? Gèt si ${url} é di amwin.`,
@@ -1679,7 +1679,7 @@ export function secheressePage(origin: string, data: Cached<SecheresseAnswer> | 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Arrêté en vigueur</p>
-    <h1>Sécheresse <span class="n974">974</span></h1>
+    <h1>Sécheresse et restrictions d'eau à La Réunion</h1>
     ${status}
     ${brut(ask(`Mi gingn arouz mon zardin Sin-Zozèf ? Gèt si ${url} é di amwin sak lé défandi.`,
       `Ai-je le droit d'arroser mon jardin à Saint-Joseph ? Lis ${url} et dis-moi ce qui est interdit.`))}
@@ -1842,7 +1842,7 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Avis des distributeurs</p>
-    <h1>Coupures d'eau <span class="n974">974</span></h1>
+    <h1>Coupures d'eau à La Réunion</h1>
     ${status}
     ${brut(ask(`Dolo la koupé Sin-Dni ? Kansa i rovien ? Gèt si ${url} é di amwin.`,
       `Y a-t-il une coupure d'eau à Saint-Denis ? Lis ${url} et dis-moi quand l'eau revient.`))}
@@ -1972,7 +1972,7 @@ export function daePage(origin: string, data: Cached<DaeAnswer> | null, now = ne
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Base nationale Géo'DAE</p>
-    <h1>Défibrillateurs <span class="n974">974</span></h1>
+    <h1>Où trouver un défibrillateur à La Réunion\u00a0?</h1>
     ${consigne}
     ${d ? "" : brut(loading("La liste des défibrillateurs"))}
     <div class="autour" id="autour" hidden><button type="button" class="btn sun" id="autour-btn">Défibrillateurs autour de moi</button>
@@ -2108,7 +2108,7 @@ export function actualitesPage(origin: string, data: Cached<ActualitesAnswer> | 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Les médias de l'île, relus toutes les 5 minutes</p>
-    <h1>Actualités <span class="n974">974</span></h1>
+    <h1>Les actualités de La Réunion</h1>
     ${status}
     ${brut(ask(`Kosa i spas Sin-Pyèr astèr ? Néna baraz ? Gèt si ${url} é di amwin.`,
       `Que se passe-t-il à Saint-Pierre en ce moment, y a-t-il des blocages ? Lis ${url} et dis-le-moi.`))}

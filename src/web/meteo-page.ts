@@ -187,7 +187,7 @@ export function meteoPage(origin: string, data: Cached<HomeData> | null, now = n
 <div class="wrap intro haut">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Mesures en direct</p>
-    <h1>Météo à La Réunion <span class="n974">974</span></h1>
+    <h1>Météo à La Réunion</h1>
     ${status}
     ${brut(ask(`I fé koman lo tan La Rényon astèr ? Gèt bann mézir an dirèk si ${url} é di amwin lèr la mézir.`,
       `Quel temps fait-il en ce moment à La Réunion ? Lis les mesures en direct sur ${url} et donne-moi l'heure des mesures.`))}

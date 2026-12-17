@@ -25,7 +25,7 @@ import { meteoPage } from "../src/web/meteo-page.js";
 import { CSS, FONT_PATH, STYLE_PATH } from "../src/web/style.js";
 import { PAGES, pageOf, PRINCIPAL } from "../src/web/places.js";
 import { homeWaits, htmlFor, isReader, site } from "../src/web/site.js";
-import { NOMBRE as SITEMAP_NOMBRE, NOMBRE_MINCES } from "../src/web/sitemap-gardees.js";
+import { NOMBRE as SITEMAP_NOMBRE } from "../src/web/sitemap-gardees.js";
 import { unzip } from "../src/zip.js";
 import { RANDONNEES, SENTIERS } from "../src/providers/traces.js";
 import { SECTEURS as SECTEURS_RANDO } from "../src/traces/secteurs.js";
@@ -466,7 +466,7 @@ describe("place pages", () => {
   it("show the measurement and the labelled forecast cold within the budget, and warm from one read", async () => {
     const edge = new EdgeLike();
     const cold = await serve(isolate(edge), "/meteo/cilaos");
-    expect(cold.text).toContain("<h1>Météo à Cilaos <span class=\"n974\">974</span></h1>");
+    expect(cold.text).toContain("<h1>Météo à Cilaos</h1>");
     expect(cold.text).toContain("Dernière mesure près de Cilaos");
     expect(cold.text).not.toContain("Température de la mer à Cilaos");
     expect(cold.used).toBeLessThanOrEqual(PAGE_BUDGET);
@@ -520,7 +520,7 @@ describe("commune pages", () => {
     const edge = new EdgeLike();
     const cold = await serve(isolate(edge), "/communes/saint-leu");
     expect(cold.r.status).toBe(200);
-    expect(cold.text).toContain(`<h1>Saint-Leu <span class="n974">974</span>\u00a0: la fiche de la commune</h1>`);
+    expect(cold.text).toContain(`<h1>Saint-Leu\u00a0: la fiche de la commune</h1>`);
     expect(cold.text).toContain(`<p class="pill">Fiche de la commune</p>`);
     expect(cold.text).toContain(`<title>Saint-Leu, La Réunion (974)\u00a0: mairie, écoles, élections</title>`);
     expect(cold.text).toContain(`<p class="hook">La fiche de Saint-Leu\u00a0: la mairie, les écoles, les médecins, les élections, le logement, et les données du moment.</p>`);
@@ -613,11 +613,11 @@ describe("what crawlers and previews fetch", () => {
     const robots = await (await handle(new Request("https://rundata.re/robots.txt"), isolate())).text();
     expect(robots).toContain("Sitemap: https://rundata.re/sitemap.xml");
     const map = await (await handle(new Request("https://rundata.re/sitemap.xml"), isolate())).text();
-    // Only the pages of the validated list of 24/11/2026 (web/sitemap-gardees.ts, counted in test/sitemap-liste.test.ts):
+    // Only the pages of the list (web/sitemap-gardees.ts, counted in test/sitemap-liste.test.ts):
     // the head pages, the 24 communes, their water where the page is indexable, and the trails, hikes and places people
-    // look for. Less /feux, with no FIRMS key here, and /alertes while the alerts are closed. No weather station's page,
-    // no stop's. Nor, from 08/12/2026, the thin trails Google did not index.
-    expect(map.match(/<loc>/g)).toHaveLength(SITEMAP_NOMBRE - 1 - (alertesEnLigne() ? 0 : 1) - NOMBRE_MINCES);
+    // look for. Less /feux, with no FIRMS key here, /entreprises, not announced, and /alertes while the alerts are
+    // closed. No weather station's page, no stop's.
+    expect(map.match(/<loc>/g)).toHaveLength(SITEMAP_NOMBRE - 2 - (alertesEnLigne() ? 0 : 1));
     expect(map).not.toContain("<loc>https://rundata.re/meteo/station/97418110</loc>");
     expect(map).not.toContain("<loc>https://rundata.re/bus/arret/");
     expect(map).toContain("<loc>https://rundata.re/enfants</loc>");
@@ -962,7 +962,7 @@ describe("vigilance and sea pages", () => {
     await edge.put(SATELLITES, { value: (await counted(PAGE_BUDGET, () => buildSatellites(isolate(), NOW))).value, fetchedAt: NOW.getTime() });
     const cache = isolate(edge);
     const { text, used, refused } = await serve(cache, "/mer");
-    expect(text).toContain("Mer à La Réunion\u00a0: température et houle <span class=\"n974\">974</span>");
+    expect(text).toContain("La mer à La Réunion\u00a0: température et houle");
     expect(text).toMatch(/<title>Mer\u00a0: houle, température de l(&#39;|')eau, marée · La Réunion \(974\)<\/title>/);
     expect(text).toContain("Boucan-Canot");
     expect(text).toContain('href="/meteo/saint-paul"');

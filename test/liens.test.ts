@@ -27,7 +27,7 @@ describe("links between the weather, the hikes and the communes", () => {
 
   it("contract the article before a place's name on its weather page: « au Port », never « à Le Port »", () => {
     const html = placePage(O, pageOf("le-port")!, null, NOW);
-    expect(html).toContain(`<h1>Météo au Port <span class="n974">974</span></h1>`);
+    expect(html).toContain(`<h1>Météo au Port</h1>`);
     expect(html).toContain("Dernière mesure près du Port");
     expect(html).toContain("branchée sur la météo du Port");
     expect(html).toContain("« il pleut au Port ? »");
@@ -113,6 +113,6 @@ describe("links between the weather, the hikes and the communes", () => {
   });
 
   it("say « bouchons » right under the traffic page's title", () => {
-    expect(traficPage(O, null, NOW)).toContain(`<h1>Circulation à La Réunion <span class="n974">974</span></h1>\n    <p class="hook">Avant de prendre la route : la carte officielle des bouchons et des travaux, et ce que signalent les médias.</p>`);
+    expect(traficPage(O, null, NOW)).toContain(`<h1>Circulation à La Réunion</h1>\n    <p class="hook">Avant de prendre la route : la carte officielle des bouchons et des travaux, et ce que signalent les médias.</p>`);
   });
 });

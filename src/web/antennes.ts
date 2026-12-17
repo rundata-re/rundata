@@ -301,7 +301,7 @@ function build() {
   // crumbBar(), lienNom(), couvertureSection(), script(): HTML the site writes itself.
   const band = html`${brut(crumbBar("Antennes"))}
 <div class="wrap intro"><div class="pitch">
-  <h1>${T.h1} <span class="n974">974</span></h1>
+  <h1>${T.h1}</h1>
   <p class="lead">${lead}</p>
 </div></div>`.texte;
   const carte = html`<section aria-labelledby="h-carte"><h2 id="h-carte">Sur la carte</h2>${map()}</section>`.texte;

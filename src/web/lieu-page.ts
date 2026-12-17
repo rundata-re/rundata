@@ -300,7 +300,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Météo en direct</p>
-    <h1>Météo ${a(p.nom)} <span class="n974">974</span></h1>
+    <h1>Météo ${a(p.nom)}</h1>
     ${headline}
     ${brut(ask(`I fé koman lo tan ${p.nom} astèr ? Gèt la mézir an dirèk si ${origin}/meteo/${p.slug} é di amwin lèr la mézir é la stasion.`,
       `Quel temps fait-il en ce moment ${a(p.nom)} ? Lis la mesure en direct sur ${origin}/meteo/${p.slug} et donne-moi l'heure de la mesure et la station.`))}

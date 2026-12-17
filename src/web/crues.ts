@@ -186,7 +186,7 @@ export function cruesPage(origin: string, data: Cached<CruesAnswer> | null, now 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Vigicrues Réunion</p>
-    <h1>Crues des rivières <span class="n974">974</span></h1>
+    <h1>Crues des rivières à La Réunion</h1>
     ${status}
     ${advice}
     ${brut(ask(`Larivyèr i mont Sin-Bénoi ? Gèt si ${url} é di amwin.`,

@@ -35,7 +35,7 @@ describe("the /crues page", () => {
     const { html } = await page();
     const w = words(html);
     expect(html).toContain("<title>Crues en direct à La Réunion, d&#39;après Vigicrues · 974</title>");
-    expect(w).toMatch(/Crues des rivières 974/);
+    expect(w).toMatch(/Crues des rivières à La Réunion/);
     expect(w).toContain("Pas de vigilance crues en cours d'après Vigicrues Réunion : toutes les rivières suivies sont au vert.");
     expect(w).toContain("Dernier bulletin le 07/08 à 06:22 : Vigicrues Réunion n'en publie qu'en vigilance jaune ou plus.");
     expect(w).toMatch(/En hausse sur la dernière demi-heure \(mesures du 24\/10 à 03:45\) : Cabris - RN3 \([^)]+\), 0,06 m[^.]*\. Aucune mesure publiée par Vigicrues depuis au moins 3 h : [^.]+\./);

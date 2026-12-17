@@ -267,7 +267,7 @@ export function terrainPage(origin: string, adresse: string, r: Fiche | undefine
   const band = html`${brut(crumbBar(NOM))}
 <div class="wrap intro solo"><div class="pitch">
   <p class="pill">Données publiques</p>
-  <h1>${H1} <span class="n974">974</span></h1>
+  <h1>${H1}</h1>
   <p class="lead">${LEAD}</p>
   ${brut(form(adresse, commune))}
   ${brut(question(origin, adresse, commune))}

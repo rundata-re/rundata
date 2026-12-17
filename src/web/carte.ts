@@ -354,7 +354,7 @@ export function cartePage(origin: string, alerte?: Alerte): string {
   // crumbBar writes the site's navigation.
   const band = html`${brut(crumbBar("Carte"))}
 <div class="wrap intro"><div class="pitch">
-  <h1>${MOTS.h1} <span class="n974">974</span></h1>
+  <h1>${MOTS.h1}</h1>
   <p class="lead">${MOTS.accroche}</p>
   <p class="note">${MOTS.vite}</p>
 </div></div>`;

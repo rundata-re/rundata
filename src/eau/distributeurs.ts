@@ -83,8 +83,7 @@ export const LIENS: Record<string, { par: string; site: string; libelle: string 
  */
 /**
  * A commune whose notices are not read, with a text of its own on where they are published: the official
- * source's home page linked only, never a page of its site, with the page's lead and its distributor's card. Its page then has something of its own to show, and stays
- * in the search engines and the sitemap (web/coupures.ts indexable).
+ * source's home page linked only, never a page of its site, with the page's lead and its distributor's card.
  * - Les Avirons: CISE Réunion, edited by Saur, whose terms allow a link to the home page only (art. 8) and forbid
  *   copying without its written agreement (art. 5); the mairie stopped relaying its notices on 18/11/2024. Its site is
  *   read since 24/11/2026 (MAIRIES): its bandeau follows « Pas d'avis », its site in the tool's answer.

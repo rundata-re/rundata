@@ -25,7 +25,7 @@ describe("the commune's hiking tile", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("names up to three of the commune's trails of the sitemap, the closed first then alphabetically, with the state of the same copy", async () => {
+  it("names up to three of the commune's trails, those of the sitemap before the others, the closed first then alphabetically, with the state of the same copy", async () => {
     const hikes = { value: await buildRandonnees(cache(), NOW), fetchedAt: NOW, stale: false };
     const all = hikes.value.secteurs.flatMap((z) => z.sentiers);
     let named = 0;
@@ -33,7 +33,8 @@ describe("the commune's hiking tile", () => {
     for (const c of COMMUNES) {
       const tile = communeHikes(c, hikes, NOW);
       const mine = all.filter((t) => t.communes.includes(c.nom) && t.etat !== "inconnu");
-      const kept = mine.filter((t) => t.slug && gardee(`/sentiers/${t.slug}`));
+      const kept = mine.filter((t) => t.slug);
+      const listed = kept.filter((t) => gardee(`/sentiers/${t.slug}`));
       if (!kept.length) {
         expect(tile?.more, c.nom).toBeUndefined();
         continue;
@@ -44,13 +45,14 @@ describe("the commune's hiking tile", () => {
       const states = list.map((m) => m[5]);
       // The closed first: no open one before a closed one.
       expect(states.join(","), c.nom).toMatch(/^(fermé( en partie)?,)*(fermé( en partie)?|ouvert)?(,ouvert)*$/);
-      if (kept.some((t) => t.etat === "fermé")) {
+      if (listed.some((t) => t.etat === "fermé")) {
         withClosed++;
         expect(states[0], c.nom).toMatch(/^fermé/);
       }
+      // One off the sitemap only where those of the sitemap do not fill the tile.
+      expect(list.filter((m) => gardee(`/sentiers/${m[1]}`)).length, c.nom).toBe(Math.min(SENTIERS_TUILE, listed.length));
       for (const [, slug, nom, small, cls, state] of list) {
-        // Each of the sitemap, running through the commune, as the tile counts « sur N dans la commune ».
-        expect(gardee(`/sentiers/${slug}`), slug).toBe(true);
+        // Running through the commune, as the tile counts « sur N dans la commune ».
         const t = mine.find((x) => x.slug === slug)!;
         expect(t, `${c.nom} ${slug}`).toBeDefined();
         expect(nom.replaceAll("&#39;", "'")).toBe(t.nom);
@@ -67,24 +69,26 @@ describe("the commune's hiking tile", () => {
     expect(withClosed).toBeGreaterThan(3);
   });
 
-  it("orders by the state then alphabetically, and leaves out a trail off the list, with no page or with no state", () => {
+  it("orders by the state then alphabetically, a trail off the list only to fill the tile, and leaves out one with no page or with no state", () => {
     const t = (slug: string | undefined, etat: string, partiel?: boolean) => ({ k: slug ?? "x", nom: slug ?? "Sans page", slug, commune: "Cilaos", communes: ["Cilaos"], km: 2, etat, ...(partiel ? { partiel } : {}), boucle: false, randonnees: [] }) as TrailItem;
     const picked = communeTrails([
-      t("sentier-bassin-fouquet", "ouvert"),
-      t("le-bloc-piton-des-neiges", "ouvert"),
+      t("tour-du-rond", "ouvert"),
+      t("sentier-des-branles", "ouvert"),
       t("pas-un-sentier-de-la-liste", "fermé"),
       t(undefined, "fermé"),
       t("cilaos-bras-sec-par-bras-de-benjoin", "fermé", true),
-      t("parcours-sportif-du-plateau-des-chenes", "ouvert"),
+      t("sentier-tapage", "fermé"),
       // Of the list, but with no state (out of the ONF's hands): never named, never said open.
-      t("chemin-charrette", "inconnu"),
+      t("chemin-de-la-riviere-des-remparts", "inconnu"),
     ]);
-    expect(picked.map((x) => x.slug)).toEqual(["cilaos-bras-sec-par-bras-de-benjoin", "le-bloc-piton-des-neiges", "parcours-sportif-du-plateau-des-chenes"]);
+    expect(picked.map((x) => x.slug)).toEqual(["cilaos-bras-sec-par-bras-de-benjoin", "sentier-des-branles", "tour-du-rond"]);
+    // Two of the list: a third, off it, closed, comes first.
+    expect(communeTrails([t("tour-du-rond", "ouvert"), t("sentier-des-branles", "ouvert"), t("sentier-tapage", "fermé")]).map((x) => x.slug)).toEqual(["sentier-tapage", "sentier-des-branles", "tour-du-rond"]);
   });
 
-  it("keeps its text of today without a copy of the trails, or with none of the list in the commune: no empty list", () => {
+  it("keeps its text of today without a copy of the trails, or with none that has a page in the commune: no empty list", () => {
     expect(communeHikes(pageOf("cilaos")!, null)).toEqual({ nom: "Randonnée à Cilaos", href: "/randonnees/cilaos" });
-    const one = { k: "s1", nom: "Sentier A", slug: "pas-de-la-liste", commune: "Cilaos", communes: ["Cilaos"], km: 3, etat: "ouvert", boucle: false, randonnees: [] };
+    const one = { k: "s1", nom: "Sentier A", commune: "Cilaos", communes: ["Cilaos"], km: 3, etat: "ouvert", boucle: false, randonnees: [] };
     const hikes = { value: { randonnees: [], secteurs: [{ secteur: "Cilaos", communes: ["Cilaos"], sentiers: [one] }], lignes: [], fermes: 0, suivis: 1, sources: [] } as unknown as RandonneesAnswer, fetchedAt: NOW, stale: false };
     const tile = communeHikes(pageOf("cilaos")!, hikes, NOW)!;
     expect(tile.more).toBeUndefined();

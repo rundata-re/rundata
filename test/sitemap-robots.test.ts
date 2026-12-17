@@ -7,7 +7,7 @@ import { COMMUNES } from "../src/web/commune.js";
 import { FICHES, fichePath, registre, type Row } from "../src/web/fiche-evenement.js";
 import { site } from "../src/web/site.js";
 import { STATIONS, stationPath } from "../src/web/station.js";
-import { avisLus, indexable } from "../src/web/coupures.js";
+import { avisLus } from "../src/web/coupures.js";
 import { NON_LU } from "./non-lu.js";
 
 const O = "https://rundata.re";
@@ -25,7 +25,7 @@ async function sitemap(): Promise<string[]> {
 describe("the sitemap, as a search engine's robot reads it", () => {
   it("holds no page in noindex, none that says it does not read its source, and never one still loading", async () => {
     const urls = await sitemap();
-    expect(urls.length).toBeGreaterThan(200);
+    expect(urls.length).toBeGreaterThan(190);
     const fautes: string[] = [];
     for (const path of urls) {
       // Cold and with no subrequest allowed: every page that reads a source has nothing yet, the worst case.
@@ -47,9 +47,9 @@ describe("the sitemap, as a search engine's robot reads it", () => {
     expect(fautes.join("\n")).toBe("");
   }, 600_000);
 
-  it("names no event's page, even with their copies, which stay indexable: none in noindex, none saying it does not read its source", async () => {
+  it("names no event's page, even with their copies, which are in noindex, none saying it does not read its source", async () => {
     // The register and /evenements's copy of Friday 20/11/2026: the event pages exist only with them, never cold. Out of
-    // the sitemap since 24/11/2026 (sitemap-gardees.ts), still online and indexable.
+    // the sitemap since 24/11/2026 (sitemap-gardees.ts), still online.
     const NOW = new Date("2026-11-20T06:00:00Z");
     const row = (fiche: string, titre: string, date: string) =>
       ({ titre, quand: "samedi 21/11 de 19:30 à 22:00", date, lieu: "Kerveguen", commune: "Saint-Pierre", genres: ["concert"], publie_par: "Mairie de Saint-Pierre", lien: `https://www.saintpierre.re/agenda/${fiche}`, fiche, description: `${titre} : la soirée, d'après la mairie.` }) as Row;
@@ -68,8 +68,7 @@ describe("the sitemap, as a search engine's robot reads it", () => {
         const vu = await r.text();
         expect(r.status, path).toBe(200);
         expect(enChargement(vu), path).toBe(false);
-        expect(vu, path).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
-        expect(r.headers.get("x-robots-tag") ?? "", path).not.toContain("noindex");
+        expect(vu, path).toContain('<meta name="robots" content="noindex, follow">');
         expect(texteVisible(vu).match(NON_LU), path).toBeNull();
       }
     }
@@ -78,22 +77,22 @@ describe("the sitemap, as a search engine's robot reads it", () => {
   it("leaves out the weather stations' pages and the water cuts of a commune whose notices are not read, still online", async () => {
     const urls = new Set(await sitemap());
     for (const x of STATIONS) expect(urls.has(stationPath(x.id)), stationPath(x.id)).toBe(false);
-    const nonLues = COMMUNES.filter((p) => !indexable(p.nom));
-    const lues = COMMUNES.filter((p) => indexable(p.nom));
+    const nonLues = COMMUNES.filter((p) => !avisLus(p.nom));
+    const lues = COMMUNES.filter((p) => avisLus(p.nom));
     expect(nonLues.length).toBeGreaterThan(0);
     expect(lues.length).toBeGreaterThan(0);
     for (const p of nonLues) expect(urls.has(`/coupures-eau/${p.slug}`), p.slug).toBe(false);
     for (const p of lues) expect(urls.has(`/coupures-eau/${p.slug}`), p.slug).toBe(true);
     expect(urls.has("/coupures-eau")).toBe(true);
-    // Still served, in noindex for the water cuts only.
+    // Still served, in noindex.
     const cache = new Cache(new MemoryStore());
     const coupure = await (await counted(0, () => handle(get(`/coupures-eau/${nonLues[0].slug}`), cache))).value.text();
-    expect(coupure).toContain('<meta name="robots" content="noindex">');
+    expect(coupure).toContain('<meta name="robots" content="noindex, follow">');
     // What keeps it out: the guard above would see it.
     expect(texteVisible(coupure)).toMatch(NON_LU);
     const station = await (await counted(0, () => handle(get(stationPath(STATIONS[0].id)), cache))).value;
     expect(station.status).toBe(200);
-    expect(await station.text()).not.toContain("noindex");
+    expect(await station.text()).toContain('<meta name="robots" content="noindex, follow">');
   });
 
   it("hands a browser the page that loads, and a robot a 503 that tells it to come back", async () => {

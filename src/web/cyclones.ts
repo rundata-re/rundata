@@ -107,7 +107,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Bulletins du CMRS de La Réunion</p>
-    <h1>Cyclones <span class="n974">974</span></h1>
+    <h1>Les cyclones autour de La Réunion</h1>
     ${status}
     ${official}
     ${d?.alerte_cyclonique ? html`<p class="lead"><b>${d.alerte_cyclonique}</b></p>` : ""}

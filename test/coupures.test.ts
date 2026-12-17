@@ -818,10 +818,10 @@ describe("coupures d'eau", () => {
     expect(av.replace(/à[\u00a0\u202f ]08:00/g, "à 08:00")).toContain(`<p class="lead">Pas d'avis de coupure récent ou à venir publié par la commune des Avirons, lu le 24/10 à 08:00. Les avis de coupure des Avirons sont publiés par CISE Réunion sur <a href="https://www.cise-reunion.re/" rel="noopener">son site</a>, rubrique «\u00a0L'eau dans ma commune\u00a0». La mairie peut aussi vous renseigner.</p>`);
     expect(av).toContain(`les avis de coupure publiés sur <a href="https://www.mairie-avirons.fr/" rel="noopener">le site de la commune des Avirons</a>`);
     expect(av).not.toMatch(/avis de coupure[^.]{0,80}ne sont pas lus|Nous ne lisons pas|avis aux abonnés|ne les reprend pas/);
-    expect(av).not.toContain('content="noindex"');
+    expect(av).not.toContain('content="noindex');
     // Only CISE Réunion's home page is linked (its terms), never a page of its site.
     expect(av.match(/https:\/\/www\.cise-reunion\.re\/[^"]+"/g) ?? []).toEqual([]);
-    expect(page("entre-deux")).toContain('<meta name="robots" content="noindex">');
+    expect(page("entre-deux")).toContain('<meta name="robots" content="noindex, follow">');
     // Sainte-Marie and Saint-Benoît, also CISE Réunion's, have their notices read: no link to its site.
     for (const slug of ["sainte-marie", "saint-benoit"]) expect(page(slug)).not.toContain("cise-reunion.re");
     // Sudéau, also edited by Saur with the same « L'eau dans ma commune », in the same words, on each of its communes.
@@ -852,7 +852,7 @@ describe("coupures d'eau", () => {
     expect(ed.title).toBe("Eau à l&#39;Entre-Deux : coupures chez Sudéau, eau du robinet");
     expect(ed.og).toBe(ed.title);
     expect(ed.title.replaceAll("&#39;", "'").length).toBeLessThanOrEqual(60);
-    expect(ed.h1).toBe(`L'eau à l&#39;Entre-Deux <span class="n974">974</span>`);
+    expect(ed.h1).toBe(`L'eau à l&#39;Entre-Deux`);
     expect(ed.hook).toBe("Les avis de coupure de l&#39;Entre-Deux sont publiés par Sudéau : le lien est juste en dessous. Ici, l&#39;eau du robinet analysée par l&#39;ARS et la sécheresse.");
     // The description whole when it fits 160 characters, else without its last words.
     expect(ed.meta.replaceAll("&#39;", "'").length).toBeLessThanOrEqual(160);
@@ -882,7 +882,7 @@ describe("coupures d'eau", () => {
     const page = (slug: string) => coupuresCommunePage("https://rundata.re", pageOf(slug)!, { coupures }, NOW);
     const sd = page("saint-denis");
     expect(sd).toContain("<title>Coupure d&#39;eau Saint-Denis · La Réunion (974)</title>");
-    expect(sd).toContain("<h1>Coupures d'eau à Saint-Denis <span class=\"n974\">974</span></h1>");
+    expect(sd).toContain("<h1>Coupures d'eau à Saint-Denis</h1>");
     expect(sd).toContain("ROUTE DE BOIS DE NEFLES");
     expect(sd).toContain("<b>Dionéo</b> distribue l'eau à Saint-Denis");
     expect(sd).toContain(`<li><a href="/coupures-eau">Coupures d'eau</a></li><li aria-current="page">Saint-Denis</li>`);
@@ -923,7 +923,7 @@ describe("coupures d'eau", () => {
     // The connector asked a question, without the tool's name.
     expect(lt).toContain(`<p>Demandez aussi à votre IA, avec le <a href="/mcp">connecteur rundata.re</a>\u00a0: «\u00a0L'eau du robinet est-elle bonne à l&#39;Entre-Deux\u00a0?\u00a0»</p>`);
     expect(lt).not.toContain("coupures_eau");
-    expect(page("le-port")).toContain("<h1>Coupures d'eau au Port <span class=\"n974\">974</span></h1>");
+    expect(page("le-port")).toContain("<h1>Coupures d'eau au Port</h1>");
     expect(waterLive(pageOf("salazie")!, { coupures })).toMatchObject({ valeur: "Eau à ne pas boire dans les secteurs de l'avis" });
     expect(waterLive(pageOf("saint-paul")!, { coupures: night })).toMatchObject({ valeur: "1 avis de coupure" });
     // When its notices were read, never for a commune whose notices are not read.

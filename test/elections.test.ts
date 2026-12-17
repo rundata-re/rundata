@@ -177,7 +177,7 @@ describe("a commune's elections page, and its summary on the commune's page", ()
     expect(html).toContain(`<meta name="description" content="Chaque scrutin au Port depuis 1999, tel que le ministère de l&#39;Intérieur le publie\u00a0: inscrits, votants, blancs et nuls, résultats.">`);
     expect(html).toContain("<h1>Élections au Port</h1>");
     expect(html).toContain('<link rel="canonical" href="https://rundata.re/communes/le-port/elections">');
-    expect(html).not.toContain("noindex");
+    expect(html).toContain('<meta name="robots" content="noindex, follow">');
     expect(html).toContain('<li><a href="/communes/le-port">Le Port</a></li><li aria-current="page">Élections</li>');
   });
 

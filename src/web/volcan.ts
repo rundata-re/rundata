@@ -223,7 +223,7 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Volcan en direct</p>
-    <h1>${heading ? heading : html`Piton de la Fournaise <span class="n974">974</span>`}</h1>
+    <h1>${heading ? heading : html`Le Piton de la Fournaise en direct`}</h1>
     ${status}
     ${brut(lienAlertes())}
     ${a ? "" : question}

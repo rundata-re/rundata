@@ -126,7 +126,7 @@ export function feuxPage(origin: string, l: FeuxLive, now = new Date(), alerte?:
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>${PILL}</p>
-    <h1>${H1} <span class="n974">974</span></h1>
+    <h1>${H1}</h1>
     ${heroLines(l, on)}
     <p class="lead"><b>${URGENCE}</b></p>
     <p class="note"><a href="/sentiers">Tous les sentiers fermés, commune par commune →</a></p>

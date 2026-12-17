@@ -65,6 +65,14 @@ describe("the stable text of the head pages", () => {
     expect(mainOf(await get("/coupures-eau"))).toMatch(/<p class="ia-ligne">Demandez à votre IA\s:\s«\sY a-t-il une coupure d(?:'|&#39;)eau à Saint-Denis\s\?\s»/);
   });
 
+  it("does the same on every page under a section, whose text is its own", async () => {
+    for (const path of ["/sentiers/sentier-berenice", "/collecte/saint-paul", "/randonnees/mafate", "/randonnees/gr-r2"]) {
+      const html = await get(path);
+      expect(mainOf(html), path).not.toMatch(/aria-labelledby="h-ia"|class="askbox"/);
+      expect(html.slice(html.indexOf("</main>")), path).toMatch(/^<\/main>\n<aside class="wrap ia" id="ia" aria-label="Votre IA">/);
+    }
+  });
+
   it("leaves the other pages as they were: the question in <main>, no aside", async () => {
     for (const path of ["/vigilance", "/mer", "/air"]) {
       const html = await get(path);

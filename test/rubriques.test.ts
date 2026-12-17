@@ -22,7 +22,7 @@ describe("each section's name", () => {
     { path: "/bornes", nom: "Bornes de recharge", h1: "Bornes de recharge à La Réunion", page: bornesPage(O, null, NOW) },
     { path: "/eau", nom: "Qualité de l'eau", h1: "Qualité de l'eau à La Réunion", page: eauPage(O, null, NOW) },
     { path: "/air", nom: "Qualité de l'air", h1: "Qualité de l'air à La Réunion", page: airPage(O, null, NOW) },
-    { path: "/mer", nom: "Mer", h1: "Mer à La Réunion\u00a0: température et houle", page: seaPage(O, null, NOW) },
+    { path: "/mer", nom: "Mer", h1: "La mer à La Réunion\u00a0: température et houle", page: seaPage(O, null, NOW) },
     { path: "/trafic", nom: "Circulation", page: traficPage(O, null, NOW) },
   ];
 
@@ -31,14 +31,13 @@ describe("each section's name", () => {
       expect(CATEGORIES.find((c) => c.path === s.path)?.nom, s.path).toBe(s.nom);
       expect(crumb(s.page), s.path).toBe(`<li aria-current="page">${esc(s.nom)}</li>`);
       expect(between(s.page, '"BreadcrumbList"', "]"), s.path).toContain(`"position":2,"name":"${s.nom}","item":"${O}${s.path}"`);
-      if (s.h1) expect(between(s.page, "<h1>", "</h1>"), s.path).toBe(`<h1>${s.h1} <span class="n974">974</span></h1>`);
+      if (s.h1) expect(between(s.page, "<h1>", "</h1>"), s.path).toBe(`<h1>${s.h1}</h1>`);
     }
   });
 
-  // « Titre 974 » everywhere (wording validated on 06/11/2026): the pages that had no « 974 » take it, none loses it. The others
-  // of the ten are checked in their own tests (peche, emploi, antennes, carburants, feux, requin, traces, coupures).
-  it("ends the H1 with « 974 » on the pages that had none", () => {
-    expect(between(decheteriesPage(O, null, NOW), "<h1>", "</h1>")).toBe(`<h1>Les déchèteries de l&#39;île, et les bennes en direct dans l&#39;Ouest, au Tampon et à Saint-Joseph <span class="n974">974</span></h1>`);
-    expect(between(marchesPage(O, null, NOW), "<h1>", "</h1>")).toBe(`<h1>Marchés publics à La Réunion <span class="n974">974</span></h1>`);
+  // « 974 » once in the <title>, not stuck to the end of the H1 (17/12/2026).
+  it("writes the H1 as a sentence, without « 974 » at its end", () => {
+    expect(between(decheteriesPage(O, null, NOW), "<h1>", "</h1>")).toBe(`<h1>Les déchèteries de l&#39;île, et les bennes en direct dans l&#39;Ouest, au Tampon et à Saint-Joseph</h1>`);
+    expect(between(marchesPage(O, null, NOW), "<h1>", "</h1>")).toBe(`<h1>Marchés publics à La Réunion</h1>`);
   });
 });

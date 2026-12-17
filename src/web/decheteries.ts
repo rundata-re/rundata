@@ -87,7 +87,7 @@ export function decheteriesPage(origin: string, data: Cached<DechetsAnswer> | nu
   const band = html`${brut(crumbBar("Déchèteries"))}
 <div class="wrap intro"><div class="pitch">
   <p class="pill">${data && sites.some((s) => s.a_jour) ? html`<span class="dot"></span>` : ""}État des bennes · déchèteries du TCO et de la CASUD</p>
-  <h1>${H1} <span class="n974">974</span></h1>
+  <h1>${H1}</h1>
   <p class="lead">${LEAD}</p>
   ${closures(data, now)}
   ${data ? "" : brut(loading("L'état des bennes"))}

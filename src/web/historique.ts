@@ -93,7 +93,7 @@ export function historiquePage(origin: string, data: Cached<HistoriqueAnswer> | 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">Mesures jusqu'${d ? `au ${d.periode.au.slice(0, 5)}` : "à hier"}</p>
-    <h1>Historique météo <span class="n974">974</span></h1>
+    <h1>Historique météo de La Réunion</h1>
     ${status}
     ${brut(ask(`La pli i tonb Sin-Bénoi ? Lé normal ? Gèt si ${url} é di amwin konbien la tonbé sé dernié zour.`,
       `Il a plu combien ces derniers jours à Saint-Benoît, et c'est normal ? Lis ${url} et dis-le-moi.`))}

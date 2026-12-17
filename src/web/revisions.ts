@@ -61,8 +61,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Azenda.re's outings, with its written agreement of 03/12/2026: « Source : Azenda.re » and the link to each announcement.
   // Azenda.re said « Source : Azenda.re » once, not « Source : Source : Azenda.re » (03/12/2026).
   // The events of Petite-Île under one address each, whichever way its site writes its links (16/12/2026).
+  // A council's meeting without the genres its agenda's text names (« marché », « sport »; 17/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  agenda: 58,
+  agenda: 59,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
@@ -185,8 +186,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The places for the children under 3 of the Cnaf's latest release (14/12/2026).
   // The children's trails with the ONF trails they follow of today: the boucle de Dioré along the ONF's own (14/12/2026).
   // The events of Petite-Île under one address each (16/12/2026).
+  // A council's meeting without the genres its agenda's text names (« marché », « sport »; 17/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 21,
+  enfants: 22,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).

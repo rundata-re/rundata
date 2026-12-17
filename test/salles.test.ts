@@ -204,6 +204,23 @@ describe("events' state and kind", () => {
     expect(matcher("spectacle")!.test(ev("Calogero", "2026-10-24", { categories: ["Musique"] }))).toBe(false);
   });
 
+  it("gives a council's meeting no genre from its text, and still finds it by its words", () => {
+    // Les Trois-Bassins, 17/12/2026: « marché » and « sport » came from what the council votes on.
+    const [council] = parseTribe(JSON.parse(utf8("tribe_trois-bassins-1712.json")), "Mairie des Trois-Bassins", "Les Trois-Bassins");
+    expect(council).toMatchObject({ titre: "Conseil municipal", seances: [{ debut: "2026-12-17T18:00" }] });
+    expect(council.themes).toEqual(expect.arrayContaining(["marché", "sport"]));
+    expect(genres(council)).toEqual([]);
+    for (const quoi of ["marché", "sport", "atelier", "spectacle", "enfants"]) expect(matcher(quoi)!.test(council), quoi).toBe(false);
+    expect(matcher("conseil municipal")!.test(council)).toBe(true);
+    // An intercommunality's council too; what the title itself names stays.
+    const text = { description: "Marché public, spectacle et sport à l'ordre du jour." };
+    expect(genres(ev("Conseil communautaire", "2026-12-17", text))).toEqual([]);
+    expect(matcher("spectacle")!.test(ev("Conseil communautaire", "2026-12-17", text))).toBe(false);
+    expect(genres(ev("Conseil municipal des enfants", "2026-12-17", text))).toEqual(["enfants"]);
+    // Another event's text still says its genres.
+    expect(matcher("marché")!.test(ev("Journée du quartier", "2026-12-17", text))).toBe(true);
+  });
+
   it("does not take a workshop or a meeting for a show, nor a word inside another", () => {
     // Les Trois-Bassins, 28/10: a public workshop of the train project, its description full of page-builder codes.
     const train = parseTribe(JSON.parse(utf8("tribe_trois-bassins.json")), "Mairie des Trois-Bassins", "Les Trois-Bassins").find((e) => e.titre.includes("Atelier grand public"))!;

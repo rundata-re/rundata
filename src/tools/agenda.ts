@@ -166,10 +166,19 @@ const body = (e: src.Evenement) => `${about(e)} ${e.lieu ?? ""}`.toLowerCase();
 // mentions a dance contest.
 const head = (e: src.Evenement) => `${e.titre} ${categoriesOf(e).join(" ")}`.toLowerCase();
 
+/**
+ * A council's meeting is no market and no sport, whatever its agenda votes on (« marchés publics », « équipements
+ * sportifs »): its title and categories alone say its genres (Les Trois-Bassins, 17/12/2026).
+ */
+const COUNCIL = W("conseils? (?:municipa(?:l|ux)|communautaires?)");
+const isCouncil = (e: src.Evenement) => COUNCIL.test(e.titre);
+/** What an event's genres are read from; a search by words (`body`) still reads the whole of it. */
+const kindText = (e: src.Evenement) => (isCouncil(e) ? head(e) : about(e));
+
 const kindsOf = (text: string) => THEMES.filter((t) => names(t, text)).map((t) => t.genre);
 /** The genres of its title, categories and first sentence, and those the rest of its text named (`themes`), in THEMES' order. */
 const aboutKinds = (e: src.Evenement) => {
-  const found = new Set([...kindsOf(about(e)), ...(e.themes ?? [])]);
+  const found = new Set([...kindsOf(kindText(e)), ...(isCouncil(e) ? [] : (e.themes ?? []))]);
   return THEMES.map((t) => t.genre).filter((g) => found.has(g));
 };
 /** Without the shows' genres when the title or the source's category say workshop, meeting, talk or market. */
@@ -202,7 +211,7 @@ export function matcher(quoi: string | undefined): { nom?: string; test: (e: src
       nom: show && themes.length > 1 ? "spectacles" : themes.map((t) => t.nom).join(", "),
       test: (e) => {
         const k = kinds(e);
-        return [...k].some((g) => asked.has(g)) || (show && !k.has("atelier") && W("spectacles?").test(about(e)));
+        return [...k].some((g) => asked.has(g)) || (show && !k.has("atelier") && W("spectacles?").test(kindText(e)));
       },
     };
   }

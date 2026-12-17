@@ -233,7 +233,7 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
 <div class="wrap intro solo">
   <div class="pitch">
     <p class="pill">${latest ? `Dernière mesure des bouées · ${latest.mesuree_a.replace(" ", " à ")}` : `Mesure satellite${day ? ` · ${lesJours(seen.map((b) => b.jour!)).replace(/^(le|les|du) /, "")}` : ""}`}</p>
-    <h1>Mer à La Réunion\u00a0: température et houle <span class="n974">974</span></h1>
+    <h1>La mer à La Réunion\u00a0: température et houle</h1>
     ${status}
     ${tideTop ? html`${brut(tideTop)}<div class="now"><p><a href="#h-maree">La marée en ce moment, et les prochaines →</a></p></div>` : ""}
     ${brut(ruleTop(now))}

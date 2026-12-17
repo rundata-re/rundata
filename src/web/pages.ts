@@ -52,6 +52,7 @@ import * as meteorOi from "../providers/meteor-oi.js";
 import { PASSES } from "../historique/cyclones-passes.js";
 import { ditAmateur, reseauAmateur } from "../tools/meteo.js";
 import { script } from "./scripts-declares.js";
+import { gardee } from "./sitemap-gardees.js";
 import { TETE_SCRIPT, THEME_SCRIPT } from "./theme.js";
 
 export const SITE = "rundata.re";
@@ -301,7 +302,7 @@ interface Head {
   jsonld: object[];
   /** Météo-France's vigilance above green, on every page. */
   alerte?: Alerte;
-  /** Kept out of the search engines: a page whose data is not served yet (/feux without its key). */
+  /** Kept out of the search engines though listed or a state of a listed page (/feux without its key, /terrain with an address): any page off the list (web/sitemap-gardees.ts) is in « noindex, follow » without it. */
   noindex?: boolean;
   /** A page written in English (/en): the page in lang="en", the site's menu, banners and footer, still in French, in lang="fr". */
   en?: boolean;
@@ -333,7 +334,8 @@ interface Head {
    * whose own text must outweigh the template's (/coupures-eau, /bus, /sentiers, /meteo, /carburants, /secheresse, the
    * communes), then since 14/11/2026 those of a place or a commune (/meteo/x, /aujourdhui/x, /coupures-eau/x) and
    * /volcan, /cyclones, /evenements, /actualites, where it was the same text on each page. A question a page writes in its
-   * own text stays there (the volcano during an alert); the home page's is its own card, not this block.
+   * own text stays there (the volcano during an alert); the home page's is its own card, not this block. By default, every
+   * page under a section (/sentiers/x, /collecte/x, /randonnees/x); a section's own page keeps them in its text.
    */
   iaAside?: boolean;
   /** The picture of another section in link previews (scripts/build-og.py's key): a past cyclone, a station that no
@@ -766,7 +768,7 @@ export function layout(origin: string, head: Head, written: string, body: string
   const [text0, sources] = sourcesLast(body);
   // The question to an assistant after the first block of data (askAfterData()), before the acronyms and ids below; or,
   // on a head page, both blocks about the assistants after <main> (iaAside()).
-  const [band, main, aside] = head.iaAside ? iaAside(written, text0) : [...askAfterData(written, text0), ""];
+  const [band, main, aside] = head.iaAside ?? /^\/[^/]+\/./.test(head.path) ? iaAside(written, text0) : [...askAfterData(written, text0), ""];
   const map = sources.length ? mapCredit(band + main) : undefined;
   if (map) sources.push(map);
   // The IGN's background a visitor picks on a zoomed map (web/map.ts, FONDS), named by its script in the footer's credit.
@@ -793,7 +795,7 @@ export function layout(origin: string, head: Head, written: string, body: string
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${head.title}</title>
 <meta name="description" content="${brut(d)}">
-${brut(head.noindex ? `<meta name="robots" content="noindex">\n` : "")}${brut(head.referrer ? html`<meta name="referrer" content="${head.referrer}">\n`.texte : "")}<link rel="canonical" href="${url}">
+${brut(head.noindex ? `<meta name="robots" content="noindex">\n` : gardee(head.path) ? "" : `<meta name="robots" content="noindex, follow">\n`)}${brut(head.referrer ? html`<meta name="referrer" content="${head.referrer}">\n`.texte : "")}<link rel="canonical" href="${url}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="${brut(icons["192"])}" type="image/png" sizes="192x192">
 <link rel="manifest" href="/manifest.webmanifest">

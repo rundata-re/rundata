@@ -54,7 +54,7 @@ export function pechePage(origin: string, alerte?: Alerte, now = new Date()): st
   const band = html`${brut(crumbBar(NOM))}
 <div class="wrap intro solo"><div class="pitch">
   <p class="pill">Arrêtés du préfet</p>
-  <h1>${H1} <span class="n974">974</span></h1>
+  <h1>${H1}</h1>
   <p class="lead">${LEAD}</p>
 </div></div>`;
   const today = html`<section aria-labelledby="h-jour">

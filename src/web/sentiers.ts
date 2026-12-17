@@ -128,7 +128,7 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">${brut(onfDot(d?.carte_mise_a_jour, now))}Carte de l'ONF</p>
-    <h1>Sentiers fermés par l'ONF <span class="n974">974</span></h1>
+    <h1>Sentiers fermés par l'ONF à La Réunion</h1>
     ${status}
     <p class="hero-cta"><a class="btn sun" href="/randonnees">${brut(icon("mountain"))}Randonnées et traces GPS</a></p>
     ${brut(ask(`Lo santyé Roche Plate lé ouvèr ? Gèt si ${url} é di amwin si mi pé désann Mafate.`,

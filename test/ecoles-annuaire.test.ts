@@ -123,7 +123,7 @@ describe("the page /ecoles", () => {
     const res = await handle(new Request("https://rundata.re/ecoles"), new Cache());
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("<h1>Écoles, collèges et lycées <span class=\"n974\">974</span></h1>");
+    expect(html).toContain("<h1>Écoles, collèges et lycées de La Réunion</h1>");
     expect(html.match(/<a class="sp" href="#e-/g)).toHaveLength(ecoles.LIST.length);
     expect(html.match(/<li id="e-/g)).toHaveLength(ecoles.LIST.length);
     expect(html.match(/<li class="card tgt" id="c-/g)).toHaveLength(24);

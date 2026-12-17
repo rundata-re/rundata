@@ -84,7 +84,7 @@ export function carburantsPage(origin: string, data: Cached<carburants.Prix> | n
   const band = html`${brut(crumbBar("Prix des carburants"))}
 <div class="wrap intro"><div class="pitch">
   <p class="pill">Arrêté du préfet${s?.vigueur ? ` · Prix depuis le ${firstOf(s.vigueur.depuis).replace(/ \d{4}$/, "")}` : ""}</p>
-  <h1>${h1} <span class="n974">974</span></h1>
+  <h1>${h1}</h1>
   ${lead}
 </div></div>`;
 

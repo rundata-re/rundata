@@ -106,7 +106,7 @@ export function secteurPage(origin: string, s: Secteur, data: Cached<RandonneesA
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">${brut(onfDot(d?.carte_mise_a_jour, now))}${onfPill(d?.carte_mise_a_jour)}</p>
-    <h1>Randonnée ${s.dans} <span class="n974">974</span></h1>
+    <h1>Randonnée ${s.dans}</h1>
     <p class="lead">${s.quoi.replace(/^\p{L}/u, (c) => c.toUpperCase())}.</p>
     ${status}
     ${brut(ask(`Mi rod inn rando ${s.slug === "littoral" ? "lo long la mèr" : `koté ${s.nom}`}, lé ouvèr ? Gèt si ${url} é di amwin.`,

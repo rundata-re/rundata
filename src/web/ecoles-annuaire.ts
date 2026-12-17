@@ -36,7 +36,7 @@ const jma = (ymd: string) => ymd.split("-").reverse().join("/");
 const T = {
   title: "Écoles à La Réunion (974) : collège de secteur, cantine",
   description: "Les écoles, collèges et lycées des 24 communes de La Réunion sur une carte, avec la cantine, l'internat et l'ULIS, et le collège de secteur d'une adresse.",
-  h1: "Écoles, collèges et lycées",
+  h1: "Écoles, collèges et lycées de La Réunion",
   lead: (n: number) => `${nombre(n)} établissements publics et privés dans les 24 communes, avec la cantine, l'internat et l'ULIS quand ils les déclarent. Et le collège de secteur de votre adresse.`,
   college: "Quel collège pour votre adresse ?",
   collegeIntro: "Choisissez la commune, puis tapez le numéro et le nom de la voie. La recherche se fait sur votre téléphone ou votre ordinateur : l'adresse n'est envoyée nulle part, ni gardée.",
@@ -277,7 +277,7 @@ function build() {
   // crumbBar(), map(), credits(), script(): HTML the site writes itself.
   const band = html`${brut(crumbBar("Écoles"))}
 <div class="wrap intro"><div class="pitch">
-  <h1>${T.h1} <span class="n974">974</span></h1>
+  <h1>${T.h1}</h1>
   <p class="lead">${T.lead(ecoles.LIST.length)}</p>
 </div></div>`;
   const body = html`${collegeSection()}

@@ -199,7 +199,7 @@ describe("the children's page", () => {
 
   it("says the validated words, with French spacing", () => {
     expect(html).toContain(`<title>${TITLE}</title>`);
-    expect(html).toContain("Avec les enfants à La Réunion <span class=\"n974\">974</span>");
+    expect(html).toContain("Avec les enfants à La Réunion");
     expect(html).toContain(esc(LEAD));
     expect(LEAD).toContain(`skateparks${NBSP}: les lieux`);
     expect(LEAD).toContain(`De 0 à 17${NBSP}ans`);

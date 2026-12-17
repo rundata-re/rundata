@@ -219,7 +219,7 @@ describe("a commune whose distributor's notices are not read (20/11/2026)", () =
 describe("a commune's day page, with its water notices not read (23/11/2026)", () => {
   it("says where its distributor publishes them, never that they are not read, on every commune's page", async () => {
     // With the water's copy and no notice in it: the card a test rendering cold never sees. On each commune's page,
-    // in the sitemap or not (none is since 24/11/2026, web/sitemap-gardees.ts): they stay online and indexable.
+    // in the sitemap or not (none is since 24/11/2026, web/sitemap-gardees.ts): they stay online.
     const xml = await (await handle(new Request("https://rundata.re/sitemap.xml"), new Cache(new MemoryStore()))).text();
     expect(xml).not.toContain("<loc>https://rundata.re/aujourdhui/");
     const fautes: string[] = [];

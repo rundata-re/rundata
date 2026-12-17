@@ -66,7 +66,7 @@ describe("the déchèteries of the West", () => {
     const page = decheteriesPage("https://rundata.re", copy, NOW);
     expect(TITLE.length).toBeLessThanOrEqual(60);
     expect(page).toContain(`<title>${TITLE.replace(/'/g, "&#39;")}</title>`);
-    expect(page).toContain('<h1>Les déchèteries de l&#39;île, et les bennes en direct dans l&#39;Ouest, au Tampon et à Saint-Joseph <span class="n974">974</span></h1>');
+    expect(page).toContain('<h1>Les déchèteries de l&#39;île, et les bennes en direct dans l&#39;Ouest, au Tampon et à Saint-Joseph</h1>');
     for (const id of ["saint-paul", "le-port", "la-possession", "les-trois-bassins", "saint-leu"]) expect(page).toContain(`<section id="${id}"`);
     expect(TITLE).toBe("Déchèteries : adresses, bennes en direct (TCO, CASUD) · 974");
     expect(descriptionOf(sitesNow(etats, NOW))).toBe("Déchèteries de La Réunion (974) le 24/10 à 17:00 : où déposer déchets verts, encombrants, gravats ; bennes pleines en direct (TCO, CASUD).");

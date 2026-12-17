@@ -199,7 +199,7 @@ export function enfantsPage(origin: string, data: Cached<EnfantsAnswer> | null, 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">De 0 à 17 ans</p>
-    <h1>${H1} <span class="n974">974</span></h1>
+    <h1>${H1}</h1>
     <p class="lead">${LEAD}</p>
     ${brut(ask(ASK_KREOL, ASK_FRANCAIS))}
   </div>
@@ -439,7 +439,7 @@ export function enfantsCommunePage(origin: string, p: PlacePage, data: Cached<En
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill">De 0 à 17 ans</p>
-    <h1>${MOTS.h1(c)} <span class="n974">974</span></h1>
+    <h1>${MOTS.h1(c)}</h1>
     <p class="lead">${MOTS.lead(c, list.length)}</p>
   </div>
 </div>`;

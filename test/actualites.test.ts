@@ -652,7 +652,7 @@ describe("actualités", () => {
     // The news the home's tile says under « mobilisation en cours »: of a mobilisation, the newest of the last six hours.
     expect((data.mobilisation as { sujets?: string[] } | undefined)?.sujets).toContain("mobilisation");
     const html = actualitesPage("https://rundata.re", { value: data, fetchedAt: NOW, stale: false }, NOW);
-    expect(html).toContain("<h1>Actualités <span class=\"n974\">974</span></h1>");
+    expect(html).toContain("<h1>Les actualités de La Réunion</h1>");
     expect(html).toContain("Le direct d'Imaz Press");
     expect(html).toContain('id="nf"');
     expect(html).toContain("Communiqués de la préfecture");

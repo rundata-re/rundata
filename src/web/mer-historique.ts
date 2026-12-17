@@ -114,7 +114,7 @@ export function merHistoriquePage(origin: string, data: Cached<Resume> | null, n
   const debut = crw.length ? Math.min(...crw.map((p) => p.du)) : 2003;
   const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li><a href="/mer">Mer</a></li><li aria-current="page">Histoire</li></ol></nav></div>
 <div class="wrap intro"><div class="pitch">
-  <h1>L'histoire de la mer <span class="n974">974</span></h1>
+  <h1>L'histoire de la mer à La Réunion</h1>
   <p class="lead">La houle mesurée aux bouées du réseau Candhis depuis 1996 et la température de la mer vue par satellite depuis ${debut}, jour par jour\u00a0: les records, et le même jour chaque année.</p>
 </div></div>`;
   const vide = !r?.importe

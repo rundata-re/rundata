@@ -269,7 +269,7 @@ describe("cyclones", () => {
     expect(vigilance).not.toContain("Écoutez la radio");
     // /vigilance is the weather's: its name no longer says the cyclone alert, which is /cyclones's.
     expect(vigilance).toContain("<title>Vigilance météo à La Réunion (974) en direct</title>");
-    expect(vigilance).toContain('<h1>Vigilance météo <span class="n974">974</span></h1>');
+    expect(vigilance).toContain('<h1>Vigilance météo à La Réunion</h1>');
     expect(vigilance).toContain('"position":2,"name":"Vigilance météo"');
     // The fixed description, while the copy is not there yet.
     expect(cyclonesPage("https://rundata.re", null, OCTOBER)).toContain('<meta name="description" content="Cyclones autour de La Réunion (974)\u00a0: systèmes actifs et leur stade selon le CMRS de Météo-France, alerte cyclonique, saisons passées, lien officiel.">');

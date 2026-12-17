@@ -113,7 +113,7 @@ export function sportPage(origin: string, data: Cached<SportAnswer> | null, now 
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Calendriers et résultats officiels</p>
-    <h1>Sport <span class="n974">974</span></h1>
+    <h1>Le sport à La Réunion</h1>
     ${status}
     ${enLigne() ? html`<p class="clubs-top"><a href="/associations/proposer?ref=sport-entete">Votre club organise un événement\u00a0? Proposez-le →</a></p>` : ""}
     ${brut(ask(`Kosa néna konm match sé wikenn la ? Gèt si ${url} é di amwin.`,

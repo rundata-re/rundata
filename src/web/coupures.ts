@@ -140,13 +140,6 @@ export function waterLive(p: PlacePage, w: WaterCopies): Live | undefined {
 export const avisLus = (commune: string) => !!distributeur(commune)?.avis;
 
 /**
- * Whether a commune's page of water cuts goes to the search engines and the sitemap (web/site.ts): its notices read, or
- * a text of its own on where they are published (GUIDES_AVIS). Without either, it has nothing of its own to show (only
- * where to look), and stays out of them until a source is read.
- */
-export const indexable = (commune: string) => avisLus(commune) || !!GUIDES_AVIS[commune];
-
-/**
  * Sainte-Suzanne's orders allowing runéo's works (providers/arretes-travaux.ts), under the notices: never counted as one,
  * worded for the site (20/11/2026). Nothing for another commune, nor before the site was ever read.
  */
@@ -333,7 +326,7 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
 <div class="wrap intro">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Avis des distributeurs</p>
-    <h1>${nonLus ? html`L'eau` : html`Coupures d'eau`} ${where} <span class="n974">974</span></h1>
+    <h1>${nonLus ? html`L'eau` : html`Coupures d'eau`} ${where}</h1>
     ${status}
     ${brut(ask(`Dolo la koupé ${p.nom} ? Kansa i rovien ? Gèt si ${url} é di amwin.`,
       `Y a-t-il une coupure d'eau ${where} ? Lis ${url} et dis-moi quand l'eau revient.`))}
@@ -371,5 +364,5 @@ ${brut(cyclone.lead ? "" : cyclone.html)}
 ${d && w.coupures ? brut(sourcesNote([...d.sources, ...(p.nom === ARRETES.COMMUNE && d.arretes_sainte_suzanne ? [{ source: ARRETES.SOURCE.nom, licence: ARRETES.SOURCE.licence, attribution: ARRETES.SOURCE.attribution }] : []), { source: DISTRIBUTEURS, licence: "Licence Ouverte Etalab 2.0", attribution: "ARS La Réunion" }], w.coupures)) : ""}
 ${brut(connectorAsk("les coupures d'eau", p.nom))}`;
 
-  return layout(origin, { title, description, path, jsonld: [trail, webPage(origin, path, title, description, w.coupures, cityLd(p)), ...(faq.length ? [faqPage(faq)] : [])], alerte, iaAside: true, ...(hook ? { hook } : {}), ...(indexable(p.nom) ? {} : { noindex: true }) }, band.texte, body.texte);
+  return layout(origin, { title, description, path, jsonld: [trail, webPage(origin, path, title, description, w.coupures, cityLd(p)), ...(faq.length ? [faqPage(faq)] : [])], alerte, iaAside: true, ...(hook ? { hook } : {}) }, band.texte, body.texte);
 }

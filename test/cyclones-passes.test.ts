@@ -118,14 +118,13 @@ describe("past cyclones", () => {
     expect(passePage("https://rundata.re", passe("colina-1993"))).toContain("<b>Plaine des Palmistes</b> : 205\u00a0km/h (57\u00a0m/s) le 19/01/1993");
   });
 
-  it("is served, indexable and listed on /cyclones, which alone is in the sitemap", async () => {
+  it("is served, in noindex, and listed on /cyclones, which alone is in the sitemap", async () => {
     const cache = new Cache();
     const r = await handle(new Request("https://rundata.re/cyclones/dina-2002", { headers: { accept: "text/html" } }), cache);
     expect(r.status).toBe(200);
     const dina = await r.text();
     expect(dina).toContain("<h1>Cyclone Dina, 22 et 23 janvier 2002</h1>");
-    expect(dina).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
-    expect(r.headers.get("x-robots-tag") ?? "").not.toContain("noindex");
+    expect(dina).toContain('<meta name="robots" content="noindex, follow">');
     expect((await handle(new Request("https://rundata.re/cyclones/bejisa-2014", { headers: { accept: "text/html" } }), cache)).status).toBe(404);
     // The name alone, as people type it, leads to its page; a name not in the list stays a 404.
     for (const p of PASSES) {

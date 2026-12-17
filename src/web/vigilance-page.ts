@@ -116,7 +116,7 @@ export function vigilancePage(origin: string, data: Cached<mf.Vigilance> | null,
 <div class="wrap intro${hero ? " vhero" : " solo"}">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Vigilance Météo-France en direct</p>
-    <h1>Vigilance météo <span class="n974">974</span></h1>
+    <h1>Vigilance météo à La Réunion</h1>
     ${status}
     ${brut(lienAlertes())}
   </div>

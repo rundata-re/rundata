@@ -300,6 +300,7 @@ async function get<T>(
   headers: Record<string, string> = {},
   body?: URLSearchParams | string | FormData,
   errorCode?: (res: Response) => Promise<string | undefined>,
+  edgeSeconds?: number,
 ): Promise<T> {
   count();
   countRead(source);
@@ -323,7 +324,10 @@ async function get<T>(
         ...(body ? { method: "POST", body } : {}),
         headers: { "User-Agent": USER_AGENT, ...headers },
         signal,
-      });
+        // How long Cloudflare's edge may keep the answer (the Workers' `cf.cacheTtl`): without it, a file that says no
+        // Cache-Control of its own can be kept two hours there, and read again as it was.
+        ...(edgeSeconds != null && { cf: { cacheTtl: edgeSeconds } }),
+      } as RequestInit);
     } catch (err) {
       throw unanswered(err);
     }
@@ -428,16 +432,20 @@ export async function getMatch(source: string, url: string, timeoutMs: number, m
   });
 }
 
-/** A file's bytes with the time it was written, as its server says it (Last-Modified), when it says it. */
+/**
+ * A file's bytes with the time it was written, as its server says it (Last-Modified), when it says it. `edgeSeconds`:
+ * kept that long at most by Cloudflare's edge, for a file that changes more often than the edge would keep it.
+ */
 export async function getFile(
   source: string,
   url: string,
   timeoutMs = 15_000,
+  edgeSeconds?: number,
 ): Promise<{ bytes: ArrayBuffer; modifie?: string }> {
   return get(source, url, timeoutMs, async (res) => {
     const modifie = res.headers.get("last-modified") ?? undefined;
     return { bytes: await res.arrayBuffer(), ...(modifie && { modifie }) };
-  });
+  }, {}, undefined, undefined, edgeSeconds);
 }
 
 /** A form posted as a web page's own script would, for the sites whose data has no other door (Vigicrues Réunion). */

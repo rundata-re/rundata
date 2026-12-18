@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
-import { BULLETIN_URL, CAMERA, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
+import { BULLETIN_URL, CAMERA, CAMERA_EDGE_SECONDS, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
 import { bulletinField, bulletinText, volcanSeismes } from "../src/tools/volcan.js";
 import { bulletinSection } from "../src/web/volcan.js";
 import type { VolcanAnswer } from "../src/web/data.js";
@@ -161,6 +161,28 @@ describe("the camera's time read by the scheduled event and by a view", () => {
     expect(asked(spy)).toEqual([CAMERA_TIMEOUT_VIEW_MS]);
     expect(CAMERA_TIMEOUT_VIEW_MS).toBe(12_000);
     expect(prise).toBe("2026-12-09T03:30:40.000Z");
+  });
+
+  it("follows the picture the observatory has now, never an edge copy older than our 5 minutes", async () => {
+    // Cloudflare's edge as it behaved on 18/12/2026: a copy of the picture of 13:50 (UTC 09:50), kept two hours for a
+    // file that says no Cache-Control, unless the read says how long it may be kept; the observatory has the one of 15:10.
+    const EDGE_DEFAULT_S = 2 * 3600;
+    const T = Date.parse("2026-12-18T11:17:00Z");
+    const edge = { at: Date.parse("2026-12-18T09:52:00Z"), lastModified: "Fri, 18 Dec 2026 09:50:12 GMT" };
+    const now = "Fri, 18 Dec 2026 11:10:43 GMT";
+    const ttls: (number | undefined)[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit & { cf?: { cacheTtl?: number } }) => {
+      expect(new URL(String(input)).hostname).toBe("www.ipgp.fr");
+      ttls.push(init?.cf?.cacheTtl);
+      const fresh = T - edge.at >= (init?.cf?.cacheTtl ?? EDGE_DEFAULT_S) * 1000;
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { headers: { "content-type": "image/jpeg", "last-modified": fresh ? now : edge.lastModified } });
+    });
+    const { prise } = (await camera(new Cache(new MemoryStore(), () => T))).value;
+    expect(prise).toBe("2026-12-18T11:10:43.000Z");
+    expect((await cameraImage()).headers.get("last-modified")).toBe(now);
+    // The edge keeps it as long as our copies, the observatory's rhythm: at most one read there every 5 minutes.
+    expect(ttls).toEqual([CAMERA_EDGE_SECONDS, CAMERA_EDGE_SECONDS]);
+    expect(CAMERA_EDGE_SECONDS).toBe(300);
   });
 
   it("writes how long each read took, to set the delay from the Worker's own times", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { handle, JETON_EQUIPE, sansBalise } from "../src/app.js";
 import { Cache } from "../src/cache.js";
-import { AGENT, checkAnswer, checkPage, MARGE_DONNEES, MAX_BYTES, PAGES, parseTime, RADAR_HISTORY, sizesOf, sizesSummary, SUIT_LES_DONNEES, taillesSummary, TOOLS } from "../src/bin/check-sources.js";
+import { AGENT, checkAnswer, checkPage, horsPanne, MARGE_DONNEES, MAX_BYTES, PAGES, parseTime, RADAR_HISTORY, sizesOf, sizesSummary, SUIT_LES_DONNEES, taillesSummary, TOOLS } from "../src/bin/check-sources.js";
 import type { Hit } from "../src/metrics.js";
 import { cles } from "./contexte.js";
 
@@ -160,11 +160,31 @@ describe("the daily check of the sources", () => {
     expect(TOOLS.find((c) => c.point === "resume_du_jour (Saint-Denis)")?.args).toEqual({ lieu: "Saint-Denis" });
     for (const k of ["qualite_eau (Saint-Paul)", "sentiers_randonnee (île)", "resume_du_jour (Saint-Denis)", "meteo_actuelle (Saint-Denis)"]) expect(SUIT_LES_DONNEES.has(k), k).toBe(true);
     const big = { resume: "x".repeat(40_000) };
-    expect(motifs("volcan_seismes", big)).toContain("réponse de 40\u00a0Ko, au-delà de 11\u00a0Ko");
+    expect(motifs("volcan_seismes", big)).toContain("réponse de 40\u00a0Ko, au-delà de 12,2\u00a0Ko");
     expect(motifs("volcan_seismes", { resume: "x".repeat(10_000) }).some((m) => m.startsWith("réponse de"))).toBe(false);
     // Counted in bytes, as it travels: an accented letter weighs two.
     expect(motifs("electricite", { resume: "é".repeat(5_500) }).some((m) => m.startsWith("réponse de"))).toBe(true);
     expect(motifs("cyclones", big)).toEqual([]);
+  });
+
+  // 18/12/2026: the OVPF silent all night, volcan_seismes at 12,9 Ko, 1,3 Ko of them its last copies, said.
+  it("holds an answer to its cap without what it says only while a source is silent, which stays in it", () => {
+    const copie = { source: "Séismes localisés par l'OVPF-IPGP", lue_le: "18/12 07:00" };
+    const panne = {
+      resume: "x".repeat(11_000),
+      fraicheur: { lue_a: "18/12 07:40", copies_de_secours: [copie, copie, copie], avertissement: "y".repeat(800) },
+      injoignable: { texte: "z".repeat(250) },
+      seismes: { par_jour: [{ jour: "2026-12-17", nombre: 3, jusqu_a: "22:55" }, { jour: "2026-12-18", non_lu: true }], lus_jusqu_au: "17/12 à 22:55", copie: "La source « Séismes » n'a pas répondu." },
+      alertes: [{ jour: "2024-07-02", copie: "https://web.archive.org/web/2024/https://www.reunion.gouv.fr/x" }],
+    };
+    expect(new TextEncoder().encode(JSON.stringify(panne)).length).toBeGreaterThan(MAX_BYTES.volcan_seismes);
+    expect(motifs("volcan_seismes", panne, new Date("2026-12-18T03:45:00Z")).filter((m) => m.startsWith("réponse de"))).toEqual([]);
+    // A release's archived link is kept: it is not a silence.
+    expect(horsPanne(panne)).toEqual({ resume: panne.resume, fraicheur: { lue_a: "18/12 07:40" }, seismes: { par_jour: [{ jour: "2026-12-17", nombre: 3, jusqu_a: "22:55" }] }, alertes: panne.alertes });
+    // The answer itself keeps them.
+    expect(panne.fraicheur.copies_de_secours).toHaveLength(3);
+    // The rest still counts.
+    expect(motifs("volcan_seismes", { ...panne, resume: "x".repeat(12_200) }, new Date("2026-12-18T03:45:00Z")).some((m) => m.startsWith("réponse de"))).toBe(true);
   });
 
   it("holds each answer to its own cap: at it, nothing; one byte over, the problem", () => {

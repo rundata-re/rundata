@@ -202,7 +202,9 @@ export const TOOLS: ToolCheck[] = [
  * cyclones: their length follows the alert in force, and a long answer during a cyclone is what it must be.
  */
 export const MAX_BYTES: Record<string, number> = {
-  volcan_seismes: 11_000, // 9 644
+  // 11,1 Ko on 18/12/2026 without what the OVPF's silence added: its bulletin and its camera since 9/12, the type of each
+  // magnitude since 17/12 (9 644 on 5/11). Its silence's own sentence in `resume` (about 260 bytes) is still counted.
+  volcan_seismes: 12_200,
   // 6 658 on 10/11/2026: +1 055 for the stations of MétéoR Océan Indien (a station with its credit, the source, its
   // words in `couverture`); the size of the day plus a tenth, rounded up to 500.
   // 7 676 on 16/11/2026 with the rain at each gauge of the commune (1.0.586); 7 206 once each gauge's rain is said
@@ -328,7 +330,31 @@ function oldCopies(point: string, copies: { source?: string; lue_le?: unknown }[
   });
 }
 
-/** What every answer is checked for: an error, a last copy served past its threshold, its size. */
+/**
+ * An answer without what it says only while a source is silent: its last copies and their warning (fraicheur), the sites
+ * that did not answer (injoignable), and the days a catalogue could not read (`non_lu`, `lus_jusqu_au`). They stay in
+ * the answer, which must say them; its size is held without them. A part's own `copie` is the sentence of its last copy
+ * (seismes, qualite_eau), never the archived link of a release (volcan_seismes with detail). On 18/12/2026, the OVPF's three sources silent all
+ * night, volcan_seismes weighed 12,9 Ko, 1,3 Ko of them for that.
+ */
+const PANNE = new Set(["injoignable", "lus_jusqu_au"]);
+
+export function horsPanne(p: Payload): Payload {
+  const sans = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.filter((x) => !(x && typeof x === "object" && (x as Payload).non_lu === true)).map(sans)
+      : v && typeof v === "object"
+        ? Object.fromEntries(Object.entries(v).filter(([k, x]) => !PANNE.has(k) && !(k === "copie" && typeof x === "string" && !x.startsWith("http"))).map(([k, x]) => [k, sans(x)]))
+        : v;
+  const out = sans(p) as Payload;
+  if (out.fraicheur && typeof out.fraicheur === "object") {
+    const { copies_de_secours: _c, avertissement: _a, ...reste } = out.fraicheur;
+    out.fraicheur = reste;
+  }
+  return out;
+}
+
+/** What every answer is checked for: an error, a last copy served past its threshold, its size without the silence's words. */
 export function checkAnswer(c: ToolCheck, result: { isError?: boolean; content?: { type: string; text?: string }[] } | undefined, now: Date): Probleme[] {
   const text = result?.content?.[0]?.text ?? "";
   if (!result || result.isError) return [{ point: c.point, motif: `erreur de l'outil : ${text.slice(0, 160) || "réponse vide"}` }];
@@ -342,13 +368,14 @@ export function checkAnswer(c: ToolCheck, result: { isError?: boolean; content?:
   const copies: { source?: string; lue_le?: unknown }[] = p.fraicheur?.copies_de_secours ?? [];
   if (copies.length) out.push(...oldCopies(c.point, copies, now));
   else if (p.fraicheur?.avertissement) out.push({ point: c.point, motif: String(p.fraicheur.avertissement) });
-  const bytes = new TextEncoder().encode(text).length;
+  const sans = horsPanne(p);
+  const bytes = new TextEncoder().encode(JSON.stringify(sans)).length;
   const max = MAX_BYTES[c.point];
   // 11/11/2026: resume_du_jour at 11.8 KB, and nothing left to say which part had grown; its sizes are now said.
   if (max != null && bytes > max) {
     const marge = SUIT_LES_DONNEES.has(c.point) ? Math.round(max * MARGE_DONNEES) : max;
-    if (bytes > marge) out.push({ point: c.point, motif: `réponse de ${ko(bytes)}, au-delà de ${ko(marge)}`, blocs: sizesOf(p) });
-    else out.push({ point: c.point, motif: `réponse de ${ko(bytes)}, au-delà de ${ko(max)} (taille qui suit les données du jour, échec au-delà de ${ko(marge)})`, blocs: sizesOf(p), avertissement: true });
+    if (bytes > marge) out.push({ point: c.point, motif: `réponse de ${ko(bytes)}, au-delà de ${ko(marge)}`, blocs: sizesOf(sans) });
+    else out.push({ point: c.point, motif: `réponse de ${ko(bytes)}, au-delà de ${ko(max)} (taille qui suit les données du jour, échec au-delà de ${ko(marge)})`, blocs: sizesOf(sans), avertissement: true });
   }
   return [...out, ...c.check(p, now)];
 }

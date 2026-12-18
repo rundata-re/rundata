@@ -26,6 +26,8 @@ export const RELEVE_BUDGET = 400;
 const PAGE_AU_PLUS = 100;
 /** A page looked at less than this ago is not due. */
 const REVUE_MS = 23 * 3600_000;
+/** A page not read and still without a date: looked at again at the next pass an hour on, not a day later. */
+const REESSAI_MS = 3600_000;
 
 export const releveDu = (now: Date) => now.getUTCMinutes() % RELEVE_EVERY >= RELEVE_OFFSET;
 
@@ -62,17 +64,20 @@ export async function relever(cache: Cache, chemins: readonly string[], servir: 
   const avant = (await cache.kept<Registre>(DATES_KEY))?.value ?? {};
   // Only the pages still in the sitemap: one that left it loses its date.
   const registre: Registre = Object.fromEntries(chemins.flatMap((p) => (avant[p] ? [[p, avant[p]]] : [])));
-  const dues = chemins.filter((p) => t - (registre[p]?.[2] ?? 0) >= REVUE_MS).sort((a, b) => (registre[a]?.[2] ?? 0) - (registre[b]?.[2] ?? 0));
+  const due = (p: string) => t - (registre[p]?.[2] ?? 0) >= (registre[p] && !registre[p][1] ? REESSAI_MS : REVUE_MS);
+  const dues = chemins.filter(due).sort((a, b) => (registre[a]?.[2] ?? 0) - (registre[b]?.[2] ?? 0));
   const out: Releve = { vues: 0, changees: [], ecartees: [] };
   for (const path of dues.slice(0, PAR_PASSAGE)) {
     if (left() < PAGE_AU_PLUS) break;
     out.vues++;
     const r = await servir(path).catch(() => null);
     const html = r?.status === 200 ? await r.text() : "";
-    const texte = html && !enChargement(html) ? texteDate(html) : "";
+    const charge = !!html && enChargement(html);
+    const texte = html && !charge ? texteDate(html) : "";
     const vue = registre[path];
     if (!texte) {
-      out.ecartees.push(path);
+      // Why, in the log line: the page's status, its data still loading, or no text in its main part.
+      out.ecartees.push(`${path} (${!r ? "sans réponse" : r.status !== 200 ? `HTTP ${r.status}` : charge ? "en chargement" : "sans texte"})`);
       // Looked at all the same, so that it does not hold up the others; with no date yet, it stays without one.
       registre[path] = vue ? [vue[0], vue[1], t] : ["", 0, t];
       continue;

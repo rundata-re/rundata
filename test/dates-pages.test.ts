@@ -70,10 +70,29 @@ describe("the pass of the scheduled event", () => {
     await run(store, T, ["/a"], async () => html(page("Ouvert")));
     for (const [i, servir] of [async () => html("", 503), async () => html(page("L'état des sentiers se charge.")), async () => { throw new Error("x"); }].entries()) {
       const r = await run(store, T + (i + 1) * JOUR, ["/a", "/b"], servir as () => Promise<Response>);
-      expect(r.ecartees.sort()).toEqual(["/a", "/b"]);
+      expect(r.ecartees.sort()).toEqual(["/a", "/b"].map((x) => `${x} (${["HTTP 503", "en chargement", "sans réponse"][i]})`));
       expect(r.registre["/a"][1]).toBe(T);
       expect(r.registre["/b"][1]).toBe(0);
     }
+  });
+
+  // 18/12/2026: /feux not read at 02:26, its first pass, and left without a date for 23 hours.
+  it("looks again an hour on at a page not read that has no date yet, a day on at one that has", async () => {
+    const store = new MemoryStore();
+    const vus: string[] = [];
+    let ok = false;
+    const servir = async (p: string) => (vus.push(p), ok || p === "/a" ? html(page("Ouvert")) : html("", 503));
+    await run(store, T, ["/a", "/b"], servir);
+    expect(vus).toEqual(["/a", "/b"]);
+    await run(store, T + 3600_000 - 1, ["/a", "/b"], servir);
+    expect(vus).toHaveLength(2);
+    ok = true;
+    const r = await run(store, T + 3600_000, ["/a", "/b"], servir);
+    expect(vus.slice(2)).toEqual(["/b"]);
+    expect(r.registre["/b"][1]).toBe(T + 3600_000);
+    // Dated now: a day on, as the others.
+    await run(store, T + 2 * 3600_000, ["/a", "/b"], servir);
+    expect(vus).toHaveLength(3);
   });
 
   it("runs every 15 minutes", () => {

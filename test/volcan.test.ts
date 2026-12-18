@@ -4,6 +4,7 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import { parse, typeMagnitude, where } from "../src/providers/seismes.js";
 import type { Info } from "../src/providers/actualites.js";
 import { activityPosts, phaseOf } from "../src/providers/volcan.js";
+import { parseBulletin } from "../src/providers/ovpf-bulletin.js";
 import * as copie from "../src/providers/prefecture-copie.js";
 import { A_LIRE, COURT, depthText, MONTER_COURT, magnitudeMax, quakeSummary, volcanSeismes } from "../src/tools/volcan.js";
 import { noteCourte } from "../src/tools/volcan-historique.js";
@@ -245,6 +246,19 @@ describe("volcano", () => {
     expect(r.seismes.derniers).toEqual(f.seismes.derniers.slice(0, 3));
     for (const k of ["puis_je_monter", "etat", "publications_ovpf", "avertissements", "consulter", "sources"]) expect(r[k]).toEqual(f[k]);
     expect(r.seismes.sous_le_volcan).toEqual(f.seismes.sous_le_volcan);
+  });
+
+  it("no longer says the IPGP's site silent once its bulletin or its camera is read there again, before the list's recheck", async () => {
+    // 18/12/2026: the camera read again at 13:57, the bulletin at 14:02, the list still « injoignable » at 15:05.
+    const ipgp = { "sans-reponse": { lignes: [{ hote: "ipgp.fr", url: "https://www.ipgp.fr/", nom: "l'OVPF-IPGP", theme: "Volcan", manque: null, page: "/volcan", sources: [], statut: "injoignable", premier_echec: 1792526400, dernier_essai: 1792634520, constat: "delai", revenu_le: null, n403: 0, verifier: null }] } };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const bulletin = parseBulletin(readFileSync(new URL("./fixtures/ovpf-bulletin.html", import.meta.url), "utf8"));
+    const r = body(await volcanSeismes(cacheWith(undefined, { ...ipgp, "volcan:ovpf:bulletin": bulletin }), NOW));
+    expect(r.injoignable).toBeUndefined();
+    expect(r.resume).not.toContain("n'a pas répondu");
+    expect(r.bulletin_ovpf).toBeDefined();
+    // Neither read there (the copies kept while it was silent): still said.
+    expect(body(await volcanSeismes(cacheWith(undefined, ipgp), NOW)).injoignable).toMatch(/^Le site de l'OVPF-IPGP n'a pas répondu depuis le 21\/10/);
   });
 
   it("says the IPGP's site silent as /sites-sans-reponse lists it, right after the state, and only the sources read", async () => {

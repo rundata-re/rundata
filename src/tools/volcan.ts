@@ -403,7 +403,11 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
   // Said while it is listed, until the recheck finds it back; the table absent, nothing.
   // The collector's copy of the releases not renewed: when it read the site, not that they are read.
   const prefLue = silent && silent.statut !== "revenu" ? await prefecture.derniereLecture(cache, now).catch(() => undefined) : undefined;
-  const ipgp = silent && silent.statut !== "revenu" ? ipgpMuet(silent, { bluesky: !!read && !read.stale, prefecture: prefLue ?? (!!given0 && !given0.stale) }, now) : undefined;
+  // Not said once the observatory's site answers again: its bulletin or its camera read there, not from a copy kept while
+  // it was silent. The list itself waits for its next recheck (sans-reponse.ts): on 18/12/2026 it still said the site
+  // silent at 15:05, the camera read again since 13:57 and the bulletin since 14:02.
+  const relu = [bulletinLu, cameraLue].some((c) => c && !c.stale);
+  const ipgp = silent && silent.statut !== "revenu" && !relu ? ipgpMuet(silent, { bluesky: !!read && !read.stale, prefecture: prefLue ?? (!!given0 && !given0.stale) }, now) : undefined;
   // The ONF's map as another page last read it, never built here (a read).
   const carte = await cache.peek<onf.Carte>(onf.KEY).catch(() => undefined);
   if (!piton && !posts && !quakes && !phase && !bulletin) {

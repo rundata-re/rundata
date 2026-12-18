@@ -78,6 +78,13 @@ export interface Bulletin {
 const FRESH_SECONDS = 30 * 60;
 const CAMERA_FRESH_SECONDS = 5 * 60;
 /**
+ * How long Cloudflare's edge keeps the picture for the reads above: as long as our own copies, the observatory's
+ * rhythm. Its file says no Cache-Control, only Last-Modified and an ETag: the edge kept it up to two hours, and the time
+ * said was that old (13:50 given at 15:17 on 18/12/2026, the picture of 15:10 on the observatory's site; reads « in
+ * 0.0 s » in the logs, no request having gone to the observatory).
+ */
+export const CAMERA_EDGE_SECONDS = CAMERA_FRESH_SECONDS;
+/**
  * How long a read of the camera may take. A view waits 12 s at most: its reads took 3.1 s at the 95th percentile, 5 s at
  * the 99th, 11 s at most (Worker, 05-12/12/2026). The scheduled event, which no one waits for, was cut at 12 s 13 times a
  * day from 10 to 12/12/2026, and keeps the time of the previous picture then: it waits longer.
@@ -150,7 +157,7 @@ export async function bulletin(cache: Cache): Promise<Cached<Bulletin>> {
 export async function camera(cache: Cache): Promise<Cached<{ prise: string }>> {
   return cache.get("volcan:ovpf:camera", CAMERA_FRESH_SECONDS, async () => {
     const debut = Date.now();
-    const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, isScheduled() ? CAMERA_TIMEOUT_MS : CAMERA_TIMEOUT_VIEW_MS);
+    const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, isScheduled() ? CAMERA_TIMEOUT_MS : CAMERA_TIMEOUT_VIEW_MS, CAMERA_EDGE_SECONDS);
     // Its time against the delay given, from the Worker: only the cut reads were in its logs (12/12/2026).
     console.log(`source ${SOURCE_CAMERAS.id} : image lue en ${((Date.now() - debut) / 1000).toFixed(1)} s`);
     const t = f.modifie ? Date.parse(f.modifie) : NaN;
@@ -171,7 +178,7 @@ export async function cameraImage(): Promise<Response> {
   const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera");
   const hit = await store?.match(CAMERA_CACHE);
   if (hit) return keptFor(hit, CAMERA_MAX_AGE);
-  const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, CAMERA_TIMEOUT_VIEW_MS);
+  const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, CAMERA_TIMEOUT_VIEW_MS, CAMERA_EDGE_SECONDS);
   const res = new Response(f.bytes, {
     headers: {
       "content-type": "image/jpeg",

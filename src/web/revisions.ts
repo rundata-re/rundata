@@ -310,7 +310,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The OVPF's daily preliminary bulletin and its camera's last picture, with its agreement (09/12/2026).
   // Each earthquake with its magnitude's type, the catalogue's (`type_magnitude`), and the strongest with its own (17/12/2026).
   // No strongest magnitude after a count of 0, of the bulletin or of the catalogue (17/12/2026).
-  volcan: 22,
+  // The IPGP's site no longer said silent once its bulletin or its camera is read there again (18/12/2026).
+  volcan: 23,
 };
 
 /**

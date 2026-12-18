@@ -65,7 +65,9 @@ export async function relever(cache: Cache, chemins: readonly string[], servir: 
   // Only the pages still in the sitemap: one that left it loses its date.
   const registre: Registre = Object.fromEntries(chemins.flatMap((p) => (avant[p] ? [[p, avant[p]]] : [])));
   const due = (p: string) => t - (registre[p]?.[2] ?? 0) >= (registre[p] && !registre[p][1] ? REESSAI_MS : REVUE_MS);
-  const dues = chemins.filter(due).sort((a, b) => (registre[a]?.[2] ?? 0) - (registre[b]?.[2] ?? 0));
+  // A page still without a date first (its retry an hour on), then the one looked at the longest ago.
+  const sansDate = (p: string) => (registre[p]?.[1] ? 1 : 0);
+  const dues = chemins.filter(due).sort((a, b) => sansDate(a) - sansDate(b) || (registre[a]?.[2] ?? 0) - (registre[b]?.[2] ?? 0));
   const out: Releve = { vues: 0, changees: [], ecartees: [] };
   for (const path of dues.slice(0, PAR_PASSAGE)) {
     if (left() < PAGE_AU_PLUS) break;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { counted } from "../src/budget.js";
+import { counted, onCopy } from "../src/budget.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as feux from "../src/providers/feux.js";
 import { block, muets, QUIET, URGENCE } from "../src/tools/feux.js";
@@ -264,6 +264,18 @@ describe("the fires' page", () => {
     expect(html).not.toMatch(/Aucun feu|0 feu/);
     expect(asked).toEqual([]);
     expect(await (await page("/sitemap.xml"))!.text()).not.toContain("/feux");
+  });
+
+  it("builds the closed trails for a robot or the pass that dates the pages, in a data center without their copy", async () => {
+    cles({ firms: "key" });
+    const visit = (c: Cache) => site(new Request("https://rundata.re/feux", { headers: { accept: "text/html" } }), c, () => {}, NOW);
+    // A visitor: the page at once, the trails said loading, as before.
+    expect(await (await visit(cache()))!.text()).toContain("L'état des sentiers se charge");
+    // On copies (a search engine's robot, the pass of web/dates-releve.ts): never « se charge », which kept it undated.
+    const { value: r } = await counted(200, () => (onCopy(), visit(cache())));
+    const html = await r!.text();
+    expect(html).not.toContain("L'état des sentiers se charge");
+    expect(html).toMatch(/<h2 id="h-sentiers">Les sentiers fermés par l'ONF<\/h2>\s*<div class="card">(?!<p>L)/);
   });
 
   it("with it: the map, the list, the closed trails and the vigilance, worded for the site, and in the sitemap", async () => {

@@ -7,7 +7,7 @@
  */
 import { alerteVolcan, volcanNow, withVolcan } from "./volcan-alerte.js";
 import { varySaveData, withSaveData } from "./fonds.js";
-import { afterAnswer, left, measured, onCopy } from "../budget.js";
+import { afterAnswer, isOnCopy, left, measured, onCopy } from "../budget.js";
 import { secret } from "../contexte.js";
 import type { Cache, Cached } from "../cache.js";
 import { sinceMidnight } from "../geo.js";
@@ -1006,11 +1006,14 @@ async function pages(request: Request, cache: Cache, background: Background, now
   }
   // The fires seen by satellite, with the last copy of /sentiers and the vigilance; never a build of the trails' page.
   if (path === FEUX_PATH || path === `${FEUX_PATH}/`) {
-    const [fires, vigilance, [sentiers]] = await Promise.all([
+    const [fires, vigilance, [tuile]] = await Promise.all([
       feux.feuxNow(cache, now),
       vigilanceNow(cache, background, waitFor(request) ?? BANNER_WAIT_MS, now),
       tileCopies(cache, ["web:sentiers"], background, undefined, now),
     ]);
+    // A search engine's robot, or the pass that dates the pages, in a data center with no copy of /sentiers: built for it
+    // (some 12 subrequests) rather than « se charge », which kept the page undated and answered them 503.
+    const sentiers = tuile ?? (isOnCopy() ? await snapshot(cache, "web:sentiers", () => buildSentiers(cache, now), background, now, waitFor(request), readerOf(request)) : null);
     const a = alerteLue(vigilance, now);
     // Without what the satellites saw, the page is not kept: the next view should have it.
     return new Response(feuxPage(origin, { fires, sentiers, vigilance }, now, a), { headers: htmlFor(fires ?? (feux.enabled() ? null : true)) });

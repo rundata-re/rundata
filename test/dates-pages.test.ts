@@ -95,6 +95,22 @@ describe("the pass of the scheduled event", () => {
     expect(vus).toHaveLength(3);
   });
 
+  it("looks first at a page not read and still without a date, before the pages come to their day", async () => {
+    const store = new MemoryStore();
+    const vus: string[] = [];
+    let ok = true;
+    const servir = async (p: string) => (vus.push(p), ok ? html(page("Ouvert")) : html("", 503));
+    const pages = ["/a", "/b", "/c", "/d"];
+    await run(store, T, pages, servir);
+    ok = false;
+    await run(store, T + 3600_000, [...pages, "/x"], servir);
+    ok = true;
+    // A day on, the four read at T are due as well, and were looked at before /x: /x is read all the same.
+    const r = await run(store, T + 23 * 3600_000, [...pages, "/x"], servir);
+    expect(vus.slice(5)).toEqual(["/x", "/a", "/b", "/c"]);
+    expect(r.registre["/x"][1]).toBe(T + 23 * 3600_000);
+  });
+
   it("runs every 15 minutes", () => {
     const runs = Array.from({ length: 12 }, (_, i) => i * 5).filter((m) => releveDu(new Date(Date.UTC(2026, 11, 17, 8, m))));
     expect(runs).toEqual([10, 25, 40, 55]);

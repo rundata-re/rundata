@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { handle, JETON_EQUIPE, sansBalise } from "../src/app.js";
 import { Cache } from "../src/cache.js";
-import { AGENT, checkAnswer, checkPage, MARGE_DONNEES, MAX_BYTES, PAGES, parseTime, RADAR_HISTORY, sizesOf, sizesSummary, SUIT_LES_DONNEES, taillesSummary, TOOLS } from "../src/bin/check-sources.js";
+import { AGENT, checkAnswer, checkPage, horsPanne, MARGE_DONNEES, MAX_BYTES, PAGES, parseTime, RADAR_HISTORY, sizesOf, sizesSummary, SUIT_LES_DONNEES, taillesSummary, TOOLS } from "../src/bin/check-sources.js";
 import type { Hit } from "../src/metrics.js";
 import { cles } from "./contexte.js";
 
@@ -165,6 +165,24 @@ describe("the daily check of the sources", () => {
     // Counted in bytes, as it travels: an accented letter weighs two.
     expect(motifs("electricite", { resume: "é".repeat(5_500) }).some((m) => m.startsWith("réponse de"))).toBe(true);
     expect(motifs("cyclones", big)).toEqual([]);
+  });
+
+  // 18/12/2026: the OVPF silent all night, volcan_seismes at 12,9 Ko, 1,3 Ko of them its last copies, said.
+  it("holds an answer to its cap without what it says only while a source is silent, which stays in it", () => {
+    const copie = { source: "Séismes localisés par l'OVPF-IPGP", lue_le: "18/12 07:00" };
+    const panne = {
+      resume: "x".repeat(10_000),
+      fraicheur: { lue_a: "18/12 07:40", copies_de_secours: [copie, copie, copie], avertissement: "y".repeat(800) },
+      injoignable: { texte: "z".repeat(250) },
+      seismes: { par_jour: [{ jour: "2026-12-17", nombre: 3, jusqu_a: "22:55" }, { jour: "2026-12-18", non_lu: true }], lus_jusqu_au: "17/12 à 22:55" },
+    };
+    expect(new TextEncoder().encode(JSON.stringify(panne)).length).toBeGreaterThan(11_000);
+    expect(motifs("volcan_seismes", panne, new Date("2026-12-18T03:45:00Z")).filter((m) => m.startsWith("réponse de"))).toEqual([]);
+    expect(horsPanne(panne)).toEqual({ resume: panne.resume, fraicheur: { lue_a: "18/12 07:40" }, seismes: { par_jour: [{ jour: "2026-12-17", nombre: 3, jusqu_a: "22:55" }] } });
+    // The answer itself keeps them.
+    expect(panne.fraicheur.copies_de_secours).toHaveLength(3);
+    // The rest still counts.
+    expect(motifs("volcan_seismes", { ...panne, resume: "x".repeat(11_000) }, new Date("2026-12-18T03:45:00Z")).some((m) => m.startsWith("réponse de"))).toBe(true);
   });
 
   it("holds each answer to its own cap: at it, nothing; one byte over, the problem", () => {

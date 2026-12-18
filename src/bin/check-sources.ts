@@ -202,7 +202,9 @@ export const TOOLS: ToolCheck[] = [
  * cyclones: their length follows the alert in force, and a long answer during a cyclone is what it must be.
  */
 export const MAX_BYTES: Record<string, number> = {
-  volcan_seismes: 11_000, // 9 644
+  // 11,1 Ko on 18/12/2026 without what the OVPF's silence added: its bulletin and its camera since 9/12, the type of each
+  // magnitude since 17/12 (9 644 on 5/11). Its silence's own sentence in `resume` (about 260 bytes) is still counted.
+  volcan_seismes: 12_200,
   // 6 658 on 10/11/2026: +1 055 for the stations of MétéoR Océan Indien (a station with its credit, the source, its
   // words in `couverture`); the size of the day plus a tenth, rounded up to 500.
   // 7 676 on 16/11/2026 with the rain at each gauge of the commune (1.0.586); 7 206 once each gauge's rain is said
@@ -331,15 +333,18 @@ function oldCopies(point: string, copies: { source?: string; lue_le?: unknown }[
 /**
  * An answer without what it says only while a source is silent: its last copies and their warning (fraicheur), the sites
  * that did not answer (injoignable), and the days a catalogue could not read (`non_lu`, `lus_jusqu_au`). They stay in
- * the answer, which must say them; its size is held without them. On 18/12/2026, the OVPF's three sources silent all
+ * the answer, which must say them; its size is held without them. A part's own `copie` is the sentence of its last copy
+ * (seismes, qualite_eau), never the archived link of a release (volcan_seismes with detail). On 18/12/2026, the OVPF's three sources silent all
  * night, volcan_seismes weighed 12,9 Ko, 1,3 Ko of them for that.
  */
+const PANNE = new Set(["injoignable", "lus_jusqu_au"]);
+
 export function horsPanne(p: Payload): Payload {
   const sans = (v: unknown): unknown =>
     Array.isArray(v)
       ? v.filter((x) => !(x && typeof x === "object" && (x as Payload).non_lu === true)).map(sans)
       : v && typeof v === "object"
-        ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "injoignable" && k !== "lus_jusqu_au").map(([k, x]) => [k, sans(x)]))
+        ? Object.fromEntries(Object.entries(v).filter(([k, x]) => !PANNE.has(k) && !(k === "copie" && typeof x === "string" && !x.startsWith("http"))).map(([k, x]) => [k, sans(x)]))
         : v;
   const out = sans(p) as Payload;
   if (out.fraicheur && typeof out.fraicheur === "object") {

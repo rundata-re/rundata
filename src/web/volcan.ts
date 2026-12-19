@@ -266,6 +266,15 @@ const strongest = (c: { plus_fort?: { magnitude: number } } | undefined) => (c?.
  * 09/12/2026: its figures as it gives them, the mention it asks for linked to the bulletin, « données non validées »;
  * « images OVPF-IPGP » under the picture, with the time it was taken. The cameras' page linked, read or not.
  */
+/**
+ * « dernière image du 19/12 à 14:30 » from the tool's `prise_le` (« 19/12 14:30 heure de La Réunion »): the time the
+ * picture was taken, read from the observatory (Last-Modified), so a picture kept while it does not answer says its age.
+ */
+export function derniereImage(priseLe: string): string {
+  const [jour, heure] = priseLe.split(" ");
+  return /^\d{2}\/\d{2}$/.test(jour) && /^\d{2}:\d{2}$/.test(heure ?? "") ? `dernière image de la caméra, du ${jour} à ${heure}` : "dernière image de la caméra";
+}
+
 export function bulletinSection(d: VolcanAnswer | undefined): string {
   const b = d?.bulletin_ovpf;
   const cam = d?.cameras_ovpf?.derniere_image;
@@ -283,7 +292,7 @@ export function bulletinSection(d: VolcanAnswer | undefined): string {
   // The picture from rundata.re (the pages take theirs from it alone), at most 5 minutes old when the page is opened,
   // fresher than the page's copy: its time is the one written on it, in universal time, said so.
   const figure = cam
-    ? html`<figure class="card vis"><img src="${CAMERA_PATH}" width="1280" height="720" loading="lazy" alt="${CAMERA.vue}, dernière image de la caméra de l'OVPF"><figcaption><span>${cam.vue}, dernière image de la caméra. ${CAMERA_HEURE}</span> <span>${IMAGES} · ${cameras}.</span></figcaption></figure>`
+    ? html`<figure class="card vis"><img src="${CAMERA_PATH}" width="1280" height="720" loading="lazy" alt="${CAMERA.vue}, dernière image de la caméra de l'OVPF"><figcaption><span>${cam.vue}, ${derniereImage(cam.prise_le)}. ${CAMERA_HEURE}</span> <span>${IMAGES} · ${cameras}.</span></figcaption></figure>`
     : html`<p class="card">${cameras}.</p>`;
   return html`<section id="bulletin-ovpf" aria-labelledby="h-bulletin"><div class="sec-h"><p class="eyebrow">L'observatoire</p><h2 id="h-bulletin">Le bulletin et la caméra de l'OVPF</h2></div>
   ${card ? html`<div class="two">${card}${figure}</div>` : figure}</section>

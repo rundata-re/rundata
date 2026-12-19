@@ -62,6 +62,7 @@ class Namespace implements KvBinding {
 let token: Token | null;
 let portal: () => Response;
 const fetched: string[] = [];
+const urls: string[] = [];
 const kind = (url: string) =>
   url.includes("/token") ? "jeton" : url.includes("infrahoraire-6m") ? "créneau" : url.includes("/paquet/horaire") ? "horaire" : url.includes("meteofrance") ? "autre MF" : "ailleurs";
 const of = (k: string) => fetched.filter((f) => f === k).length;
@@ -85,6 +86,7 @@ const event = (cache: Cache, at: Date, then?: () => Promise<unknown>) =>
 beforeEach(() => {
   clock = NOW.getTime();
   fetched.length = 0;
+  urls.length = 0;
   token = null;
   portal = () => Response.json({ access_token: "t", expires_in: 3600 });
   meteoFrance({ applicationId: "test" });
@@ -92,6 +94,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (input: string | URL | Request) => {
     const url = input instanceof Request ? input.url : String(input);
     fetched.push(kind(url));
+    urls.push(url);
     if (url.includes("/token")) return portal();
     if (url.includes("infrahoraire-6m")) return new Response(SIX);
     if (url.includes("/paquet/horaire")) return new Response(HOURLY);
@@ -237,6 +240,7 @@ describe("a question after the step (meteo_actuelle)", () => {
     const kv = new Namespace();
     await event(isolate(kv), NOW);
     fetched.length = 0;
+    urls.length = 0;
     kv.asked.length = 0;
     clock = NOW.getTime() + minutes * MIN;
     const edge = new Edge();
@@ -256,11 +260,29 @@ describe("a question after the step (meteo_actuelle)", () => {
     expect(q.used).toBeLessThanOrEqual(1 + 2);
   });
 
-  it("reads Météo-France again for the slots that KV's copy holds for too long, as today", async () => {
-    // 4 minutes after: the slots under 15 minutes old were good for 2 minutes only.
-    const { q } = await after(4);
-    expect(of("créneau")).toBeGreaterThan(0);
-    expect(of("créneau")).toBeLessThan(11);
+  it("takes the recent slots from KV's copy up to 6 minutes old, the scheduled event writing it every 5 (19/12/2026)", async () => {
+    // 3 and 3.9 minutes after (the next slot begins at 08:24): the slots still filling up were good for 2 minutes only
+    // in KV's copy, read again then.
+    for (const minutes of [3, 3.9]) {
+      clock = NOW.getTime();
+      fetched.length = 0;
+      const { q } = await after(minutes);
+      expect(fetched).toEqual([]);
+      expect(q.value.o.fetchedAt.getTime()).toBe(NOW.getTime());
+      expect(q.value.o.stale).toBe(false);
+    }
+    expect(meteofrance.KV_SLOT_SECONDS).toBe(6 * 60);
+  });
+
+  it("reads Météo-France again, as before, for a recent slot of KV's copy past 6 minutes", async () => {
+    // 7 minutes after (08:27): the slot of 08:18, 9 minutes old, is in KV's copy since 08:20 and good there no longer;
+    // the slot of 08:24 is not in it.
+    const { q } = await after(7);
+    const asked = urls.filter((u) => u.includes("infrahoraire-6m")).map((u) => new URL(u).searchParams.get("date"));
+    expect(asked).toContain("2026-10-25T08:18:00Z");
+    expect(asked).toContain("2026-10-25T08:24:00Z");
+    // The final slots, past 15 minutes, still taken from KV's copy.
+    expect(asked).not.toContain("2026-10-25T08:00:00Z");
     expect(q.value.o.fetchedAt.getTime()).toBeLessThanOrEqual(clock);
   });
 

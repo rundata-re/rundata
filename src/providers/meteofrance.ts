@@ -33,6 +33,14 @@ const SYNC_SECONDS = 60;
 // fresh as its own would have to be, at one read of KV per isolate and per minute, rather than reading the slots again
 // (meteo_actuelle, 31/10-07/11/2026: 44 calls of 76 read them, median 2.5 s, against 29 ms for the 32 others).
 export const KV_BUNDLE = "meteofrance:6min:kv";
+/**
+ * How old KV's copy of a recent slot may be for a question or a view, against RECHECK_SECONDS for the data center's
+ * own: a slot lasts 6 minutes and the scheduled event writes KV's copy every 5, so its copy was refused most of the
+ * time and the views read the newest slots again from Météo-France while someone waited (19/12/2026: OAI-SearchBot on
+ * /meteo/station/<id>, p90 3.2 s, 2 to 4 slots read per slow view). Older (the event late or stopped), the slot is
+ * read as before. The time said stays the measure's.
+ */
+export const KV_SLOT_SECONDS = 6 * 60;
 
 // The hourly package of the 974: every station's last days hour by hour in one call (about 900 kB of CSV), an hour
 // being in it about 10 minutes after it ends (measured 25/10/2026). Kept in the same bundle as each station's rain
@@ -125,12 +133,18 @@ function good(b: Bundle | undefined, key: string, freshSeconds: number) {
  * KV's copy of `key` (KV_BUNDLE) when this data center's is not good for `freshSeconds` and KV's is: served as the
  * data center's would be, and noted as it for the answer's freshness (lectures.ts), under the same key.
  */
-async function fromKv<T>(b: Bundle, kv: (() => Promise<Bundle | undefined>) | undefined, key: string, freshSeconds: (e: unknown) => number): Promise<Cached<T> | undefined> {
+async function fromKv<T>(
+  b: Bundle,
+  kv: (() => Promise<Bundle | undefined>) | undefined,
+  key: string,
+  freshSeconds: (e: unknown) => number,
+  kvFreshSeconds: (e: unknown) => number = freshSeconds,
+): Promise<Cached<T> | undefined> {
   if (!kv || good(b, key, freshSeconds(b.peek(key)?.value))) return undefined;
   const k = await kv();
-  const shared = good(k, key, freshSeconds(k?.peek(key)?.value));
+  const shared = good(k, key, kvFreshSeconds(k?.peek(key)?.value));
   if (!shared) return undefined;
-  noteLecture({ key: `${BUNDLE}|${key}`, fetchedAt: shared.fetchedAt, stale: false, freshSeconds: freshSeconds(shared.value) });
+  noteLecture({ key: `${BUNDLE}|${key}`, fetchedAt: shared.fetchedAt, stale: false, freshSeconds: kvFreshSeconds(shared.value) });
   return { value: shared.value as T, fetchedAt: new Date(shared.fetchedAt), stale: false };
 }
 
@@ -152,7 +166,7 @@ async function slot(b: Bundle, start: number, now: number, s: Session, kv?: () =
   const date = iso(start);
   const fresh = slotFresh(start, now);
   try {
-    const shared = await fromKv<Row[]>(b, kv, date, () => fresh);
+    const shared = await fromKv<Row[]>(b, kv, date, () => fresh, () => Math.max(fresh, KV_SLOT_SECONDS));
     if (shared) return shared;
     return await b.get(date, fresh, async () =>
       parseCsv(await download(`${BASE}?date=${date}&format=csv`, s, getText)),

@@ -363,9 +363,8 @@ describe("home page", () => {
     await serve(cache, "/");
     // The weather's build reads the copy of /mer for the sea, as a source and not as a tile.
     const tileReads = () => [...edge.reads].filter(([k]) => k.startsWith("web:") && k !== "web:meteo" && k !== "web:mer").reduce((a, [, n]) => a + n, 0);
-    // Two of them for the public jobs and markets, their page's copy (06/11/2026); one more for the grouped tiles,
-    // none yet (web/accueil-tuiles.ts).
-    expect(tileReads()).toBe(21);
+    // Two of them for the public jobs and markets, their page's copy (06/11/2026).
+    expect(tileReads()).toBe(20);
     // The same isolate a minute later: the tiles from its memory.
     edge.reads.clear();
     await serve(cache, "/");

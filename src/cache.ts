@@ -333,7 +333,7 @@ export class Cache {
    * Writes `value` under `key` in the data center's stores, made now and stamped as this code's copies of `key` are: an
    * entry that no build makes, written as it is (web/accueil-tuiles.ts).
    */
-  async set(key: string, value: unknown): Promise<void> {
+  async putValue(key: string, value: unknown): Promise<void> {
     const version = stampOf(key, this.version);
     await this.store.put(key, { value, fetchedAt: this.now(), ...(version != null && { version }) });
   }

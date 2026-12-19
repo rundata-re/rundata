@@ -48,7 +48,7 @@ async function copies(edge: Edge, cache: Cache, clock: { t: number }) {
   for (const [i, key] of HOME_TILES.entries()) {
     if (!GROUPEES.has(key)) continue;
     clock.t = NOW.getTime() - (i + 1) * 60_000;
-    await cache.set(VIEWS[key] ?? key, VALUES[key]);
+    await cache.putValue(VIEWS[key] ?? key, VALUES[key]);
   }
   clock.t = at;
   const agenda = (await edge.get("web:agenda"))!;
@@ -146,7 +146,7 @@ describe("the home page's grouped tiles", () => {
       ["vide", { ...good, value: null }],
       ["des tuiles illisibles", { ...good, value: { ...value, tuiles: { ...value.tuiles, "web:bus": { fetchedAt: "hier" } } } }],
       ["partielle", { ...good, value: { ...value, tuiles: partial } }],
-      ["d'une autre version", { ...good, version: "1.0.1299" }],
+      ["d'une autre version", { ...good, value: { ...value, version: "1.0.1299" } }],
       ["trop vieille", { ...good, fetchedAt: NOW.getTime() - GROUPEES_MAX_MS - 1 }],
       // Written at 23:58 in La Réunion, read at 00:05: the words of the day would be yesterday's.
       ["d'hier", { ...good, fetchedAt: Date.parse("2026-12-15T19:58:00Z") }, Date.parse("2026-12-15T20:05:00Z")],

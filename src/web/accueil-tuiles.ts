@@ -19,8 +19,8 @@ import { why } from "../types.js";
 import { cleCarte, dessinsCarte, reprendreCarte, type HomeLive } from "./accueil-carte.js";
 import type { Background } from "./data.js";
 
-/** Its key in the data center's cache: a page's copy, stamped with the code's version (cache.ts `stampOf`). */
-export const TUILES_GROUPEES = "web:accueil:tuiles";
+/** Its key in the data center's cache only (web/partagees.ts keeps no such key in KV). */
+export const TUILES_GROUPEES = "accueil:tuiles";
 /** Its form: raised when what it holds changes, so that an entry of the old form is not used. */
 export const GROUPEES_FORME = 1;
 /** How long it is served after its write. */
@@ -45,6 +45,8 @@ type Gardee = Omit<Cached<unknown>, "fetchedAt"> & { fetchedAt: number };
 
 interface Groupees {
   forme: number;
+  /** The version of the code that wrote it (server.ts): a deploy may raise a tile's revision, so it is not used after one. */
+  version?: string;
   tuiles: Record<string, Gardee>;
   dessins?: unknown;
 }
@@ -75,9 +77,9 @@ async function groupeesLues(cache: Cache, keys: string[], now: Date): Promise<{ 
   try {
     const since = Math.max(now.getTime() - GROUPEES_MAX_MS, now.getTime() - sinceMidnight(now) * 1000);
     const got = await cache.peek<Groupees>(TUILES_GROUPEES, since);
-    if (!got || got.outdated || got.fetchedAt.getTime() < since) return null;
+    if (!got || got.fetchedAt.getTime() < since) return null;
     const v = got.value;
-    if (!v || v.forme !== GROUPEES_FORME || !v.tuiles || typeof v.tuiles !== "object") return null;
+    if (!v || v.forme !== GROUPEES_FORME || v.version !== cache.version || !v.tuiles || typeof v.tuiles !== "object") return null;
     const copies = keys.map((k) => (GROUPEES.has(k) ? tuile(v.tuiles[k]) : undefined));
     if (keys.some((k, i) => GROUPEES.has(k) && !copies[i])) return null;
     return { copies, dessins: v.dessins };
@@ -124,7 +126,7 @@ export function ecrireTuiles(cache: Cache, keys: string[], lues: TuilesLues, h: 
     } catch {
       dessins = undefined;
     }
-    const v: Groupees = { forme: GROUPEES_FORME, tuiles, ...(dessins !== undefined && { dessins }) };
-    await cache.set(TUILES_GROUPEES, v);
+    const v: Groupees = { forme: GROUPEES_FORME, ...(cache.version != null && { version: cache.version }), tuiles, ...(dessins !== undefined && { dessins }) };
+    await cache.putValue(TUILES_GROUPEES, v);
   }).catch((err) => console.error("accueil : tuiles groupées non écrites", why(err))));
 }

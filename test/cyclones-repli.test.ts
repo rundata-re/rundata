@@ -176,7 +176,7 @@ describe("GDACS's list read in two", () => {
     expect(await tache(new Date(NOW.getTime() + gdacs.SEASON_RETRY_SECONDS * 1000 + 60_000))).toBeGreaterThan(0);
   });
 
-  it("reads the list every 10 min while a system is active, and asks again 10 min after a read past its time (09/12/2026)", async () => {
+  it("reads the list every 10 min while a system is active, and asks again at the next turn after a read past its time (09/12/2026)", async () => {
     const lus: string[] = [];
     let coupe = false;
     vi.stubGlobal("fetch", async (url: string | Request) => {
@@ -206,9 +206,11 @@ describe("GDACS's list read in two", () => {
     expect(await tache(5)).toBe(0);
     coupe = true;
     expect(await tache(11)).toBe(1);
-    expect(await tache(16)).toBe(0);
+    // The next turn asks GDACS again (LIST_RETRY_SECONDS), still cut; the one after reads it.
+    expect(await tache(16)).toBe(1);
     coupe = false;
-    expect(await tache(22)).toBe(1);
+    expect(await tache(21)).toBe(1);
+    expect(await tache(26)).toBe(0);
   });
 
   it("reads the list every 30 min when no system is active", async () => {

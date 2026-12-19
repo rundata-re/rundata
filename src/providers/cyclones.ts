@@ -42,6 +42,14 @@ export const LIST_FRESH_ACTIVE_SECONDS = 8 * 60;
  * copy, and does not wait that long.
  */
 export const LIST_TIMEOUT_MS = 45_000;
+/**
+ * After a failed read of the recent list, the scheduled event asks GDACS again at its next turn, not after the cache's
+ * breaker (up to 15 min): its API answered HTTP 400 when its own database connections were all in use (« max pool
+ * size was reached »), and again within minutes, while the list stayed at its old copy for 20 min and more (18 and
+ * 19/12/2026). 4 min: the turns come every 5 minutes and a failure is dated from the end of its read, up to
+ * LIST_TIMEOUT_MS after the turn began.
+ */
+export const LIST_RETRY_SECONDS = 4 * 60;
 export const LIST_TIMEOUT_QUESTION_MS = 20_000;
 // An episode's timeline never changes once published; a new advisory is a new episode.
 const TIMELINE_FRESH_SECONDS = 24 * 3600;
@@ -255,7 +263,7 @@ export async function systemes(cache: Cache, now = new Date(), suivi = false): P
   // advisory of Bertrand was more than ACTIVE_HOURS old on 10/12/2026 at 04:45 while the RSMC still issued bulletins.
   const fresh = suivi || (isScheduled() && (await copieActive(cache, now))) ? LIST_FRESH_ACTIVE_SECONDS : LIST_FRESH_SECONDS;
   const [recents, saison] = await Promise.all([
-    cache.islandRead("cyclones:liste", fresh, () => lireListe(recent, now, false)),
+    cache.islandRead("cyclones:liste", fresh, () => lireListe(recent, now, false), LIST_RETRY_SECONDS),
     // A question never reads the seasons: their copy, however old, or none.
     isScheduled() ? saisons(cache, since, now) : cache.peek<Systeme[]>("cyclones:saison").catch(() => undefined),
   ]);

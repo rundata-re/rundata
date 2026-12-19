@@ -390,8 +390,10 @@ export class Cache {
    * only the scheduled event reads it. Every other invocation is served the copy it left in the stores, however old,
    * with its time, and as the copy of a silent source when that read failed; the source is asked there only when the
    * stores have none. `load` is given the copy it replaces, for what a read in parts did not bring back.
+   * `breakerSeconds`: how long a failed read is left alone before the scheduled event asks again, in place of `breakerMs`
+   * (up to 15 min), for a safety source whose server answers again within minutes.
    */
-  async islandRead<T>(key: string, freshSeconds: number, load: (before?: T) => Promise<T>): Promise<Cached<T>> {
+  async islandRead<T>(key: string, freshSeconds: number, load: (before?: T) => Promise<T>, breakerSeconds?: number): Promise<Cached<T>> {
     const hit = await this.wide.get(key, this.now() - freshSeconds * 1000);
     if (hit && !isScheduled() && !unreadable(key, hit, this.version)) {
       cacheTally().hits++;
@@ -403,7 +405,7 @@ export class Cache {
     if (!isScheduled() && !(await this.claim(key))) {
       throw new Error(`${key} : lecture déjà en cours ailleurs, pas de copie à servir`);
     }
-    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, () => load(hit?.value as T | undefined), (e) => this.wide.put(key, e)));
+    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, () => load(hit?.value as T | undefined), (e) => this.wide.put(key, e), FAILURE_BACKOFF_SECONDS, false, undefined, false, breakerSeconds));
   }
 
   /**
@@ -585,6 +587,7 @@ export class Cache {
     behindSilent = false,
     graceSeconds?: number,
     insist = false,
+    breakerSeconds?: number,
   ): Promise<Cached<T>> {
     // A copy the code can no longer read is not one: built as if there were none, and nothing to serve if that fails.
     if (unreadable(key, hit, this.version)) hit = undefined;
@@ -594,7 +597,8 @@ export class Cache {
     }
     cacheTally().loads++;
     // The breaker: another process found the source silent a moment ago and wrote it in the stores.
-    if (!insist && hit?.echec && this.now() - hit.echec.at < breakerMs(freshSeconds, backoffSeconds)) return failedCopy<T>({ ...hit, echec: hit.echec });
+    const breaker = breakerSeconds != null ? breakerSeconds * 1000 : breakerMs(freshSeconds, backoffSeconds);
+    if (!insist && hit?.echec && this.now() - hit.echec.at < breaker) return failedCopy<T>({ ...hit, echec: hit.echec });
     const failed = this.failures.get(key);
     if (!insist && failed && this.now() - failed.at < backoffSeconds * 1000) {
       if (hit) return lastCopy<T>(hit, failed.error);

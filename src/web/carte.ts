@@ -38,6 +38,7 @@ import { COMMUNES } from "./commune.js";
 import { communePath as enfantsPath } from "./enfants.js";
 import { CURSEUR_PAGE, curseurBar, curseurConf } from "./carte-curseur.js";
 import { pleinEcran } from "./plein-ecran.js";
+import { trous } from "./carte-anneaux.js";
 import * as velo from "../vie/velo.js";
 import * as geovelo from "../vie/velo-geovelo.js";
 import * as vitesses from "../vie/vitesses.js";
@@ -426,12 +427,24 @@ if(kt){const t=el("text",{x,y,dy:"-.75em",class:"kt"});t.textContent=kt;a.append
 const rain=(j)=>{const cv=svg.querySelector(".kpluie canvas");if(!cv)return;cv.width=j.w;cv.height=j.h;const g=cv.getContext("2d"),im=g.createImageData(j.w,j.h),P=K.pluie.couleurs.map((s)=>s.match(/[\\d.]+/g).map(Number));
 for(let k=0;k<j.w*j.h;k++){const v=j.pluie.charCodeAt(k)-48,mal=j.mal_vu&&j.mal_vu[k]==="1",q=k*4;if(v>=1&&v<=8){const p=P[v-1];im.data[q]=p[0];im.data[q+1]=p[1];im.data[q+2]=p[2];im.data[q+3]=Math.round(p[3]*255)}
 else if(mal&&((k%j.w)+Math.floor(k/j.w))%3===0){im.data[q]=70;im.data[q+1]=80;im.data[q+2]=95;im.data[q+3]=90}}g.putImageData(im,0,0)};
-const fig=svg.closest("figure"),pv=el("svg",{class:"kpv","aria-hidden":"true",focusable:"false"});svg.after(pv);
+const fig=svg.closest("figure"),pv=el("svg",{class:"kpv","aria-hidden":"true",focusable:"false"}),cut=${trous};svg.after(pv);
 const place=()=>{const a=svg.getBoundingClientRect(),b=fig.getBoundingClientRect(),v=svg.viewBox.baseVal;if(!a.width||!v)return;pv.setAttribute("viewBox",svg.getAttribute("viewBox"));
-Object.assign(pv.style,{left:a.left-b.left-fig.clientLeft+"px",top:a.top-b.top-fig.clientTop+"px",width:a.width+"px",height:a.height+"px"});pv.querySelectorAll("circle").forEach((r)=>r.setAttribute("r",12*v.width/a.width))};
+Object.assign(pv.style,{left:a.left-b.left-fig.clientLeft+"px",top:a.top-b.top-fig.clientTop+"px",width:a.width+"px",height:a.height+"px"});pv.querySelectorAll(".kpr circle").forEach((r)=>r.setAttribute("r",12*v.width/a.width));soon()};
+// The rings pass under the stations' figures, the places' names and the points: their layer is masked where each is drawn (carte-anneaux.ts),
+// the mask made again once what moved them has stopped (a zoom, a layer, a figure hidden by tidy): its cuts are in the
+// map's units, so they follow a zoom as it goes, only their margins of a few pixels catching up after.
+let hq=0;const soon=()=>{clearTimeout(hq);hq=setTimeout(holes,150)};
+const holes=()=>{const a=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,g=pv.querySelector(".kpr"),rs=g?g.querySelectorAll("circle"):[];let m=pv.querySelector("mask");if(!rs.length||!a.width||!v){if(m)m.remove();return}
+if(!m){m=el("mask",{id:"kpm",maskUnits:"userSpaceOnUse"});pv.prepend(m)}const k=v.width/a.width,on=(e)=>e.getBoundingClientRect().width>0;
+// Only what lies near a ring is measured: its place from its attributes first, its box and style only then.
+const cs=[...rs].filter((r,i)=>i%2).map((r)=>[+r.getAttribute("cx"),+r.getAttribute("cy")]),R=16*k,near=(x,y,w,h)=>cs.some(([cx,cy])=>Math.abs(x-cx)<R+w&&Math.abs(y-cy)<R+h);
+const figs=[...svg.querySelectorAll("text.kt,.nm text")].filter((t)=>{const fs=+t.getAttribute("font-size")||16*k;if(!near(+t.getAttribute("x"),+t.getAttribute("y"),t.textContent.length*0.7*fs,1.2*fs)||!on(t))return false;const s=getComputedStyle(t);return s.visibility!=="hidden"&&s.display!=="none"&&+s.opacity>0}).map((t)=>{const b=t.getBBox();return[b.x,b.y,b.width,b.height]}),
+dots=[...svg.querySelectorAll("a.sp")].map((p)=>[p,p.querySelector(".hit")]).filter(([p,h])=>near(+h.getAttribute("cx"),+h.getAttribute("cy"),24*k,24*k)&&on(p)).map(([p,h])=>[+h.getAttribute("cx"),+h.getAttribute("cy"),(parseFloat(getComputedStyle(p).getPropertyValue("--w"))||9)+4]);
+["x","y","width","height"].forEach((n)=>m.setAttribute(n,v[n]));m.replaceChildren(el("rect",{x:v.x,y:v.y,width:v.width,height:v.height,fill:"#fff"}),...cut(figs,dots,k).map((t)=>el(t[0],{...t[1],fill:"#000"})));g.setAttribute("mask","url(#kpm)")};
 if(window.ResizeObserver){const ro=new ResizeObserver(place);ro.observe(svg);ro.observe(fig)}new MutationObserver(place).observe(svg,{attributes:true,attributeFilter:["viewBox"]});
+for(const g of svg.querySelectorAll(".kcs,.nm"))new MutationObserver(soon).observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]});
 const wet=(o)=>{const i=o.infos||{};return!i.ancienne&&i.pluie_1h>0};
-const rings=(j)=>{pv.replaceChildren(...j.objets.filter(wet).flatMap((o)=>[el("circle",{class:"kpb",cx:X(o.lon),cy:Y(o.lat),r:"12"}),el("circle",{cx:X(o.lon),cy:Y(o.lat),r:"12"})]));place()};
+const rings=(j)=>{const g=el("g",{class:"kpr"});g.append(...j.objets.filter(wet).flatMap((o)=>[el("circle",{class:"kpb",cx:X(o.lon),cy:Y(o.lat),r:"12"}),el("circle",{cx:X(o.lon),cy:Y(o.lat),r:"12"})]));pv.replaceChildren(g);place()};
 const hide=${recouvertes},tidy=()=>{tq=0;const ts=[...svg.querySelectorAll("text.kt")],h=hide(ts.map((t)=>{const r=t.getBoundingClientRect();return r.width?[r.left,r.top,r.right,r.bottom]:null}));ts.forEach((t,i)=>t.classList.toggle("kx",h[i]));document.dispatchEvent(new Event("change"))};let tq=0;const later=()=>{if(!tq)tq=requestAnimationFrame(tidy)};new MutationObserver(later).observe(svg,{attributes:true,attributeFilter:["viewBox"]});addEventListener("resize",later);
 const draw=(c,j)=>{draw0(c,j);if(KC.on&&KC.frame&&(c.id==="pluie"||c.id==="stations"))KC.frame(true);later()};
 const draw0=(c,j)=>{if(c.id==="pluie"){rain(j);return}if(c.id==="stations")rings(j);const g=svg.querySelector('.kl[data-c="'+c.id+'"]');g.replaceChildren();

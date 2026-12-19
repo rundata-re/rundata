@@ -62,7 +62,10 @@ describe("/carte's station figures", () => {
     // Figures still keep off each other by their whole box.
     expect(recouvertes([[0, 0, 20, 14], [0, 12, 20, 26]], [], [], [[1, 3, 19, 11], [1, 15, 19, 23]])).toEqual([false, true]);
     const html = cartePage("https://rundata.re");
-    expect(html).toContain('ink=document.createElement("canvas").getContext("2d"),mt=new Map(),tidy=');
+    expect(html).toContain('ink=document.createElement("canvas").getContext("2d"),mt=new Map();let mf="";const tidy=');
+    // Measured again at each size of the figures: a measure taken at the first size and scaled read the ink of a « 21° »
+    // 0.4 px narrower at the second zoom on a phone, off the disc it touched (19/12/2026).
+    expect(html).toContain('const f=fo||(fo=getComputedStyle(t).font);if(f!==mf){mf=f;ink.font=f;mt.clear()}let m=mt.get(t.textContent);');
     expect(html).toContain("return m.actualBoundingBoxAscent===undefined||m.fontBoundingBoxAscent===undefined||!s?null:[r.left-m.actualBoundingBoxLeft*s,y-m.actualBoundingBoxAscent*s,r.left+m.actualBoundingBoxRight*s,y+m.actualBoundingBoxDescent*s]");
   });
 
@@ -88,10 +91,12 @@ describe("/carte's station figures", () => {
     expect(CARTE_CSS).toContain(".kmapc .nm .up{visibility:hidden}");
   });
 
-  // A commune's town out of the frame (« Saint-Paul » at the first zoom on a computer, 19/12/2026): its name would stand
-  // at the edge, far from its place, and hide a figure there. Not shown, nothing hidden for it.
-  it("show no commune's name whose town is out of the frame", () => {
-    expect(NOMS_SCRIPT).toContain("town=(t,fs)=>{const b0=box(t.getBBox(),0),tx=+t.dataset.x,ty=+t.dataset.y,cx=(b0[0]+b0[2])/2,cy=(b0[1]+b0[3])/2;\nif(tx<vb.x||tx>vb.x+vb.width||ty<vb.y||ty>vb.y+vb.height)return false;for(const [i,j] of far){");
+  // A commune's town out of the frame (« Saint-Paul » at the first zoom on a computer, 19/12/2026): its name stood at the
+  // edge, far from its place, and hid a figure there. Kept only when it lies whole on its own commune, searched from the
+  // edge nearest the town, over no point and no figure (the west of the island had no name left, 19/12/2026).
+  it("keep a commune's name whose town is out of the frame only on the commune itself", () => {
+    expect(NOMS_SCRIPT).toContain("const o=tx<vb.x||tx>vb.x+vb.width||ty<vb.y||ty>vb.y+vb.height,ax=Math.min(Math.max(tx,vb.x),vb.x+vb.width),ay=Math.min(Math.max(ty,vb.y),vb.y+vb.height),k=+t.dataset.k,r=bx[k],x1=r.x+r.width,y1=r.y+r.height;if(o&&(lax||give||r.x>vb.x+vb.width||r.y>vb.y+vb.height||x1<vb.x||y1<vb.y))return false;");
+    expect(NOMS_SCRIPT).toContain("for(const [i,j] of far){const dx=ax+i*fs/2-cx,dy=ay+j*fs/2-cy,b=[b0[0]+dx,b0[1]+dy,b0[2]+dx,b0[3]+dy];if((!o||b[0]>=r.x&&b[1]>=r.y&&b[2]<=x1&&b[3]<=y1)&&free(b)&&(o?[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]],[(b[0]+b[2])/2,(b[1]+b[3])/2]].every(([x,y])=>on(k,x,y)):home(b,t)&&(i*i+j*j<=NEAR||face(b,t)))){");
   });
 
   // « Cilaos » moved off its free place onto the point of Palmiste-Rouge when the station's « 30° » came back there

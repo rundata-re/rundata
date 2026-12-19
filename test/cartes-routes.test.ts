@@ -95,7 +95,8 @@ describe("the roads and the names of places on the pages' maps", () => {
     const a = NOMS_SCRIPT.match(/,A=(\[\.\.\.Array\(625\)\][^\n]*?\)\)),NEAR=/)![1];
     expect(new Function(`return ${a}`)()).toEqual(AROUND);
     expect(AROUND).toHaveLength(441);
-    expect(NOMS_SCRIPT).toContain("if(free(b)&&home(b,t)&&(i*i+j*j<=NEAR||face(b,t))){");
+    expect(NOMS_SCRIPT).toContain("&&free(b)&&(o?");
+    expect(NOMS_SCRIPT).toContain(":home(b,t)&&(i*i+j*j<=NEAR||face(b,t)))){");
     expect(communeMap({ commune: "Le Tampon", spots: [], label: "x" })).not.toContain('data-i=""');
   });
 

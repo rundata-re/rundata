@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-19T16:27:00+04:00", texte: "Carte des données\u00a0: les anneaux bleus de pluie passent sous les chiffres des stations, les noms des lieux et les points." },
   { date: "2026-12-19T15:42:00+04:00", texte: "Profil d'altitude des sentiers et randonnées\u00a0: sur téléphone, les chiffres des axes sont plus grands et ne chevauchent plus «\u00a0km\u00a0»." },
   { date: "2026-12-19T15:02:00+04:00", texte: "Volcan\u00a0: quand l'observatoire ne répond pas, la page garde la dernière image de la caméra, avec le jour et l'heure de la prise de vue." },
   { date: "2026-12-17T17:47:00+04:00", texte: "Une inscription à l'école ou à la cantine n'est plus rangée avec les sorties pour les enfants." },

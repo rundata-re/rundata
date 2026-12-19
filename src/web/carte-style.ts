@@ -41,7 +41,7 @@ export const CARTE_CSS = `
 .kdl{display:inline-flex;align-items:center;gap:.45rem;width:100%;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}@media (min-width:48rem){.kdl{width:auto}}
 .kdl i{width:.55rem;height:.55rem;border-radius:50%;background:#69db7c;box-shadow:0 0 0 4px rgb(105 219 124/.25)}
 .kdir a{display:inline-flex;align-items:center;gap:.3rem;min-height:36px;color:inherit;text-decoration:underline;text-decoration-color:rgb(233 241 247/.4);text-underline-offset:.25em}.kdir b{font-weight:800}
-.kmapc .kpv{position:absolute;display:block;pointer-events:none;overflow:hidden}.kpv circle{fill:none;stroke:#1c7ed6;stroke-width:3px;vector-effect:non-scaling-stroke}.kpv .kpb{stroke:#fff;stroke-width:6px}
+.kmapc .kpv{position:absolute;display:block;pointer-events:none;overflow:hidden}.kpr circle{fill:none;stroke:#1c7ed6;stroke-width:3px;vector-effect:non-scaling-stroke}.kpr .kpb{stroke:#fff;stroke-width:6px}
 @media (prefers-reduced-motion:no-preference){.kdl i{animation:kbeat 2s ease-in-out infinite}.kmapc .kpv{animation:kpulse 1.6s ease-in-out infinite alternate}}
 @keyframes kbeat{50%{opacity:.3}}@keyframes kpulse{from{opacity:.15}to{opacity:1}}
 .kac{display:flex;gap:10px;margin:0 0 .75rem;padding:0 0 4px;list-style:none;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.kac::-webkit-scrollbar{display:none}

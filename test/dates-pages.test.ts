@@ -3,6 +3,7 @@ import { handle } from "../src/app.js";
 import { counted } from "../src/budget.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { changeeLe, DATES_KEY, enDirect, lireDates, type Registre } from "../src/web/dates-pages.js";
+import { PAGES } from "../src/bin/check-sources.js";
 import { PAR_PASSAGE, releveDu, relever, RELEVE_BUDGET, texteDate } from "../src/web/dates-releve.js";
 import { webPageLd } from "../src/web/pages.js";
 import { adressesSitemap, site } from "../src/web/site.js";
@@ -155,7 +156,11 @@ describe("the dates given to the search engines", () => {
   });
 
   it("call of the moment the measures and the news, not the trails, the water cuts, the collections nor the events", () => {
-    for (const p of ["/", "/meteo", "/meteo/maido", "/communes/cilaos", "/mer", "/vigilance", "/trafic", "/actualites"]) expect(enDirect(p), p).toBe(true);
+    for (const p of ["/", "/meteo", "/meteo/maido", "/communes/cilaos", "/mer", "/vigilance", "/trafic", "/actualites", "/volcan"]) expect(enDirect(p), p).toBe(true);
+    // Each page the sources' check ages by its dateModified (src/bin/check-sources.ts): its data's hour, not its text's change.
+    const ages = PAGES.filter((c) => c.max && !c.json).map((c) => c.path);
+    expect(ages).toContain("/volcan");
+    for (const p of ages) expect(enDirect(p), p).toBe(true);
     for (const p of ["/communes-x", "/sentiers/sentier-berenice", "/randonnees/mafate", "/coupures-eau/cilaos", "/collecte/saint-leu", "/evenements", "/carburants", "/a-propos"]) expect(enDirect(p), p).toBe(false);
   });
 });

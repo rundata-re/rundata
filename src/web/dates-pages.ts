@@ -16,7 +16,9 @@ export const DATES_KEY = "pages:dates";
 export type Vue = [empreinte: string, change: number, vue: number];
 export type Registre = Record<string, Vue>;
 
-const EN_DIRECT = /^\/(?:$|(?:meteo|communes|mer|air|electricite|bus|trafic|velos|bornes|crues|vigilance|actualites)(?:\/|$))/;
+// /volcan since 18/12/2026: its earthquakes, its camera and the observatory's bulletin are of the moment; dated by its
+// text's change, its data read at 15:05 said 12:40, and the sources' check took the page for 2,7 hours old.
+const EN_DIRECT = /^\/(?:$|(?:meteo|communes|mer|air|electricite|bus|trafic|velos|bornes|crues|vigilance|actualites|volcan)(?:\/|$))/;
 
 /** Whether the page says what is measured or happens now: its copy's hour is its date. */
 export const enDirect = (path: string) => EN_DIRECT.test(path);

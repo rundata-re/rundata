@@ -966,7 +966,7 @@ export function ownIds(parts: string[]): string[] {
 
 /**
  * The page's script for the names of places (namesLayer()), on every map that has them: each name at its size on
- * screen, then shown only if it touches no point, trail (`.trk-halo`), label or name already shown, on its place or around it (NUDGE, and
+ * screen, then shown only if it touches no point (/carte's too, `.kcs .kl .sp`), trail (`.trk-halo`), label or name already shown, on its place or around it (NUDGE, and
  * FAR for a commune or a big quarter), a commune's name on it, its middle and 14 of 27 points of it, or at sea off its coast (`home`, the outlines
  * of `#isl` by `data-k`), the commune's own name (`data-c`) after the big ones if nothing around its place is free
  * (`look`), and on the island's map (`data-i`) a commune's name up to 6 times its size from its town, beyond 3 facing it (`face`), at sea only
@@ -998,6 +998,7 @@ const u=vb.width/cw,wide=cw>=640,p=2*u,busy=[],kept=[],box=(b,r)=>[b.x-r-p,b.y-r
 e=${EDGE}*u,inn=(b)=>b[0]>=vb.x+e&&b[1]>=vb.y+e&&b[2]<=vb.x+vb.width-e&&b[3]<=vb.y+vb.height-e,free=(b)=>inn(b)&&![...busy,...kept].some((o)=>hit(o,b));const shown=(e)=>{for(;e&&e!==svg;e=e.parentNode)if(getComputedStyle(e).display==="none")return false;return true};
 const hard=[],mk=+svg.style.getPropertyValue("--mk")||1;svg.querySelectorAll(".mk .sh,.mk .mn,.sp:not(.off) .rg,.sp:not(.off) .kt:not(.kx),.pin,.ties circle,.trk-start,.rj-st circle,.wt line,.wt circle").forEach((e)=>{let b;if(!shown(e))return;try{b=e.getBBox()}catch{return}if(mk!==1&&!e.matches("line")){const m=e.closest(".mo"),o=m?getComputedStyle(m).transformOrigin.split(" ").map(parseFloat):[b.x+b.width/2,b.y+b.height/2];b={x:o[0]+(b.x-o[0])*mk,y:o[1]+(b.y-o[1])*mk,width:b.width*mk,height:b.height*mk}}const r=e.matches(".rg,.trk-start")?9*u:0;if(b.width||b.height||r&&e.getClientRects().length){busy.push(box(b,r));if(e.matches(".mk .sh,.kt"))hard.push(e.tagName==="circle"?[b.x+b.width/2,b.y+b.height/2,b.width/2]:box(b,0))}});
 svg.querySelectorAll(".trk-halo").forEach((l)=>{const L=l.getTotalLength(),st=Math.max(6*u,L/800);for(let s=0;s<=L;s+=st){const q=l.getPointAtLength(s);busy.push([q.x-4*u-p,q.y-4*u-p,q.x+4*u+p,q.y+4*u+p])}});
+svg.querySelectorAll(".kcs .kl").forEach((l)=>{if(!shown(l))return;const w=parseFloat(getComputedStyle(l).getPropertyValue("--w"))||9;l.querySelectorAll(".sp .hit").forEach((h)=>{const x=+h.getAttribute("cx"),y=+h.getAttribute("cy"),r=((parseFloat(h.parentNode.style.getPropertyValue("--w"))||w)+4)/2*u;if(x+r>=vb.x&&y+r>=vb.y&&x-r<=vb.x+vb.width&&y-r<=vb.y+vb.height)busy.push([x-r-p,y-r-p,x+r+p,y+r+p])})});
 const marks=[];svg.querySelectorAll(".pk").forEach((k)=>{const ts=[...k.querySelectorAll("text")],at=(d)=>ts.forEach((t)=>{t.setAttribute("x",+t.dataset.x+d[0]);t.setAttribute("y",+t.dataset.y+d[1])});
 let T;const a=k.querySelector("path");if(!shown(k)||!a)return;try{a.removeAttribute("transform");T=a.getBBox()}catch{return}if(!T.width)return;
 const z=13*u/T.width,ox=T.x+T.width/2,oy=T.y+T.height/2,pf=12*u;a.setAttribute("transform","translate("+ox+" "+oy+") scale("+z+") translate("+-ox+" "+-oy+")");T={x:ox-T.width*z/2,y:oy-T.height*z/2,width:T.width*z,height:T.height*z};

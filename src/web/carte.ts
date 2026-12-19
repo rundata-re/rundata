@@ -366,14 +366,17 @@ export function cartePage(origin: string, alerte?: Alerte): string {
 
 /**
  * Which station figures to hide at this zoom: each box (left, top, right, bottom, on screen; `null` for a figure not
- * drawn) that crosses one already kept is hidden, the others kept, in the order given (the order of the map's layers,
- * then of the file). Its point stays, and its figure comes back when a zoom pulls them apart. Pure, for the page's script.
+ * drawn) that crosses one already kept, or the point of another place (`ds`, the boxes of the points drawn; `own[i]`,
+ * the index there of figure i's own point, -1 if none), is hidden, the others kept, in the order given (the order of the
+ * map's layers, then of the file). Its point stays, and its figure comes back when a zoom pulls them apart. Pure, for the
+ * page's script.
  */
-export const recouvertes = (bs: (number[] | null)[]): boolean[] => {
+export const recouvertes = (bs: (number[] | null)[], ds: number[][] = [], own: number[] = []): boolean[] => {
   const kept: number[][] = [];
-  return bs.map((b) => {
+  return bs.map((b, i) => {
     if (!b) return false;
-    if (kept.some((o) => o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3])) return true;
+    // inline, not a named helper: the function is copied into the page as its text
+    if ([...kept, ...ds.filter((_, j) => j !== own[i])].some((o) => o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3])) return true;
     kept.push(b);
     return false;
   });
@@ -445,7 +448,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(place);ro.observe(svg);ro.
 for(const g of svg.querySelectorAll(".kcs,.nm"))new MutationObserver(soon).observe(g,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]});
 const wet=(o)=>{const i=o.infos||{};return!i.ancienne&&i.pluie_1h>0};
 const rings=(j)=>{const g=el("g",{class:"kpr"});g.append(...j.objets.filter(wet).flatMap((o)=>[el("circle",{class:"kpb",cx:X(o.lon),cy:Y(o.lat),r:"12"}),el("circle",{cx:X(o.lon),cy:Y(o.lat),r:"12"})]));pv.replaceChildren(g);place()};
-const hide=${recouvertes},tidy=()=>{tq=0;const ts=[...svg.querySelectorAll("text.kt")],h=hide(ts.map((t)=>{const r=t.getBoundingClientRect();return r.width?[r.left,r.top,r.right,r.bottom]:null}));ts.forEach((t,i)=>t.classList.toggle("kx",h[i]));document.dispatchEvent(new Event("change"))};let tq=0;const later=()=>{if(!tq)tq=requestAnimationFrame(tidy)};new MutationObserver(later).observe(svg,{attributes:true,attributeFilter:["viewBox"]});addEventListener("resize",later);
+const hide=${recouvertes},tidy=()=>{tq=0;const ts=[...svg.querySelectorAll("text.kt")],ps=[...svg.querySelectorAll(".kl a.sp")].filter((a)=>a.parentNode.style.display!=="none"),ds=ps.map((a)=>{const r=a.querySelector(".hit").getBoundingClientRect(),d=((parseFloat(getComputedStyle(a).getPropertyValue("--w"))||9)+4)/2,x=r.left+r.width/2,y=r.top+r.height/2;return r.width?[x-d,y-d,x+d,y+d]:[0,0,0,0]}),h=hide(ts.map((t)=>{const r=t.getBoundingClientRect();return r.width?[r.left,r.top,r.right,r.bottom]:null}),ds,ts.map((t)=>ps.indexOf(t.parentNode)));ts.forEach((t,i)=>t.classList.toggle("kx",h[i]));document.dispatchEvent(new Event("change"))};let tq=0;const later=()=>{if(!tq)tq=requestAnimationFrame(tidy)};new MutationObserver(later).observe(svg,{attributes:true,attributeFilter:["viewBox"]});addEventListener("resize",later);
 const draw=(c,j)=>{draw0(c,j);if(KC.on&&KC.frame&&(c.id==="pluie"||c.id==="stations"))KC.frame(true);later()};
 const draw0=(c,j)=>{if(c.id==="pluie"){rain(j);return}if(c.id==="stations")rings(j);const g=svg.querySelector('.kl[data-c="'+c.id+'"]');g.replaceChildren();
 if(c.forme==="traces")j.objets.forEach((o)=>{if(!o.trace||o.trace.length<2)return;const d="M"+o.trace.map((p)=>X(p[0])+" "+Y(p[1])).join("L");g.append(el("path",{class:"kth",d}),el("path",{class:"ktl"+((o.infos||{}).alerte?" kti":"")+(c.id==="vitesses"?" v"+o.infos.vitesse_kmh:""),d}))});

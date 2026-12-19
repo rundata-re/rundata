@@ -56,6 +56,19 @@ describe("/carte's station figures", () => {
     expect(html).toContain('ps=[...svg.querySelectorAll(".kl a.sp")].filter((a)=>a.parentNode.style.display!=="none")');
     expect(html).toContain("h=hide(ts.map((t)=>{const r=t.getBoundingClientRect();return r.width?[r.left,r.top,r.right,r.bottom]:null}),ds,ts.map((t)=>ps.indexOf(t.parentNode)));");
     expect(NOMS_SCRIPT).toContain('svg.querySelectorAll(".kcs .kl").forEach((l)=>{if(!shown(l))return;');
-    expect(NOMS_SCRIPT).toContain("busy.push([x-r-p,y-r-p,x+r+p,y+r+p])");
+    expect(NOMS_SCRIPT).toContain("dots.push([x-r-p,y-r-p,x+r+p,y+r+p])");
+  });
+
+  // A name with no place free of the points (« Saint-Denis » on a phone, the chief town kept as a landmark, 19/12/2026):
+  // a place farther first, the sea included; else its place among them, drawn again over the points so that it reads whole.
+  it("look farther for a name, then draw it over the points rather than lose it", () => {
+    expect(NOMS_SCRIPT).toContain('far=svg.querySelector(".kcs")?A2:A;let lax=false;let fb;const cl=(o)=>!hit(o,fb),free=(b)=>inn(b)&&(fb=b)&&busy.every(cl)&&kept.every(cl)&&(lax||dots.every(cl));');
+    expect(NOMS_SCRIPT).toContain("for(const [i,j] of tx>=vb.x&&tx<=vb.x+vb.width&&ty>=vb.y&&ty<=vb.y+vb.height?far:A){");
+    expect(NOMS_SCRIPT).toContain('let ok=fit();if(!ok&&dots.length){lax=true;ok=fit();lax=false;if(ok)t.classList.add("up")}');
+    expect(NOMS_SCRIPT).toContain('const top=svg.querySelector(".nmo");if(top){top.setAttribute("stroke-width",3*u);top.replaceChildren(...[...g.querySelectorAll(".up")].map((t)=>{const c=t.cloneNode(true);c.classList.remove("up");return c}))}');
+    const html = cartePage("https://rundata.re");
+    // Over the layers, after the points; the name left below is hidden by visibility, its room kept.
+    expect(html.indexOf('<g class="nm nmo" aria-hidden="true"></g>')).toBeGreaterThan(html.indexOf('<g class="kcs">'));
+    expect(CARTE_CSS).toContain(".kmapc .nm .up{visibility:hidden}");
   });
 });

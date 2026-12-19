@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 19 décembre 2026
 
+- Carte des données : les points des stations ne couvrent plus les noms des villes ni les chiffres des autres stations.
 - Carte des données : les anneaux bleus de pluie passent sous les chiffres des stations, les noms des lieux et les points.
 - Profil d'altitude des sentiers et randonnées : sur téléphone, les chiffres des axes sont plus grands et ne chevauchent plus « km ».
 - Volcan : quand l'observatoire ne répond pas, la page garde la dernière image de la caméra, avec le jour et l'heure de la prise de vue.

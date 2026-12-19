@@ -14,7 +14,7 @@ import { CARTE_CSS } from "./carte-style.js";
 import { PLEIN_ECRAN_CSS } from "./plein-ecran.js";
 import { LEGENDE_CSS } from "./carte-legende.js";
 import { ELECTRICITE_CSS } from "./electricite-carte.js";
-import { H as MAP_H, W as MAP_W } from "./map.js";
+import { H as MAP_H, PROFILE_AXIS_PX, W as MAP_W } from "./map.js";
 import { hash, PWA_CSS } from "./pwa.js";
 
 // The headings' typeface (scripts/build-font.py), a file of public/. Bump the number when the font changes: browsers
@@ -680,6 +680,8 @@ details.sect{margin-bottom:.8rem}details.sect>summary{cursor:pointer}details.sec
 .vis figcaption{display:grid;gap:.35rem;font-size:.92rem}.shot img{display:block;width:100%;height:auto;border-radius:14px}.vis .dl{font-weight:800}
 .profile{width:100%;height:auto;display:block}.profile .fill{fill:color-mix(in srgb,var(--accent) 22%,transparent)}.profile .line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
 .profile .grid{stroke:var(--border);stroke-width:1}.profile .ax{fill:var(--muted);font:12px system-ui,sans-serif}
+/* On a phone the profile is drawn at about half its size: its axis text in larger units, still readable (map.ts). */
+@media (max-width:30rem){.profile .ax{font-size:${PROFILE_AXIS_PX}px}}
 .facts{display:flex;flex-wrap:wrap;gap:.6rem 1.6rem;margin:.6rem 0 1.2rem}.facts dt{font-size:.82rem;color:var(--muted)}.facts dd{margin:0;font:800 1.45rem/1.15 system-ui,sans-serif;overflow-wrap:anywhere;color:var(--ink)}.band .facts dt{color:var(--on-night-muted)}.band .facts dd{color:var(--on-night)}
 .map.terrain .mk{filter:drop-shadow(0 4px 6px rgb(0 0 0/.3))}.map.terrain .mk circle,.map.terrain .mk rect,.map.terrain .mk path.sh,.map.terrain .rj-st circle{stroke:#fff;stroke-width:4;stroke-linejoin:round}
 .map text{font-family:system-ui,sans-serif;text-anchor:middle}

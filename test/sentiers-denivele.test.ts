@@ -142,8 +142,8 @@ describe("listes de /randonnees et /sentiers", () => {
     expect(li).not.toContain("−");
     expect(dp(li)).toBe("959");
     expect(dp(hike({ dplus: 959, dmoins: 120 }))).toBe("959");
-    // No figures: nothing said, nothing filtered.
-    expect(dp(trail({}))).toBe("");
+    // No figures: nothing said, nothing filtered (no attribute: the filter reads it as unknown).
+    expect(dp(trail({}))).toBeUndefined();
     expect(plain(trail({}))).not.toMatch(/\+\d/);
   });
 

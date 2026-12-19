@@ -969,7 +969,7 @@ export function ownIds(parts: string[]): string[] {
  * screen, then shown only if it touches no point (/carte's too, `.kcs .kl .sp`, each a disc: there, for a town inside the frame, farther from it first, up to 12 times its size; with no place free, the nearest that touches no point and hides one station figure at most (`kn`, back at the next zoom; a figure hidden only by that one comes back, `ko`); else on its place among them, drawn over them in `.nmo`), trail (`.trk-halo`), label or name already shown, on its place or around it (NUDGE, and
  * FAR for a commune or a big quarter), a commune's name on it, its middle and 14 of 27 points of it, or at sea off its coast (`home`, the outlines
  * of `#isl` by `data-k`), the commune's own name (`data-c`) after the big ones if nothing around its place is free
- * (`look`), and on the island's map (`data-i`) a commune's name up to 6 times its size from its town, beyond 3 facing it (`face`), at sea only
+ * (`look`), and on the island's map (`data-i`) a commune's name up to 6 times its size from its town, none for a town outside the frame (it would stand at the edge, off its place), beyond 3 facing it (`face`), at sea only
  * where the nearest coast is the commune's (`town`, AROUND), as the server does for a phone. First the summits (`peaks`), whatever the map's width a mark 13 px wide and its name and height in 12 px (the brand charter, § 2.4), the name below the summit, else above, on the right, on the
  * left, then aslant on either side, the first that touches no point; else, inside the frame (never cut by its edge: « Piton de la Fournaise » at 1280, the validated review of 31/10), the one that covers the least of the lines and dots and no marker's shape; else the name is not shown, the summit's mark is, as a name that would cover a marker (« 3 070 m » under « 13,1 », review n° 457); the name
  * moves, never the station. What is hidden takes no room (the wind's pills under the temperatures, the summits'
@@ -1018,7 +1018,7 @@ let s,ok=0,mid=false;const x0=b[0]+p,x1=b[2]-p,y0=b[1]+p,y1=b[3]-p;for(let a=0;a
 return mid&&ok>=14},
 face=(b,t)=>{const mx=(b[0]+b[2])/2,my=(b[1]+b[3])/2,tx=+t.dataset.x,ty=+t.dataset.y,n=Math.ceil(Math.hypot(tx-mx,ty-my)/(+t.getAttribute("font-size")/2));for(let i=0;i<=n;i++){const l=land(mx+(tx-mx)*i/n,my+(ty-my)*i/n);if(l>=0)return l===+t.dataset.k}return false},
 town=(t,fs)=>{const b0=box(t.getBBox(),0),tx=+t.dataset.x,ty=+t.dataset.y,cx=(b0[0]+b0[2])/2,cy=(b0[1]+b0[3])/2;
-for(const [i,j] of tx>=vb.x&&tx<=vb.x+vb.width&&ty>=vb.y&&ty<=vb.y+vb.height?far:A){const dx=tx+i*fs/2-cx,dy=ty+j*fs/2-cy,b=[b0[0]+dx,b0[1]+dy,b0[2]+dx,b0[3]+dy];if(free(b)&&home(b,t)&&(i*i+j*j<=NEAR||face(b,t))){t.setAttribute("x",tx+dx);t.setAttribute("y",ty+dy);kept.push(b);return true}}return false},
+if(tx<vb.x||tx>vb.x+vb.width||ty<vb.y||ty>vb.y+vb.height)return false;for(const [i,j] of far){const dx=tx+i*fs/2-cx,dy=ty+j*fs/2-cy,b=[b0[0]+dx,b0[1]+dy,b0[2]+dx,b0[3]+dy];if(free(b)&&home(b,t)&&(i*i+j*j<=NEAR||face(b,t))){t.setAttribute("x",tx+dx);t.setAttribute("y",ty+dy);kept.push(b);return true}}return false},
 look=(t)=>{t.classList.remove("nx");t.setAttribute("x",t.dataset.x);t.setAttribute("y",t.dataset.y);const b0=box(t.getBBox(),0),st=+t.getAttribute("font-size")/2,ds=[];
 for(let dx=vb.x-b0[0];b0[2]+dx<=vb.x+vb.width;dx+=st)for(let dy=vb.y-b0[1];b0[3]+dy<=vb.y+vb.height;dy+=st)ds.push([dx,dy]);ds.sort((a,b)=>a[0]*a[0]+a[1]*a[1]-b[0]*b[0]-b[1]*b[1]);
 for(const [dx,dy] of ds){const b=[b0[0]+dx,b0[1]+dy,b0[2]+dx,b0[3]+dy];if(free(b)&&home(b,t)){t.setAttribute("x",+t.dataset.x+dx);t.setAttribute("y",+t.dataset.y+dy);kept.push(b);return}}t.classList.add("nx")};
@@ -1253,14 +1253,16 @@ export interface HikeLine {
  * opens on them with a margin, at the island's proportions, and still zooms out to the whole island.
  */
 export function hikesMap(lines: HikeLine[], label: string, cadre?: HikeLine[]): string {
-  const cls = (l: HikeLine) => (l.genre === "randonnee" ? "rte" : `trk ${l.etat === "fermé" ? "ferme" : l.etat || "inconnu"}`);
   // A link and a name on each of the few hundred lines would weigh more than the lines: the hikes get a name, and the
-  // page's script opens the page of the line clicked, from the list.
-  const draw = (l: HikeLine) => `<path class="${cls(l)}" data-k="${l.k}" d="${l.d}">${l.genre === "randonnee" ? `<title>${esc(l.nom)}</title>` : ""}</path>`;
-  const under = lines.filter((l) => l.genre === "sentier" && l.etat !== "fermé");
-  const routes = lines.filter((l) => l.genre === "randonnee");
-  const closed = lines.filter((l) => l.genre === "sentier" && l.etat === "fermé");
-  const svg = islandMap({ label, overlay: `<g class="lines">${[...under, ...routes, ...closed].map(draw).join("")}</g>`, fond: "h" });
+  // page's script opens the page of the line clicked, from the list. Their class is on a group of each kind, not on
+  // each line, for the same reason.
+  const draw = (l: HikeLine) => `<path data-k="${l.k}" d="${l.d}">${l.genre === "randonnee" ? `<title>${esc(l.nom)}</title>` : ""}</path>`;
+  const cls = (l: HikeLine) => (l.genre === "randonnee" ? "rte" : `trk ${l.etat === "fermé" ? "ferme" : l.etat || "inconnu"}`);
+  const groups = new Map<string, HikeLine[]>();
+  for (const l of lines) (groups.get(cls(l)) ?? groups.set(cls(l), []).get(cls(l))!).push(l);
+  const rank = (c: string) => (c === "trk ferme" ? 3 : c === "rte" ? 2 : c === "trk ouvert" ? 1 : 0);
+  const overlay = [...groups].sort(([a], [b]) => rank(a) - rank(b)).map(([c, ls]) => `<g class="${esc(c)}">${ls.map(draw).join("")}</g>`).join("");
+  const svg = islandMap({ label, overlay: `<g class="lines">${overlay}</g>`, fond: "h" });
   const box = cadre?.length ? frameOf(cadre.map((l) => l.d)) : undefined;
   return zoomIsland(svg, "h", { id: "hmap", cls: "hikes", box }) + `${script(HIKES_REACH)}`;
 }

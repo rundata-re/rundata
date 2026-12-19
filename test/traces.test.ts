@@ -587,12 +587,12 @@ describe("traces GPS", () => {
     const page = await res.text();
     expect(page).toContain("<h1>Randonnée à La Réunion");
     expect(page).toContain(`<svg id="hmap" class="map terrain hikes"`);
-    expect(page.match(/<path class="rte"/g)).toHaveLength(RANDONNEES.length);
+    expect(page.match(/<g class="rte">.*?<\/g>/)![0].match(/<path data-k="r\d+"/g)).toHaveLength(RANDONNEES.length);
     expect(page).toContain(`<form id="rf" class="card filter" hidden`);
     expect(page.match(/<details class="card sect">/g)!.length).toBeGreaterThanOrEqual(8);
     // Every hike and trail is in the list, with what the filter reads.
     expect(page.match(/<li class="card hike/g)).toHaveLength(RANDONNEES.length);
-    expect(page).toMatch(/<li data-k="s\d+" data-km="[\d.]+" data-dp="\d*" data-e="[ofi]"( data-b="1")?><span><a href="\/sentiers\//);
+    expect(page).toMatch(/<li data-k="s\d+" data-km="[\d.]+"( data-dp="\d+")?( data-e="[fi]")?( data-b="1")?><span><a href="\/sentiers\//);
     expect(page.length).toBeLessThan(300_000);
   });
 

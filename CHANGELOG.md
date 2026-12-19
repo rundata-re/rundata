@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Samedi 19 décembre 2026
+
+- Volcan : quand l'observatoire ne répond pas, la page garde la dernière image de la caméra, avec le jour et l'heure de la prise de vue.
+
 ## Jeudi 17 décembre 2026
 
 - Une inscription à l'école ou à la cantine n'est plus rangée avec les sorties pour les enfants.

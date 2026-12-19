@@ -6,9 +6,9 @@
  * writes it; « images OVPF-IPGP » under the pictures. The bulletin says itself that its figures are not all validated:
  * « données non validées » goes with them wherever they are shown.
  */
-import { isScheduled } from "../budget.js";
+import { isScheduled, later } from "../budget.js";
 import type { Cache, Cached } from "../cache.js";
-import { getFile, getText, keptFor } from "../http.js";
+import { getFile, getText } from "../http.js";
 import type { SourceInfo } from "../types.js";
 
 export const BULLETIN_URL = "https://www.ipgp.fr/volcanoweb/reunion/Bulletin_quotidien/bulletin.html";
@@ -22,6 +22,11 @@ export const CAMERA = {
 export const CAMERA_HEURE = "Son heure est écrite dessus, en temps universel (TU)\u00a0: 4\u00a0h de plus à La Réunion.";
 /** Where the site serves that picture (web/site.ts): the pages take their pictures from rundata.re alone. */
 export const CAMERA_PATH = "/volcan/camera.jpg";
+/**
+ * Served at CAMERA_PATH when no picture is kept and the observatory does not answer: the figure of /volcan shows this
+ * sentence in place of a broken picture. Same size as the camera's, 16:9.
+ */
+export const CAMERA_ABSENTE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#f6f2ea"/><text x="640" y="360" font-family="sans-serif" font-size="40" text-anchor="middle" fill="#14202b">Image de la caméra indisponible pour le moment</text></svg>`;
 
 /** Agreed by the OVPF-IPGP in writing, 09/12/2026. */
 export const ACCORD = "accord écrit de l'OVPF-IPGP du 09/12/2026";
@@ -169,24 +174,59 @@ export async function camera(cache: Cache): Promise<Cached<{ prise: string }>> {
 // The Cache API of the data center (none in Node, where each request reads the camera).
 const CAMERA_CACHE = "https://rundata.re/cache/ovpf-camera.jpg";
 const CAMERA_MAX_AGE = 5 * 60;
+/**
+ * How long the data center keeps the last picture read, for when the observatory does not answer: served at once, with
+ * its own time (Last-Modified), rather than an error after the read's whole delay (19/12/2026: 502 after 12 s for hours,
+ * a broken picture on /volcan). The browser keeps that old picture one minute only.
+ */
+export const CAMERA_KEEP_SECONDS = 2 * 86_400;
+export const CAMERA_STALE_MAX_AGE = 60;
+/** When our read put the picture in the Cache API: its age, whatever duration the copy comes back with. */
+const READ_AT = "x-rundata-lu";
+
+const spentOf = (r: Response) => {
+  const at = Number(r.headers.get(READ_AT));
+  if (at > 0) return Math.max(0, Math.floor((Date.now() - at) / 1000));
+  const age = Number(r.headers.get("age"));
+  return Number.isFinite(age) ? Math.max(0, Math.floor(age)) : 0;
+};
+
+/** A copy of the Cache API as served to the browser: for what is left of its 5 minutes, or a minute if older. */
+function served(hit: Response, spent: number): Response {
+  const headers = new Headers(hit.headers);
+  headers.delete(READ_AT);
+  headers.delete("age");
+  headers.set("cache-control", `public, max-age=${spent <= CAMERA_MAX_AGE ? CAMERA_MAX_AGE - spent : CAMERA_STALE_MAX_AGE}`);
+  return new Response(hit.body, { status: 200, headers });
+}
+
+/** Reads the picture from the observatory and keeps it in the Cache API (CAMERA_KEEP_SECONDS). */
+async function readCamera(store: globalThis.Cache | undefined): Promise<Response> {
+  const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, CAMERA_TIMEOUT_VIEW_MS, CAMERA_EDGE_SECONDS);
+  const headers = {
+    "content-type": "image/jpeg",
+    "x-content-type-options": "nosniff",
+    ...(f.modifie && { "last-modified": f.modifie }),
+  };
+  await store
+    ?.put(CAMERA_CACHE, new Response(f.bytes, { headers: { ...headers, "cache-control": `public, max-age=${CAMERA_KEEP_SECONDS}`, [READ_AT]: String(Date.now()) } }))
+    .catch(() => undefined);
+  return new Response(f.bytes, { headers: { ...headers, "cache-control": `public, max-age=${CAMERA_MAX_AGE}` } });
+}
 
 /**
  * The camera's last picture, as rundata.re serves it (CAMERA_PATH): read from the observatory once every 5 minutes at
- * most per data center, kept that long by the Cache API, and by the browser.
+ * most per data center, and kept by the browser for what is left of them. Older, the copy kept is served at once and
+ * the observatory read after the answer for the next view, so a view never waits for a site that does not answer; with
+ * no copy at all, the read is waited for, and its failure thrown.
  */
 export async function cameraImage(): Promise<Response> {
-  const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera");
-  const hit = await store?.match(CAMERA_CACHE);
-  if (hit) return keptFor(hit, CAMERA_MAX_AGE);
-  const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, CAMERA_TIMEOUT_VIEW_MS, CAMERA_EDGE_SECONDS);
-  const res = new Response(f.bytes, {
-    headers: {
-      "content-type": "image/jpeg",
-      "cache-control": `public, max-age=${CAMERA_MAX_AGE}`,
-      "x-content-type-options": "nosniff",
-      ...(f.modifie && { "last-modified": f.modifie }),
-    },
-  });
-  await store?.put(CAMERA_CACHE, res.clone()).catch(() => undefined);
-  return res;
+  const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera").catch(() => undefined);
+  const hit = await store?.match(CAMERA_CACHE).catch(() => undefined);
+  if (!hit) return readCamera(store);
+  const spent = spentOf(hit);
+  if (spent > CAMERA_MAX_AGE) {
+    later(readCamera(store).catch((err: unknown) => console.error("volcan : image de la caméra de l'OVPF non relue, dernière image gardée servie", err instanceof Error ? err.message : String(err))));
+  }
+  return served(hit, spent);
 }

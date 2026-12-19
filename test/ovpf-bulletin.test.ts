@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
-import { BULLETIN_URL, CAMERA, CAMERA_EDGE_SECONDS, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
+import { BULLETIN_URL, CAMERA, CAMERA_ABSENTE_SVG, CAMERA_EDGE_SECONDS, CAMERA_KEEP_SECONDS, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
 import { bulletinField, bulletinText, volcanSeismes } from "../src/tools/volcan.js";
 import { bulletinSection } from "../src/web/volcan.js";
+import { site } from "../src/web/site.js";
 import type { VolcanAnswer } from "../src/web/data.js";
 
 const fixture = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
@@ -105,7 +106,8 @@ describe("volcan_seismes and /volcan with the bulletin and the camera", () => {
     expect(h).toContain(`<img src="${CAMERA_PATH}" width="1280" height="720"`);
     expect(h).toContain("images OVPF-IPGP");
     // Fresher than the copy, the picture says its own time.
-    expect(h).toContain("dernière image de la caméra. Son heure est écrite dessus, en temps universel (TU)\u00a0: 4\u00a0h de plus à La Réunion.");
+    // The time it was taken (19/12/2026), read from the observatory: a picture kept while it does not answer says its age.
+    expect(h).toContain("dernière image de la caméra, du 09/12 à 07:30. Son heure est écrite dessus, en temps universel (TU)\u00a0: 4\u00a0h de plus à La Réunion.");
   });
 
   it("without the bulletin read, links it and says nothing of its figures; without the picture, links the cameras", () => {
@@ -138,6 +140,77 @@ describe("the camera's picture served by rundata.re", () => {
     expect(r.headers.get("cache-control")).toBe("public, max-age=207");
     expect(r.headers.get("last-modified")).toBe(PRISE);
     expect(new Uint8Array(await r.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    expect(asked).toEqual([]);
+  });
+});
+
+// 19/12/2026: the observatory silent for hours, /volcan/camera.jpg answered 502 after 12 s, a broken picture on /volcan.
+describe("the camera's picture while the observatory does not answer", () => {
+  /** The data center's Cache API, as the Worker has it: what was put, given back. */
+  function dataCenter() {
+    const kept = new Map<string, Response>();
+    vi.stubGlobal("caches", {
+      open: async () => ({
+        match: async (k: string) => kept.get(k)?.clone(),
+        put: async (k: string, r: Response) => void kept.set(k, r.clone()),
+      }),
+    });
+    return kept;
+  }
+  const silent = (how: "erreur" | "délai") => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      asked.push(String(input instanceof Request ? input.url : input));
+      // A read past its time: the answer never comes (the Worker cuts it at CAMERA_TIMEOUT_VIEW_MS).
+      return how === "erreur" ? Promise.resolve(new Response("", { status: 503 })) : new Promise<Response>(() => {});
+    });
+    return asked;
+  };
+
+  for (const how of ["erreur", "délai"] as const) {
+    it(`serves the last picture kept, at once, with its own time, when the observatory answers in ${how}`, async () => {
+      const kept = dataCenter();
+      observatoire();
+      const t0 = Date.parse("2026-12-19T10:00:00Z");
+      vi.spyOn(Date, "now").mockReturnValue(t0);
+      await (await cameraImage()).arrayBuffer();
+      expect(kept.size).toBe(1);
+      // Past its 5 minutes, the observatory silent.
+      vi.spyOn(Date, "now").mockReturnValue(t0 + 40 * 60_000);
+      const asked = silent(how);
+      const r = await cameraImage();
+      expect(r.status).toBe(200);
+      expect(r.headers.get("content-type")).toBe("image/jpeg");
+      expect(r.headers.get("last-modified")).toBe(PRISE);
+      // The browser asks again within a minute; the observatory is read after the answer, for the next view.
+      expect(r.headers.get("cache-control")).toBe("public, max-age=60");
+      expect(new Uint8Array(await r.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+      expect(asked).toEqual([CAMERA.url]);
+      expect(CAMERA_KEEP_SECONDS).toBeGreaterThan(5 * 60);
+    });
+  }
+
+  it("with no picture kept, answers a picture that says so, never a broken one", async () => {
+    dataCenter();
+    silent("erreur");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const r = await site(new Request(`https://rundata.re${CAMERA_PATH}`), new Cache(new MemoryStore(), () => NOW.getTime()), () => {}, NOW);
+    expect(r.status).toBe(503);
+    expect(r.headers.get("content-type")).toBe("image/svg+xml");
+    expect(await r.text()).toBe(CAMERA_ABSENTE_SVG);
+    expect(CAMERA_ABSENTE_SVG).toContain("Image de la caméra indisponible");
+  });
+
+  it("gives a fresh copy for what is left of its 5 minutes, without reading the observatory", async () => {
+    dataCenter();
+    observatoire();
+    const t0 = Date.parse("2026-12-19T10:00:00Z");
+    vi.spyOn(Date, "now").mockReturnValue(t0);
+    await (await cameraImage()).arrayBuffer();
+    vi.spyOn(Date, "now").mockReturnValue(t0 + 100_000);
+    const asked = silent("erreur");
+    const r = await cameraImage();
+    expect(r.headers.get("cache-control")).toBe("public, max-age=200");
     expect(asked).toEqual([]);
   });
 });

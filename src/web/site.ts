@@ -1437,7 +1437,8 @@ async function pages(request: Request, cache: Cache, background: Background, now
     // The OVPF's camera, shown on /volcan with the observatory's agreement of 09/12/2026.
     return ovpfBulletin.cameraImage().catch((err: unknown) => {
       console.error("volcan : image de la caméra de l'OVPF non lue", why(err));
-      return new Response("Image indisponible", { status: 502, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+      // No picture kept in this data center and the observatory silent: a picture that says so, never a broken one.
+      return new Response(ovpfBulletin.CAMERA_ABSENTE_SVG, { status: 503, headers: { "content-type": "image/svg+xml", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
     });
   }
   if (path === "/favicon.svg") {

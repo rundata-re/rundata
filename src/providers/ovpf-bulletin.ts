@@ -214,6 +214,33 @@ async function readCamera(store: globalThis.Cache | undefined): Promise<Response
   return new Response(f.bytes, { headers: { ...headers, "cache-control": `public, max-age=${CAMERA_MAX_AGE}` } });
 }
 
+// A failed read with no picture kept, remembered in the Cache API: the views after it answer at once (web/site.ts, the
+// picture that says so) rather than each waiting CAMERA_TIMEOUT_VIEW_MS for a site that does not answer (19/12/2026:
+// 12.2 s per view of /volcan/camera.jpg while the observatory was silent). Past CAMERA_ECHEC_SECONDS, the next view
+// still answers at once and reads the observatory after the answer, the mark put again before, so one view at a time.
+const CAMERA_ECHEC = "https://rundata.re/cache/ovpf-camera-echec";
+export const CAMERA_ECHEC_SECONDS = 90;
+
+const markFailure = (store: globalThis.Cache | undefined) =>
+  store?.put(CAMERA_ECHEC, new Response("", { headers: { "cache-control": `public, max-age=${CAMERA_KEEP_SECONDS}`, [READ_AT]: String(Date.now()) } })).catch(() => undefined);
+
+/** No picture kept: read and waited for, unless a read failed lately, then the failure thrown at once. */
+async function withoutPicture(store: globalThis.Cache | undefined): Promise<Response> {
+  const failed = await store?.match(CAMERA_ECHEC).catch(() => undefined);
+  if (failed) {
+    const spent = spentOf(failed);
+    if (spent > CAMERA_ECHEC_SECONDS) {
+      await markFailure(store);
+      later(readCamera(store).catch(() => markFailure(store)));
+    }
+    throw new Error(`caméra de l'OVPF : lecture ratée il y a ${spent} s, pas d'image gardée`);
+  }
+  return readCamera(store).catch(async (err: unknown) => {
+    await markFailure(store);
+    throw err;
+  });
+}
+
 /**
  * The camera's last picture, as rundata.re serves it (CAMERA_PATH): read from the observatory once every 5 minutes at
  * most per data center, and kept by the browser for what is left of them. Older, the copy kept is served at once and
@@ -223,7 +250,7 @@ async function readCamera(store: globalThis.Cache | undefined): Promise<Response
 export async function cameraImage(): Promise<Response> {
   const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera").catch(() => undefined);
   const hit = await store?.match(CAMERA_CACHE).catch(() => undefined);
-  if (!hit) return readCamera(store);
+  if (!hit) return withoutPicture(store);
   const spent = spentOf(hit);
   if (spent > CAMERA_MAX_AGE) {
     later(readCamera(store).catch((err: unknown) => console.error("volcan : image de la caméra de l'OVPF non relue, dernière image gardée servie", err instanceof Error ? err.message : String(err))));

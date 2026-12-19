@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
-import { BULLETIN_URL, CAMERA, CAMERA_ABSENTE_SVG, CAMERA_EDGE_SECONDS, CAMERA_KEEP_SECONDS, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
+import { BULLETIN_URL, CAMERA, CAMERA_ABSENTE_SVG, CAMERA_ECHEC_SECONDS, CAMERA_EDGE_SECONDS, CAMERA_KEEP_SECONDS, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
 import { bulletinField, bulletinText, volcanSeismes } from "../src/tools/volcan.js";
 import { bulletinSection } from "../src/web/volcan.js";
 import { site } from "../src/web/site.js";
@@ -199,6 +199,48 @@ describe("the camera's picture while the observatory does not answer", () => {
     expect(r.headers.get("content-type")).toBe("image/svg+xml");
     expect(await r.text()).toBe(CAMERA_ABSENTE_SVG);
     expect(CAMERA_ABSENTE_SVG).toContain("Image de la caméra indisponible");
+  });
+
+  it("with no picture kept, answers at once after a failed read, without asking the observatory at each view", async () => {
+    dataCenter();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const asked = silent("erreur");
+    const t0 = Date.parse("2026-12-19T11:08:00Z");
+    const view = async (at: number) => {
+      vi.spyOn(Date, "now").mockReturnValue(at);
+      return site(new Request(`https://rundata.re${CAMERA_PATH}`), new Cache(new MemoryStore(), () => at), () => {}, new Date(at));
+    };
+    expect((await view(t0)).status).toBe(503);
+    expect(asked).toHaveLength(1);
+    // A view 30 s later: the failure remembered, the picture that says so at once, the observatory not asked.
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    const r = await view(t0 + 30_000);
+    expect(r.status).toBe(503);
+    expect(r.headers.get("content-type")).toBe("image/svg+xml");
+    expect(asked).toHaveLength(1);
+    expect(CAMERA_ECHEC_SECONDS).toBeLessThanOrEqual(120);
+  });
+
+  it("past the failure's time, still answers at once and reads the observatory once after the answer", async () => {
+    dataCenter();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    silent("erreur");
+    const t0 = Date.parse("2026-12-19T11:08:00Z");
+    const view = async (at: number) => {
+      vi.spyOn(Date, "now").mockReturnValue(at);
+      return site(new Request(`https://rundata.re${CAMERA_PATH}`), new Cache(new MemoryStore(), () => at), () => {}, new Date(at));
+    };
+    await view(t0);
+    // The observatory answers again, slowly: the views do not wait for it.
+    const later: string[] = [];
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      later.push(String(input instanceof Request ? input.url : input));
+      return new Promise<Response>(() => {});
+    });
+    const t1 = t0 + (CAMERA_ECHEC_SECONDS + 10) * 1000;
+    expect((await view(t1)).status).toBe(503);
+    expect((await view(t1 + 1000)).status).toBe(503);
+    expect(later).toEqual([CAMERA.url]);
   });
 
   it("gives a fresh copy for what is left of its 5 minutes, without reading the observatory", async () => {

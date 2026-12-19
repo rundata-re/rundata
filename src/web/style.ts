@@ -626,7 +626,7 @@ li .l2{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 .map.hikes .rte{fill:none;stroke:#ff922b;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .map.hikes .trk{stroke-width:2px}.map.hikes .trk.ferme{stroke-width:2.6px;stroke-dasharray:4 3}
 .map.hikes.zoomed .coast{stroke-width:3px;vector-effect:non-scaling-stroke}.map.hikes.zoomed .borders{vector-effect:non-scaling-stroke}.map.hikes.zoomed .trk.ferme{stroke-width:3.4px;stroke-dasharray:7 4}
-.map.hikes .lines{filter:drop-shadow(0 0 1px rgb(10 30 40/.85))}.map.hikes path[data-k]{cursor:pointer}.map.hikes path[data-k]:hover{stroke-width:5px}
+.map.hikes .lines{filter:drop-shadow(0 0 1px rgb(10 30 40/.85))}.map.hikes path[data-k]{cursor:pointer;vector-effect:non-scaling-stroke}.map.hikes path[data-k]:hover{stroke-width:5px}
 .legend{display:flex;flex-wrap:wrap;gap:.2rem 1rem}.legend span{white-space:nowrap}.legend .mls{flex-basis:100%;white-space:normal}.legend .sw{display:inline-block;width:1.3rem;height:.3rem;border-radius:.2rem;vertical-align:middle;margin-right:.4rem}
 .sw.rte{background:#ff922b}.sw.ouvert{background:#ffd43b}.sw.ferme{background:repeating-linear-gradient(90deg,#ff6b6b 0 5px,transparent 5px 8px)}.sw.inconnu{background:#ced4da}.legend .sw.st{width:.75rem;height:.75rem;padding:0;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid #0b1f36}
 .filter{display:flex;flex-wrap:wrap;gap:.7rem 1rem;align-items:end;margin-bottom:1rem}

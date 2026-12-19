@@ -79,13 +79,19 @@ describe("/carte's station figures", () => {
   // a place farther first, the sea included; else its place among them, drawn again over the points so that it reads whole.
   it("look farther for a name, then draw it over the points rather than lose it", () => {
     expect(NOMS_SCRIPT).toContain('free=(b)=>inn(b)&&(fb=b)&&busy.every(cl)&&kept.every(cl)&&(lax||dots.every(cd))&&(give?figs.filter((f)=>!cf(f)).length<2:figs.every(cf));');
-    expect(NOMS_SCRIPT).toContain("for(const [i,j] of tx>=vb.x&&tx<=vb.x+vb.width&&ty>=vb.y&&ty<=vb.y+vb.height?far:A){");
+    expect(NOMS_SCRIPT).toContain("for(const [i,j] of far){");
     expect(NOMS_SCRIPT).toContain('if(!ok&&dots.length){lax=true;ok=fit();lax=false;if(ok&&!dots.every(cd))t.classList.add("up")}');
     expect(NOMS_SCRIPT).toContain('const top=svg.querySelector(".nmo");if(top){top.setAttribute("stroke-width",3*u);top.replaceChildren(...[...g.querySelectorAll(".up")].map((t)=>{const c=t.cloneNode(true);c.classList.remove("up");return c}))}');
     const html = cartePage("https://rundata.re");
     // Over the layers, after the points; the name left below is hidden by visibility, its room kept.
     expect(html.indexOf('<g class="nm nmo" aria-hidden="true"></g>')).toBeGreaterThan(html.indexOf('<g class="kcs">'));
     expect(CARTE_CSS).toContain(".kmapc .nm .up{visibility:hidden}");
+  });
+
+  // A commune's town out of the frame (« Saint-Paul » at the first zoom on a computer, 19/12/2026): its name would stand
+  // at the edge, far from its place, and hide a figure there. Not shown, nothing hidden for it.
+  it("show no commune's name whose town is out of the frame", () => {
+    expect(NOMS_SCRIPT).toContain("town=(t,fs)=>{const b0=box(t.getBBox(),0),tx=+t.dataset.x,ty=+t.dataset.y,cx=(b0[0]+b0[2])/2,cy=(b0[1]+b0[3])/2;\nif(tx<vb.x||tx>vb.x+vb.width||ty<vb.y||ty>vb.y+vb.height)return false;for(const [i,j] of far){");
   });
 
   // « Cilaos » moved off its free place onto the point of Palmiste-Rouge when the station's « 30° » came back there

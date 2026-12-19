@@ -330,6 +330,15 @@ export class Cache {
   }
 
   /**
+   * Writes `value` under `key` in the data center's stores, made now and stamped as this code's copies of `key` are: an
+   * entry that no build makes, written as it is (web/accueil-tuiles.ts).
+   */
+  async putValue(key: string, value: unknown): Promise<void> {
+    const version = stampOf(key, this.version);
+    await this.store.put(key, { value, fetchedAt: this.now(), ...(version != null && { version }) });
+  }
+
+  /**
    * `backoffSeconds`: how long a failure is remembered (in this process) before the source is asked again. `behindSilent`:
    * once the source is found silent, its next try goes on after the answer, the last copy served (`serve`). `insist`: the
    * source is asked even when a read failed a moment ago (the breaker and the back-off are not looked at).

@@ -919,8 +919,9 @@ const DOMAIN_PAGES: Record<string, Page> = {
 const OTHER_PAGES: Record<string, Page> = {
   // 75 measured, and one more read for the tile of the rivers (/crues).
   // Measured 76, and 2 from the code for the FFVL's beacons (providers/ffvl.ts: their file and its redirect); 2 more
-  // for the tiles of the public jobs and markets, their page's copy read from the data center's cache (06/11/2026).
-  "/": { subrequests: 80, cpuMs: 110, from: METEO, what: "accueil : sa météo, ses tuiles, et la plus vieille refaite après la réponse", d1: BUS_D1 },
+  // for the tiles of the public jobs and markets, their page's copy read from the data center's cache (06/11/2026); 2
+  // more for the quiet tiles grouped in one copy, read, and written after the answer when it was not there (19/12/2026).
+  "/": { subrequests: 82, cpuMs: 110, from: METEO, what: "accueil : sa météo, ses tuiles, et la plus vieille refaite après la réponse", d1: BUS_D1 },
   // Measured 78, and 2 from the code for the FFVL's beacons (providers/ffvl.ts: their file and its redirect).
   // « <Lieu> en chiffres » (web/en-chiffres.ts) adds 3 to the copy of the place when it is rebuilt: the day before (KV), the
   // stations of the archive (KV, kept 6 h) and their last 30 days (D1, one query, about 5 stations × 30 days) (10/11/2026).

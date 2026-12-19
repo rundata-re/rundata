@@ -1543,12 +1543,15 @@ export function communeMap(opts: { commune: string; spots: Spot[]; label: string
     `<g class="spots">${dots}</g></svg>` + zoomControls(fd, "commune") + fondChoice(fd);
 }
 
+/** The axis text of the altitude profile on a phone, in the drawing's units (style.ts): 12 elsewhere. */
+export const PROFILE_AXIS_PX = 18;
+
 /** The altitude along the trail: an area, the axes in km and m. */
 export function profile(points: { km: number; ele: number }[], label: string): string {
   if (points.length < 2) return "";
   const PW = 640;
   const PH = 200;
-  const pad = { l: 46, r: 12, t: 24, b: 26 };
+  const pad = { l: 50, r: 12, t: 28, b: 26 };
   const km = points[points.length - 1].km || 1;
   const lo = Math.min(...points.map((p) => p.ele));
   const hi = Math.max(...points.map((p) => p.ele));
@@ -1562,10 +1565,16 @@ export function profile(points: { km: number; ele: number }[], label: string): s
   const area = `${line}L${f(x(km))} ${PH - pad.b}L${pad.l} ${PH - pad.b}Z`;
   const kmStep = [0.5, 1, 2, 5, 10, 20, 50].find((s) => km / s <= 8) ?? 50;
   const ticksY = Array.from({ length: Math.round((zHi - zLo) / step) + 1 }, (_, i) => zLo + i * step);
-  const ticksX = Array.from({ length: Math.floor(km / kmStep) + 1 }, (_, i) => i * kmStep);
+  // A tick label never reaches the unit « km » at the end of the axis, nor the edge: widths counted at the larger of the
+  // two sizes the style gives the axis (PROFILE_AXIS_PX), a digit 0.6 em, a comma 0.3 em, « km » 1.5 em.
+  const em = PROFILE_AXIS_PX;
+  const kmLabel = (k: number) => String(k).replace(".", ",");
+  const half = (s: string) => ([...s].reduce((w, c) => w + (c === "," ? 0.3 : 0.6), 0) * em) / 2;
+  const room = PW - pad.r - 1.5 * em - 0.4 * em;
+  const ticksX = Array.from({ length: Math.floor(km / kmStep) + 1 }, (_, i) => i * kmStep).filter((k) => f(x(k)) + half(kmLabel(k)) <= room);
   return `<svg class="profile" viewBox="0 0 ${PW} ${PH}" role="img" aria-label="${esc(label)}">` +
     ticksY.map((z) => `<line class="grid" x1="${pad.l}" x2="${PW - pad.r}" y1="${f(y(z))}" y2="${f(y(z))}"/><text class="ax" x="${pad.l - 6}" y="${f(y(z)) + 4}" text-anchor="end">${z}</text>`).join("") +
-    ticksX.map((k) => `<text class="ax" x="${f(x(k))}" y="${PH - 8}" text-anchor="middle">${String(k).replace(".", ",")}</text>`).join("") +
+    ticksX.map((k) => `<text class="ax" x="${f(x(k))}" y="${PH - 8}" text-anchor="middle">${kmLabel(k)}</text>`).join("") +
     `<path class="fill" d="${area}"/><path class="line" d="${line}"/>` +
-    `<text class="ax" x="${PW - pad.r}" y="${PH - 8}" text-anchor="end">km</text><text class="ax" x="${pad.l - 6}" y="12" text-anchor="end">m</text></svg>`;
+    `<text class="ax" x="${PW - pad.r}" y="${PH - 8}" text-anchor="end">km</text><text class="ax" x="${pad.l - 6}" y="14" text-anchor="end">m</text></svg>`;
 }

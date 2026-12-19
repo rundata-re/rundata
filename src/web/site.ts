@@ -8,6 +8,7 @@
 import { alerteVolcan, volcanNow, withVolcan } from "./volcan-alerte.js";
 import { varySaveData, withSaveData } from "./fonds.js";
 import { afterAnswer, isOnCopy, left, measured, onCopy } from "../budget.js";
+import { ecrireTuiles, lireTuiles, reprendreDessins, type TuilesLues } from "./accueil-tuiles.js";
 import { secret } from "../contexte.js";
 import type { Cache, Cached } from "../cache.js";
 import { sinceMidnight } from "../geo.js";
@@ -563,11 +564,31 @@ export const tileFreshMs = (now: Date) => Math.min(FRESH_SECONDS, sinceMidnight(
 const TILE_VIEWS: Record<string, string> = { "web:randonnees": RANDONNEES_TUILES, "web:volcan": VOLCAN_ETAT, "web:emploi": EMPLOI_TUILE };
 const peekTile = (cache: Cache, key: string, freshAfter: number) => cache.peek<any>(TILE_VIEWS[key] ?? key, freshAfter);
 
-async function tileCopies(cache: Cache, keys: string[], background: Background, own: Cached<unknown> | null | undefined, now: Date): Promise<(Cached<any> | null)[]> {
+/** What the home page reads before it is written: its weather, the vigilance and its tiles, all at once. */
+type HomeReads = [Cached<Awaited<ReturnType<typeof buildHome>>> | null, Awaited<ReturnType<typeof vigilanceNow>>, TuilesLues];
+
+/**
+ * The home page's reads, started with the volcano's state (`site`) rather than after it, the tiles with the weather
+ * rather than after it: on a bench that plays the data center's cache, KV and the Worker's six connections, a view whose
+ * data center's copies were over five minutes old answered in 912 ms reading them one stage after the other.
+ */
+function homeReads(request: Request, cache: Cache, background: Background, now: Date, volcanRead?: Promise<unknown>): Promise<HomeReads> {
+  const waits = homeWaits(request);
+  const fresh = tileFreshMs(now);
+  // The volcano's tile reads the view the banner has just read (`volcanNow`): once in this isolate's memory, not twice.
+  const peek = (k: string) => (k === "web:volcan" && volcanRead ? volcanRead.then(() => peekTile(cache, k, now.getTime() - fresh)) : peekTile(cache, k, now.getTime() - fresh));
+  return Promise.all([
+    snapshot(cache, DOMAINS["/meteo"].key, () => buildHome(cache, now), background, now, waits.meteo, waits.reader),
+    vigilanceNow(cache, background, waits.vigilance, now),
+    lireTuiles(cache, HOME_TILES, peek, now),
+  ]);
+}
+
+async function tileCopies(cache: Cache, keys: string[], background: Background, own: Cached<unknown> | null | undefined, now: Date, read?: (Cached<any> | undefined)[]): Promise<(Cached<any> | null)[]> {
   // One read each, as long as the invocation has subrequests left: a tile past them waits for the next view.
   const budget = left();
   const fresh = tileFreshMs(now);
-  const copies = await Promise.all(keys.map((k, i) => (i < budget ? peekTile(cache, k, now.getTime() - fresh) : Promise.resolve(undefined))));
+  const copies = read ?? await Promise.all(keys.map((k, i) => (i < budget ? peekTile(cache, k, now.getTime() - fresh) : Promise.resolve(undefined))));
   // A copy of another revision is shown until its turn, which comes first (cache.ts, `outdated`).
   const age = (c: Cached<unknown> | null | undefined) => (c && !c.outdated ? now.getTime() - c.fetchedAt.getTime() : Infinity);
   // Only what the tiles' builds took last time (here, or where their copies were built) and is left: otherwise their
@@ -659,8 +680,12 @@ export async function site(request: Request, cache: Cache, background: Backgroun
   // A search engine's robot: the recent copies as they are (`robotIndex`).
   if (robotIndex(request)) onCopy();
   // The register of the pages' dates too, for a page whose date it gives (web/dates-pages.ts).
-  const [volcan] = await Promise.all([volcanNow(cache, now), gardee(file) && !enDirect(file) ? preparerDates(cache) : undefined]);
-  const built = await withVolcan(volcan, () => withSaveData(request, () => pages(request, cache, background, now)));
+  // The home page's reads, with the volcano's state rather than after it (`homeReads`).
+  const volcanRead = volcanNow(cache, now);
+  const home = file === "/" && (request.method === "GET" || request.method === "HEAD") ? homeReads(request, cache, background, now, volcanRead) : undefined;
+  home?.catch(() => undefined);
+  const [volcan] = await Promise.all([volcanRead, gardee(file) && !enDirect(file) ? preparerDates(cache) : undefined]);
+  const built = await withVolcan(volcan, () => withSaveData(request, () => pages(request, cache, background, now, home)));
   // An address not found, near a page's (« /Meteo/Saint-Paul », « /randonnee »): that page, the search kept.
   if ((!built.value || built.value.status === 404) && (request.method === "GET" || request.method === "HEAD")) {
     const url = new URL(request.url);
@@ -802,7 +827,7 @@ const ALIASES: Record<string, string> = {
   ...Object.fromEntries(TERRAIN_ALIASES.map((a) => [a, TERRAIN])),
 };
 
-async function pages(request: Request, cache: Cache, background: Background, now: Date): Promise<Response | null> {
+async function pages(request: Request, cache: Cache, background: Background, now: Date, home?: Promise<HomeReads>): Promise<Response | null> {
   const url = new URL(request.url);
   const origin = url.origin;
   const path = url.pathname;
@@ -859,15 +884,14 @@ async function pages(request: Request, cache: Cache, background: Background, now
     }
   }
   if (path === "/") {
-    const waits = homeWaits(request);
-    const [meteo, vigilance] = await Promise.all([
-      snapshot(cache, DOMAINS["/meteo"].key, () => buildHome(cache, now), background, now, waits.meteo, waits.reader),
-      vigilanceNow(cache, background, waits.vigilance, now),
-    ]);
-    const [actualites, volcan, air, electricite, calendrier, bus, trafic, velos, bornes, eau, sentiers, secheresse, coupures, sport, cyclones, historique, agenda, crues, emploi, marches] = await tileCopies(cache, HOME_TILES, background, meteo, now);
+    const [meteo, vigilance, lues] = await (home ?? homeReads(request, cache, background, now));
+    const [actualites, volcan, air, electricite, calendrier, bus, trafic, velos, bornes, eau, sentiers, secheresse, coupures, sport, cyclones, historique, agenda, crues, emploi, marches] = await tileCopies(cache, HOME_TILES, background, meteo, now, lues.copies);
     const h = { meteo, vigilance, volcan, air, electricite, calendrier, bus, trafic, velos, bornes, eau, sentiers, secheresse, coupures, sport, cyclones, historique, agenda, actualites, crues, emploi, marches };
-    // The map's drawings, kept for every isolate in KV (web/accueil-dessins.ts): the page draws only what they miss.
+    // The map's drawings: from the grouped tiles when they are this page's (web/accueil-tuiles.ts), else kept for every
+    // isolate in KV (web/accueil-dessins.ts); the page draws only what they miss.
+    reprendreDessins(lues, h, now);
     await dessinsAccueil(cache, h, now, background);
+    ecrireTuiles(cache, HOME_TILES, lues, h, now, background);
     return page(path, (live) => (live
       ? homePage(origin, h, now, alerteLue(vigilance, now))
       : homePage(origin, null, now)), meteo, background, [rebuild(cache, DOMAINS["/meteo"].key, () => buildHome(cache, now))]);

@@ -19,12 +19,12 @@ describe("/carte's station figures", () => {
 
   it("are sorted again after each drawing, zoom and resize, hidden by visibility only", () => {
     const html = cartePage("https://rundata.re");
-    expect(html).toContain(`const hide=${recouvertes},tidy=()=>`);
+    expect(html).toContain(`const hide=${recouvertes},ink=`);
     expect(html).toContain('ts.forEach((t,i)=>t.classList.toggle("kx",h[i]))');
     expect(html).toContain('new MutationObserver(later).observe(svg,{attributes:true,attributeFilter:["viewBox"]});addEventListener("resize",later);');
     expect(html).toContain('KC.frame(true);later()};');
     expect(html).toContain('if(c.id==="stations"||c.id==="pluie")later();');
-    expect(CARTE_CSS).toContain(".kmapc .kt.kx{visibility:hidden}");
+    expect(CARTE_CSS).toContain(".kmapc .kt.kx,.kmapc .kt.kn{visibility:hidden}");
   });
 
   // « 3 070 m » under the « 27° » of the station by the Piton des Neiges at 1280 px (accessibility audit, 24/11/2026): the
@@ -40,7 +40,7 @@ describe("/carte's station figures", () => {
   // a figure that crosses another place's point is hidden as one crossing a figure, and the names of places keep off
   // the points of /carte's layers as off any other point.
   it("hide a figure crossing the point of another place, never its own", () => {
-    const dots = [[8, 12, 12, 16], [16, 2, 20, 6]];
+    const dots = [[10, 16, 3], [18, 4, 2.5]];
     // The first figure's own point is under it, kept; the second point hides the second figure unless it is its own.
     expect(recouvertes([[0, 0, 14, 14], [14, 0, 30, 8]], dots, [0, 0])).toEqual([false, true]);
     expect(recouvertes([[0, 0, 14, 14], [14, 0, 30, 8]], dots, [0, 1])).toEqual([false, false]);
@@ -51,24 +51,51 @@ describe("/carte's station figures", () => {
     expect(new Function(`return ${recouvertes.toString()}`)()([[0, 0, 22, 10]], dots, [-1])).toEqual([true]);
   });
 
+  // Figures hidden that touched nothing, « 25° » by a point beyond its corner, « 23° » by one under its empty bottom
+  // (visual review of 19/12/2026): a point is a disc, and what it must not touch is the ink of the digits.
+  it("hide a figure only when its digits touch the disc of a point", () => {
+    expect(recouvertes([[0, 0, 10, 10]], [[14, 14, 5.5]], [-1])).toEqual([false]);
+    expect(recouvertes([[0, 0, 10, 10]], [[13, 13, 5.5]], [-1])).toEqual([true]);
+    expect(recouvertes([[0, 0, 20, 14]], [[10, 16, 4]], [-1])).toEqual([true]);
+    expect(recouvertes([[0, 0, 20, 14]], [[10, 16, 4]], [-1], [[1, 3, 19, 11]])).toEqual([false]);
+    expect(recouvertes([[0, 0, 20, 14]], [[10, 16, 4]], [-1], [null])).toEqual([true]);
+    // Figures still keep off each other by their whole box.
+    expect(recouvertes([[0, 0, 20, 14], [0, 12, 20, 26]], [], [], [[1, 3, 19, 11], [1, 15, 19, 23]])).toEqual([false, true]);
+    const html = cartePage("https://rundata.re");
+    expect(html).toContain('ink=document.createElement("canvas").getContext("2d"),mt=new Map(),tidy=');
+    expect(html).toContain("return m.actualBoundingBoxAscent===undefined||m.fontBoundingBoxAscent===undefined||!s?null:[r.left-m.actualBoundingBoxLeft*s,y-m.actualBoundingBoxAscent*s,r.left+m.actualBoundingBoxRight*s,y+m.actualBoundingBoxDescent*s]");
+  });
+
   it("measure the points of every layer shown, then keep the names off them", () => {
     const html = cartePage("https://rundata.re");
     expect(html).toContain('ps=[...svg.querySelectorAll(".kl a.sp")].filter((a)=>a.parentNode.style.display!=="none")');
-    expect(html).toContain("h=hide(ts.map((t)=>{const r=t.getBoundingClientRect();return r.width?[r.left,r.top,r.right,r.bottom]:null}),ds,ts.map((t)=>ps.indexOf(t.parentNode)));");
+    expect(html).toContain("return r.width?[x,y,d]:[0,0,0]}),rs=ts.map((t)=>t.getBoundingClientRect()),h=hide(rs.map((r)=>r.width?[r.left,r.top,r.right,r.bottom]:null),ds,ts.map((t)=>ps.indexOf(t.parentNode)),");
     expect(NOMS_SCRIPT).toContain('svg.querySelectorAll(".kcs .kl").forEach((l)=>{if(!shown(l))return;');
-    expect(NOMS_SCRIPT).toContain("dots.push([x-r-p,y-r-p,x+r+p,y+r+p])");
+    expect(NOMS_SCRIPT).toContain("dots.push([x,y,r,h.parentNode])");
+    expect(NOMS_SCRIPT).toContain("round=(o,b)=>Math.hypot(Math.max(b[0]-o[0],0,o[0]-b[2]),Math.max(b[1]-o[1],0,o[1]-b[3]))>=o[2],cd=(o)=>o[3]===own||round(o,fb)");
   });
 
   // A name with no place free of the points (« Saint-Denis » on a phone, the chief town kept as a landmark, 19/12/2026):
   // a place farther first, the sea included; else its place among them, drawn again over the points so that it reads whole.
   it("look farther for a name, then draw it over the points rather than lose it", () => {
-    expect(NOMS_SCRIPT).toContain('far=svg.querySelector(".kcs")?A2:A;let lax=false;let fb;const cl=(o)=>!hit(o,fb),free=(b)=>inn(b)&&(fb=b)&&busy.every(cl)&&kept.every(cl)&&(lax||dots.every(cl));');
+    expect(NOMS_SCRIPT).toContain('free=(b)=>inn(b)&&(fb=b)&&busy.every(cl)&&kept.every(cl)&&(lax||dots.every(cd))&&(give?figs.filter((f)=>!cf(f)).length<2:figs.every(cf));');
     expect(NOMS_SCRIPT).toContain("for(const [i,j] of tx>=vb.x&&tx<=vb.x+vb.width&&ty>=vb.y&&ty<=vb.y+vb.height?far:A){");
-    expect(NOMS_SCRIPT).toContain('let ok=fit();if(!ok&&dots.length){lax=true;ok=fit();lax=false;if(ok)t.classList.add("up")}');
+    expect(NOMS_SCRIPT).toContain('if(!ok&&dots.length){lax=true;ok=fit();lax=false;if(ok&&!dots.every(cd))t.classList.add("up")}');
     expect(NOMS_SCRIPT).toContain('const top=svg.querySelector(".nmo");if(top){top.setAttribute("stroke-width",3*u);top.replaceChildren(...[...g.querySelectorAll(".up")].map((t)=>{const c=t.cloneNode(true);c.classList.remove("up");return c}))}');
     const html = cartePage("https://rundata.re");
     // Over the layers, after the points; the name left below is hidden by visibility, its room kept.
     expect(html.indexOf('<g class="nm nmo" aria-hidden="true"></g>')).toBeGreaterThan(html.indexOf('<g class="kcs">'));
     expect(CARTE_CSS).toContain(".kmapc .nm .up{visibility:hidden}");
+  });
+
+  // « Cilaos » moved off its free place onto the point of Palmiste-Rouge when the station's « 30° » came back there
+  // (visual review of 19/12/2026): with no place free, a name takes the nearest one where it touches no point and hides
+  // one figure at most, which comes back at the next zoom; a figure hidden only by the one it hides comes back with it.
+  it("let a name hide one figure rather than lie over a point", () => {
+    expect(NOMS_SCRIPT).toContain('if(e.matches(".kcs .kt"))figs.push([box(b,r),e]);else busy.push(box(b,r));');
+    expect(NOMS_SCRIPT).toContain('let ok=fit();if(!ok&&figs.length){give=true;ok=fit();give=false;if(ok)figs.forEach((f)=>{if(!f[2]&&hit(f[0],fb)){f[2]=1;f[1].classList.add("kn")}})}');
+    expect(NOMS_SCRIPT).toContain('svg.querySelectorAll(".kn,.ko").forEach((e)=>e.classList.remove("kn","ko"));');
+    expect(NOMS_SCRIPT).toContain('if(svg.querySelector(".kt.kn"))svg.querySelectorAll(".kcs .kt.kx").forEach((e)=>{if(!shown(e))return;const b=box(e.getBBox(),0);own=e.parentNode;if(free(b)){e.classList.add("ko");figs.push([b,e])}own=null});');
+    expect(CARTE_CSS).toContain(".kmapc .kt.kx.ko{visibility:visible}");
   });
 });

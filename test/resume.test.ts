@@ -527,6 +527,15 @@ describe("reading the copies", () => {
     expect((await run.settled()).refused).toBe(0);
   });
 
+  it("gives the UV index measured at Moufia from the place's copy, with its scope, for the day the copy was built", async () => {
+    const edge = await edgeWith();
+    const uv = { nature: "mesure", station: "Moufia (Saint-Denis)", resume: "Indice UV MESURÉ au Moufia (Saint-Denis), à 2 km : 1 (faible) à 13:50.", portee: "Mesure en un seul point" };
+    const v = COPIES.meteo.value as { prevision?: object };
+    await edge.put("web:lieu:maido", { value: { ...v, prevision: { ...v.prevision, indice_uv_mesure: uv } }, fetchedAt: ago(2).getTime() });
+    const r = body(await resumeDuJour(isolate(edge), "Maïdo", NOW, () => {}));
+    expect(r.meteo.indice_uv_mesure).toEqual(uv);
+  });
+
   it("names the place measured when it has a weather page of its own: the Maïdo's weather, never Saint-Paul's", async () => {
     const edge = await edgeWith();
     await edge.put("web:lieu:maido", { value: COPIES.meteo.value, fetchedAt: ago(2).getTime() });

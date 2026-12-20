@@ -1060,8 +1060,9 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   // stations of the archive (KV, kept 6 h) and their last 30 days (D1, one query, about 5 stations × 30 days) (10/11/2026).
   resume_du_jour: { subrequests: 67, cpuMs: 130, file: "resume", basis: "estimé", d1: { d1Calls: 1, d1RowsRead: 150 } },
   // Measured 36, and 2 from the code for the FFVL's beacons (providers/ffvl.ts: their file and its redirect), and 1 for
-  // the UV index forecast of the hour under way (providers/uv.ts, one read for the island; 07/12/2026).
-  meteo_actuelle: { subrequests: 39, cpuMs: 120, file: "meteo" },
+  // the UV index forecast of the hour under way (providers/uv.ts, one read for the island; 07/12/2026); and 1 for the UV
+  // index measured at Moufia, read from KV near Saint-Denis (providers/uv-mesure.ts `pres`, 20/12/2026).
+  meteo_actuelle: { subrequests: 40, cpuMs: 120, file: "meteo" },
   evenements: { subrequests: 33, cpuMs: 190, file: "agenda" },
   sport: { subrequests: 33, cpuMs: 160, file: "sport" },
   // Measured 26, before it read the list of the silent sites, as /volcan; 6 more for two releases' pages, as /volcan.

@@ -316,7 +316,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   const uvm = d?.prevision?.indice_uv_mesure;
   const uvMeasured = uvm
     ? html`<section aria-labelledby="h-uv"><div class="hb"><h2 id="h-uv">L'indice UV mesuré au Moufia</h2><span class="badge m">Mesure</span></div><div class="card"><p>${
-      uvm.resume.replace("UV MESURÉ", "UV mesuré")}</p><p class="note">${uvm.incertitude} Source : ${
+      uvm.resume.replace("UV MESURÉ", "UV mesuré").replace("PRÉVISION", "Prévision")}</p><p class="note">${uvm.incertitude} Source : ${
       brut(echappe(uvm.citation).replace(echappe(uvm.lien), () => html`<a href="${lienSur(uvm.lien)}" rel="noopener">${uvm.lien}</a>`.texte))}${
       uvm.citation.includes(uvMesureSource.licence) ? "" : ` Licence ${uvMesureSource.licence}.`} Ozone : ${uvMesureOzone.attribution}.</p></div></section>`
     : "";

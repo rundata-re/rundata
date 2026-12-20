@@ -450,6 +450,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "« il fait chaud à la plage de l'Hermitage ? », « il pleut à Cilaos ? », « y a-t-il du vent à Saint-Pierre ? », « il fait froid au Maïdo ? », « ça souffle au Colorado ? ». " +
         "Renvoie des mesures datées avec la station, sa distance, son altitude, et un avertissement " +
         "quand le lieu a un autre microclimat (altitude, versant au vent ou sous le vent). " +
+        (uvMesure.configured() ? "Près de Saint-Denis, l'indice UV MESURÉ au Moufia (indice_uv_mesure), mesure en un seul point, avec la prévision CAMS du lieu. " : "") +
         "Pour plus tard (demain, ce soir, ce week-end), utiliser prevision_meteo. " +
         "Pas pour hier ni les jours passés\u00a0: historique_meteo. " +
         "/ Current MEASURED weather in Réunion Island (air temperature, rain, humidity, wind, pressure, present weather) " +

@@ -16,6 +16,7 @@
  *   SolarDB. Without the secret, nothing is asked, kept or shown, and nothing says it is missing.
  */
 import type { Cache } from "../cache.js";
+import { distanceKm } from "../geo.js";
 import { contexte, secret } from "../contexte.js";
 import { getCookie, getJson, getText } from "../http.js";
 import { type SourceInfo, UpstreamError } from "../types.js";
@@ -292,6 +293,22 @@ export async function etat(cache: Cache) {
   });
 }
 
+/**
+ * The block for a place within RAYON_KM of the station, read from the state (prevision_meteo, meteo_actuelle, the
+ * place's page). Nothing without the token, the state, or past the radius: then nothing is said of it.
+ */
+export async function pres(cache: Cache, place: { lon: number; lat: number }, now: Date): Promise<Bloc | undefined> {
+  if (!configured()) return undefined;
+  const km = distanceKm(place.lon, place.lat, STATION.lon, STATION.lat);
+  if (km > RAYON_KM) return undefined;
+  try {
+    return bloc((await etat(cache)).value, km, now);
+  } catch (err) {
+    console.error(`source ${SOURCE.id} indisponible:`, err instanceof Error ? err.message : String(err));
+    return undefined;
+  }
+}
+
 // ---------------------------------------------------------------- What a page and an answer say, the same words
 
 /** What prevision_meteo answers and the place's page shows, for a place near the station. */
@@ -306,6 +323,10 @@ export interface Bloc {
   max_du_jour?: { indice: string; a: string };
   /** The last read failed, after the last measurement: its time. */
   lecture_en_echec_a?: string;
+  /** What the measurement is worth: one point, under its own sky (PORTEE). */
+  portee: string;
+  /** CAMS's forecast for the hour under way over the place asked, beside it (`avecPrevision`). */
+  prevision_lieu?: PrevuLieu;
   resume: string;
   incertitude: string;
   /** ENERGY-Lab's citation, whole; `lien`, the address it ends with. */
@@ -328,6 +349,29 @@ export const INCERTITUDE =
   `${ERREUR_MAX_PCT}\u00a0% (estimation provisoire), surtout liée à l'étalonnage et à la conversion en indice UV. C'est une mesure, pas la prévision CAMS.`;
 
 /**
+ * What the measurement is worth, said with it (avis, 19/12/2026: an index of 1 at 15:44 under a cloud over Moufia, taken
+ * for the whole island while the sun shone elsewhere): one point, under the sky it has.
+ */
+export const PORTEE =
+  "Mesure en un seul point, au Moufia (Saint-Denis), sous le ciel qu'il y fait\u00a0: un nuage au-dessus du Moufia la fait baisser. Elle ne vaut ni pour toute l'île ni pour un autre lieu.";
+
+/** CAMS's forecast for the hour under way over the place asked, as the tools give it beside the measurement. */
+export interface PrevuLieu {
+  nature: "prevision";
+  lieu: string;
+  /** « 15\u00a0h », the hour under way. */
+  heure: string;
+  /** « 9 (très élevé) ». */
+  valeur: string;
+  source: string;
+}
+
+/** The block with CAMS's forecast for the place asked beside it, in its fields and its summary; as it was without one. */
+export function avecPrevision(b: Bloc, p: PrevuLieu | undefined): Bloc {
+  return p ? { ...b, prevision_lieu: p, resume: `${b.resume} PRÉVISION ${p.source} pour ${p.lieu} à ${p.heure}\u00a0: ${p.valeur}.` } : b;
+}
+
+/**
  * The block for a place `km` from the station, from the state at `now`: the measurement of now, the day's highest, a
  * failed read with its time. Nothing at night before the first measurement of the day, nor without a state.
  */
@@ -346,6 +390,7 @@ export function bloc(e: Etat | null | undefined, km: number, now: Date): Bloc | 
   else parts.push(`Indice UV MESURÉ ${ou} : pas de mesure aujourd'hui.`);
   if (max && (!m || max.t !== m.t)) parts.push(`Le plus haut aujourd'hui : ${dit(max.uv)} à ${hhmm(max.t)}.`);
   if (echec) parts.push(`La lecture de SolarDB a échoué à ${hhmm(echec.at)}.`);
+  parts.push(PORTEE);
   return {
     nature: "mesure",
     station: STATION.nom,
@@ -353,6 +398,7 @@ export function bloc(e: Etat | null | undefined, km: number, now: Date): Bloc | 
     ...(m ? { indice: dit(m.uv), mesure_a: hhmm(m.t) } : {}),
     ...(max ? { max_du_jour: { indice: dit(max.uv), a: hhmm(max.t) } } : {}),
     ...(echec ? { lecture_en_echec_a: hhmm(echec.at) } : {}),
+    portee: PORTEE,
     resume: parts.join(" "),
     incertitude: INCERTITUDE,
     citation: citation(new Date((e.lu ?? t) + 4 * 3_600_000).getUTCFullYear()),

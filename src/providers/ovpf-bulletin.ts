@@ -25,9 +25,10 @@ export const CAMERA_PATH = "/volcan/camera.jpg";
 /**
  * Served at CAMERA_PATH when no picture is kept and the observatory does not answer: the figure of /volcan shows this
  * sentence in place of a broken picture. Same size as the camera's, 16:9. Its colours follow the phone's theme, dark
- * too (a picture does not see the site's own choice of theme, only the phone's).
+ * too (a picture does not see the site's own choice of theme, only the phone's). Its text on two lines at 60, about
+ * 18 px on a phone 390 px wide.
  */
-export const CAMERA_ABSENTE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><style>rect{fill:#f6f2ea}text{fill:#14202b}@media (prefers-color-scheme:dark){rect{fill:#14202b}text{fill:#f6f2ea}}</style><rect width="1280" height="720"/><text x="640" y="360" font-family="sans-serif" font-size="40" text-anchor="middle">Image de la caméra indisponible pour le moment</text></svg>`;
+export const CAMERA_ABSENTE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><style>rect{fill:#f6f2ea}text{fill:#14202b}@media (prefers-color-scheme:dark){rect{fill:#14202b}text{fill:#f6f2ea}}</style><rect width="1280" height="720"/><text x="640" y="340" font-family="sans-serif" font-size="60" text-anchor="middle">Image de la caméra</text><text x="640" y="430" font-family="sans-serif" font-size="60" text-anchor="middle">indisponible pour le moment</text></svg>`;
 
 /** Agreed by the OVPF-IPGP in writing, 09/12/2026. */
 export const ACCORD = "accord écrit de l'OVPF-IPGP du 09/12/2026";

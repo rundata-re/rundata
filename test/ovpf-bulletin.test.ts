@@ -198,7 +198,8 @@ describe("the camera's picture while the observatory does not answer", () => {
     expect(r.status).toBe(503);
     expect(r.headers.get("content-type")).toBe("image/svg+xml");
     expect(await r.text()).toBe(CAMERA_ABSENTE_SVG);
-    expect(CAMERA_ABSENTE_SVG).toContain("Image de la caméra indisponible");
+    expect(CAMERA_ABSENTE_SVG).toContain(">Image de la caméra</text>");
+    expect(CAMERA_ABSENTE_SVG).toContain(">indisponible pour le moment</text>");
   });
 
   it("with no picture kept, answers at once after a failed read, without asking the observatory at each view", async () => {
@@ -384,6 +385,8 @@ describe("the camera's last picture kept in KV, for every data center", () => {
     expect(a.cameras_ovpf?.derniere_image).toBeUndefined();
     expect(bulletinSection(a)).not.toContain("<img");
     expect(bulletinSection(a)).not.toContain("dernière image");
+    // The link and its words in one paragraph: a card lays out each child on its own row.
+    expect(bulletinSection(a)).toMatch(/<div class="card"><p><a href="[^"]+">Les caméras de l&#39;OVPF en direct<\/a> \(sur le site de l'observatoire\)\.<\/p><\/div>/);
     // Read by the scheduled event: the picture kept, announced with its time.
     const b = await silentAfter(true);
     expect(b.cameras_ovpf?.derniere_image?.prise_le).toBe("09/12 07:30 heure de La Réunion");

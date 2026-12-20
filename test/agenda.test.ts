@@ -2127,6 +2127,11 @@ describe("Saint-Pierre's news (Drupal, parseDrupalNews)", () => {
     // Saturday 24/10/2026 at 04:00 in La Réunion: the feed read on 20/11, ten items.
     const list = read(xml, "2026-10-25T00:00:00Z");
     expect(list.map((e) => [e.titre, e.seances])).toEqual([
+      // Its day in its « Informations pratiques », lower in its text (« Date : Samedi 21 novembre 2026 Horaires : De
+      // 9h30 à 15h30 »), its event in its title (« une journée »).
+      ["Village santé jeunesse 2026 : une journée dédiée à la santé pour tous et aux droits des enfants !", [{ debut: "2026-11-21T09:30", fin: "2026-11-21T15:30" }]],
+      // « Le samedi 14 novembre, le village indien ouvrira ses portes dès 10 h aux Jardins de la plage. », its sixth sentence.
+      ["Dipavali 2026", [{ debut: "2026-11-14T10:00" }]],
       // A news item: its day in its title (newsEvent, as the other mairies' news), its hour in its text (« Le mercredi
       // 11 novembre à 11h »).
       ["Commémoration du 11 novembre 1918", [{ debut: "2026-11-11T11:00" }]],
@@ -2135,11 +2140,13 @@ describe("Saint-Pierre's news (Drupal, parseDrupalNews)", () => {
       // Its end at midnight, as the site writes « dim 15/11/2026 - 00:00 » for an end without an hour: that day.
       ["Souffle o.I. #7 : Saint-Pierre entre dans la danse", [{ debut: "2026-10-27T10:00", fin: "2026-11-15" }]],
     ]);
-    // Without an announced day (« Village santé jeunesse 2026 », « Un week-end d'activités… »): left out.
-    expect(list.some((e) => /^Village santé|^Un week-end d'activités/.test(e.titre))).toBe(false);
+    // Without an event's word (« Un week-end d'activités… », its « Grand Prix de pétanque »), a deadline (« Date limite
+    // de participation : 12 novembre 2026. », a questionnaire's), a day before the article (« Ce mercredi 28 octobre, a
+    // eu lieu l'inauguration… »): left out.
+    expect(list.some((e) => /^Un week-end d'activités|^Le futur marché forain|^20 ans d’engagement/.test(e.titre))).toBe(false);
     for (const e of list) expect(e).toMatchObject({ commune: "Saint-Pierre", publie_par: "Mairie de Saint-Pierre", id: e.lien, lien: expect.stringMatching(/^https:\/\/www\.saintpierre\.re\//) });
     // The node's title, author and creation stamp are not its text, nor its dates said as data.
-    const street = list[1] as { description?: string };
+    const street = list[3] as { description?: string };
     expect(street.description).toMatch(/^Le street art, un autre regard sur la ville/);
     expect(JSON.stringify(list)).not.toMatch(/2026-11-06T18:00:00 |redaction|ven 06\/11\/2026 - 20:00/);
   });
@@ -2149,9 +2156,40 @@ describe("Saint-Pierre's news (Drupal, parseDrupalNews)", () => {
     const sansFin = xml.replace(/&lt;div class="field field--name-field-end-date[\s\S]*?&lt;\/div&gt;/, "");
     expect(sansFin).not.toBe(xml);
     expect(read(sansFin, "2026-10-25T00:00:00Z").find((e) => e.titre.startsWith("Le street art"))?.seances).toEqual([{ debut: "2026-11-06T18:00" }]);
-    // On 20/11/2026, all three are over: nothing.
-    expect(read(xml, "2026-11-20T00:00:00Z")).toEqual([]);
+    // On 20/11/2026, all but the Village santé (21/11) are over.
+    expect(read(xml, "2026-11-20T00:00:00Z").map((e) => e.titre)).toEqual([expect.stringMatching(/^Village santé/)]);
     // The day after the conference, Souffle o.I. still on (until 15/11), the conference gone.
-    expect(read(xml, "2026-11-07T00:00:00Z").map((e) => e.titre)).toEqual(["Commémoration du 11 novembre 1918", "Souffle o.I. #7 : Saint-Pierre entre dans la danse"]);
+    expect(read(xml, "2026-11-07T00:00:00Z").map((e) => e.titre)).toEqual([expect.stringMatching(/^Village santé/), "Dipavali 2026", "Commémoration du 11 novembre 1918", "Souffle o.I. #7 : Saint-Pierre entre dans la danse"]);
+  });
+
+  // The feed read on 20/12/2026, ten items, authors' logins and e-mails replaced.
+  const decembre = readFileSync(new URL("./fixtures/agenda/rss_saint-pierre-2012.xml", import.meta.url), "utf8");
+
+  it("takes an announcement whose day or event is said in its text, with its place", () => {
+    // Sunday 20/12/2026 at 09:30 in La Réunion.
+    const list = read(decembre, "2026-12-20T05:30:00Z");
+    expect(list.map((e) => [e.titre, e.seances, e.lieu])).toEqual([
+      // Its day in its text, among the programme (« Du 18 au 23 décembre 2026 »), its event there too (« Spectacles »,
+      // « animations »): its title alone names none.
+      ["Noël en GRAND à Saint-Pierre", [{ debut: "2026-12-18", fin: "2026-12-23" }], undefined],
+      // Its day in its title, in Creole (« 20 DÉSANM 2026 »), its event in its text (« commémorera »), with its place.
+      ["20 DÉSANM 2026 : Nout liberté, nout léritaz", [{ debut: "2026-12-20" }], "Site de Salahin, Ravine Blanche"],
+    ]);
+    for (const e of list) expect(e).toMatchObject({ commune: "Saint-Pierre", publie_par: "Mairie de Saint-Pierre", lien: expect.stringMatching(/^https:\/\/www\.saintpierre\.re\//) });
+    // A call for projects with its closing day, a council, a rat control campaign: never an event.
+    expect(list.some((e) => /Appel à projets|Conseil Municipal|DÉRATISATION/i.test(e.titre))).toBe(false);
+  });
+
+  it("takes the day said lower in the text, and leaves an end before its start", () => {
+    // Friday 18/12/2026 at 09:30 in La Réunion.
+    const list = read(decembre, "2026-12-18T05:30:00Z");
+    expect(list.map((e) => [e.titre, e.seances, e.lieu])).toEqual([
+      // Its node ends « lun 19/01/2026 », before its start: the site's slip, its start alone.
+      ["KABAR FIRMIN VIRY", [{ debut: "2026-12-19T15:00" }], undefined],
+      ["Noël en GRAND à Saint-Pierre", [{ debut: "2026-12-18", fin: "2026-12-23" }], undefined],
+      // Its day in its third sentence (« Rendez-vous ce samedi 19 décembre au stade de football de Ligne Paradis. »).
+      ["GRAN KABAR DE FIRMIN VIRY", [{ debut: "2026-12-19" }], "Stade de football de Ligne Paradis"],
+      ["20 DÉSANM 2026 : Nout liberté, nout léritaz", [{ debut: "2026-12-20" }], "Site de Salahin, Ravine Blanche"],
+    ]);
   });
 });

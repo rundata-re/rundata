@@ -64,8 +64,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The events of Petite-Île under one address each, whichever way its site writes its links (16/12/2026).
   // A council's meeting without the genres its agenda's text names (« marché », « sport »; 17/12/2026).
   // A registration at school no longer among the children's outings (17/12/2026).
+  // Saint-Pierre's announcements whose day or event is said lower in their text, with their place (20/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  agenda: 60,
+  agenda: 61,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
@@ -190,8 +191,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The events of Petite-Île under one address each (16/12/2026).
   // A council's meeting without the genres its agenda's text names (« marché », « sport »; 17/12/2026).
   // A registration at school no longer among the children's outings (17/12/2026).
+  // Saint-Pierre's announcements whose day or event is said lower in their text (20/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 23,
+  enfants: 24,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).
@@ -389,6 +391,9 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // An event without a place no longer takes the start of its text for one (20/11/2026).
   // Its events' ids without the « /index.php » their links have on some readings only (16/12/2026).
   "agenda:petite_ile": 4,
+  // Saint-Pierre's news: an announcement whose day is said lower in its text, a commemoration said by its verb, the
+  // place its sentence gives, an end before its start left (20/12/2026).
+  "agenda:saint_pierre": 4,
   // Without the « 0.00 » the OVPF's bulletin writes as the strongest of a count of 0 (17/12/2026).
   "volcan:ovpf:bulletin": 1,
   // With the time Atmo Réunion diffused the index (date_dif, `diffuse_le`), which an older entry lacks.

@@ -31,7 +31,7 @@ import { type SourceInfo, UpstreamError } from "../types.js";
 import { communesIn, parseSaintJoseph, strip } from "./avis-eau.js";
 import { AVIS_SAINT_JOSEPH, PLANIFIES, planifiees } from "./agendas-planifies.js";
 import { CIREST as EST_CIREST } from "../eau/distributeurs.js";
-import { annonceEvenement, avisDeService, extrait, lead, monthOf, premiere, statusOf, type Statut } from "./agenda-mots.js";
+import { annonceEvenement, avisDeService, extrait, lead, monthOf, nommeEvenement, premiere, statusOf, type Statut } from "./agenda-mots.js";
 import { SALLES, SOURCE as SALLES_SOURCE, TIMEOUT_MS, tokens } from "./salles.js";
 import { SOURCES as SPORT_SOURCES } from "./sport.js";
 import { PROPOSITIONS } from "./agenda-propositions.js";
@@ -749,10 +749,12 @@ function rss(id: string, nom: string, url: string, commune: string, source?: Sou
  * A mairie with no agenda that announces some of its events in its news. An article is an event only when its title
  * (a feed's: its title or its first sentence) gives the event's day, today or later, and announces an event rather than
  * a service (annonceEvenement); anything else is left out, never guessed: an article whose day cannot be read is no
- * event. What comes of it is small municipal events, not an agenda (`partiel`).
+ * event. What comes of it is small municipal events, not an agenda (`partiel`). `annonce`: the sentence that gives the
+ * day names the event when the title does not (« Noël en GRAND à Saint-Pierre », its « Spectacles » in its programme);
+ * a title that is a service's notice is still left out.
  */
-function newsEvent(titre: string, texte: string, dated: string, lien: string, published: Date, now: Date, nom: string, commune: string): Evenement[] {
-  if (!annonceEvenement(titre)) return [];
+function newsEvent(titre: string, texte: string, dated: string, lien: string, published: Date, now: Date, nom: string, commune: string, annonce = false): Evenement[] {
+  if (!annonceEvenement(titre) && !(annonce && !avisDeService(titre))) return [];
   const today = localDay(now);
   const seances = datesIn(dated, published).filter((s) => (s.fin ?? s.debut).slice(0, 10) >= today);
   if (!seances.length) return [];
@@ -800,14 +802,46 @@ export function parseDrupalNews(xml: string, nom: string, commune: string, now: 
     if (start) {
       const fin = endUtc ? new Date(Date.parse(`${endUtc}:00Z`) + 4 * 3600_000).toISOString().slice(0, 16) : undefined;
       const local = (x: string) => (x.endsWith("T00:00") ? x.slice(0, 10) : x);
-      const seance = { debut: local(start), ...(fin && fin !== start ? { fin: local(fin) } : {}) };
+      // An end before its start is the site's slip (« lun 19/01/2026 » for an event of 19/12/2026): its start alone.
+      const seance = { debut: local(start), ...(fin && fin > start ? { fin: local(fin) } : {}) };
       if ((seance.fin ?? seance.debut).slice(0, 10) < localDay(now)) return [];
       const statut = statusOf(titre, texte);
       return [{ ...(statut ? { statut } : {}), id: lien, titre, seances: [seance], commune, categories: [], ...extrait(texte), lien, publie_par: nom }];
     }
     const published = new Date(tag(item, "pubDate"));
-    return newsEvent(titre, texte, `${titre} ${premiere(texte)}`, lien, published, now, nom, commune);
+    // The day in its title or its first sentence, else in a sentence lower (« Rendez-vous ce samedi 19 décembre au stade
+    // de football de Ligne Paradis. », the third, 14/12/2026). That sentence may name the event and its place.
+    // A day said lower is an event's only when it is not a deadline (« Date limite de participation : 12 novembre 2026. »,
+    // a questionnaire's) nor before the article (« Ce mercredi 28 octobre, a eu lieu l'inauguration », a report).
+    const phrase = [premiere(texte), ...texte.split(/(?<=[.!?…])\s+/u)].find((p) => datesIn(p, published).length) ?? "";
+    const enTete = datesIn(`${titre} ${premiere(texte)}`, published).length > 0;
+    if (!enTete && (DELAI.test(phrase) || datesIn(phrase, published).every((x) => (x.fin ?? x.debut).slice(0, 10) < localDay(published)))) return [];
+    // The sentence names the event; a service it says is judged from its day on (« Le programme détaillé sera
+    // communiqué prochainement Dimanche 20 décembre 2026, la Ville de Saint-Pierre commémorera… », one sentence).
+    const annonce = nommeEvenement(phrase) && !avisDeService(phrase.slice(jourIndex(phrase)));
+    const lieu = lieuAnnonce(phrase.slice(jourIndex(phrase)));
+    return newsEvent(titre, texte, enTete ? `${titre} ${premiere(texte)}` : phrase, lien, published, now, nom, commune, annonce)
+      .map((e) => (lieu ? { ...e, lieu } : e));
   });
+}
+
+const DELAI = /date limite|jusqu['’]au|au plus tard|avant le(?![\p{L}])/iu;
+/** Where a text's first date phrase starts, or 0. */
+function jourIndex(text: string): number {
+  const at = Math.min(...[RANGE, LIST, SINGLE].map((re) => re.exec(text)?.index ?? Infinity));
+  return Number.isFinite(at) ? at : 0;
+}
+
+/**
+ * The place an announcement's sentence gives, by its kind (« sur le site de Salahin, à la Ravine Blanche », « au stade de
+ * football de Ligne Paradis »), with the district said after it; nothing when it says none of these, never guessed.
+ */
+const LIEU_ANNONCE = /(?<![\p{L}])(?:sur le|aux?|à la|à l['’]|dans le)\s+((?:sites?|stade|parc|jardins?|gymnase|plage|salle|théâtre|kiosque|front de mer|complexe|médiathèque|case|place)(?![\p{L}])[^.,;!?]{0,60}?)(?=\s*[.,;!?]|$)(?:,\s*(?:à la|au|à l['’]|à)\s+([^.,;!?]{2,40}))?/iu;
+export function lieuAnnonce(phrase: string): string | undefined {
+  const m = LIEU_ANNONCE.exec(phrase);
+  if (!m) return undefined;
+  const lieu = [m[1], m[2]].filter(Boolean).map((x) => x!.trim()).join(", ");
+  return lieu.charAt(0).toUpperCase() + lieu.slice(1);
 }
 
 /**

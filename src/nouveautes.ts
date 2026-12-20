@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-20T09:37:00+04:00", texte: "Saint-Pierre\u00a0: une fête annoncée par la mairie entre dans l'agenda même quand sa date n'est donnée que plus bas dans l'article." },
   { date: "2026-12-19T17:22:00+04:00", texte: "Carte des données\u00a0: les points des stations ne couvrent plus les noms des villes ni les chiffres des autres stations." },
   { date: "2026-12-19T16:27:00+04:00", texte: "Carte des données\u00a0: les anneaux bleus de pluie passent sous les chiffres des stations, les noms des lieux et les points." },
   { date: "2026-12-19T15:42:00+04:00", texte: "Profil d'altitude des sentiers et randonnées\u00a0: sur téléphone, les chiffres des axes sont plus grands et ne chevauchent plus «\u00a0km\u00a0»." },

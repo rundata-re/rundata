@@ -5,6 +5,7 @@ import { resolvePlace } from "../src/places/resolve.js";
 import * as openmeteo from "../src/providers/openmeteo.js";
 import * as uvm from "../src/providers/uv-mesure.js";
 import { previsionMeteo } from "../src/tools/prevision.js";
+import { meteoActuelle } from "../src/tools/meteo.js";
 import { createServer } from "../src/server.js";
 import { placePage } from "../src/web/lieu-page.js";
 import { pageOf } from "../src/web/places.js";
@@ -129,7 +130,7 @@ describe("what a page and an answer say", () => {
 
   it("the measurement of now with its time, station and distance, the day's highest, the error possible and ENERGY-Lab's citation", () => {
     const b = uvm.bloc(etat({ mesure: { t: at("2026-11-23T08:17:00Z"), uv: 12.6 }, max: { t: at("2026-11-23T07:57:00Z"), uv: 13.4, jour: "2026-11-23" } }), 3.6, NOW)!;
-    expect(b.resume).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 4 km : 13 (extrême) à 12:17, moyenne des 10 minutes précédentes. Le plus haut aujourd'hui : 13 (extrême) à 11:57.");
+    expect(b.resume).toBe(`Indice UV MESURÉ au Moufia (Saint-Denis), à 4 km : 13 (extrême) à 12:17, moyenne des 10 minutes précédentes. Le plus haut aujourd'hui : 13 (extrême) à 11:57. ${uvm.PORTEE}`);
     expect(b).toMatchObject({ nature: "mesure", indice: "13 (extrême)", mesure_a: "12:17", distance_km: 3.6 });
     expect(b.incertitude).toContain("Erreur possible\u00a0: jusqu'à 15\u00a0% (estimation provisoire)");
     expect(b.incertitude).toContain("certificat d'étalonnage de 2022, le dernier connu");
@@ -149,7 +150,7 @@ describe("what a page and an answer say", () => {
     const old = etat({ lu: at("2026-11-23T06:00:00Z"), mesure: { t: at("2026-11-23T05:57:00Z"), uv: 6 }, max: { t: at("2026-11-23T05:57:00Z"), uv: 6, jour: "2026-11-23" }, echec: { at: at("2026-11-23T08:12:00Z"), message: "HTTP 503" } });
     const b = uvm.bloc(old, 2, NOW)!;
     expect(b.indice).toBeUndefined();
-    expect(b.resume).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 2 km : pas de mesure depuis 09:57. Le plus haut aujourd'hui : 6 (élevé) à 09:57. La lecture de SolarDB a échoué à 12:12.");
+    expect(b.resume).toBe(`Indice UV MESURÉ au Moufia (Saint-Denis), à 2 km : pas de mesure depuis 09:57. Le plus haut aujourd'hui : 6 (élevé) à 09:57. La lecture de SolarDB a échoué à 12:12. ${uvm.PORTEE}`);
     expect(b.lecture_en_echec_a).toBe("12:12");
     const yesterday = etat({ mesure: { t: at("2026-11-22T14:00:00Z"), uv: 0.2 }, max: { t: at("2026-11-22T08:00:00Z"), uv: 13, jour: "2026-11-22" } });
     expect(uvm.bloc(yesterday, 2, new Date("2026-11-23T01:30:00Z"))).toBeUndefined();
@@ -184,7 +185,7 @@ describe("prevision_meteo and the place's page", () => {
     const html = placePage("https://rundata.re", pageOf("saint-denis")!, { value: { prevision: sd } as PlaceData, fetchedAt: NOW, stale: false }, NOW);
     expect(html).toContain(`<h2 id="h-uv">L'indice UV mesuré au Moufia</h2><span class="badge m">Mesure</span>`);
     // « mesuré » in small letters on the page, its label saying it is a measurement; else the tool's words.
-    expect(html).toContain(sd.indice_uv_mesure.resume.replace("UV MESURÉ", "UV mesuré").replaceAll("'", "&#39;"));
+    expect(html).toContain(sd.indice_uv_mesure.resume.replace(uvm.PORTEE, "").trim().replace("UV MESURÉ", "UV mesuré").replaceAll("'", "&#39;"));
     expect(html).not.toContain("UV MESURÉ");
     expect(html).toContain('<a href="https://solardb.univ-reunion.fr/" rel="noopener">');
     const far = body(await previsionMeteo(await cache(), "Cilaos", undefined, NOW));
@@ -207,5 +208,70 @@ describe("prevision_meteo and the place's page", () => {
     expect(JSON.stringify(sd)).not.toMatch(/Moufia|SolarDB|ENERGY-Lab/);
     const html = placePage("https://rundata.re", pageOf("saint-denis")!, { value: { prevision: sd } as PlaceData, fetchedAt: NOW, stale: false }, NOW);
     expect(html).not.toMatch(/h-uv|SolarDB|ENERGY-Lab/);
+  });
+});
+
+describe("the measurement's scope, and CAMS's forecast for the place beside it", () => {
+  const state: uvm.Etat = { essai: NOW.getTime(), lu: NOW.getTime(), mesure: { t: Date.parse("2026-11-23T08:17:00Z"), uv: 1 } };
+  const SD = resolvePlace("Saint-Denis")!.lieu;
+  async function cache() {
+    const store = new MemoryStore();
+    const at = NOW.getTime();
+    await store.put(openmeteo.cacheKey(SD), { value: fixture("openmeteo_cilaos.json"), fetchedAt: at });
+    await store.put("openmeteo:meta", { value: fixture("openmeteo_meta.json"), fetchedAt: at });
+    // CAMS over Saint-Denis: 9 for the hour under way, 12\u00a0h in La Réunion.
+    await store.put("uv:ile", { value: [{ lat: SD.lat, lon: SD.lon, max: { "2026-11-23": 11 }, heures: { "2026-11-23T12": 9 } }], fetchedAt: at });
+    return new Cache(store, () => at);
+  }
+  beforeEach(() =>
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("no network in tests");
+    }),
+  );
+
+  it("says the measurement one point under its own sky, never the island's", () => {
+    const b = uvm.bloc(state, 3, NOW)!;
+    expect(b.portee).toBe(uvm.PORTEE);
+    expect(b.resume.endsWith(uvm.PORTEE)).toBe(true);
+    expect(uvm.PORTEE).toContain("Mesure en un seul point, au Moufia (Saint-Denis)");
+    expect(uvm.PORTEE).toContain("ni pour toute l'île");
+    const p = uvm.avecPrevision(b, { nature: "prevision", lieu: "Saint-Denis", heure: "12\u00a0h", valeur: "9 (très élevé)", source: "Copernicus CAMS" });
+    expect(p.prevision_lieu).toMatchObject({ nature: "prevision", lieu: "Saint-Denis", valeur: "9 (très élevé)" });
+    expect(p.resume).toBe(`${b.resume} PRÉVISION Copernicus CAMS pour Saint-Denis à 12\u00a0h\u00a0: 9 (très élevé).`);
+    expect(uvm.avecPrevision(b, undefined)).toBe(b);
+  });
+
+  it("prevision_meteo and the place's page give CAMS's forecast for the place beside the measurement", async () => {
+    dansLeWorker({ [uvm.KEY]: async () => state }, { solardb: SECRET });
+    const sd = body(await previsionMeteo(await cache(), "Saint-Denis", undefined, NOW));
+    expect(sd.indice_uv_mesure.portee).toBe(uvm.PORTEE);
+    expect(sd.indice_uv_mesure.prevision_lieu).toMatchObject({ nature: "prevision", lieu: "Saint-Denis", heure: "12\u00a0h", valeur: "9 (très élevé)" });
+    expect(sd.indice_uv_mesure.resume).toContain("à 12\u00a0h\u00a0: 9 (très élevé).");
+    const html = placePage("https://rundata.re", pageOf("saint-denis")!, { value: { prevision: sd } as PlaceData, fetchedAt: NOW, stale: false }, NOW);
+    // Three paragraphs: the measurement alone, its scope, CAMS's forecast under its own badge.
+    const mesure = sd.indice_uv_mesure.resume.slice(0, sd.indice_uv_mesure.resume.indexOf(uvm.PORTEE)).trim().replace("UV MESURÉ", "UV mesuré").replaceAll("'", "&#39;");
+    expect(html).toContain(`<p>${mesure}</p><p>${uvm.PORTEE.replaceAll("'", "&#39;")}</p><p><span class="badge p">Prévision</span> Copernicus CAMS pour Saint-Denis à 12\u00a0h\u00a0: 9 (très élevé).</p>`);
+    expect(html).not.toContain("PRÉVISION");
+  });
+
+  it("meteo_actuelle gives the measurement now, with its scope and CAMS's forecast for the place, said once", async () => {
+    dansLeWorker({ [uvm.KEY]: async () => state }, { solardb: SECRET });
+    const a = body(await meteoActuelle(await cache(), "Saint-Denis", NOW));
+    expect(a.indice_uv_mesure).toMatchObject({ nature: "mesure", indice: "1 (faible)", mesure_a: "12:17", portee: uvm.PORTEE });
+    expect(a.indice_uv_mesure.prevision_lieu).toMatchObject({ lieu: "Saint-Denis", valeur: "9 (très élevé)" });
+    expect(a.indice_uv_prevu).toMatchObject({ nature: "prevision", valeur: "9 (très élevé)" });
+    expect(a.resume).toContain(a.indice_uv_mesure.resume);
+    expect(a.resume).not.toContain("aucune de ces stations ne le mesure");
+    expect(a.sources.map((s: { source: string }) => s.source)).toContain(uvm.SOURCE.nom);
+    // Far from Moufia: CAMS's forecast alone, as before.
+    const far = body(await meteoActuelle(await cache(), "Cilaos", NOW));
+    expect(far.indice_uv_mesure).toBeUndefined();
+  });
+
+  it("is named in meteo_actuelle's description once the token is set", () => {
+    const description = () => (createServer(new Cache(new MemoryStore())) as unknown as { _registeredTools: Record<string, { description?: string }> })._registeredTools.meteo_actuelle.description ?? "";
+    expect(description()).not.toContain("MESURÉ au Moufia");
+    dansLeWorker({ [uvm.KEY]: async () => state }, { solardb: SECRET });
+    expect(description()).toContain("l'indice UV MESURÉ au Moufia (indice_uv_mesure), mesure en un seul point, avec la prévision CAMS du lieu");
   });
 });

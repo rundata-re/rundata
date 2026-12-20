@@ -1,6 +1,6 @@
 import { later, left, outOfBudget } from "../budget.js";
 import { type Cache, type Cached, illisible } from "../cache.js";
-import { compass, distanceKm, localTime, sinceMidnight } from "../geo.js";
+import { compass, localTime, sinceMidnight } from "../geo.js";
 import { normalize, resolvePlace, type Place } from "../places/resolve.js";
 import * as arome from "../providers/arome.js";
 import * as cal from "../providers/calendrier.js";
@@ -581,17 +581,7 @@ function ensWarnings(e: ensemble.Ensemble | null): string[] {
  * The UV index MEASURED at Moufia, for a place within its radius (providers/uv-mesure.ts): the block the place's page
  * shows too. Nothing without the token, the state, or past the radius: then nothing is said of it.
  */
-export async function uvMesureAt(cache: Cache, place: Place, now: Date): Promise<uvMesure.Bloc | undefined> {
-  if (!uvMesure.configured()) return undefined;
-  const km = distanceKm(place.lon, place.lat, uvMesure.STATION.lon, uvMesure.STATION.lat);
-  if (km > uvMesure.RAYON_KM) return undefined;
-  try {
-    return uvMesure.bloc((await uvMesure.etat(cache)).value, km, now);
-  } catch (err) {
-    console.error(`source ${uvMesure.SOURCE.id} indisponible:`, why(err));
-    return undefined;
-  }
-}
+export const uvMesureAt = (cache: Cache, place: Place, now: Date): Promise<uvMesure.Bloc | undefined> => uvMesure.pres(cache, place, now);
 
 /** Said whenever the answer gives a UV index. */
 export function uvWarnings(u: Cached<uv.UvCell[]> | null): string[] {
@@ -676,9 +666,12 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   // The UV index measured: said for today only, asked beside the forecast.
   const mesureP = period.defaut || period.slots.some((s) => s.jour === today) ? uvMesureAt(cache, r.lieu, now) : Promise.resolve(undefined);
   const { results, uv: u, ens, aromeDown, aromeIllisible, aromeLater } = await forecasts(cache, [r.lieu], starts, now, aromeWaitMs);
-  const uvMesure_ = await mesureP;
-  const uvOf = uvAt(u, r.lieu, now);
   const uvCell = u ? uv.at(u.value, r.lieu.lon, r.lieu.lat) : undefined;
+  // CAMS's forecast for the place beside the measurement (avis n° 37, 19/12/2026: one station taken for the island).
+  const enCours = uv.heureEnCours(u?.value, r.lieu.lon, r.lieu.lat, now);
+  const mesure = await mesureP;
+  const uvMesure_ = mesure && uvMesure.avecPrevision(mesure, enCours && { nature: "prevision", lieu: r.lieu.nom, heure: heure(enCours.heure * 60), valeur: uvText(enCours.v), source: uv.SOURCE_COURTE });
+  const uvOf = uvAt(u, r.lieu, now);
   const confOf = confAt(ens, r.lieu, now);
   if (results[0].status === "rejected") {
     console.error("prévision indisponible:", why(results[0].reason));

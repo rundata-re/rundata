@@ -136,6 +136,13 @@ export function at(cells: UvCell[], lon: number, lat: number): UvCell | undefine
   return best;
 }
 
+/** CAMS's index of the hour under way over a place, and that local hour (0 to 23); none when CAMS lacks it. */
+export function heureEnCours(cells: UvCell[] | undefined, lon: number, lat: number, now: Date): { v: number; heure: number } | undefined {
+  const key = new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 13);
+  const v = cells ? hoursMax(at(cells, lon, lat), [key]) : undefined;
+  return v == null ? undefined : { v, heure: Number(key.slice(11)) };
+}
+
 /** The scale of the World Health Organization. */
 export function level(uv: number): string {
   return uv < 3 ? "faible" : uv < 6 ? "modéré" : uv < 8 ? "élevé" : uv < 11 ? "très élevé" : "extrême";

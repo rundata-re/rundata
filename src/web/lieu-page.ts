@@ -313,10 +313,15 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   // The UV index MEASURED at Moufia, near it: the tool's words (prevision_meteo), never the forecast's card. « mesuré » in
   // small letters on the page, its label « Mesure » saying it, as for the waves measured (wording validated on 23/11/2026).
   // The citation escaped, its address made a link (that link checked like every link of the site).
+  // Three paragraphs from its fields, in this order: the measurement alone (its summary up to its scope), its scope, and
+  // CAMS's forecast for the place under its own badge; the tools keep the whole summary.
   const uvm = d?.prevision?.indice_uv_mesure;
+  const uvSeule = uvm && (uvm.portee && uvm.resume.includes(uvm.portee) ? uvm.resume.slice(0, uvm.resume.indexOf(uvm.portee)).trim() : uvm.resume);
+  const uvPrevu = uvm?.prevision_lieu;
   const uvMeasured = uvm
     ? html`<section aria-labelledby="h-uv"><div class="hb"><h2 id="h-uv">L'indice UV mesuré au Moufia</h2><span class="badge m">Mesure</span></div><div class="card"><p>${
-      uvm.resume.replace("UV MESURÉ", "UV mesuré")}</p><p class="note">${uvm.incertitude} Source : ${
+      uvSeule!.replace("UV MESURÉ", "UV mesuré")}</p>${uvm.portee ? html`<p>${uvm.portee}</p>` : ""}${
+      uvPrevu ? html`<p><span class="badge p">Prévision</span> ${uvPrevu.source} pour ${uvPrevu.lieu} à ${uvPrevu.heure}\u00a0: ${uvPrevu.valeur}.</p>` : ""}<p class="note">${uvm.incertitude} Source : ${
       brut(echappe(uvm.citation).replace(echappe(uvm.lien), () => html`<a href="${lienSur(uvm.lien)}" rel="noopener">${uvm.lien}</a>`.texte))}${
       uvm.citation.includes(uvMesureSource.licence) ? "" : ` Licence ${uvMesureSource.licence}.`} Ozone : ${uvMesureOzone.attribution}.</p></div></section>`
     : "";

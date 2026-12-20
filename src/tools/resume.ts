@@ -279,7 +279,12 @@ function weather(d: PlaceData, fetchedAt: Date, now: Date) {
   // In the evening, tomorrow too: what is left of today is short.
   const evening = new Date(now.getTime() + 4 * 3600_000).getUTCHours() >= 17;
   if (!s && !jours.length) return undefined;
+  // The UV index MEASURED at Moufia, near it, with its scope and CAMS's forecast for the place (avis n° 36, 19/12/2026):
+  // the forecast's block of the place's copy, said for the day the copy was built only.
+  const jour = (t: Date) => new Date(t.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
+  const uvMesure = jour(fetchedAt) === jour(now) ? d.prevision?.indice_uv_mesure : undefined;
   return {
+    ...(uvMesure && { indice_uv_mesure: uvMesure }),
     mesure: s
       ? { station: s.station, commune: s.commune, altitude_m: s.altitude_m, distance_km: s.distance_km, heure_mesure: s.heure_mesure, mesures: s.mesures, avertissements: s.avertissements?.length ? s.avertissements : undefined }
       : undefined,

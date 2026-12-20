@@ -458,7 +458,9 @@ export interface Passe {
 /**
  * The days gone among `jours` (local dates « 2026-12-21 », today's left out: meteo_actuelle and prevision_meteo say it),
  * from the state, for a place `km` from the station: each day's highest and its hours. Days before the series started
- * are never filled: the answer says when it started. Nothing without a series, nor for days all after it.
+ * are never filled: the answer says when it started. Nothing without a series, nor for days all after it. When no day
+ * asked is in the series kept (all before its start or older than JOURS_GARDES), the phrase is empty: the block alone
+ * says why, so that an answer about the rain of another month is not filled with it.
  */
 export function passe(e: Etat | null | undefined, km: number, jours: string[], now: Date): { phrase: string; bloc: Passe } | undefined {
   if (!e?.debut) return undefined;
@@ -467,6 +469,8 @@ export function passe(e: Etat | null | undefined, km: number, jours: string[], n
   const depuis = localDate(t - (JOURS_GARDES - 1) * DAY);
   const passes = jours.filter((d) => d < today);
   if (!passes.length) return undefined;
+  const seuil = e.debut > depuis ? e.debut : depuis;
+  const dansSerie = passes.some((d) => d >= seuil);
   const avant = passes.some((d) => d < e.debut!);
   const oublies = passes.some((d) => d >= e.debut! && d < depuis);
   const rows = passes.flatMap((d) => {
@@ -487,13 +491,13 @@ export function passe(e: Etat | null | undefined, km: number, jours: string[], n
   if (rows.length) {
     const top = rows.reduce((a, b) => (b.vMax > a.vMax ? b : a));
     phrase = `Indice UV MESURÉ ${ou} : ${rows.length === 1 ? "" : "jusqu'à "}${dit(top.vMax)} le ${frJour(top.d)}, ${entre(top.hMax)}.`;
-  } else if (avant || oublies) {
-    phrase = `Indice UV MESURÉ ${ou} : aucune mesure gardée pour ces jours-là.`;
+  } else if (!dansSerie) {
+    phrase = "";
   } else {
     phrase = `Indice UV MESURÉ ${ou} : pas de mesure ces jours-là.`;
   }
   return {
-    phrase: [phrase, ...notes].join(" "),
+    phrase: phrase && [phrase, ...notes].join(" "),
     bloc: {
       nature: "mesure",
       station: STATION.nom,

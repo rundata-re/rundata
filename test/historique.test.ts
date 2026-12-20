@@ -144,6 +144,14 @@ describe("historique_meteo", () => {
       expect(a.indice_uv_estime.nature).toBe("estimation du modèle, pas une mesure");
     });
 
+    it("adds no phrase when no day asked is in the series, the block alone saying why", async () => {
+      plugAll("jeton-de-test");
+      const a = json(await historiqueMeteo(new Cache(), "Saint-Denis", { du: "2026-10-01", au: "2026-10-12" }, NOW));
+      expect(a.resume).not.toContain("MESURÉ au Moufia");
+      expect(a.indice_uv_mesure).toMatchObject({ debut_de_la_serie: "20/10/2026", jours: [] });
+      expect(a.indice_uv_mesure.a_savoir).toContain("aucune mesure avant ce jour");
+    });
+
     it("says nothing of it farther away, without the token, or for the page's hours", async () => {
       plugAll("jeton-de-test");
       const far = json(await historiqueMeteo(new Cache(), "Cilaos", { jours: 14 }, NOW));

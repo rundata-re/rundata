@@ -1135,7 +1135,7 @@ export async function historiqueMeteo(
   // MétéoR-OI's station last, never first nor instead of Météo-France's: its sentence at the end of the summary, its
   // block after everything else, its credit with the sources.
   // The UV index measured at Moufia, then CAMS's estimate, said an estimate, each with its source and its credit.
-  const withUvm = uvm ? { ...out, resume: `${out.resume} ${uvm.phrase}`, indice_uv_mesure: uvm.bloc, sources: [...out.sources, ...credits([uvMesure.SOURCE, uvMesure.SOURCE_OZONE])] } : out;
+  const withUvm = uvm ? { ...out, resume: uvm.phrase ? `${out.resume} ${uvm.phrase}` : out.resume, indice_uv_mesure: uvm.bloc, sources: [...out.sources, ...credits([uvMesure.SOURCE, uvMesure.SOURCE_OZONE])] } : out;
   const withUv = uvp ? { ...withUvm, resume: `${withUvm.resume} ${uvp.phrase}`, indice_uv_estime: uvp.bloc, sources: [...withUvm.sources, ...credits([uv.SOURCE])] } : withUvm;
   return text(mor ? { ...withUv, resume: `${withUv.resume} ${mor.phrase}`, sources: [...withUv.sources, ...credits([meteorOi.SOURCE])], station_amateur: mor.bloc } : withUv);
 }

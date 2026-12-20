@@ -343,14 +343,25 @@ describe("the highest of each hour, kept for the days gone", () => {
   });
 
   it("never fills the days before the series, says one day alone without « jusqu'à », and nothing without a series", () => {
+    // Days all before the series: no phrase, the block alone says why.
     const old = uvm.passe(etat, 3.2, days(10, 12), NOW)!;
     expect(old.bloc.jours).toEqual([]);
-    expect(old.phrase).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : aucune mesure gardée pour ces jours-là. Mesures gardées depuis le 19/11/2026 seulement : rien avant.");
+    expect(old.phrase).toBe("");
+    expect(old.bloc.debut_de_la_serie).toBe("19/11/2026");
+    expect(old.bloc.a_savoir).toMatch(/aucune mesure avant ce jour\. Seuls les 31 derniers jours sont gardés\.$/);
+    // Across the start: the phrase and its note.
+    expect(uvm.passe(etat, 3.2, days(17, 19), NOW)!.phrase).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : 11 (extrême) le 19/11/2026, entre 12 h et 13 h. Mesures gardées depuis le 19/11/2026 seulement : rien avant.");
     expect(uvm.passe(etat, 3.2, ["2026-11-19"], NOW)!.phrase).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : 11 (extrême) le 19/11/2026, entre 12 h et 13 h.");
     expect(uvm.passe(etat, 3.2, ["2026-11-23"], NOW)).toBeUndefined();
     expect(uvm.passe({ essai: 1 }, 3.2, days(16, 22), NOW)).toBeUndefined();
-    // Past the 31 days kept, said.
-    expect(uvm.passe(etat, 3.2, ["2026-11-20"], new Date("2026-12-25T08:00:00Z"))!.phrase).toMatch(/aucune mesure gardée pour ces jours-là\. Seuls les 31 derniers jours sont gardés\.$/);
+    // Past the 31 days kept: no phrase, the block kept; across that limit, the phrase says it.
+    const late = new Date("2026-12-25T08:00:00Z");
+    const gone = uvm.passe(etat, 3.2, ["2026-11-20"], late)!;
+    expect(gone.phrase).toBe("");
+    expect(gone.bloc.jours).toEqual([]);
+    expect(uvm.passe({ ...etat, heures: { ...etat.heures, "2026-11-26": row({ 12: 8.1 }) } }, 3.2, ["2026-11-20", "2026-11-26"], late)!.phrase).toBe(
+      "Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : 8 (très élevé) le 26/11/2026, entre 12 h et 13 h. Seuls les 31 derniers jours sont gardés.",
+    );
   });
 
   it("is named in historique_meteo's description once the token is set", () => {

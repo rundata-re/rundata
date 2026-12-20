@@ -1579,7 +1579,8 @@ export async function buildHistorique(cache: Cache, now = new Date()): Promise<H
   const d = needed<HistoriqueAnswer>(await historiqueMeteo(cache, undefined, { series: true }, now), "historique");
   const day = (t: number) => new Date(t + 4 * 3600_000).toISOString().slice(0, 10);
   try {
-    const h = answer<HourlyAnswer>(await historiqueMeteo(cache, HOURLY_PLACE, { du: day(now.getTime() - 86_400_000), au: day(now.getTime()), detail: "heure" }, now));
+    // The page shows no UV index: the one measured at Moufia, in KV, is not read for it.
+    const h = answer<HourlyAnswer>(await historiqueMeteo(cache, HOURLY_PLACE, { du: day(now.getTime() - 86_400_000), au: day(now.getTime()), detail: "heure", uvMesure: false }, now));
     if (h?.heure_par_heure?.heures.length) d.heures = h;
   } catch (err) {
     console.error("page historique : heures indisponibles", why(err));

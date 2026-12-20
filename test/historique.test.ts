@@ -7,13 +7,14 @@ import * as climat from "../src/providers/climat.js";
 import { STATIONS_974, VEILLE, type Veille } from "../src/providers/meteofrance-stations.js";
 import * as meteorOi from "../src/providers/meteor-oi.js";
 import * as uv from "../src/providers/uv.js";
+import * as uvm from "../src/providers/uv-mesure.js";
 import { LICENCES } from "../src/providers/autorisations.js";
 import { historiqueMeteo, nothing, parseDate, period, TODAY } from "../src/tools/historique.js";
 import { lien } from "../src/tools/citer.js";
 import { hourlyLead, pageNote } from "../src/web/historique.js";
 import { resolvePlace } from "../src/places/resolve.js";
 import { pluieDabord } from "../src/tools/representativeness.js";
-import { bases } from "./contexte.js";
+import { bases, dansLeWorker, horsWorker } from "./contexte.js";
 const donnerClimat = (d?: climat.ClimatDb, horaire?: climat.ClimatDb) => bases({ climat: d, climatHoraire: horaire });
 
 // Real rows of the archive (scripts/build-climat.py): eight stations, the years 2006, 2025 and 2026 up to 23 October.
@@ -111,6 +112,58 @@ describe("historique_meteo", () => {
     expect(a.mois).toHaveLength(21);
     expect(a.mois[0]).toMatchObject({ mois: "janvier 2025" });
     expect(a.mois[0].pluie_normale_mm).toBeGreaterThan(100);
+  });
+
+  describe("the UV index measured at Moufia, the days gone (avis n° 38)", () => {
+    const row = (vals: Record<number, number>) => Array.from({ length: 24 }, (_, h) => vals[h] ?? null);
+    const etat: uvm.Etat = { essai: NOW.getTime(), lu: NOW.getTime(), debut: "2026-10-20", heures: { "2026-10-20": row({ 11: 9.4, 12: 11.2 }), "2026-10-21": row({ 12: 10.1 }), "2026-10-23": row({ 10: 12.3 }) } };
+    const cams = readFileSync(new URL("./fixtures/cams_uv.json", import.meta.url), "utf8");
+    afterEach(() => {
+      horsWorker();
+      vi.unstubAllGlobals();
+    });
+    const plugAll = (secret: string | undefined) => {
+      plug();
+      dansLeWorker({ [uvm.KEY]: async () => etat }, { solardb: secret });
+      vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+        const u = new URL(input instanceof Request ? input.url : String(input));
+        if (u.hostname !== "air-quality-api.open-meteo.com") throw new TypeError(`unexpected ${u.hostname}`);
+        return new Response(cams, { headers: { "content-type": "application/json" } });
+      });
+    };
+
+    it("near Saint-Denis, gives each day's highest and its hours from the series' start, before CAMS's estimate, with ENERGY-Lab's credit", async () => {
+      plugAll("jeton-de-test");
+      const a = json(await historiqueMeteo(new Cache(), "Saint-Denis", { jours: 14 }, NOW));
+      expect(a.indice_uv_mesure.debut_de_la_serie).toBe("20/10/2026");
+      expect(a.indice_uv_mesure.jours.map((j: { jour: string }) => j.jour)).toEqual(["20/10/2026", "21/10/2026", "23/10/2026"]);
+      expect(a.indice_uv_mesure.jours[2]).toEqual({ jour: "23/10/2026", indice_uv_max: "12 (extrême)", heure_du_max: "entre 10 h et 11 h", heures: { "11 h": 12.3 } });
+      expect(a.indice_uv_mesure.jours_sans_mesure).toEqual(["22/10/2026"]);
+      expect(a.resume).toMatch(/ Indice UV MESURÉ au Moufia \(Saint-Denis\), à \d+ km : jusqu'à 12 \(extrême\) le 23\/10\/2026, entre 10 h et 11 h\. Mesures gardées depuis le 20\/10\/2026 seulement : rien avant\. Indice UV estimé par le modèle Copernicus CAMS, pas mesuré : /);
+      expect(a.sources.map((s: { source: string }) => s.source)).toEqual(expect.arrayContaining([uvm.SOURCE.nom, uvm.SOURCE_OZONE.nom, uv.SOURCE.nom]));
+      expect(a.indice_uv_estime.nature).toBe("estimation du modèle, pas une mesure");
+    });
+
+    it("adds no phrase when no day asked is in the series, the block alone saying why", async () => {
+      plugAll("jeton-de-test");
+      const a = json(await historiqueMeteo(new Cache(), "Saint-Denis", { du: "2026-10-01", au: "2026-10-12" }, NOW));
+      expect(a.resume).not.toContain("MESURÉ au Moufia");
+      expect(a.indice_uv_mesure).toMatchObject({ debut_de_la_serie: "20/10/2026", jours: [] });
+      expect(a.indice_uv_mesure.a_savoir).toContain("aucune mesure avant ce jour");
+    });
+
+    it("says nothing of it farther away, without the token, or for the page's hours", async () => {
+      plugAll("jeton-de-test");
+      const far = json(await historiqueMeteo(new Cache(), "Cilaos", { jours: 14 }, NOW));
+      expect(far.indice_uv_mesure).toBeUndefined();
+      expect(JSON.stringify(far.sources)).not.toContain(uvm.SOURCE.nom);
+      const page = json(await historiqueMeteo(new Cache(), "Saint-Denis", { jours: 14, uvMesure: false }, NOW));
+      expect(page.indice_uv_mesure).toBeUndefined();
+      plugAll(undefined);
+      const sans = json(await historiqueMeteo(new Cache(), "Saint-Denis", { jours: 14 }, NOW));
+      expect(sans.indice_uv_mesure).toBeUndefined();
+      expect(sans.resume).not.toContain("MESURÉ au Moufia");
+    });
   });
 
   describe("the UV index of the days gone (avis n° 33)", () => {

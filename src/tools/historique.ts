@@ -25,6 +25,7 @@ import { fit, mieux, pluieDabord } from "./representativeness.js";
 import { gaugesOf } from "./pluie-commune.js";
 import * as meteorOi from "../providers/meteor-oi.js";
 import * as uv from "../providers/uv.js";
+import * as uvMesure from "../providers/uv-mesure.js";
 import { autorisee } from "../providers/autorisations.js";
 import { rienTrouve } from "../vide.js";
 import { meteoPath, pageOf, slugify } from "../web/places.js";
@@ -965,7 +966,7 @@ async function uvPasse(cache: Cache, place: Place, p: Period, now: Date) {
 export async function historiqueMeteo(
   cache: Cache,
   lieu: string | undefined,
-  opts: { jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; series?: boolean } = {},
+  opts: { jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; series?: boolean; uvMesure?: boolean } = {},
   now = new Date(),
 ) {
   if (!climat.enabled()) {
@@ -1097,6 +1098,8 @@ export async function historiqueMeteo(
   if (!rain && !temp && !sun && !hh && !veille && !hier) rienTrouve("historique_meteo");
   const mor = await morJours(cache, place, p);
   const uvp = n <= DAILY_MAX ? await uvPasse(cache, place, p, now) : undefined;
+  // The UV index MEASURED at Moufia, near it: each day's highest and its hours, kept since the series started (avis n° 38).
+  const uvm = n <= DAILY_MAX && opts.uvMesure !== false ? await uvMesure.passePres(cache, place, [...days(p)], now) : undefined;
   // The « Repères » of the place's page on /meteo (reperesMois, the same function): when its station is not the one of
   // the records above, given too, so that « le record de novembre à Saint-Pierre » reads here the page's figure as well,
   // each with its station (audit of the AI tools, 20/11/2026). Only with days measured: not hour by hour, not « nothing yet ».
@@ -1131,7 +1134,8 @@ export async function historiqueMeteo(
   };
   // MétéoR-OI's station last, never first nor instead of Météo-France's: its sentence at the end of the summary, its
   // block after everything else, its credit with the sources.
-  // CAMS's estimated UV index after the measures, said an estimate, with its source and its credit.
-  const withUv = uvp ? { ...out, resume: `${out.resume} ${uvp.phrase}`, indice_uv_estime: uvp.bloc, sources: [...out.sources, ...credits([uv.SOURCE])] } : out;
+  // The UV index measured at Moufia, then CAMS's estimate, said an estimate, each with its source and its credit.
+  const withUvm = uvm ? { ...out, resume: uvm.phrase ? `${out.resume} ${uvm.phrase}` : out.resume, indice_uv_mesure: uvm.bloc, sources: [...out.sources, ...credits([uvMesure.SOURCE, uvMesure.SOURCE_OZONE])] } : out;
+  const withUv = uvp ? { ...withUvm, resume: `${withUvm.resume} ${uvp.phrase}`, indice_uv_estime: uvp.bloc, sources: [...withUvm.sources, ...credits([uv.SOURCE])] } : withUvm;
   return text(mor ? { ...withUv, resume: `${withUv.resume} ${mor.phrase}`, sources: [...withUv.sources, ...credits([meteorOi.SOURCE])], station_amateur: mor.bloc } : withUv);
 }

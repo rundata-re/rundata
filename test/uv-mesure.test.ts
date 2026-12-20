@@ -275,3 +275,99 @@ describe("the measurement's scope, and CAMS's forecast for the place beside it",
     expect(description()).toContain("l'indice UV MESURÉ au Moufia (indice_uv_mesure), mesure en un seul point, avec la prévision CAMS du lieu");
   });
 });
+
+describe("the highest of each hour, kept for the days gone", () => {
+  const T = (iso: string) => Date.parse(iso);
+  it("keeps each local hour's highest, the series' first day, and the last 31 days only, failures included", async () => {
+    dansLeWorker({}, { solardb: SECRET });
+    sources();
+    const before: uvm.Etat = { essai: 1, heures: { "2026-10-01": Array(24).fill(null), "2026-10-24": [...Array(12).fill(null), 9.1, ...Array(11).fill(null)] }, debut: "2026-10-01" };
+    let kept: uvm.Etat | undefined;
+    await uvm.refresh(before, async (e) => void (kept = e), NOW);
+    // 08:17 UTC is 12:17 in La Réunion: the hour from 12:00 to 12:59. A day of 31 back (24/10) stays, 01/10 goes.
+    expect(Object.keys(kept!.heures!)).toEqual(["2026-10-24", "2026-11-23"]);
+    expect(kept!.heures!["2026-11-23"]).toHaveLength(24);
+    expect(kept!.heures!["2026-11-23"][12]).toBe(kept!.mesure!.uv);
+    expect(kept!.heures!["2026-11-23"].filter((v) => v != null)).toHaveLength(1);
+    expect(kept!.debut).toBe("2026-10-01");
+    // Ten minutes later, lower: the hour keeps its highest. A failure keeps the hours as they were.
+    sources({ data: minutes(new Date("2026-11-23T08:27:00Z"), 18, 900) });
+    const high = kept!.heures!["2026-11-23"][12];
+    await uvm.refresh(kept!, async (e) => void (kept = e), new Date("2026-11-23T08:30:00Z"));
+    expect(kept!.heures!["2026-11-23"][12]).toBe(high);
+    sources({ login: 401 });
+    const avant = kept!.heures;
+    await uvm.refresh(kept!, async (e) => void (kept = e), new Date("2026-11-23T08:40:00Z")).catch(() => undefined);
+    expect(kept!.heures).toEqual(avant);
+    expect(kept!.echec).toBeDefined();
+  });
+
+  it("starts the series on the first day measured, never earlier", async () => {
+    dansLeWorker({}, { solardb: SECRET });
+    sources();
+    let kept: uvm.Etat | undefined;
+    await uvm.refresh(null, async (e) => void (kept = e), NOW);
+    expect(kept!.debut).toBe("2026-11-23");
+    expect(uvm.garderHeure(undefined, { t: T("2026-11-23T02:05:00Z"), uv: 2.4 }, NOW.getTime())["2026-11-23"][6]).toBe(2.4);
+  });
+
+  const row = (vals: Record<number, number>) => Array.from({ length: 24 }, (_, h) => vals[h] ?? null);
+  const etat: uvm.Etat = {
+    essai: NOW.getTime(),
+    lu: NOW.getTime(),
+    debut: "2026-11-19",
+    heures: { "2026-11-19": row({ 9: 4.2, 12: 11.4, 13: 10.2 }), "2026-11-20": row({ 11: 12.6, 12: 12.4 }), "2026-11-22": row({}), "2026-11-23": row({ 12: 13.9 }) },
+  };
+  const days = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `2026-11-${String(from + i).padStart(2, "0")}`);
+
+  it("gives each day gone its highest and its hours, says when the series starts, and leaves today out", () => {
+    const r = uvm.passe(etat, 3.2, days(16, 23), NOW)!;
+    expect(r.phrase).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : jusqu'à 13 (extrême) le 20/11/2026, entre 11 h et 12 h. Mesures gardées depuis le 19/11/2026 seulement : rien avant.");
+    expect(r.bloc).toEqual({
+      nature: "mesure",
+      station: "Moufia (Saint-Denis)",
+      distance_km: 3.2,
+      debut_de_la_serie: "19/11/2026",
+      jours: [
+        { jour: "19/11/2026", indice_uv_max: "11 (extrême)", heure_du_max: "entre 12 h et 13 h", heures: { "10 h": 4.2, "13 h": 11.4, "14 h": 10.2 } },
+        { jour: "20/11/2026", indice_uv_max: "13 (extrême)", heure_du_max: "entre 11 h et 12 h", heures: { "12 h": 12.6, "13 h": 12.4 } },
+      ],
+      jours_sans_mesure: ["21/11/2026", "22/11/2026"],
+      a_savoir: "Le plus haut indice de chaque heure (moyenne de 10 minutes), gardé par rundata.re depuis le 19/11/2026, jour où il a commencé à le garder : aucune mesure avant ce jour. Seuls les 31 derniers jours sont gardés.",
+      definition: "Heure de La Réunion. La valeur de « 12 h » est le plus haut indice mesuré entre 11 h et 12 h.",
+      portee: uvm.PORTEE,
+      incertitude: uvm.INCERTITUDE,
+      citation: uvm.citation(2026),
+      lien: uvm.lienCite(),
+    });
+  });
+
+  it("never fills the days before the series, says one day alone without « jusqu'à », and nothing without a series", () => {
+    // Days all before the series: no phrase, the block alone says why.
+    const old = uvm.passe(etat, 3.2, days(10, 12), NOW)!;
+    expect(old.bloc.jours).toEqual([]);
+    expect(old.phrase).toBe("");
+    expect(old.bloc.debut_de_la_serie).toBe("19/11/2026");
+    expect(old.bloc.a_savoir).toMatch(/aucune mesure avant ce jour\. Seuls les 31 derniers jours sont gardés\.$/);
+    // Across the start: the phrase and its note.
+    expect(uvm.passe(etat, 3.2, days(17, 19), NOW)!.phrase).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : 11 (extrême) le 19/11/2026, entre 12 h et 13 h. Mesures gardées depuis le 19/11/2026 seulement : rien avant.");
+    expect(uvm.passe(etat, 3.2, ["2026-11-19"], NOW)!.phrase).toBe("Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : 11 (extrême) le 19/11/2026, entre 12 h et 13 h.");
+    expect(uvm.passe(etat, 3.2, ["2026-11-23"], NOW)).toBeUndefined();
+    expect(uvm.passe({ essai: 1 }, 3.2, days(16, 22), NOW)).toBeUndefined();
+    // Past the 31 days kept: no phrase, the block kept; across that limit, the phrase says it.
+    const late = new Date("2026-12-25T08:00:00Z");
+    const gone = uvm.passe(etat, 3.2, ["2026-11-20"], late)!;
+    expect(gone.phrase).toBe("");
+    expect(gone.bloc.jours).toEqual([]);
+    expect(uvm.passe({ ...etat, heures: { ...etat.heures, "2026-11-26": row({ 12: 8.1 }) } }, 3.2, ["2026-11-20", "2026-11-26"], late)!.phrase).toBe(
+      "Indice UV MESURÉ au Moufia (Saint-Denis), à 3 km : 8 (très élevé) le 26/11/2026, entre 12 h et 13 h. Seuls les 31 derniers jours sont gardés.",
+    );
+  });
+
+  it("is named in historique_meteo's description once the token is set", () => {
+    const description = () => (createServer(new Cache(new MemoryStore())) as unknown as { _registeredTools: Record<string, { description?: string }> })._registeredTools.historique_meteo.description ?? "";
+    expect(description()).not.toContain("MESURÉ au Moufia");
+    dansLeWorker({ [uvm.KEY]: async () => etat }, { solardb: SECRET });
+    expect(description()).toContain("l'indice UV MESURÉ au Moufia les jours passés, heure par heure (indice_uv_mesure), depuis le début de sa série");
+  });
+});

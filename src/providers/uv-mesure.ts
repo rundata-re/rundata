@@ -12,8 +12,9 @@
  *   4 kB of the station's file, its ~20 last overpasses); a month's mean over 2004-2026 when it does not answer.
  * - Read by the scheduled event only, every 10 minutes while the sun is up: a login (the token, a Worker secret, goes in
  *   the address, as the API asks: never logged by us, sans-reponse.ts keeps only the host), then the last 20 minutes.
- *   The index is the mean of the last 10 minutes measured. The state is kept in KV; pages and answers read KV, never
- *   SolarDB. Without the secret, nothing is asked, kept or shown, and nothing says it is missing.
+ *   The index is the mean of the last 10 minutes measured. The state is kept in KV, with the highest of each hour of the
+ *   last JOURS_GARDES days for historique_meteo; pages and answers read KV, never SolarDB. Without the secret, nothing is
+ *   asked, kept or shown, and nothing says it is missing.
  */
 import type { Cache } from "../cache.js";
 import { distanceKm } from "../geo.js";
@@ -87,6 +88,8 @@ const READ_SECONDS = 120;
 const TIMEOUT_MS = 20_000;
 const MINUTE = 60_000;
 const DAY = 86_400_000;
+/** The days whose hours are kept (`Etat.heures`), today's included: a month back, for historique_meteo. */
+export const JOURS_GARDES = 31;
 /** OMI is read again after this. */
 const OZONE_EVERY_MS = 20 * 3_600_000;
 /** An overpass older than this is not used: the month's mean is. */
@@ -199,6 +202,26 @@ export interface Etat {
   ozone?: { du: number; jour?: string; essai: number };
   /** The last failure, if the last read failed. */
   echec?: { at: number; message: string };
+  /**
+   * The highest index (10-minute mean) of each local hour, per local day « 2026-12-21 »: 24 values, the one at `h` measured
+   * from h:00 to h:59, null when nothing was measured (night, failed reads). The last JOURS_GARDES days only.
+   */
+  heures?: Record<string, (number | null)[]>;
+  /** The first day ever kept in `heures`, never forgotten: the series starts there, nothing is measured before. */
+  debut?: string;
+}
+
+/** The hours kept with a measurement `m` added to its local hour, and the days older than JOURS_GARDES dropped. */
+export function garderHeure(heures: Etat["heures"], m: Mesure, now: number): NonNullable<Etat["heures"]> {
+  const jour = localDate(m.t);
+  const h = new Date(m.t + 4 * 3_600_000).getUTCHours();
+  const depuis = localDate(now - (JOURS_GARDES - 1) * DAY);
+  const out = Object.fromEntries(Object.entries(heures ?? {}).filter(([j]) => j >= depuis));
+  if (jour < depuis) return out;
+  const row = out[jour] ? [...out[jour]] : Array<number | null>(24).fill(null);
+  if (row[h] == null || m.uv > row[h]!) row[h] = m.uv;
+  out[jour] = row;
+  return out;
 }
 
 interface Reponse {
@@ -243,7 +266,7 @@ export async function refresh(before: Etat | null, write: (etat: Etat) => Promis
   const t = now.getTime();
   const jeton = leJeton();
   if (!jeton) return "sans jeton";
-  const etat: Etat = { essai: t, ...(before?.lu ? { lu: before.lu } : {}), ...(before?.mesure ? { mesure: before.mesure } : {}), ...(before?.max ? { max: before.max } : {}), ...(before?.ozone ? { ozone: before.ozone } : {}) };
+  const etat: Etat = { essai: t, ...(before?.lu ? { lu: before.lu } : {}), ...(before?.mesure ? { mesure: before.mesure } : {}), ...(before?.max ? { max: before.max } : {}), ...(before?.ozone ? { ozone: before.ozone } : {}), ...(before?.heures ? { heures: before.heures } : {}), ...(before?.debut ? { debut: before.debut } : {}) };
   if (etat.max && etat.max.jour !== localDate(t)) delete etat.max;
   if (!etat.ozone || t - etat.ozone.essai >= OZONE_EVERY_MS) {
     let lu: { jour: string; du: number } | undefined;
@@ -265,6 +288,8 @@ export async function refresh(before: Etat | null, write: (etat: Etat) => Promis
     etat.lu = t;
     etat.mesure = { t: m.t, uv };
     if (!etat.max || uv > etat.max.uv) etat.max = { t: m.t, uv, jour: localDate(m.t) };
+    etat.heures = garderHeure(etat.heures, etat.mesure, t);
+    etat.debut ??= localDate(m.t);
     await write(etat);
     return `indice ${uv} à ${new Date(m.t).toISOString().slice(11, 16)} UTC, ozone ${o3.du} DU (${o3.jour ?? "moyenne du mois"})`;
   } catch (err) {
@@ -404,4 +429,101 @@ export function bloc(e: Etat | null | undefined, km: number, now: Date): Bloc | 
     citation: citation(new Date((e.lu ?? t) + 4 * 3_600_000).getUTCFullYear()),
     lien: lienCite(),
   };
+}
+
+// ---------------------------------------------------------------- The days gone, for historique_meteo
+
+const frJour = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+/** « entre 11 h et 12 h », the hour `h` of `Etat.heures`, as historique_meteo says its hours. */
+const entre = (h: number) => `entre ${h} h et ${h + 1} h`;
+
+/** What historique_meteo answers of the measurement, for the days gone asked near the station. */
+export interface Passe {
+  nature: "mesure";
+  station: string;
+  distance_km: number;
+  /** The first day kept: nothing is measured before. */
+  debut_de_la_serie: string;
+  jours: { jour: string; indice_uv_max: string; heure_du_max: string; heures: Record<string, number> }[];
+  /** Days asked since the start of the series without any measurement kept. */
+  jours_sans_mesure?: string[];
+  a_savoir: string;
+  definition: string;
+  portee: string;
+  incertitude: string;
+  citation: string;
+  lien: string;
+}
+
+/**
+ * The days gone among `jours` (local dates « 2026-12-21 », today's left out: meteo_actuelle and prevision_meteo say it),
+ * from the state, for a place `km` from the station: each day's highest and its hours. Days before the series started
+ * are never filled: the answer says when it started. Nothing without a series, nor for days all after it. When no day
+ * asked is in the series kept (all before its start or older than JOURS_GARDES), the phrase is empty: the block alone
+ * says why, so that an answer about the rain of another month is not filled with it.
+ */
+export function passe(e: Etat | null | undefined, km: number, jours: string[], now: Date): { phrase: string; bloc: Passe } | undefined {
+  if (!e?.debut) return undefined;
+  const t = now.getTime();
+  const today = localDate(t);
+  const depuis = localDate(t - (JOURS_GARDES - 1) * DAY);
+  const passes = jours.filter((d) => d < today);
+  if (!passes.length) return undefined;
+  const seuil = e.debut > depuis ? e.debut : depuis;
+  const dansSerie = passes.some((d) => d >= seuil);
+  const avant = passes.some((d) => d < e.debut!);
+  const oublies = passes.some((d) => d >= e.debut! && d < depuis);
+  const rows = passes.flatMap((d) => {
+    const row = d >= depuis ? e.heures?.[d] : undefined;
+    const hs = row ? row.flatMap((v, h) => (typeof v === "number" ? [[h, v] as const] : [])) : [];
+    if (!hs.length) return [];
+    const [hMax, vMax] = hs.reduce((a, b) => (b[1] > a[1] ? b : a));
+    return [{ d, hMax, vMax, row: { jour: frJour(d), indice_uv_max: dit(vMax), heure_du_max: entre(hMax), heures: Object.fromEntries(hs.map(([h, v]) => [`${h + 1} h`, v])) } }];
+  });
+  const sans = passes.filter((d) => d >= e.debut! && d >= depuis && !rows.some((r) => r.d === d)).map(frJour);
+  const debut = frJour(e.debut);
+  const ou = `au ${STATION.nom}, à ${Math.round(km)} km`;
+  const notes = [
+    ...(avant ? [`Mesures gardées depuis le ${debut} seulement : rien avant.`] : []),
+    ...(oublies ? [`Seuls les ${JOURS_GARDES} derniers jours sont gardés.`] : []),
+  ];
+  let phrase: string;
+  if (rows.length) {
+    const top = rows.reduce((a, b) => (b.vMax > a.vMax ? b : a));
+    phrase = `Indice UV MESURÉ ${ou} : ${rows.length === 1 ? "" : "jusqu'à "}${dit(top.vMax)} le ${frJour(top.d)}, ${entre(top.hMax)}.`;
+  } else if (!dansSerie) {
+    phrase = "";
+  } else {
+    phrase = `Indice UV MESURÉ ${ou} : pas de mesure ces jours-là.`;
+  }
+  return {
+    phrase: phrase && [phrase, ...notes].join(" "),
+    bloc: {
+      nature: "mesure",
+      station: STATION.nom,
+      distance_km: Math.round(km * 10) / 10,
+      debut_de_la_serie: debut,
+      jours: rows.map((r) => r.row),
+      ...(sans.length ? { jours_sans_mesure: sans } : {}),
+      a_savoir: `Le plus haut indice de chaque heure (moyenne de 10 minutes), gardé par rundata.re depuis le ${debut}, jour où il a commencé à le garder : aucune mesure avant ce jour. Seuls les ${JOURS_GARDES} derniers jours sont gardés.`,
+      definition: "Heure de La Réunion. La valeur de « 12 h » est le plus haut indice mesuré entre 11 h et 12 h.",
+      portee: PORTEE,
+      incertitude: INCERTITUDE,
+      citation: citation(new Date((e.lu ?? t) + 4 * 3_600_000).getUTCFullYear()),
+      lien: lienCite(),
+    },
+  };
+}
+
+/** The days gone for a place within RAYON_KM of the station, read from the state (historique_meteo); else nothing. */
+export async function passePres(cache: Cache, place: { lon: number; lat: number }, jours: string[], now: Date) {
+  if (!configured()) return undefined;
+  const km = distanceKm(place.lon, place.lat, STATION.lon, STATION.lat);
+  if (km > RAYON_KM) return undefined;
+  try {
+    return passe((await etat(cache)).value, km, jours, now);
+  } catch (err) {
+    console.error(`source ${SOURCE.id} indisponible:`, err instanceof Error ? err.message : String(err));
+    return undefined;
+  }
 }

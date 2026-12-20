@@ -293,7 +293,7 @@ export function bulletinSection(d: VolcanAnswer | undefined): string {
   // fresher than the page's copy: its time is the one written on it, in universal time, said so.
   const figure = cam
     ? html`<figure class="card vis"><img src="${CAMERA_PATH}" width="1280" height="720" loading="lazy" alt="${CAMERA.vue}, dernière image de la caméra de l'OVPF"><figcaption><span>${cam.vue}, ${derniereImage(cam.prise_le)}. ${CAMERA_HEURE}</span> <span>${IMAGES} · ${cameras}.</span></figcaption></figure>`
-    : html`<p class="card">${cameras}.</p>`;
+    : html`<div class="card"><p>${cameras}.</p></div>`;
   return html`<section id="bulletin-ovpf" aria-labelledby="h-bulletin"><div class="sec-h"><p class="eyebrow">L'observatoire</p><h2 id="h-bulletin">Le bulletin et la caméra de l'OVPF</h2></div>
   ${card ? html`<div class="two">${card}${figure}</div>` : figure}</section>
 `.texte;

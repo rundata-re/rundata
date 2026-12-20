@@ -24,9 +24,11 @@ export const CAMERA_HEURE = "Son heure est écrite dessus, en temps universel (T
 export const CAMERA_PATH = "/volcan/camera.jpg";
 /**
  * Served at CAMERA_PATH when no picture is kept and the observatory does not answer: the figure of /volcan shows this
- * sentence in place of a broken picture. Same size as the camera's, 16:9.
+ * sentence in place of a broken picture. Same size as the camera's, 16:9. Its colours follow the phone's theme, dark
+ * too (a picture does not see the site's own choice of theme, only the phone's). Its text on two lines at 60, about
+ * 18 px on a phone 390 px wide.
  */
-export const CAMERA_ABSENTE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="#f6f2ea"/><text x="640" y="360" font-family="sans-serif" font-size="40" text-anchor="middle" fill="#14202b">Image de la caméra indisponible pour le moment</text></svg>`;
+export const CAMERA_ABSENTE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><style>rect{fill:#f6f2ea}text{fill:#14202b}@media (prefers-color-scheme:dark){rect{fill:#14202b}text{fill:#f6f2ea}}</style><rect width="1280" height="720"/><text x="640" y="340" font-family="sans-serif" font-size="60" text-anchor="middle">Image de la caméra</text><text x="640" y="430" font-family="sans-serif" font-size="60" text-anchor="middle">indisponible pour le moment</text></svg>`;
 
 /** Agreed by the OVPF-IPGP in writing, 09/12/2026. */
 export const ACCORD = "accord écrit de l'OVPF-IPGP du 09/12/2026";
@@ -167,8 +169,43 @@ export async function camera(cache: Cache): Promise<Cached<{ prise: string }>> {
     console.log(`source ${SOURCE_CAMERAS.id} : image lue en ${((Date.now() - debut) / 1000).toFixed(1)} s`);
     const t = f.modifie ? Date.parse(f.modifie) : NaN;
     if (!Number.isFinite(t) || f.bytes.byteLength === 0) throw new Error("caméra de l'OVPF : image sans heure");
-    return { prise: new Date(t).toISOString() };
+    const prise = new Date(t).toISOString();
+    if (isScheduled()) await keepPicture(cache, prise, f.bytes);
+    return { prise };
   });
+}
+
+/**
+ * The last picture the scheduled event read, in KV, for every data center: the route serves it when the observatory
+ * does not answer and its data center keeps none (20/12/2026: the observatory silent since the day before, no picture
+ * kept anywhere, the picture that says so under a caption of 17/12). Written by the scheduled event alone, once per
+ * build of /volcan's copy, every 30 minutes, every 5 during an alert, without reading it before: the observatory takes
+ * one every 5 minutes, so the picture has always changed since the build before.
+ */
+export const CAMERA_KV = "volcan:ovpf:camera:image";
+export const CAMERA_KV_KEEP_SECONDS = 30 * 86_400;
+interface Gardee {
+  /** When it was taken, ISO (its Last-Modified). */
+  prise: string;
+  /** The JPEG, in base64. */
+  jpeg: string;
+}
+
+const toB64 = (b: ArrayBuffer) => {
+  const u = new Uint8Array(b);
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function keepPicture(cache: Cache, prise: string, bytes: ArrayBuffer): Promise<void> {
+  await cache.keep(CAMERA_KV, { prise, jpeg: toB64(bytes) } satisfies Gardee, CAMERA_KV_KEEP_SECONDS).catch((err: unknown) => console.error("volcan : image de la caméra de l'OVPF non gardée dans KV", err instanceof Error ? err.message : String(err)));
+}
+
+/** When the picture kept in KV was taken, ISO; none while none is kept: then no page announces one. */
+export async function keptPrise(cache: Cache): Promise<string | undefined> {
+  return (await cache.kept<Gardee>(CAMERA_KV).catch(() => undefined))?.value.prise;
 }
 
 // The Cache API of the data center (none in Node, where each request reads the camera).
@@ -224,6 +261,14 @@ export const CAMERA_ECHEC_SECONDS = 90;
 const markFailure = (store: globalThis.Cache | undefined) =>
   store?.put(CAMERA_ECHEC, new Response("", { headers: { "cache-control": `public, max-age=${CAMERA_KEEP_SECONDS}`, [READ_AT]: String(Date.now()) } })).catch(() => undefined);
 
+/** The observatory read after the answer, unless a read failed lately: one view at a time, as above. */
+async function readAfter(store: globalThis.Cache | undefined): Promise<void> {
+  const failed = await store?.match(CAMERA_ECHEC).catch(() => undefined);
+  if (failed && spentOf(failed) <= CAMERA_ECHEC_SECONDS) return;
+  await markFailure(store);
+  later(readCamera(store).catch(() => markFailure(store)));
+}
+
 /** No picture kept: read and waited for, unless a read failed lately, then the failure thrown at once. */
 async function withoutPicture(store: globalThis.Cache | undefined): Promise<Response> {
   const failed = await store?.match(CAMERA_ECHEC).catch(() => undefined);
@@ -244,13 +289,21 @@ async function withoutPicture(store: globalThis.Cache | undefined): Promise<Resp
 /**
  * The camera's last picture, as rundata.re serves it (CAMERA_PATH): read from the observatory once every 5 minutes at
  * most per data center, and kept by the browser for what is left of them. Older, the copy kept is served at once and
- * the observatory read after the answer for the next view, so a view never waits for a site that does not answer; with
- * no copy at all, the read is waited for, and its failure thrown.
+ * the observatory read after the answer for the next view, so a view never waits for a site that does not answer. With
+ * no copy in the data center, the one the scheduled event kept in KV, the same way; with none at all, the read is
+ * waited for, and its failure thrown.
  */
-export async function cameraImage(): Promise<Response> {
+export async function cameraImage(cache?: Cache): Promise<Response> {
   const store = typeof caches === "undefined" ? undefined : await caches.open("ovpf-camera").catch(() => undefined);
   const hit = await store?.match(CAMERA_CACHE).catch(() => undefined);
-  if (!hit) return withoutPicture(store);
+  if (!hit) {
+    const gardee = cache && (await cache.kept<Gardee>(CAMERA_KV).catch(() => undefined));
+    if (!gardee) return withoutPicture(store);
+    await readAfter(store);
+    return new Response(fromB64(gardee.value.jpeg), {
+      headers: { "content-type": "image/jpeg", "x-content-type-options": "nosniff", "last-modified": new Date(gardee.value.prise).toUTCString(), "cache-control": `public, max-age=${CAMERA_STALE_MAX_AGE}` },
+    });
+  }
   const spent = spentOf(hit);
   if (spent > CAMERA_MAX_AGE) {
     later(readCamera(store).catch((err: unknown) => console.error("volcan : image de la caméra de l'OVPF non relue, dernière image gardée servie", err instanceof Error ? err.message : String(err))));

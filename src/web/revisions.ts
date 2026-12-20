@@ -313,7 +313,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each earthquake with its magnitude's type, the catalogue's (`type_magnitude`), and the strongest with its own (17/12/2026).
   // No strongest magnitude after a count of 0, of the bulletin or of the catalogue (17/12/2026).
   // The IPGP's site no longer said silent once its bulletin or its camera is read there again (18/12/2026).
-  volcan: 23,
+  // The camera's picture announced only while one is read or kept in KV, the route serving it (20/12/2026).
+  volcan: 24,
 };
 
 /**

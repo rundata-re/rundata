@@ -398,7 +398,10 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
     settle(bulletinOvpf.SOURCE_CAMERAS.id, bulletinOvpf.camera(cache)),
   ]);
   const bulletin = bulletinLu?.value;
-  const prise = cameraLue?.value.prise;
+  // The picture's time while the route serves it: read now, or kept in KV; a time kept by the data center alone, while
+  // the picture is not, would announce a picture the route does not serve (20/12/2026, a caption of 17/12 over the
+  // picture that says none is kept).
+  const prise = cameraLue && !cameraLue.stale ? cameraLue.value.prise : await bulletinOvpf.keptPrise(cache);
   const [posts, quakes, phase] = [read?.value ?? null, seen?.value ?? null, given0?.value ?? null];
   // Said while it is listed, until the recheck finds it back; the table absent, nothing.
   // The collector's copy of the releases not renewed: when it read the site, not that they are read.

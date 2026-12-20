@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Dimanche 20 décembre 2026
 
+- Indice UV mesuré au Moufia : la page dit qu'il ne vaut que pour ce point, avec à côté la prévision du lieu.
 - Saint-Pierre : une fête annoncée par la mairie entre dans l'agenda même quand sa date n'est donnée que plus bas dans l'article.
 
 ## Samedi 19 décembre 2026

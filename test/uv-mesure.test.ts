@@ -185,7 +185,7 @@ describe("prevision_meteo and the place's page", () => {
     const html = placePage("https://rundata.re", pageOf("saint-denis")!, { value: { prevision: sd } as PlaceData, fetchedAt: NOW, stale: false }, NOW);
     expect(html).toContain(`<h2 id="h-uv">L'indice UV mesuré au Moufia</h2><span class="badge m">Mesure</span>`);
     // « mesuré » in small letters on the page, its label saying it is a measurement; else the tool's words.
-    expect(html).toContain(sd.indice_uv_mesure.resume.replace("UV MESURÉ", "UV mesuré").replaceAll("'", "&#39;"));
+    expect(html).toContain(sd.indice_uv_mesure.resume.replace(uvm.PORTEE, "").trim().replace("UV MESURÉ", "UV mesuré").replaceAll("'", "&#39;"));
     expect(html).not.toContain("UV MESURÉ");
     expect(html).toContain('<a href="https://solardb.univ-reunion.fr/" rel="noopener">');
     const far = body(await previsionMeteo(await cache(), "Cilaos", undefined, NOW));
@@ -248,8 +248,10 @@ describe("the measurement's scope, and CAMS's forecast for the place beside it",
     expect(sd.indice_uv_mesure.prevision_lieu).toMatchObject({ nature: "prevision", lieu: "Saint-Denis", heure: "12\u00a0h", valeur: "9 (très élevé)" });
     expect(sd.indice_uv_mesure.resume).toContain("à 12\u00a0h\u00a0: 9 (très élevé).");
     const html = placePage("https://rundata.re", pageOf("saint-denis")!, { value: { prevision: sd } as PlaceData, fetchedAt: NOW, stale: false }, NOW);
-    expect(html).toContain("ni pour toute l&#39;île");
-    expect(html).toContain("Prévision Copernicus CAMS pour Saint-Denis à 12\u00a0h");
+    // Three paragraphs: the measurement alone, its scope, CAMS's forecast under its own badge.
+    const mesure = sd.indice_uv_mesure.resume.slice(0, sd.indice_uv_mesure.resume.indexOf(uvm.PORTEE)).trim().replace("UV MESURÉ", "UV mesuré").replaceAll("'", "&#39;");
+    expect(html).toContain(`<p>${mesure}</p><p>${uvm.PORTEE.replaceAll("'", "&#39;")}</p><p><span class="badge p">Prévision</span> Copernicus CAMS pour Saint-Denis à 12\u00a0h\u00a0: 9 (très élevé).</p>`);
+    expect(html).not.toContain("PRÉVISION");
   });
 
   it("meteo_actuelle gives the measurement now, with its scope and CAMS's forecast for the place, said once", async () => {

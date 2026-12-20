@@ -1,1 +1,0 @@
-Volcan : quand l'observatoire ne répond pas, la page montre la dernière image gardée de la caméra, avec son heure.

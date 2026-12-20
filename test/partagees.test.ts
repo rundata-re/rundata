@@ -536,8 +536,9 @@ describe("the scheduled refresh of the shared copies", () => {
     // 550: still far more than the agendas need, no longer the copies of /chiffres built a second time with them. /sport's
     // copy (42 from cold, 20/11/2026) left 78: the budget raised to 600 with it. /evenements's (40 from cold, 03/12/2026)
     // left 59: raised to 680. /enfants's (40 from cold, 04/12/2026) left 70: raised to 720.
-    // 100 since 16/12/2026: one request more for the vigilance, its second try after an HTTP 5xx.
-    expect(run.value.rest).toBeGreaterThanOrEqual(100);
+    // 100 since 16/12/2026: one request more for the vigilance, its second try after an HTTP 5xx. 99 since 20/12/2026:
+    // the camera's last picture kept in KV by /volcan's build.
+    expect(run.value.rest).toBeGreaterThanOrEqual(99);
     expect(run.used).toBeLessThanOrEqual(SCHEDULED_BUDGET);
   });
 

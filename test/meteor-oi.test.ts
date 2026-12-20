@@ -197,8 +197,9 @@ describe("MétéoR-OI's stations", () => {
     // shared copy (40 from cold and its lookup, 03/12/2026); 530 with Azenda.re's agenda (one request an hour, its feed
     // or one announcement's page, 03/12/2026); 571 with /enfants's shared copy (40 from cold and its lookup, 04/12/2026); 576 with the OVPF's preliminary bulletin and
     // its camera's time in /volcan's copy (09/12/2026);
-    // 577 with the vigilance's second try after an HTTP 5xx (16/12/2026).
-    expect(worstMain().subrequests).toBeLessThanOrEqual(577);
+    // 577 with the vigilance's second try after an HTTP 5xx (16/12/2026); 578 with the camera's last picture kept in KV
+    // by /volcan's build (20/12/2026).
+    expect(worstMain().subrequests).toBeLessThanOrEqual(578);
   });
 
   it("has its own cron, never the minute of the event of every 5 minutes", () => {

@@ -149,7 +149,8 @@ const SHARED_D1: Record<string, Pick<Run, "d1Calls" | "d1RowsRead">> = {
 const SHARED_KV: Record<string, number> = { "web:air": 2, "web:electricite": 1, "web:sport": 1 };
 // Writes of KV besides the copy's own: rundata.re's archive of EDF's production (providers/edf.ts `archiver`), once
 // an hour, by the build that has the day's copy, with what the pass has left (its subrequests outside the cold cost).
-const SHARED_KV_WRITES: Record<string, number> = { "web:electricite": 1 };
+// And the camera's last picture, kept in KV by each build of /volcan's copy (providers/ovpf-bulletin.ts CAMERA_KV).
+const SHARED_KV_WRITES: Record<string, number> = { "web:electricite": 1, "web:volcan": 1 };
 
 // Never built alone over MEASURED: their CPU is that of the page that shows them; the vigilance's and the rivers', measured in Node; the earthquakes' and the ONF's map's, estimated from /volcan's and /sentiers's.
 const SHARED_ESTIMATED = new Set(["web:coupures", "metar", "vigilance", "seismes", "onf:sentiers", "web:crues", "mer:satellites", "web:calendrier", "web:chiffres", "web:chiffres:evenements"]);

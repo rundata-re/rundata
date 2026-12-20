@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { counted, SCHEDULED_BUDGET, scheduled } from "../src/budget.js";
-import { BULLETIN_URL, CAMERA, CAMERA_ABSENTE_SVG, CAMERA_ECHEC_SECONDS, CAMERA_EDGE_SECONDS, CAMERA_KEEP_SECONDS, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
+import { BULLETIN_URL, CAMERA, CAMERA_ABSENTE_SVG, CAMERA_ECHEC_SECONDS, CAMERA_EDGE_SECONDS, CAMERA_KEEP_SECONDS, CAMERA_KV, CAMERA_PATH, CAMERA_TIMEOUT_MS, CAMERA_TIMEOUT_VIEW_MS, camera, cameraImage, parseBulletin } from "../src/providers/ovpf-bulletin.js";
 import { bulletinField, bulletinText, volcanSeismes } from "../src/tools/volcan.js";
 import { bulletinSection } from "../src/web/volcan.js";
 import { site } from "../src/web/site.js";
@@ -305,5 +305,92 @@ describe("the camera's time read by the scheduled event and by a view", () => {
     const logs = vi.spyOn(console, "log").mockImplementation(() => undefined);
     await camera(new Cache(new MemoryStore(), () => NOW.getTime()));
     expect(logs.mock.calls.flat()).toContainEqual(expect.stringMatching(/^source ovpf_cameras : image lue en \d+\.\d s$/));
+  });
+});
+
+describe("the camera's last picture kept in KV, for every data center", () => {
+  function dataCenter() {
+    const kept = new Map<string, Response>();
+    vi.stubGlobal("caches", {
+      open: async () => ({
+        match: async (k: string) => kept.get(k)?.clone(),
+        put: async (k: string, r: Response) => void kept.set(k, r.clone()),
+      }),
+    });
+    return kept;
+  }
+  /** The scheduled event's read of the camera, at `at`. */
+  const scheduledRead = (cache: Cache) =>
+    counted(SCHEDULED_BUDGET, async () => {
+      scheduled();
+      await camera(cache);
+    });
+  const writes = (store: MemoryStore) => {
+    const keys: string[] = [];
+    const put = store.put.bind(store);
+    vi.spyOn(store, "put").mockImplementation(async (k, e) => (keys.push(k), put(k, e)));
+    return keys;
+  };
+
+  it("is written by the scheduled event, never by a view", async () => {
+    observatoire();
+    const parVue = new MemoryStore();
+    const vues = writes(parVue);
+    await camera(new Cache(parVue, () => NOW.getTime()));
+    expect(vues).not.toContain(CAMERA_KV);
+    const store = new MemoryStore();
+    const keys = writes(store);
+    await scheduledRead(new Cache(store, () => NOW.getTime()));
+    expect(keys.filter((k) => k === CAMERA_KV)).toHaveLength(1);
+  });
+
+  it("is served by the route, at once and with its own time, when the data center keeps none and the observatory is silent", async () => {
+    observatoire();
+    const store = new MemoryStore();
+    await scheduledRead(new Cache(store, () => NOW.getTime()));
+    dataCenter();
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => (asked.push(String(input instanceof Request ? input.url : input)), new Promise<Response>(() => {})));
+    const at = NOW.getTime() + 3600_000;
+    vi.spyOn(Date, "now").mockReturnValue(at);
+    const r = await site(new Request(`https://rundata.re${CAMERA_PATH}`), new Cache(store, () => at), () => {}, new Date(at));
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("image/jpeg");
+    expect(r.headers.get("last-modified")).toBe(PRISE);
+    expect(r.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    // The observatory read once, after the answer, not at each view.
+    await site(new Request(`https://rundata.re${CAMERA_PATH}`), new Cache(store, () => at + 1000), () => {}, new Date(at + 1000));
+    expect(asked).toEqual([CAMERA.url]);
+  });
+
+  it("is the only picture /volcan and volcan_seismes announce while the observatory is silent: none kept, none announced", async () => {
+    const t0 = NOW.getTime();
+    const later = t0 + 40 * 60_000;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    /** The bulletin and the camera read at t0 (by the scheduled event too, or not), then the observatory silent. */
+    const silentAfter = async (byScheduled: boolean) => {
+      observatoire();
+      const store = new MemoryStore();
+      if (byScheduled) await scheduledRead(new Cache(store, () => t0));
+      await volcanSeismes(new Cache(store, () => t0), new Date(t0));
+      vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+      return body(await volcanSeismes(new Cache(store, () => later), new Date(later))) as VolcanAnswer;
+    };
+    // Read by views alone: its time kept by the data center, the picture nowhere.
+    const a = await silentAfter(false);
+    expect(a.bulletin_ovpf?.niveau_alerte).toBe("Vigilance");
+    expect(a.cameras_ovpf?.lien).toBeDefined();
+    expect(a.cameras_ovpf?.derniere_image).toBeUndefined();
+    expect(bulletinSection(a)).not.toContain("<img");
+    expect(bulletinSection(a)).not.toContain("dernière image");
+    // Read by the scheduled event: the picture kept, announced with its time.
+    const b = await silentAfter(true);
+    expect(b.cameras_ovpf?.derniere_image?.prise_le).toBe("09/12 07:30 heure de La Réunion");
+    expect(bulletinSection(b)).toContain("dernière image de la caméra, du 09/12 à 07:30");
+  });
+
+  it("says itself unavailable in the phone's dark theme too", () => {
+    expect(CAMERA_ABSENTE_SVG).toMatch(/@media \(prefers-color-scheme:dark\)\{rect\{fill:#14202b\}text\{fill:#f6f2ea\}\}/);
   });
 });

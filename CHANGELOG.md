@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Dimanche 20 décembre 2026
+
+- Saint-Pierre : une fête annoncée par la mairie entre dans l'agenda même quand sa date n'est donnée que plus bas dans l'article.
+
 ## Samedi 19 décembre 2026
 
 - Carte des données : les points des stations ne couvrent plus les noms des villes ni les chiffres des autres stations.

@@ -98,15 +98,18 @@ export function ageIn(text: string): string | undefined {
  * what makes it a service notice, never an event even with a day and such a word (« Distribution de compost :
  * suspension temporaire le 27 octobre », « Horaires d'ouverture des équipements nautiques », « permanence des impôts »,
  * « Séance du conseil municipal »: a council's meeting is no outing).
+ * A commemoration is said as the word or the verb (« la Ville commémorera le 178ᵉ anniversaire », Saint-Pierre, 20/12/2026).
  */
-const EVENT = W(`journ[ée]es?${END}|repas${END}|s[ée]ances?${END}|d[ée]pistage|caravane|caf[ée] des|c[ée]r[ée]monie|inauguration|spectacles?${END}|animations?${END}|festivit[ée]s|comm[ée]moration|d[ée]fil[ée]${END}|tournoi`);
+const EVENT = W(`journ[ée]es?${END}|repas${END}|s[ée]ances?${END}|d[ée]pistage|caravane|caf[ée] des|c[ée]r[ée]monie|inauguration|spectacles?${END}|animations?${END}|festivit[ée]s|comm[ée]mor(?:ation|e|era|ons)|d[ée]fil[ée]${END}|tournoi`);
 const SERVICE = W(`suspension|suspendu|fermetures?${END}|ferm[ée]e?s?${END}|travaux|coupures?${END}|perturbations?|restrictions?|recrute|recrutement|horaires?${END}|permanences?${END}|communiqu[ée]|d[ée]ratisation|circulation|stationnement|interruption|r[ée]glementation|conseil (?:municipal|communautaire)|appels? (?:à|aux)${END}|avis de publicit[ée]`);
 /**
  * An article of a mairie's news that announces an event: an event's word, and no service notice. A call (« appel à
  * candidatures », « appel aux forains », « … : appel aux professionnels de la restauration rapide ») names its event
  * and calls traders or applicants, not the public: never the event's announcement, even with the event's day.
  */
-export const annonceEvenement = (text: string) => !SERVICE.test(text) && (EVENT.test(text) || themesIn(text).length > 0);
+export const annonceEvenement = (text: string) => !SERVICE.test(text) && nommeEvenement(text);
+/** Whether a text names an event, an event's word or a genre, whatever service it also names. */
+export const nommeEvenement = (text: string) => EVENT.test(text) || themesIn(text).length > 0;
 /** A service's notice (« fermeture le 9 mai », « horaires »): never an event, whatever else it says. */
 export const avisDeService = (text: string) => SERVICE.test(text);
 

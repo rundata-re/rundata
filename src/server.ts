@@ -1043,6 +1043,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Sur 3 jours ou moins (7 avec detail « heure »), depuis 2000, aussi HEURE PAR HEURE, nuit dernière comprise : à quelle heure il a plu, quand le soleil s'est caché, rafale max et à quelle heure. " +
         "Pour toute question sur le temps qu'il a fait : « il a beaucoup plu ce mois-ci à Saint-Benoît ? », « record de chaleur à Saint-Denis ? », " +
         "« à quelle heure a-t-il plu hier à Cilaos ? », « il a plu combien hier au Tampon ? ». " +
+        (uvMesure.configured() ? "Près de Saint-Denis, l'indice UV MESURÉ au Moufia les jours passés, heure par heure (indice_uv_mesure), depuis le début de sa série. " : "") +
         "Pour maintenant et aujourd'hui depuis minuit (max, min, pluie), meteo_actuelle\u00a0; pour les jours à venir, prevision_meteo\u00a0; la mer passée, temperature_mer. " +
         "/ Past MEASURED weather in Réunion Island: yesterday, last week, a month or a year, and records.",
       inputSchema: {

@@ -161,6 +161,9 @@ def main():
     print(f"{len(feats)} canyons ; ONF…")
     onf = bt.onf_trails()
     canyons, ids = [], set()
+    # Two canyons of one name (« Chaloupe 1 », « Grande Ravine »): the western one keeps the name's id, the other gets
+    # « -bis », whatever order the portal gives them in. In its order, the two swapped their ids and lines on 21/12/2026.
+    feats = sorted(feats, key=lambda f: (f["properties"]["geo_point_2d"]["lon"], f["properties"]["geo_point_2d"]["lat"]))
     for f in feats:
         pr, g = f["properties"], f["geometry"]
         lines = g["coordinates"] if g["type"] == "MultiLineString" else [g["coordinates"]]

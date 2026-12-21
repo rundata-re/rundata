@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { decode } from "../src/providers/traces.js";
 
 // The canyons and the « sentiers marmailles » are bundled lists, built from the Région's portal. Its date of change moves
 // with no change of content (16/11/2026: both datasets « modified », both lists rebuilt the same): every Monday, each
@@ -21,6 +22,19 @@ describe("le contrôle du lundi des listes embarquées", () => {
     }
   });
 
+
+  it("gives two canyons of one name their ids by place, the western one first, whatever the portal's order", () => {
+    // 21/12/2026: the portal gave « Chaloupe 1 » and « Grande Ravine » in another order, and the two of each name swapped
+    // ids and lines (4 differences, none in the inventory).
+    const py = read("scripts/build-canyons.py");
+    expect(py).toContain('feats = sorted(feats, key=lambda f: (f["properties"]["geo_point_2d"]["lon"], f["properties"]["geo_point_2d"]["lat"]))');
+    expect(py.indexOf("feats = sorted(feats")).toBeLessThan(py.indexOf('cid += "-bis"'));
+    const list = JSON.parse(read("src/vie/canyons.json")) as { canyons: { id: string; lignes: string[] }[] };
+    const west = (id: string) => Math.min(...list.canyons.find((c) => c.id === id)!.lignes.flatMap((l) => decode(l).map(([lon]) => lon)));
+    const bis = list.canyons.filter((c) => c.id.endsWith("-bis")).map((c) => c.id);
+    expect(bis).toEqual(["chaloupe-1-bis", "grande-ravine-bis"]);
+    for (const id of bis) expect(west(id.replace(/-bis$/, "")), id).toBeLessThan(west(id));
+  });
 
   it("asks Overpass again while it is busy, each wait twice the one before, then the second instance once, and says a failure once for both steps", () => {
     // Overpass at capacity answered 502 to both tries of 24/11/2026 (run 45382196547), « Retry … using exponential backoff »,

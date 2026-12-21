@@ -78,9 +78,44 @@ def hours(text):
 
 
 def address(text):
+    """The station's street address, without « France » nor the island's postcode. An address with a postcode outside
+    the island is none: some operators give their head office's for every station (« 26000 Valence », 21/12/2026);
+    the station's commune, found by its position, stands for it."""
     text = re.sub(r"\s+", " ", text).strip()
+    if any(not c.startswith("974") for c in re.findall(r"\b\d{5}\b", text)):
+        return ""
     text = re.sub(r",?\s*France$", "", text)
     return re.sub(r"\s*974\d\d\b", "", text).strip(" ,")
+
+
+def tarif(text):
+    """The price as written, or none. A text written in UTF-8 and read back as Mac Roman (« √©ventuelles »,
+    21/12/2026) is put back when it reads right that way, and left out otherwise."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if "√" not in text and "Ã" not in text:
+        return text
+    for enc in ("mac_roman", "cp1252"):
+        try:
+            fixed = text.encode(enc).decode("utf-8")
+        except UnicodeError:
+            continue
+        if "√" not in fixed and "Ã" not in fixed:
+            return fixed
+    return ""
+
+
+def doublons(out):
+    """A station declared again by another operator, under the same name at the same position (the VMC of Saint-Denis,
+    21/12/2026): kept once, the one whose address is on the island first, each one left out said."""
+    seen = {}
+    for s in sorted(out, key=lambda s: (s["adresse"] == "", s["id"])):
+        key = ((s["nom"] or s["reseau"]).casefold(), s["lon"], s["lat"])
+        if key in seen:
+            print(f"doublon écarté : {s['id']} ({s['nom'] or s['reseau']}), même nom et même position que {seen[key]}", file=sys.stderr)
+        else:
+            seen[key] = s["id"]
+    kept = set(seen.values())
+    return [s for s in out if s["id"] in kept]
 
 
 def network(r):
@@ -131,7 +166,7 @@ def main():
             "lat": round(lat, 5),
             "implantation": r["implantation_station"],
             "horaires": hours(r["horaires"]),
-            **({"tarif": r["tarification"].strip()} if r["tarification"].strip() else {}),
+            **({"tarif": tarif(r["tarification"])} if tarif(r["tarification"]) else {}),
             **({"gratuit": True} if r["gratuit"] == "true" else {}),
             **({"acces_reserve": True} if r["condition_acces"] == "Accès réservé" else {}),
             "points": [],
@@ -148,12 +183,13 @@ def main():
         s["points"].sort(key=lambda p: p["id"])
         if not ITINERANCE.match(s["id"]):
             s["id"] = s["points"][0]["id"]
-    out = sorted(stations.values(), key=lambda s: s["id"])
+    out = doublons(sorted(stations.values(), key=lambda s: s["id"]))
     if args.verifier is not None:
         sys.exit(verifier(out, args.verifier))
     for s in out:
         found = json.load(opened(COMMUNE_AT + urllib.parse.urlencode({"lon": s["lon"], "lat": s["lat"]})))
         s["commune"] = found[0]["nom"] if found else ""
+        s["adresse"] = s["adresse"] or s["commune"]
     target = ROOT / "src/irve/stations.json"
     target.parent.mkdir(exist_ok=True)
     target.write_text(json.dumps({

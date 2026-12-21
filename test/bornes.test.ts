@@ -84,7 +84,7 @@ describe("bornes de recharge", () => {
     const rapides = STATIONS.filter((s) => Math.max(...s.points.map((p) => p.kw)) >= FAST_KW).length;
     expect(rapides).toBeGreaterThan(5);
     expect(r.recharge_rapide).toHaveLength(rapides);
-    expect(r.recharge_rapide[0]).toMatchObject({ station: "Total Réunion, N1, Le Port", puissance_max_kw: 160 });
+    expect(r.recharge_rapide[0]).toMatchObject({ station: "Societe de Distribution Alimentaire et de Carburant, 2B RN1, Saint-Pierre", puissance_max_kw: 100 });
     expect(r.recharge_rapide.every((s: { puissance_max_kw: number }) => s.puissance_max_kw >= 50)).toBe(true);
   });
 

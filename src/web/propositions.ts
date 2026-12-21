@@ -339,20 +339,10 @@ const REPETE_SCRIPT = script(`{const r=document.getElementById("p-repete"),j=doc
 export const CHAMPS_EVENEMENT = ["titre", "date", "debut", "fin", "repete", "jusqu_au", "commune", "lieu", "description", "prix", "gratuit", "lien", "accord"];
 /**
  * A page kept whole by the browser (back-forward cache, `pageshow` with `persisted`): the event's fields back to what the
- * server wrote, empty for a new proposal, the values typed sent back after an error. In the page's script as it is:
- * self-contained, its list given.
+ * server wrote, empty for a new proposal, the values typed sent back after an error. Written out whole, nothing built
+ * into it: its list of names is CHAMPS_EVENEMENT's, which a test checks.
  */
-export const viderEvenement = (d: Pick<Document, "querySelector">, champs: string[]): void => {
-  const f = d.querySelector("form.fo");
-  if (!f) return;
-  for (const n of champs) for (const c of Array.from(f.querySelectorAll(`[name="${n}"]`)) as (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)[]) {
-    if ("options" in c) for (const o of Array.from(c.options)) o.selected = o.defaultSelected;
-    else if (c.type === "checkbox") (c as HTMLInputElement).checked = (c as HTMLInputElement).defaultChecked;
-    else c.value = c.defaultValue;
-    c.dispatchEvent(new Event("change"));
-  }
-};
-const FRAIS_SCRIPT = script(`addEventListener("pageshow",(e)=>{if(e.persisted)(${viderEvenement})(document,${JSON.stringify(CHAMPS_EVENEMENT)})})`);
+export const FRAIS_SCRIPT = script(`addEventListener("pageshow",(e)=>{if(!e.persisted)return;const f=document.querySelector("form.fo");if(f)for(const n of["titre","date","debut","fin","repete","jusqu_au","commune","lieu","description","prix","gratuit","lien","accord"])for(const c of f.querySelectorAll('[name="'+n+'"]')){if("options"in c)for(const o of c.options)o.selected=o.defaultSelected;else if(c.type==="checkbox")c.checked=c.defaultChecked;else c.value=c.defaultValue;c.dispatchEvent(new Event("change"))}})`);
 const VIDE_SCRIPT = script(`{const s=e=>e.classList.toggle("vide",!e.value);for(const e of document.querySelectorAll(".fo input[type=date],.fo input[type=time]")){s(e);for(const t of["input","change","blur"])e.addEventListener(t,()=>s(e))}}`);
 
 /** The page of the form, or of what happens once it is sent. */

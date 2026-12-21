@@ -492,8 +492,10 @@ describe("the forms on the site (web/propositions.ts)", () => {
     expect(tag("email")).toContain('autocomplete="email"');
     expect(tag("contact_public")).not.toContain('autocomplete="off"');
     // A page the browser kept whole: the event's fields back to what the server wrote, once, by the declared script.
-    expect(page).toContain(`addEventListener("pageshow",(e)=>{if(e.persisted)(`);
-    expect(page).toContain(JSON.stringify(formulaires.CHAMPS_EVENEMENT));
+    expect(page).toContain(formulaires.FRAIS_SCRIPT);
+    // Written out whole, its list the thirteen names.
+    const texte = formulaires.FRAIS_SCRIPT.replace(/^<script>|<\/script>$/g, "");
+    expect(JSON.parse(/for\(const n of(\[[^\]]*\])\)/.exec(texte)?.[1] ?? "[]")).toEqual(formulaires.CHAMPS_EVENEMENT);
     // After an error, the values typed are what the server writes: they stay (the earlier test of the form given back).
     const champ = (name: string, extra: Record<string, unknown>) => ({ name, dispatchEvent: vi.fn(), ...extra });
     const titre = champ("titre", { type: "text", value: "Loto tapé avant", defaultValue: "" });
@@ -506,7 +508,13 @@ describe("the forms on the site (web/propositions.ts)", () => {
     const org = champ("organisateur", { type: "text", value: "Association Les Amis", defaultValue: "" });
     const all = [titre, gratuit, repete, commune, accord, org];
     const form = { querySelectorAll: (sel: string) => all.filter((c) => sel === `[name="${c.name}"]`) };
-    formulaires.viderEvenement({ querySelector: () => form } as never, formulaires.CHAMPS_EVENEMENT);
+    // The page's own script, run on a page given back whole, then on a page loaded anew (nothing touched).
+    let ecoute: ((e: { persisted: boolean }) => void) | undefined;
+    const lancer = new Function("addEventListener", "document", "Event", texte);
+    lancer((t: string, f: typeof ecoute) => { if (t === "pageshow") ecoute = f; }, { querySelector: (sel: string) => (sel === "form.fo" ? form : null) }, class { constructor(readonly type: string) {} });
+    ecoute?.({ persisted: false });
+    expect(titre.value).toBe("Loto tapé avant");
+    ecoute?.({ persisted: true });
     expect([titre.value, gratuit.checked, options.map((o) => o.selected), communes.map((o) => o.selected), accord.checked, org.value]).toEqual(["", false, [false, true], [true, false], false, "Association Les Amis"]);
     expect(titre.dispatchEvent).toHaveBeenCalledTimes(1);
   });

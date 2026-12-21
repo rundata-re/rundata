@@ -486,7 +486,8 @@ describe("the forms on the site (web/propositions.ts)", () => {
     const tag = (name: string) => new RegExp(`<(?:input|select|textarea)\\b[^>]*name="${name}"[^>]*>`).exec(page)?.[0] ?? "";
     // Neither filled by the browser nor put back on a reload or a return to the page (user, 21/12/2026).
     for (const name of formulaires.CHAMPS_EVENEMENT) expect(tag(name)).toContain('autocomplete="off"');
-    expect(formulaires.CHAMPS_EVENEMENT).toEqual(["titre", "date", "debut", "fin", "repete", "jusqu_au", "lieu", "description", "prix", "gratuit", "lien"]);
+    // Its commune and the consent given for this event too (« cet événement est ouvert au public »), thirteen in all.
+    expect(formulaires.CHAMPS_EVENEMENT).toEqual(["titre", "date", "debut", "fin", "repete", "jusqu_au", "commune", "lieu", "description", "prix", "gratuit", "lien", "accord"]);
     expect(tag("organisateur")).toContain('autocomplete="organization"');
     expect(tag("email")).toContain('autocomplete="email"');
     expect(tag("contact_public")).not.toContain('autocomplete="off"');
@@ -499,11 +500,14 @@ describe("the forms on the site (web/propositions.ts)", () => {
     const gratuit = champ("gratuit", { type: "checkbox", checked: true, defaultChecked: false });
     const options = [{ selected: true, defaultSelected: false }, { selected: false, defaultSelected: true }];
     const repete = champ("repete", { type: "select-one", options });
+    const communes = [{ selected: false, defaultSelected: true }, { selected: true, defaultSelected: false }];
+    const commune = champ("commune", { type: "select-one", options: communes });
+    const accord = champ("accord", { type: "checkbox", checked: true, defaultChecked: false });
     const org = champ("organisateur", { type: "text", value: "Association Les Amis", defaultValue: "" });
-    const all = [titre, gratuit, repete, org];
+    const all = [titre, gratuit, repete, commune, accord, org];
     const form = { querySelectorAll: (sel: string) => all.filter((c) => sel === `[name="${c.name}"]`) };
     formulaires.viderEvenement({ querySelector: () => form } as never, formulaires.CHAMPS_EVENEMENT);
-    expect([titre.value, gratuit.checked, options.map((o) => o.selected), org.value]).toEqual(["", false, [false, true], "Association Les Amis"]);
+    expect([titre.value, gratuit.checked, options.map((o) => o.selected), communes.map((o) => o.selected), accord.checked, org.value]).toEqual(["", false, [false, true], [true, false], false, "Association Les Amis"]);
     expect(titre.dispatchEvent).toHaveBeenCalledTimes(1);
   });
 

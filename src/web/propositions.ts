@@ -271,7 +271,7 @@ function proposerForm(e: Etat, now: Date, correction?: { action: string; f: URLS
     <div class="f"><label for="p-jusqu">Jusqu'au (3 mois au plus) <span class="aide">(s'il se répète)</span></label><input id="p-jusqu" name="jusqu_au" type="date" min="${today}" value="${v("jusqu_au")}" autocomplete="off"${bad("jusqu_au")}>${note("jusqu_au")}</div>
   </div>
   <div class="row">
-    <div class="f"><label for="p-commune">Commune</label><select id="p-commune" name="commune" required${bad("commune")}>${options(COMMUNES, f.get("commune") ?? "", "Choisir")}</select>${note("commune")}</div>
+    <div class="f"><label for="p-commune">Commune</label><select id="p-commune" name="commune" required autocomplete="off"${bad("commune")}>${options(COMMUNES, f.get("commune") ?? "", "Choisir")}</select>${note("commune")}</div>
     <div class="f"><label for="p-lieu">Lieu</label><input id="p-lieu" name="lieu" value="${v("lieu")}" required maxlength="${propositions.NOM_MAX}" placeholder="Gymnase de la Rivière" autocomplete="off"${bad("lieu")}>${note("lieu")}</div>
   </div>
   <div class="f"><label for="p-org">Organisateur</label><input id="p-org" name="organisateur" value="${v("organisateur")}" required maxlength="${propositions.NOM_MAX}" autocomplete="organization" placeholder="Association Les Amis du quartier"${bad("organisateur")}>${note("organisateur")}</div>
@@ -283,7 +283,7 @@ function proposerForm(e: Etat, now: Date, correction?: { action: string; f: URLS
   <div class="f"><label for="p-contact">Contact public (facultatif) <span class="aide bloc">L'e-mail ou le téléphone de votre association, que le public pourra voir. Évitez un numéro personnel.</span></label><input id="p-contact" name="contact_public" value="${v("contact_public")}" maxlength="${propositions.CONTACT_MAX}" placeholder="0692 00 00 00 ou contact@…"${bad("contact_public")}>${note("contact_public")}</div>
   <label class="case"><input type="checkbox" name="email_public" value="oui"${f.get("email_public") === "oui" ? " checked" : ""}> Utiliser mon adresse e-mail comme contact public</label>
   ${correction ? html`<button type="submit">Envoyer la correction</button>
-</form>` : html`<label class="case"><input type="checkbox" name="accord" value="oui" required${f.get("accord") === "oui" ? " checked" : ""}${bad("accord")}> J'agis pour cette association, cet événement est ouvert au public, et je le publie sous Licence Ouverte 2.0\u00a0: tout le monde pourra le réutiliser librement, en citant l'association.</label>${note("accord")}
+</form>` : html`<label class="case"><input type="checkbox" name="accord" value="oui" required${f.get("accord") === "oui" ? " checked" : ""} autocomplete="off"${bad("accord")}> J'agis pour cette association, cet événement est ouvert au public, et je le publie sous Licence Ouverte 2.0\u00a0: tout le monde pourra le réutiliser librement, en citant l'association.</label>${note("accord")}
   ${brut(hp)}
   ${brut(widget("proposer"))}
   <button type="submit">Proposer l'événement</button>
@@ -332,10 +332,11 @@ const REPETE_SCRIPT = script(`{const r=document.getElementById("p-repete"),j=doc
 // marked « vide » while it is, its text hidden by FORMS_CSS until it is touched.
 /**
  * What is the event's own, never the organiser's: empty again for each new proposal, an organiser proposing several
- * (user, 21/12/2026). `autocomplete="off"` on these fields keeps the browser from filling them, or putting them back on a
+ * (user, 21/12/2026), its commune and the consent given for it included (« cet événement est ouvert au public »).
+ * `autocomplete="off"` on these fields keeps the browser from filling them, or putting them back on a
  * reload or a return to the page; the organiser's name, e-mail and public contact keep it.
  */
-export const CHAMPS_EVENEMENT = ["titre", "date", "debut", "fin", "repete", "jusqu_au", "lieu", "description", "prix", "gratuit", "lien"];
+export const CHAMPS_EVENEMENT = ["titre", "date", "debut", "fin", "repete", "jusqu_au", "commune", "lieu", "description", "prix", "gratuit", "lien", "accord"];
 /**
  * A page kept whole by the browser (back-forward cache, `pageshow` with `persisted`): the event's fields back to what the
  * server wrote, empty for a new proposal, the values typed sent back after an error. In the page's script as it is:

@@ -1,1 +1,0 @@
-Proposer un événement : chaque champ à écrire montre un exemple en gris, et chaque nouvel événement repart d'un formulaire vide.

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-21T14:12:00+04:00", texte: "Proposer un événement\u00a0: chaque champ à écrire montre un exemple en gris, et chaque nouvel événement repart d'un formulaire vide." },
   { date: "2026-12-20T16:22:00+04:00", texte: "Historique météo près de Saint-Denis\u00a0: l'indice UV mesuré au Moufia, jour par jour et heure par heure, depuis sa mise en ligne." },
   { date: "2026-12-20T15:53:00+04:00", texte: "Indice UV mesuré au Moufia\u00a0: la page dit qu'il ne vaut que pour ce point, avec à côté la prévision du lieu." },
   { date: "2026-12-20T09:37:00+04:00", texte: "Saint-Pierre\u00a0: une fête annoncée par la mairie entre dans l'agenda même quand sa date n'est donnée que plus bas dans l'article." },

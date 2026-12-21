@@ -453,6 +453,60 @@ describe("the forms on the site (web/propositions.ts)", () => {
     expect(rows("SELECT * FROM liens")).toHaveLength(0);
   });
 
+  it("shows a greyed example in every text field of both forms, never a value to erase", async () => {
+    formulaires.ouvrir(true);
+    const page = plain(await (await handle(new Request("https://rundata.re/associations/proposer", { headers: { accept: "text/html" } }), new Cache())).text());
+    const form = page.slice(page.indexOf('<form class="card fo"'), page.indexOf("</form>"));
+    const lien = plain(formulaires.lienForm("/associations"));
+    // Every field typed in (not a date, an hour, a box or a hidden field): an example.
+    const champs = (html: string) => [...html.matchAll(/<(?:input|textarea)\b[^>]*>/g)].map(([t]) => t)
+      .filter((t) => !/type="(?:date|time|checkbox|radio|hidden)"|name="site_web"/.test(t));
+    for (const t of [...champs(form), ...champs(lien)]) expect(t).toMatch(/ placeholder="[^"]+"/);
+    expect(champs(form).length).toBeGreaterThanOrEqual(8);
+    expect(champs(lien)).toHaveLength(3);
+    for (const [name, exemple] of [["titre", "Loto de l'association"], ["organisateur", "Association Les Amis du quartier"], ["description", "Loto avec lots pour toute la famille"], ["contact_public", "0692 00 00 00 ou contact@…"]])
+      expect(form).toMatch(new RegExp(`name="${name}"[^>]*placeholder="${exemple}"`));
+    // None filled in: the fields are empty until typed in.
+    for (const t of champs(form)) expect(t).not.toMatch(/ value="[^"]/);
+    expect(form).toMatch(/<textarea id="p-desc"[^>]*><\/textarea>/);
+    // After an error, the example stays an example, never a value sent back.
+    human();
+    const r = await post("/associations/proposer", { ...PROPOSITION, email: "pas-une-adresse", organisateur: "" }, { origin: "https://rundata.re" });
+    const again = await r.text();
+    expect(again).toMatch(/name="organisateur" value=""[^>]*placeholder="Association Les Amis du quartier"/);
+    expect(again).not.toMatch(/value="(?:Loto de l'association|Association Les Amis du quartier|0692 00 00 00)/);
+    // Grey in light and dark (the bars' grey of each theme), Firefox's fading undone.
+    expect(FORMS_CSS).toContain(".fo ::placeholder{color:var(--barre);opacity:1}");
+    expect(CSS.match(/--barre:[^;]+;/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("gives the event's fields empty for each new proposal, the organiser's still filled by the browser", async () => {
+    formulaires.ouvrir(true);
+    const page = await (await handle(new Request("https://rundata.re/associations/proposer", { headers: { accept: "text/html" } }), new Cache())).text();
+    const tag = (name: string) => new RegExp(`<(?:input|select|textarea)\\b[^>]*name="${name}"[^>]*>`).exec(page)?.[0] ?? "";
+    // Neither filled by the browser nor put back on a reload or a return to the page (user, 21/12/2026).
+    for (const name of formulaires.CHAMPS_EVENEMENT) expect(tag(name)).toContain('autocomplete="off"');
+    expect(formulaires.CHAMPS_EVENEMENT).toEqual(["titre", "date", "debut", "fin", "repete", "jusqu_au", "lieu", "description", "prix", "gratuit", "lien"]);
+    expect(tag("organisateur")).toContain('autocomplete="organization"');
+    expect(tag("email")).toContain('autocomplete="email"');
+    expect(tag("contact_public")).not.toContain('autocomplete="off"');
+    // A page the browser kept whole: the event's fields back to what the server wrote, once, by the declared script.
+    expect(page).toContain(`addEventListener("pageshow",(e)=>{if(e.persisted)(`);
+    expect(page).toContain(JSON.stringify(formulaires.CHAMPS_EVENEMENT));
+    // After an error, the values typed are what the server writes: they stay (the earlier test of the form given back).
+    const champ = (name: string, extra: Record<string, unknown>) => ({ name, dispatchEvent: vi.fn(), ...extra });
+    const titre = champ("titre", { type: "text", value: "Loto tapé avant", defaultValue: "" });
+    const gratuit = champ("gratuit", { type: "checkbox", checked: true, defaultChecked: false });
+    const options = [{ selected: true, defaultSelected: false }, { selected: false, defaultSelected: true }];
+    const repete = champ("repete", { type: "select-one", options });
+    const org = champ("organisateur", { type: "text", value: "Association Les Amis", defaultValue: "" });
+    const all = [titre, gratuit, repete, org];
+    const form = { querySelectorAll: (sel: string) => all.filter((c) => sel === `[name="${c.name}"]`) };
+    formulaires.viderEvenement({ querySelector: () => form } as never, formulaires.CHAMPS_EVENEMENT);
+    expect([titre.value, gratuit.checked, options.map((o) => o.selected), org.value]).toEqual(["", false, [false, true], "Association Les Amis"]);
+    expect(titre.dispatchEvent).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the date and time fields inside their column on a phone, each as tall as the others", () => {
     // 31/10/2026, Safari on an iPhone: the date past the card's edge, the two hours over each other.
     expect(FORMS_CSS).toContain(".fo .f{display:grid;gap:.3rem;align-content:start;min-width:0}");

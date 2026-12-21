@@ -5,6 +5,8 @@
  * where the card's padding is 0.7 rem (style.ts), it spreads 0.4 rem only: its text in line with the card's, its colour
  * 0.3 rem from the card's edge rather than against it. 20 rem and not 19.9: the feedback form's message, inside two
  * gutters, cut its address at 320 px and 100 % too. After the feedback form's rules (style.ts puts FORMS_CSS after AVIS_CSS).
+ * A field's example (placeholder) in the grey of the bars (--barre, 4.8:1 on the light field, 5.3:1 on the dark one), never
+ * read as typed text (15:1 and 16:1); `opacity:1`, as Firefox fades it otherwise.
  */
 import { sombre } from "./theme.js";
 
@@ -18,6 +20,7 @@ export const FORMS_CSS = `.fo{max-width:44rem}
 .fo input.vide:not(:focus)::-webkit-datetime-edit{opacity:0}
 .fo input.vide:not(:focus)::-webkit-date-and-time-value{color:transparent;opacity:0}
 .fo textarea{min-height:4.5rem;resize:vertical}
+.fo ::placeholder{color:var(--barre);opacity:1}
 .fo .row{display:flex;flex-wrap:wrap;gap:.8rem}
 .fo .row>.f{flex:1 1 12rem}
 .fo .row.court>.f{flex-basis:8rem}

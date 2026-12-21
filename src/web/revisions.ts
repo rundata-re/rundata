@@ -258,7 +258,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its reception areas once each by name, with the tool's words on their codes under them (09/12/2026).
   // Each ONF trail's climb from the bundle computed as its page does, none when its trace is broken (13/12/2026).
   // The ONF's trails of 14/12/2026: the Boucle de Dioré added, the Trou de Fer's deviation by the RF Fleurs Jaunes gone.
-  randonnees: 24,
+  // The ONF's trails of 21/12/2026: the Grand Sable's Fleurs Jaunes trail to the Plaine des Merles and the Plaine des Merles' own added, the one to the Col de Fourche gone, the Bélier - Col de Fourche drawn the other way.
+  randonnees: 25,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
@@ -278,7 +279,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its reception areas once each by name, with the tool's words on their codes under them (09/12/2026).
   // The figures of a trail whose altitudes were not read: the bundle's, computed as its page does (13/12/2026).
   // The ONF's trails of 14/12/2026: the Boucle de Dioré added, the Trou de Fer's deviation by the RF Fleurs Jaunes gone.
-  sentiers: 32,
+  // The ONF's trails of 21/12/2026: the Grand Sable's Fleurs Jaunes trail to the Plaine des Merles and the Plaine des Merles' own added, the one to the Col de Fourche gone, the Bélier - Col de Fourche drawn the other way.
+  sentiers: 33,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.

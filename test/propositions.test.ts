@@ -492,9 +492,9 @@ describe("the forms on the site (web/propositions.ts)", () => {
     expect(tag("email")).toContain('autocomplete="email"');
     expect(tag("contact_public")).not.toContain('autocomplete="off"');
     // A page the browser kept whole: the event's fields back to what the server wrote, once, by the declared script.
-    expect(page).toContain(formulaires.FRAIS_SCRIPT);
+    expect(page).toContain(formulaires.FRAIS_JS);
     // Written out whole, its list the thirteen names.
-    const texte = formulaires.FRAIS_SCRIPT.replace(/^<script>|<\/script>$/g, "");
+    const texte = formulaires.FRAIS_JS;
     expect(JSON.parse(/for\(const n of(\[[^\]]*\])\)/.exec(texte)?.[1] ?? "[]")).toEqual(formulaires.CHAMPS_EVENEMENT);
     // After an error, the values typed are what the server writes: they stay (the earlier test of the form given back).
     const champ = (name: string, extra: Record<string, unknown>) => ({ name, dispatchEvent: vi.fn(), ...extra });

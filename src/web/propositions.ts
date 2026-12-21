@@ -342,7 +342,8 @@ export const CHAMPS_EVENEMENT = ["titre", "date", "debut", "fin", "repete", "jus
  * server wrote, empty for a new proposal, the values typed sent back after an error. Written out whole, nothing built
  * into it: its list of names is CHAMPS_EVENEMENT's, which a test checks.
  */
-export const FRAIS_SCRIPT = script(`addEventListener("pageshow",(e)=>{if(!e.persisted)return;const f=document.querySelector("form.fo");if(f)for(const n of["titre","date","debut","fin","repete","jusqu_au","commune","lieu","description","prix","gratuit","lien","accord"])for(const c of f.querySelectorAll('[name="'+n+'"]')){if("options"in c)for(const o of c.options)o.selected=o.defaultSelected;else if(c.type==="checkbox")c.checked=c.defaultChecked;else c.value=c.defaultValue;c.dispatchEvent(new Event("change"))}})`);
+export const FRAIS_JS = `addEventListener("pageshow",(e)=>{if(!e.persisted)return;const f=document.querySelector("form.fo");if(f)for(const n of["titre","date","debut","fin","repete","jusqu_au","commune","lieu","description","prix","gratuit","lien","accord"])for(const c of f.querySelectorAll('[name="'+n+'"]')){if("options"in c)for(const o of c.options)o.selected=o.defaultSelected;else if(c.type==="checkbox")c.checked=c.defaultChecked;else c.value=c.defaultValue;c.dispatchEvent(new Event("change"))}})`;
+const FRAIS_SCRIPT = script(FRAIS_JS);
 const VIDE_SCRIPT = script(`{const s=e=>e.classList.toggle("vide",!e.value);for(const e of document.querySelectorAll(".fo input[type=date],.fo input[type=time]")){s(e);for(const t of["input","change","blur"])e.addEventListener(t,()=>s(e))}}`);
 
 /** The page of the form, or of what happens once it is sent. */

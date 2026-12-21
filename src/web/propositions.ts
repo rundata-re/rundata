@@ -131,10 +131,10 @@ export function lienForm(path: string, kept?: { f: URLSearchParams; refus: LienR
   <p class="msg ok" id="lien-merci" role="status">Merci. rundata.re vérifie que votre lien se lit bien\u00a0; vos événements apparaissent ensuite sur le site, en général sous 48 h.</p>`;
   return html`<form class="card fo" id="lien" method="post" action="${LIEN_PATH}" aria-labelledby="h-lien">
   ${said}
-  <div class="f"><label for="lien-nom">Nom de l'organisation</label><input id="lien-nom" name="nom" required minlength="2" maxlength="${propositions.NOM_MAX}" autocomplete="organization"${v("nom")}${bad("nom")}></div>
+  <div class="f"><label for="lien-nom">Nom de l'organisation</label><input id="lien-nom" name="nom" required minlength="2" maxlength="${propositions.NOM_MAX}" autocomplete="organization" placeholder="Association Les Amis du quartier"${v("nom")}${bad("nom")}></div>
   <div class="f"><label for="lien-commune">Commune</label><select id="lien-commune" name="commune" required${bad("commune")}>${options(COMMUNES, f.get("commune") ?? "", "Choisir")}</select></div>
   <div class="f"><label for="lien-lien">Lien de votre agenda ou de votre flux</label><input id="lien-lien" name="lien" type="url" required maxlength="${propositions.LIEN_MAX}" placeholder="https://" inputmode="url"${v("lien")}${bad("lien")}></div>
-  <div class="f"><label for="lien-contact">E-mail ou téléphone de l'organisation <span class="aide">(facultatif, jamais publié\u00a0: pour vous prévenir si le lien ne répond plus)</span></label><input id="lien-contact" name="contact" maxlength="${propositions.CONTACT_MAX}"${v("contact")}${bad("contact")}></div>
+  <div class="f"><label for="lien-contact">E-mail ou téléphone de l'organisation <span class="aide">(facultatif, jamais publié\u00a0: pour vous prévenir si le lien ne répond plus)</span></label><input id="lien-contact" name="contact" maxlength="${propositions.CONTACT_MAX}" placeholder="0692 00 00 00 ou contact@…"${v("contact")}${bad("contact")}></div>
   <label class="case"><input type="checkbox" name="agit" value="oui" required${f.get("agit") === "oui" ? " checked" : ""}${bad("agit")}> J'agis pour cette organisation, et j'accepte que ce lien et les événements qu'on y lit soient publiés sous Licence Ouverte 2.0.</label>
   <input type="hidden" name="page" value="${path}">
   ${brut(hp)}
@@ -260,30 +260,30 @@ function proposerForm(e: Etat, now: Date, correction?: { action: string; f: URLS
   ${correction ? "" : html`<fieldset${bad("vous_etes")}><legend>Vous êtes</legend>
     ${VOUS_ETES.map(([value, text], i) => html`${i ? brut("\n    ") : ""}<label class="case"><input type="radio" name="vous_etes" value="${value}"${f.get("vous_etes") === value ? " checked" : ""} required> ${text}</label>`)}
   </fieldset>${note("vous_etes")}`}
-  <div class="f"><label for="p-titre">Titre</label><input id="p-titre" name="titre" value="${v("titre")}" required maxlength="${propositions.NOM_MAX}"${bad("titre")}>${note("titre")}</div>
-  <div class="f"><label for="p-date">Date</label><input id="p-date" name="date" type="date" min="${today}" value="${v("date")}" required${bad("date")}>${note("date")}</div>
+  <div class="f"><label for="p-titre">Titre</label><input id="p-titre" name="titre" value="${v("titre")}" required maxlength="${propositions.NOM_MAX}" placeholder="Loto de l'association" autocomplete="off"${bad("titre")}>${note("titre")}</div>
+  <div class="f"><label for="p-date">Date</label><input id="p-date" name="date" type="date" min="${today}" value="${v("date")}" required autocomplete="off"${bad("date")}>${note("date")}</div>
   <div class="row court">
-    <div class="f"><label for="p-debut">Heure de début</label><input id="p-debut" name="debut" type="time" value="${v("debut")}" required${bad("debut")}>${note("debut")}</div>
-    <div class="f"><label for="p-fin">Heure de fin <span class="aide">(facultatif)</span></label><input id="p-fin" name="fin" type="time" value="${v("fin")}"${bad("fin")}>${note("fin")}</div>
+    <div class="f"><label for="p-debut">Heure de début</label><input id="p-debut" name="debut" type="time" value="${v("debut")}" required autocomplete="off"${bad("debut")}>${note("debut")}</div>
+    <div class="f"><label for="p-fin">Heure de fin <span class="aide">(facultatif)</span></label><input id="p-fin" name="fin" type="time" value="${v("fin")}" autocomplete="off"${bad("fin")}>${note("fin")}</div>
   </div>
   <div class="row">
-    <div class="f"><label for="p-repete">Se répète</label><select id="p-repete" name="repete"${bad("repete")}><option value=""${repete ? "" : " selected"}>Non, une seule fois</option><option value="semaine"${repete === "semaine" ? " selected" : ""}>Chaque semaine</option><option value="mois"${repete === "mois" ? " selected" : ""}>Chaque mois</option></select>${note("repete")}</div>
-    <div class="f"><label for="p-jusqu">Jusqu'au (3 mois au plus) <span class="aide">(s'il se répète)</span></label><input id="p-jusqu" name="jusqu_au" type="date" min="${today}" value="${v("jusqu_au")}"${bad("jusqu_au")}>${note("jusqu_au")}</div>
+    <div class="f"><label for="p-repete">Se répète</label><select id="p-repete" name="repete" autocomplete="off"${bad("repete")}><option value=""${repete ? "" : " selected"}>Non, une seule fois</option><option value="semaine"${repete === "semaine" ? " selected" : ""}>Chaque semaine</option><option value="mois"${repete === "mois" ? " selected" : ""}>Chaque mois</option></select>${note("repete")}</div>
+    <div class="f"><label for="p-jusqu">Jusqu'au (3 mois au plus) <span class="aide">(s'il se répète)</span></label><input id="p-jusqu" name="jusqu_au" type="date" min="${today}" value="${v("jusqu_au")}" autocomplete="off"${bad("jusqu_au")}>${note("jusqu_au")}</div>
   </div>
   <div class="row">
-    <div class="f"><label for="p-commune">Commune</label><select id="p-commune" name="commune" required${bad("commune")}>${options(COMMUNES, f.get("commune") ?? "", "Choisir")}</select>${note("commune")}</div>
-    <div class="f"><label for="p-lieu">Lieu</label><input id="p-lieu" name="lieu" value="${v("lieu")}" required maxlength="${propositions.NOM_MAX}" placeholder="Gymnase de la Rivière"${bad("lieu")}>${note("lieu")}</div>
+    <div class="f"><label for="p-commune">Commune</label><select id="p-commune" name="commune" required autocomplete="off"${bad("commune")}>${options(COMMUNES, f.get("commune") ?? "", "Choisir")}</select>${note("commune")}</div>
+    <div class="f"><label for="p-lieu">Lieu</label><input id="p-lieu" name="lieu" value="${v("lieu")}" required maxlength="${propositions.NOM_MAX}" placeholder="Gymnase de la Rivière" autocomplete="off"${bad("lieu")}>${note("lieu")}</div>
   </div>
-  <div class="f"><label for="p-org">Organisateur</label><input id="p-org" name="organisateur" value="${v("organisateur")}" required maxlength="${propositions.NOM_MAX}" autocomplete="organization"${bad("organisateur")}>${note("organisateur")}</div>
-  <div class="f"><label for="p-desc">Une phrase pour le décrire</label><textarea id="p-desc" name="description" rows="2" required maxlength="${propositions.DESCRIPTION_MAX}"${bad("description")}>${v("description")}</textarea>${note("description")}</div>
-  <div class="f"><label for="p-prix">Prix</label><input id="p-prix" name="prix" value="${v("prix")}" maxlength="${propositions.PRIX_MAX}" placeholder="5 €, gratuit pour les enfants"${bad("prix")}>${note("prix")}
-    <label class="case"><input type="checkbox" name="gratuit" value="oui"${f.get("gratuit") === "oui" ? " checked" : ""}> Gratuit</label></div>
-  <div class="f"><label for="p-lien">Lien <span class="aide">(facultatif\u00a0: page Facebook, billetterie ou inscription)</span></label><input id="p-lien" name="lien" type="url" value="${v("lien")}" maxlength="${propositions.LIEN_MAX}" placeholder="https://" inputmode="url"${bad("lien")}>${note("lien")}</div>
-  ${correction ? "" : html`<div class="f"><label for="p-email">Votre e-mail <span class="aide bloc">Non publié, sauf si vous le choisissez plus bas. Vous y recevez le lien de confirmation, puis de quoi corriger, annuler ou reporter l'événement.</span></label><input id="p-email" name="email" type="email" value="${v("email")}" required maxlength="${propositions.EMAIL_MAX}" autocomplete="email"${bad("email")}>${note("email")}</div>`}
-  <div class="f"><label for="p-contact">Contact public (facultatif) <span class="aide bloc">L'e-mail ou le téléphone de votre association, que le public pourra voir. Évitez un numéro personnel.</span></label><input id="p-contact" name="contact_public" value="${v("contact_public")}" maxlength="${propositions.CONTACT_MAX}"${bad("contact_public")}>${note("contact_public")}</div>
+  <div class="f"><label for="p-org">Organisateur</label><input id="p-org" name="organisateur" value="${v("organisateur")}" required maxlength="${propositions.NOM_MAX}" autocomplete="organization" placeholder="Association Les Amis du quartier"${bad("organisateur")}>${note("organisateur")}</div>
+  <div class="f"><label for="p-desc">Une phrase pour le décrire</label><textarea id="p-desc" name="description" rows="2" required maxlength="${propositions.DESCRIPTION_MAX}" placeholder="Loto avec lots pour toute la famille" autocomplete="off"${bad("description")}>${v("description")}</textarea>${note("description")}</div>
+  <div class="f"><label for="p-prix">Prix</label><input id="p-prix" name="prix" value="${v("prix")}" maxlength="${propositions.PRIX_MAX}" placeholder="5 €, gratuit pour les enfants" autocomplete="off"${bad("prix")}>${note("prix")}
+    <label class="case"><input type="checkbox" name="gratuit" value="oui"${f.get("gratuit") === "oui" ? " checked" : ""} autocomplete="off"> Gratuit</label></div>
+  <div class="f"><label for="p-lien">Lien <span class="aide">(facultatif\u00a0: page Facebook, billetterie ou inscription)</span></label><input id="p-lien" name="lien" type="url" value="${v("lien")}" maxlength="${propositions.LIEN_MAX}" placeholder="https://" inputmode="url" autocomplete="off"${bad("lien")}>${note("lien")}</div>
+  ${correction ? "" : html`<div class="f"><label for="p-email">Votre e-mail <span class="aide bloc">Non publié, sauf si vous le choisissez plus bas. Vous y recevez le lien de confirmation, puis de quoi corriger, annuler ou reporter l'événement.</span></label><input id="p-email" name="email" type="email" value="${v("email")}" required maxlength="${propositions.EMAIL_MAX}" autocomplete="email" placeholder="vous@…"${bad("email")}>${note("email")}</div>`}
+  <div class="f"><label for="p-contact">Contact public (facultatif) <span class="aide bloc">L'e-mail ou le téléphone de votre association, que le public pourra voir. Évitez un numéro personnel.</span></label><input id="p-contact" name="contact_public" value="${v("contact_public")}" maxlength="${propositions.CONTACT_MAX}" placeholder="0692 00 00 00 ou contact@…"${bad("contact_public")}>${note("contact_public")}</div>
   <label class="case"><input type="checkbox" name="email_public" value="oui"${f.get("email_public") === "oui" ? " checked" : ""}> Utiliser mon adresse e-mail comme contact public</label>
   ${correction ? html`<button type="submit">Envoyer la correction</button>
-</form>` : html`<label class="case"><input type="checkbox" name="accord" value="oui" required${f.get("accord") === "oui" ? " checked" : ""}${bad("accord")}> J'agis pour cette association, cet événement est ouvert au public, et je le publie sous Licence Ouverte 2.0\u00a0: tout le monde pourra le réutiliser librement, en citant l'association.</label>${note("accord")}
+</form>` : html`<label class="case"><input type="checkbox" name="accord" value="oui" required${f.get("accord") === "oui" ? " checked" : ""} autocomplete="off"${bad("accord")}> J'agis pour cette association, cet événement est ouvert au public, et je le publie sous Licence Ouverte 2.0\u00a0: tout le monde pourra le réutiliser librement, en citant l'association.</label>${note("accord")}
   ${brut(hp)}
   ${brut(widget("proposer"))}
   <button type="submit">Proposer l'événement</button>
@@ -330,6 +330,20 @@ export const ERREUR_SCRIPT = script(`(${erreurAuChargement})(document,(f)=>setTi
 const REPETE_SCRIPT = script(`{const r=document.getElementById("p-repete"),j=document.getElementById("p-jusqu");if(r&&j){const f=j.closest(".f"),s=()=>{f.hidden=!r.value};r.addEventListener("change",s);s()}}`);
 // An empty date or time field shows today's date or the current time, pale (WebKit, Safari on an iPhone), as if filled:
 // marked « vide » while it is, its text hidden by FORMS_CSS until it is touched.
+/**
+ * What is the event's own, never the organiser's: empty again for each new proposal, an organiser proposing several
+ * (user, 21/12/2026), its commune and the consent given for it included (« cet événement est ouvert au public »).
+ * `autocomplete="off"` on these fields keeps the browser from filling them, or putting them back on a
+ * reload or a return to the page; the organiser's name, e-mail and public contact keep it.
+ */
+export const CHAMPS_EVENEMENT = ["titre", "date", "debut", "fin", "repete", "jusqu_au", "commune", "lieu", "description", "prix", "gratuit", "lien", "accord"];
+/**
+ * A page kept whole by the browser (back-forward cache, `pageshow` with `persisted`): the event's fields back to what the
+ * server wrote, empty for a new proposal, the values typed sent back after an error. Written out whole, nothing built
+ * into it: its list of names is CHAMPS_EVENEMENT's, which a test checks.
+ */
+export const FRAIS_JS = `addEventListener("pageshow",(e)=>{if(!e.persisted)return;const f=document.querySelector("form.fo");if(f)for(const n of["titre","date","debut","fin","repete","jusqu_au","commune","lieu","description","prix","gratuit","lien","accord"])for(const c of f.querySelectorAll('[name="'+n+'"]')){if("options"in c)for(const o of c.options)o.selected=o.defaultSelected;else if(c.type==="checkbox")c.checked=c.defaultChecked;else c.value=c.defaultValue;c.dispatchEvent(new Event("change"))}})`;
+const FRAIS_SCRIPT = script(FRAIS_JS);
 const VIDE_SCRIPT = script(`{const s=e=>e.classList.toggle("vide",!e.value);for(const e of document.querySelectorAll(".fo input[type=date],.fo input[type=time]")){s(e);for(const t of["input","change","blur"])e.addEventListener(t,()=>s(e))}}`);
 
 /** The page of the form, or of what happens once it is sent. */
@@ -350,7 +364,7 @@ export function proposerPage(origin: string, e: Etat = { kind: "vide" }, now = n
   <p>rundata.re vous a envoyé un lien pour confirmer l'événement. Sans confirmation sous 48 heures, la proposition est effacée.</p>
   <p class="note">Rien reçu\u00a0? Regardez dans les indésirables, ou écrivez à ${brut(adresseTexte("contact@rundata.re"))}.</p>
   <p><a href="${PROPOSER_PATH}">Proposer un autre événement</a> · <a href="/associations">Retour à l'espace clubs et associations</a></p></section>`
-      : html`${proposerForm(e, now)}${brut(REPETE_SCRIPT)}${brut(VIDE_SCRIPT)}${brut(TURNSTILE_SCRIPT)}`;
+      : html`${proposerForm(e, now)}${brut(REPETE_SCRIPT)}${brut(VIDE_SCRIPT)}${brut(FRAIS_SCRIPT)}${brut(TURNSTILE_SCRIPT)}`;
   // The tab says the error first, the first words a screen reader gives of the page.
   const title = e.kind === "faux" || e.kind === "limite" || e.kind === "indisponible" ? `Erreur\u00a0: ${TITLE}` : TITLE;
   return layout(origin, { title, description: META, path: PROPOSER_PATH, jsonld: [crumbs(origin, "Proposer un événement", PROPOSER_PATH, PARENT), webPage(origin, PROPOSER_PATH, TITLE, META, null)], alerte, sansAvis: true }, band.texte, body.texte);

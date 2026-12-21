@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Lundi 21 décembre 2026
+
+- Proposer un événement : chaque champ à écrire montre un exemple en gris, et chaque nouvel événement repart d'un formulaire vide.
+
 ## Dimanche 20 décembre 2026
 
 - Historique météo près de Saint-Denis : l'indice UV mesuré au Moufia, jour par jour et heure par heure, depuis sa mise en ligne.

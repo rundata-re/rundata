@@ -796,7 +796,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
       ? [{
         icon: "calendar", nom: "Collecte des déchets", href: `/collecte/${collecte.communeSlug(p.nom)}`, sr: aCommune(p.nom),
         // Its detail whole (entier): cut after three lines on a phone, it lost the calendar's year and whose it is.
-        live: { valeur: "Jour par rue", detail: echappe(`ordures ménagères, tri et déchets verts, d'après le calendrier ${collecte.YEAR} ${collecte.epciOf(collecte.STREETS.find((s) => s.commune === p.nom)!).du}`), entier: true },
+        live: { valeur: "Jour par rue", detail: echappe(`ordures ménagères, tri et déchets verts, d'après le calendrier ${collecte.yearShown(collecte.epciIn(p.nom)!, collecte.todayOf(now))} ${collecte.epciOf(collecte.STREETS.find((s) => s.commune === p.nom)!).du}`), entier: true },
         foot: `<a href="/collecte/${collecte.communeSlug(p.nom)}">Chercher ma rue →</a>`,
       }]
       : []),

@@ -24,7 +24,7 @@ request): one request a minute, under the reader's name (user-agent.txt).
    calendar it could not read.
 4. The holidays (F) are the year's public holidays at La Réunion, as the calendars mark them (« Férié »).
 
-Usage: python3 -I scripts/build-collecte-casud.py [--cache DIR]
+Usage: python3 -I scripts/build-collecte-casud.py [--cache DIR] [--annee AAAA]
   DIR: what was already read (adresses-974.csv.gz, voies.json: the streets read, fait.json: the words asked and how many
   streets each gave, pdf/<name>.pdf), kept there as it is read: the first run makes about 1,900 requests, a day and a
   half at one a minute. poppler-utils (pdftoppm) and numpy needed.
@@ -148,6 +148,14 @@ CAPS = re.compile(r"^(?=[IVXLC]{2})M{0,3}(CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I
 SMALL = {"à", "de", "des", "du", "la", "le", "les", "et", "au", "aux", "sur", "en", "d'", "l'"}
 _last = [0.0]
 
+
+
+def out_file(year):
+    """This year's file when it is the year of the file in place, else one of its own beside it (« -2027.json »): the
+    year before stays until its 31st of December, both listed in src/vie/collecte-jeux.ts."""
+    if OUT.exists() and json.loads(OUT.read_text(encoding="utf-8")).get("annee") == year:
+        return OUT
+    return OUT.with_name(f"{OUT.stem}-{year}.json")
 
 def get(url):
     """One request, CADENCE seconds after the one before."""
@@ -364,7 +372,10 @@ def calendar(pdf, year, name):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", type=Path)
-    cache = ap.parse_args().cache
+    # The year of the calendars read: next year's can be out in December (read its year on a PDF first).
+    ap.add_argument("--annee", type=int, default=date.today().year)
+    args = ap.parse_args()
+    cache = args.cache
     if cache:
         (cache / "pdf").mkdir(parents=True, exist_ok=True)
 
@@ -436,7 +447,7 @@ def main():
     # Each sector's PDF, kept in DIR/pdf. A sector the search still gives but whose PDF is gone (404: 26/11/2026, the
     # sectors R and S « of Saint-Joseph », streets of Le Baril and Le Tremblet that Saint-Philippe's sectors R and S give
     # again) is left out with its streets, listed in DIR/pdf/absents.json so that the build runs offline.
-    year = date.today().year
+    year = args.annee
     gone_file = cache / "pdf" / "absents.json" if cache else None
     gone = set(json.loads(gone_file.read_text())) if gone_file and gone_file.exists() else set()
     local = {}
@@ -503,8 +514,9 @@ def main():
     index = {u: i for i, u in enumerate(pdfs)}
     voies = sorted([name, commune, index[u]] for (name, commune), u in named.items())
     out = {"source": PAGE, "mis_a_jour": date.today().isoformat(), "annee": year, "calendriers": calendars, "voies": voies}
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"{OUT.relative_to(ROOT)} : {len(voies)} voies, {len(calendars)} calendriers ; {len(gone)} PDF absents, "
+    out_path = out_file(year)
+    out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(f"{out_path.relative_to(ROOT)} : {len(voies)} voies, {len(calendars)} calendriers ; {len(gone)} PDF absents, "
           f"{left} réponses de la recherche laissées", file=sys.stderr)
 
 

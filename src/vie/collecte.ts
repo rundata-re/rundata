@@ -7,14 +7,15 @@
  * CIVIS's six of the South-West (src/vie/collecte-civis.json, scripts/build-collecte-civis.py, the same way). Each street has a calendar; each calendar the days of each
  * collection. The rhythm said is read from the coming days themselves, so a holiday or a day made up for it, as the
  * calendar gives them, comes before the rule: nothing is assumed that the calendar does not show.
+ *
+ * One file per intercommunality and per year (vie/collecte-jeux.ts). Each one's calendars are those of the year of the
+ * day at La Réunion: up to the 31st of December the year's own, from the 1st of January the next year's once
+ * published, else « pas encore publiés ». Each intercommunality on its own: one may be on its new year while the
+ * others are still waiting. Day numbers count from the 1st of January of the first year held (BASE).
  */
 import { normalize } from "../places/resolve.js";
 import type { SourceInfo } from "../types.js";
-import data from "./collecte.json" with { type: "json" };
-import est from "./collecte-cirest.json" with { type: "json" };
-import nord from "./collecte-cinor.json" with { type: "json" };
-import sud from "./collecte-casud.json" with { type: "json" };
-import ouestSud from "./collecte-civis.json" with { type: "json" };
+import { type CalendarFile, type EpciId, JEUX } from "./collecte-jeux.js";
 
 const DAY_MS = 86400_000;
 
@@ -37,6 +38,8 @@ export const SOURCE_CIREST: SourceInfo = {
   url: "https://www.cirest.fr/collecte-des-dechets/",
 };
 
+/** The CINOR's page of calendars (moved there in December 2026, the old address answering 404). */
+export const CINOR_PAGE = "https://www.cinor.re/telechargez-votre-calendrier-de-collecte-de-dechets/";
 /** The CINOR's calendars: its page « Calendrier de collecte », a zone for each street and a PDF for each zone. */
 export const SOURCE_CINOR: SourceInfo = {
   id: "cinor_collecte",
@@ -44,7 +47,7 @@ export const SOURCE_CINOR: SourceInfo = {
   organisme: "CINOR (Communauté intercommunale du Nord de La Réunion)",
   licence: "Information publique de l'intercommunalité, reprise avec sa source et son lien",
   attribution: "CINOR",
-  url: "https://www.cinor.re/calendrier-de-collecte/",
+  url: CINOR_PAGE,
 };
 
 /** The CASUD's calendars: its search « Calendrier de collectes », a sector for each street and a PDF for each sector. */
@@ -69,77 +72,99 @@ export const SOURCE_CIVIS: SourceInfo = {
 
 /** Who collects, as the sentences say it (« du TCO », « de la CIREST »), with where to ask. */
 export interface Epci {
-  id: "tco" | "cirest" | "cinor" | "casud" | "civis";
+  id: EpciId;
   /** « le TCO », « la CIREST ». */
   nom: string;
   /** « du TCO », « de la CIREST ». */
   du: string;
   contact: string;
   source: SourceInfo;
-  /** Its calendars' date: put online (TCO), or read (CIREST, CINOR, CASUD, CIVIS, whose pages give none), YYYY-MM-DD. */
-  date: string;
 }
-export const TCO: Epci = { id: "tco", nom: "le TCO", du: "du TCO", contact: "https://www.tco.re/contact", source: SOURCE, date: data.mis_a_jour };
-export const CIREST: Epci = { id: "cirest", nom: "la CIREST", du: "de la CIREST", contact: "https://www.cirest.fr/collecte-des-dechets/", source: SOURCE_CIREST, date: est.mis_a_jour };
-export const CINOR: Epci = { id: "cinor", nom: "la CINOR", du: "de la CINOR", contact: "https://www.cinor.re/calendrier-de-collecte/", source: SOURCE_CINOR, date: nord.mis_a_jour };
-export const CASUD: Epci = { id: "casud", nom: "la CASUD", du: "de la CASUD", contact: SOURCE_CASUD.url, source: SOURCE_CASUD, date: sud.mis_a_jour };
-export const CIVIS: Epci = { id: "civis", nom: "la CIVIS", du: "de la CIVIS", contact: SOURCE_CIVIS.url, source: SOURCE_CIVIS, date: ouestSud.mis_a_jour };
+export const TCO: Epci = { id: "tco", nom: "le TCO", du: "du TCO", contact: "https://www.tco.re/contact", source: SOURCE };
+export const CIREST: Epci = { id: "cirest", nom: "la CIREST", du: "de la CIREST", contact: "https://www.cirest.fr/collecte-des-dechets/", source: SOURCE_CIREST };
+export const CINOR: Epci = { id: "cinor", nom: "la CINOR", du: "de la CINOR", contact: CINOR_PAGE, source: SOURCE_CINOR };
+export const CASUD: Epci = { id: "casud", nom: "la CASUD", du: "de la CASUD", contact: SOURCE_CASUD.url, source: SOURCE_CASUD };
+export const CIVIS: Epci = { id: "civis", nom: "la CIVIS", du: "de la CIVIS", contact: SOURCE_CIVIS.url, source: SOURCE_CIVIS };
 export const EPCIS = [TCO, CIREST, CINOR, CASUD, CIVIS];
 /** All five, as the sentences of the whole island say them (/collecte, a street asked without its commune). */
 export const TOUS: Pick<Epci, "du"> = { du: "du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS" };
 /** Who collects in a commune whose calendars are read, else all five. */
-export const epciDe = (commune?: string): Pick<Epci, "du"> => {
+export const epciDe = (commune?: string): Pick<Epci, "du"> => epciIn(commune) ?? TOUS;
+/** Who collects in a commune whose calendars are read. */
+export const epciIn = (commune?: string): Epci | undefined => {
   const s = commune ? STREETS.find((x) => x.commune === commune) : undefined;
-  return s ? epciOf(s) : TOUS;
+  return s ? epciOf(s) : undefined;
 };
+/** Several of the five, as the sentences say them: « du TCO, de la CIREST et de la CIVIS ». */
+export const duOf = (es: Pick<Epci, "du">[]): Pick<Epci, "du"> => ({ du: list(es.map((e) => e.du)) });
 
 export type Kind = "OM" | "BIO" | "CS" | "DV" | "EN";
-interface Calendar {
-  code: string;
+interface Calendar extends CalendarFile {
   epci: Epci["id"];
-  pdf: string;
-  OM?: number[];
-  /** The biowaste's brown bin (the CINOR, at Saint-Denis): the same days as the grey one. */
-  BIO?: number[];
-  CS?: number[];
-  DV?: number[];
-  EN?: number[];
-  /** The holidays the calendar marks, days without collection unless made up on another day. */
-  F?: number[];
+  /** The year of its days. */
+  annee: number;
 }
 
-export const CALENDARS: Calendar[] = [
-  ...(data.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "tco" as const })),
-  ...(est.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "cirest" as const })),
-  ...(nord.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "cinor" as const })),
-  ...(sud.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "casud" as const })),
-  ...(ouestSud.calendriers as Omit<Calendar, "epci">[]).map((c) => ({ ...c, epci: "civis" as const })),
-];
-// All five publish the same year's calendars (test/collecte.test.ts checks it).
-export const YEAR = data.annee;
-export const UPDATED = data.mis_a_jour;
-/** The day the CIREST's calendars were read. */
-export const UPDATED_CIREST = est.mis_a_jour;
-/** The day the CINOR's calendars were read. */
-export const UPDATED_CINOR = nord.mis_a_jour;
-/** The day the CASUD's calendars were read. */
-export const UPDATED_CASUD = sud.mis_a_jour;
-/** The day the CIVIS's calendars were read. */
-export const UPDATED_CIVIS = ouestSud.mis_a_jour;
+const BASE = Math.min(...JEUX.map((j) => j.annee));
+/** The day number of the day before the 1st of January of `year`: 0 for BASE. */
+const before = (year: number) => Math.round((Date.UTC(year, 0, 1) - Date.UTC(BASE, 0, 1)) / DAY_MS);
+const KIND_KEYS = ["OM", "BIO", "CS", "DV", "EN", "F"] as const;
+
 export interface Street {
   nom: string;
   commune: string;
   /** Its calendar in CALENDARS; -1 for a street the TCO lists without one (code « NC »). */
   calendrier: number;
   epci: Epci["id"];
+  /** The year of the calendars it is listed in. */
+  annee: number;
 }
-export const STREETS: Street[] = [
-  ...(data.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier, epci: "tco" as const })),
-  ...(est.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length, epci: "cirest" as const })),
-  ...(nord.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length + est.calendriers.length, epci: "cinor" as const })),
-  ...(sud.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length + est.calendriers.length + nord.calendriers.length, epci: "casud" as const })),
-  ...(ouestSud.voies as [string, string, number][]).map(([nom, commune, calendrier]) => ({ nom, commune, calendrier: calendrier + data.calendriers.length + est.calendriers.length + nord.calendriers.length + sud.calendriers.length, epci: "civis" as const })),
-];
+
+// Every year's calendars and streets, a later year's days moved once here to count from BASE.
+export const CALENDARS: Calendar[] = [];
+export const STREETS: Street[] = [];
+for (const j of JEUX) {
+  const shift = before(j.annee);
+  const first = CALENDARS.length;
+  for (const c of j.calendriers) {
+    const moved: Calendar = { ...c, epci: j.epci, annee: j.annee };
+    if (shift) for (const k of KIND_KEYS) if (c[k]) moved[k] = c[k]!.map((n) => n + shift);
+    CALENDARS.push(moved);
+  }
+  for (const [nom, commune, k] of j.voies) STREETS.push({ nom, commune, calendrier: k < 0 ? -1 : k + first, epci: j.epci, annee: j.annee });
+}
+const OF_YEAR = new Map<number, Street[]>();
+for (const s of STREETS) {
+  const of = OF_YEAR.get(s.annee);
+  if (of) of.push(s);
+  else OF_YEAR.set(s.annee, [s]);
+}
+const HELD = new Set(JEUX.map((j) => `${j.epci} ${j.annee}`));
+
+/** The year of a day number. */
+export const yearOf = (today: number) => dateOf(today).getUTCFullYear();
+/** Whether `e`'s calendars of `year` (of the day by default) are held. */
+export const published = (e: Pick<Epci, "id">, today: number, year = yearOf(today)) => HELD.has(`${e.id} ${year}`);
+/** The streets of the calendars of the day's year: those of the intercommunalities whose calendars of that year are out. */
+export const streetsOf = (today: number): Street[] => OF_YEAR.get(yearOf(today)) ?? [];
+/** The year of the calendars said for `e` (titles, sources): the day's year once out, else its last one before. */
+export function yearShown(e: Pick<Epci, "id">, today: number): number {
+  const y = yearOf(today);
+  const years = JEUX.filter((j) => j.epci === e.id).map((j) => j.annee);
+  return Math.max(...years.filter((x) => x <= y), Math.min(...years));
+}
+/** The day `e`'s calendars of `year` were put online or read, YYYY-MM-DD. */
+export const readOn = (e: Pick<Epci, "id">, year: number) => JEUX.find((j) => j.epci === e.id && j.annee === year)?.mis_a_jour ?? "";
+const latest = (id: EpciId) => readOn({ id }, Math.max(...JEUX.filter((j) => j.epci === id).map((j) => j.annee)));
+export const UPDATED = latest("tco");
+/** The day the CIREST's latest calendars were read. */
+export const UPDATED_CIREST = latest("cirest");
+/** The day the CINOR's latest calendars were read. */
+export const UPDATED_CINOR = latest("cinor");
+/** The day the CASUD's latest calendars were read. */
+export const UPDATED_CASUD = latest("casud");
+/** The day the CIVIS's latest calendars were read. */
+export const UPDATED_CIVIS = latest("civis");
 export const epciOf = (x: { epci: Epci["id"] }) => ({ tco: TCO, cirest: CIREST, cinor: CINOR, casud: CASUD, civis: CIVIS })[x.epci];
 export const COMMUNES = ["Saint-Paul", "La Possession", "Saint-Leu", "Le Port", "Les Trois-Bassins", "Saint-André", "Bras-Panon", "Saint-Benoît", "Salazie", "La Plaine-des-Palmistes", "Saint-Denis", "Sainte-Marie", "Sainte-Suzanne", "Le Tampon", "Saint-Joseph", "Saint-Philippe", "Entre-Deux", "Saint-Pierre", "Saint-Louis", "Petite-Île", "L'Étang-Salé", "Les Avirons", "Cilaos"].filter((c) => STREETS.some((s) => s.commune === c));
 /** « saint-paul », « trois-bassins »: the page of a commune. */
@@ -162,35 +187,42 @@ export const ailleurs = (commune: string, epci: { nom: string }) =>
 // The validated words, said by the tool and the pages.
 export const NOT_FOUND = "Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS. Vérifiez l'orthographe, ou essayez le nom du quartier.";
 // A street the TCO lists without a calendar: nothing is inferred, its contact page is the link of the arrow.
-export const NO_CALENDAR = `les calendriers ${YEAR} du TCO ne donnent pas de jour de collecte pour cette voie, et rundata.re ne sait pas si elle est collectée au porte-à-porte. Renseignez-vous auprès du TCO →`;
+export const noCalendar = (year: number) => `les calendriers ${year} du TCO ne donnent pas de jour de collecte pour cette voie, et rundata.re ne sait pas si elle est collectée au porte-à-porte. Renseignez-vous auprès du TCO →`;
 // The same above the list of such streets on a page.
-export const NO_CALENDAR_LIST = `Les calendriers ${YEAR} du TCO ne donnent pas de jour de collecte pour ces voies, et rundata.re ne sait pas si elles sont collectées au porte-à-porte. Renseignez-vous auprès du TCO →`;
+export const noCalendarList = (year: number) => `Les calendriers ${year} du TCO ne donnent pas de jour de collecte pour ces voies, et rundata.re ne sait pas si elles sont collectées au porte-à-porte. Renseignez-vous auprès du TCO →`;
 export const TCO_CONTACT = "https://www.tco.re/contact";
-/** Past the calendars' year, nothing of it is applied to the next. */
-export const notYet = (e: Pick<Epci, "du"> = TCO) => `Les calendriers ${YEAR + 1} ${e.du} ne sont pas encore publiés : rundata.re ne peut pas encore donner les jours de collecte.`;
+/** A year whose calendars are not out: nothing of the year before is applied to it. */
+export const notYet = (e: Pick<Epci, "du">, today: number) => `Les calendriers ${yearOf(today)} ${e.du} ne sont pas encore publiés : rundata.re ne peut pas encore donner les jours de collecte.`;
 /**
  * Near the year's end, above the days still given: they hold until the 31st of December. notYet() there read as if no
  * day were given, above the days (24/11/2026). The validated words, whole in the tool's answer too.
  */
-export const untilYearEnd = (e: Pick<Epci, "du"> = TCO) => `Jours de collecte valables jusqu'au 31 décembre ${YEAR} : les calendriers ${YEAR + 1} ${e.du} ne sont pas encore publiés.`;
-const YEAR_DAYS = (Date.UTC(YEAR + 1, 0, 1) - Date.UTC(YEAR, 0, 1)) / DAY_MS;
-/** Whether `today` is past the calendars' year. */
-export const pastYear = (today: number) => today > YEAR_DAYS;
-/** Whether the coming eight weeks, read for the rhythm, reach past the calendars' year. */
-export const nearYearEnd = (today: number) => today + 56 > YEAR_DAYS;
+export const untilYearEnd = (e: Pick<Epci, "du">, today: number) => `Jours de collecte valables jusqu'au 31 décembre ${yearOf(today)} : les calendriers ${yearOf(today) + 1} ${e.du} ne sont pas encore publiés.`;
+/** Whether the coming eight weeks, read for the rhythm, reach past the day's year. */
+export const nearYearEnd = (today: number) => today + 56 > before(yearOf(today) + 1);
 const jj = (d: string) => d.split("-").reverse().join("/");
-export const honesty = () =>
-  `Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne. Calendriers ${YEAR} publiés par le TCO (data.tco.re), mis à jour le ${jj(UPDATED)}, par la CIREST (cirest.fr), lus le ${jj(UPDATED_CIREST)}, par la CINOR (cinor.re), lus le ${jj(UPDATED_CINOR)}, par la CASUD (casud.re), lus le ${jj(UPDATED_CASUD)}, et par la CIVIS (civis.re), lus le ${jj(UPDATED_CIVIS)}. En cas d'alerte cyclonique, la collecte peut être suspendue : suivez les annonces du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS.`;
+/** The first words of honesty(), the same every day. */
+export const TOUTES = "Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne.";
+const BY: Record<EpciId, string> = { tco: "le TCO (data.tco.re)", cirest: "la CIREST (cirest.fr)", cinor: "la CINOR (cinor.re)", casud: "la CASUD (casud.re)", civis: "la CIVIS (civis.re)" };
+/** The year of each one's calendars said once when all five say the same, else after each. */
+export const honesty = (today: number) => {
+  const years = EPCIS.map((e) => yearShown(e, today));
+  const same = years.every((y) => y === years[0]);
+  const parts = EPCIS.map((e, i) => `${BY[e.id]}${same ? "" : ` pour ${years[i]}`}, ${e.id === "tco" ? "mis à jour" : "lus"} le ${jj(readOn(e, years[i]))}`);
+  return `${TOUTES} Calendriers ${same ? `${years[0]} ` : ""}publiés par ${parts.slice(0, -1).join(", par ")}, et par ${parts[parts.length - 1]}. En cas d'alerte cyclonique, la collecte peut être suspendue : suivez les annonces du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS.`;
+};
 
 // In the validated order.
 const KINDS: [Kind, string][] = [["OM", "ordures ménagères"], ["BIO", "biodéchets (bac marron)"], ["CS", "tri"], ["DV", "déchets verts"], ["EN", "encombrants"]];
 const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const NTH = ["1er", "2e", "3e", "4e", "5e"];
 
-/** Day numbers of the calendar's year, 1 for 1 January, as the JSON keeps them. */
-const dateOf = (n: number) => new Date(Date.UTC(YEAR, 0, n));
-const dayOf = (d: Date) => Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(YEAR, 0, 1)) / DAY_MS) + 1;
-/** Today at La Réunion, as a day number of the calendar's year. */
+/** Day numbers from BASE, 1 for its 1 January (a year's file counts from its own, moved once above). */
+function dateOf(n: number) {
+  return new Date(Date.UTC(BASE, 0, n));
+}
+const dayOf = (d: Date) => Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(BASE, 0, 1)) / DAY_MS) + 1;
+/** Today at La Réunion, as a day number from BASE. */
 export const todayOf = (now: Date) => dayOf(new Date(now.getTime() + 4 * 3600_000));
 const wd = (n: number) => dateOf(n).getUTCDay();
 /** « 4/11 ». */
@@ -251,11 +283,11 @@ export function rhythm(days: number[] | undefined, today: number, feries?: numbe
 }
 
 /**
- * « ordures ménagères le lundi et le jeudi ; tri le mercredi, une semaine sur deux (prochain : 4/11) ; … ». Past the
- * calendars' year, undefined: nothing of a year is said of the next (notYet()).
+ * « ordures ménagères le lundi et le jeudi ; tri le mercredi, une semaine sur deux (prochain : 4/11) ; … ». Out of the
+ * calendar's year, undefined: nothing of a year is said of another (notYet()).
  */
 export function rhythmOf(c: Calendar, today: number): string | undefined {
-  if (pastYear(today)) return undefined;
+  if (yearOf(today) !== c.annee) return undefined;
   return rhythmParts(c, today).map((p) => p.texte).join("\u00a0; ");
 }
 
@@ -332,11 +364,13 @@ export function holidayLine(x: { jour: number; reportee?: number }, e: Epci = TC
 export function streetLine(s: Street, today: number): string {
   const cal = CALENDARS[s.calendrier];
   const head = `${streetName(s)}, ${s.commune} : `;
-  if (!cal) return head + NO_CALENDAR;
-  const r = rhythmOf(cal, today);
   const e = epciOf(s);
-  if (r === undefined) return notYet(e);
-  return `${head}${r}.${nearYearEnd(today) ? ` ${untilYearEnd(e)}` : ""}`;
+  // A street of another year's calendars: nothing of them.
+  if (s.annee !== yearOf(today)) return notYet(e, today);
+  if (!cal) return head + noCalendar(s.annee);
+  const r = rhythmOf(cal, today);
+  if (r === undefined) return notYet(e, today);
+  return `${head}${r}.${nearYearEnd(today) && !published(e, today, s.annee + 1) ? ` ${untilYearEnd(e, today)}` : ""}`;
 }
 
 /**
@@ -405,11 +439,13 @@ const holds = (k: string, words: string[]) => words.every((w) => k.split(" ").in
  * streets whose own name (before « , ») holds them. « Rue Hubert Delisle » before « Rue Jules Bertaut, de la rue des
  * Flamboyants à la rue Hubert Delisle », a stretch the CASUD names by the streets at its ends.
  */
-export function findStreets(asked: string, commune?: string): Street[] {
+export function findStreets(asked: string, commune?: string, today?: number): Street[] {
   const q = key(asked);
   if (q.length < 3) return [];
   const words = q.split(" ").filter(Boolean);
-  const pool = commune ? STREETS.filter((s) => s.commune === commune) : STREETS;
+  // With a day, the streets of its year's calendars only; without, every year's (the commune of a street).
+  const all = today === undefined ? STREETS : streetsOf(today);
+  const pool = commune ? all.filter((s) => s.commune === commune) : all;
   // A name's bracket of the CINOR or the CASUD is a part of it (streetName): its words found too (« Chemin Safer Grand
   // Coude »); the TCO's and the CIREST's still set aside.
   // Found by its name as said (tidy) and as the CINOR wrote it (« Lot Duparc »).

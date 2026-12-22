@@ -55,6 +55,14 @@ ARTICLE = re.compile(r"^(\S+) (.+?) \((de la|de l'|des|du|de|la|le|les|l')\)$", 
 _last = [0.0]
 
 
+
+def out_file(year):
+    """This year's file when it is the year of the file in place, else one of its own beside it (« -2027.json »): the
+    year before stays until its 31st of December, both listed in src/vie/collecte-jeux.ts."""
+    if OUT.exists() and json.loads(OUT.read_text(encoding="utf-8")).get("annee") == year:
+        return OUT
+    return OUT.with_name(f"{OUT.stem}-{year}.json")
+
 def get(url, data=None):
     """One request, CADENCE seconds after the one before."""
     time.sleep(max(0.0, _last[0] + CADENCE - time.time()))
@@ -214,8 +222,9 @@ def main():
         "calendriers": calendars,
         "voies": voies,
     }
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"{OUT.relative_to(ROOT)} : {len(calendars)} calendriers, {len(voies)} voies, {year}", file=sys.stderr)
+    out_path = out_file(year)
+    out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(f"{out_path.relative_to(ROOT)} : {len(calendars)} calendriers, {len(voies)} voies, {year}", file=sys.stderr)
 
 
 if __name__ == "__main__":

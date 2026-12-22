@@ -2,7 +2,7 @@
 """Build src/vie/collecte-cinor.json: the days the bins are collected, street by street, in the North (CINOR: Saint-Denis,
 Sainte-Marie, Sainte-Suzanne).
 
-The CINOR publishes no open data for it: its page « Calendrier de collecte » (https://www.cinor.re/calendrier-de-collecte/)
+The CINOR publishes no open data for it: its page « Calendrier de collecte » (https://www.cinor.re/telechargez-votre-calendrier-de-collecte-de-dechets/)
 asks its API for the streets holding a word, each with its zone, and each zone has a PDF calendar of the year. The site
 of an intercommunality is read like a commune's (public data, read slowly, its source said with its link; withdrawn on
 request): one request a minute, under the reader's name (user-agent.txt).
@@ -27,7 +27,7 @@ request): one request a minute, under the reader's name (user-agent.txt).
    but a surname written both ways at La Réunion (KEEP).
 4. The holidays (F) are the year's public holidays at La Réunion, as the calendars mark them.
 
-Usage: python3 -I scripts/build-collecte-cinor.py [--cache DIR]
+Usage: python3 -I scripts/build-collecte-cinor.py [--cache DIR] [--annee AAAA]
   DIR: what was already read (adresses-974.csv.gz, api.json, pdf/<ZONE>.pdf), kept there as it is read: the first run
   makes about 2,300 requests, a day and a half at one a minute; poppler-utils needed.
 """
@@ -49,7 +49,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src/vie/collecte-cinor.json"
-PAGE = "https://www.cinor.re/calendrier-de-collecte/"
+PAGE = "https://www.cinor.re/telechargez-votre-calendrier-de-collecte-de-dechets/"
 API = "https://www.cinor.re/wp-json/cinor_crom/v1/street/"
 PDF = "https://www.cinor.re/wp-content/uploads/calendriers/{year}/{zone}.pdf"
 BAN = "https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-974.csv.gz"
@@ -93,6 +93,14 @@ QUARTIERS = {
 SMALL = {"à", "de", "des", "du", "la", "le", "les", "et", "au", "aux", "sur", "en", "d'", "l'"}
 _last = [0.0]
 
+
+
+def out_file(year):
+    """This year's file when it is the year of the file in place, else one of its own beside it (« -2027.json »): the
+    year before stays until its 31st of December, both listed in src/vie/collecte-jeux.ts."""
+    if OUT.exists() and json.loads(OUT.read_text(encoding="utf-8")).get("annee") == year:
+        return OUT
+    return OUT.with_name(f"{OUT.stem}-{year}.json")
 
 def get(url):
     """One request, CADENCE seconds after the one before."""
@@ -282,7 +290,10 @@ def street_name(s):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", type=Path)
-    cache = ap.parse_args().cache
+    # The year of the calendars read: next year's can be out in December (read its year on a PDF first).
+    ap.add_argument("--annee", type=int, default=date.today().year)
+    args = ap.parse_args()
+    cache = args.cache
     if cache:
         (cache / "pdf").mkdir(parents=True, exist_ok=True)
 
@@ -319,7 +330,7 @@ def main():
                 ask("%".join(ws))
     rows = {str(r["id"]): r for a in answers.values() for r in a}
 
-    year = date.today().year
+    year = args.annee
     streets = {}
     for r in rows.values():
         if not r["ref_calendrier"]:
@@ -362,8 +373,9 @@ def main():
     index = {z: i for i, z in enumerate(zones)}
     voies = sorted([name, commune, index[z]] for (name, commune), z in named.items())
     out = {"source": PAGE, "mis_a_jour": date.today().isoformat(), "annee": year, "calendriers": calendars, "voies": voies}
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"{OUT.relative_to(ROOT)} : {len(voies)} voies, {len(calendars)} calendriers", file=sys.stderr)
+    out_path = out_file(year)
+    out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(f"{out_path.relative_to(ROOT)} : {len(voies)} voies, {len(calendars)} calendriers", file=sys.stderr)
 
 
 if __name__ == "__main__":

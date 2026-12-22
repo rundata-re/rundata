@@ -35,7 +35,8 @@ jobs:
             echo "::error::Le portail data.tco.re n'a pas répondu (ou sa réponse n'a pas de date) : les calendriers n'ont pas été comparés. Rien à refaire, relancer le contrôle."
             exit 1
           fi
-          local=$(python3 -c 'import json; print(json.load(open("src/vie/collecte.json"))["mis_a_jour"])')
+          # The latest year's file of the TCO (one file a year: src/vie/collecte.json, then collecte-<année>.json).
+          local=$(python3 -c 'import glob, json; fs = [json.load(open(f)) for f in ["src/vie/collecte.json", *glob.glob("src/vie/collecte-20[0-9][0-9].json")]]; print(max(fs, key=lambda d: d["annee"])["mis_a_jour"])')
           echo "remote=$remote local=$local"
           echo "changed=$([ "$remote" != "$local" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
           echo "date=$remote" >> "$GITHUB_OUTPUT"

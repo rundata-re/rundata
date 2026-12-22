@@ -16,27 +16,27 @@ import { PAGES } from "./places.js";
 import { script } from "./scripts-declares.js";
 
 // The texts of the pages, worded for the site.
-// The titles and a commune's description say the year of the calendars read (vie/collecte.ts YEAR), never the year of
+// The titles and a commune's description say the year of the calendars read (vie/collecte.ts yearShown), never the year of
 // the day: people search « collecte des déchets saint-paul 2026 » and « calendrier tco » (wording validated on 24/11/2026).
 const TITLE_MAX = 60;
-export const TITLE = `Collecte des déchets ${col.YEAR} à La Réunion : jours par rue`;
+const titleAll = (y: number) => `Collecte des déchets ${y} à La Réunion : jours par rue`;
 const H1 = "Quel jour passent les poubelles ?";
 const META = `Ordures ménagères, tri, déchets verts : le jour de collecte rue par rue dans toute l'île sauf Sainte-Rose (TCO, CIREST, CINOR, CASUD, CIVIS).`;
 /** Who collects in a commune whose calendars are read, as the sentences say it; all five on /collecte. */
 const qui = (c?: string) => (c ? col.epciOf(col.STREETS.find((s) => s.commune === c)!).nom : "le TCO, la CIREST, la CINOR, la CASUD et la CIVIS");
 const des = (c?: string) => (c ? col.epciOf(col.STREETS.find((s) => s.commune === c)!).du : "du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS");
 // A long name (Les Trois-Bassins) without « jours par rue ».
-const titleOf = (c: string) => [`Collecte des déchets ${c} ${col.YEAR} : jours par rue · 974`].find((t) => t.length <= TITLE_MAX) ?? `Collecte des déchets ${c} ${col.YEAR} · 974`;
+const titleOf = (c: string, y: number) => [`Collecte des déchets ${c} ${y} : jours par rue · 974`].find((t) => t.length <= TITLE_MAX) ?? `Collecte des déchets ${c} ${y} · 974`;
 const h1Of = (c: string) => `Quel jour passent les poubelles ${a(c)} ?`;
 const COLLECTE = { name: "Collecte des déchets", path: "/collecte" };
 // Past 160 signs (La Plaine-des-Palmistes, 166), without « (974) »: the commune's name says the island.
-const metaFull = (c: string) => `Calendrier ${col.YEAR} de collecte des déchets ${a(c)} (974) : ordures ménagères, tri et déchets verts, le jour de passage de votre rue, d'après ${qui(c)}.`;
-const metaOf = (c: string) => (metaFull(c).length <= 160 ? metaFull(c) : metaFull(c).replace(" (974)", ""));
-const leadOf = (c?: string) => `Tapez le nom de votre rue : le jour de passage pour les ordures ménagères, le tri et les déchets verts, d'après les calendriers ${col.YEAR} publiés par ${qui(c)}.`;
+const metaFull = (c: string, y: number) => `Calendrier ${y} de collecte des déchets ${a(c)} (974) : ordures ménagères, tri et déchets verts, le jour de passage de votre rue, d'après ${qui(c)}.`;
+const metaOf = (c: string, y: number) => (metaFull(c, y).length <= 160 ? metaFull(c, y) : metaFull(c, y).replace(" (974)", ""));
+const leadOf = (y: number, c?: string) => `Tapez le nom de votre rue : le jour de passage pour les ordures ménagères, le tri et les déchets verts, d'après les calendriers ${y} publiés par ${qui(c)}.`;
 const { honesty, communeSlug } = col;
 // With the list just below, and the tool's first words of `a_savoir` (honesty): every commune but Sainte-Rose is read.
 /** « Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne. », the tool's words: under the field, and after a street not found. */
-const OUEST = honesty().split(" Calendriers")[0];
+const OUEST = col.TOUTES;
 const NOT_FOUND_HERE = `Rue non trouvée dans les calendriers du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS. Vérifiez l'orthographe, essayez le nom du quartier, ou cherchez dans la liste ci-dessous. ${OUEST}`;
 /**
  * The communes of the other intercommunalities, for the search box: typed alone or ending what is typed (« rue de
@@ -77,7 +77,9 @@ const o=hits.length?null:hors(q.value,AI);if(o){const l=document.createElement("
 rien.hidden=t.length<3||hits.length>0})}}`;
 
 function groups(today: number, commune?: string): Html {
-  const streets = commune ? col.STREETS.filter((s) => s.commune === commune) : col.STREETS;
+  // The streets of the day's year: an intercommunality whose calendars of that year are not out has none.
+  const ofYear = col.streetsOf(today);
+  const streets = commune ? ofYear.filter((s) => s.commune === commune) : ofYear;
   const byCal = new Map<string, { c: number; cals: number[]; commune: string; noms: string[] }>();
   for (const s of streets) {
     const k = `${s.calendrier}|${s.commune}`;
@@ -160,10 +162,11 @@ ${pdfs(g)}`.texte))}</div>`;
     });
   // The streets without a calendar, after the others: the plural above their list, the singular in a street's line.
   const without = all.filter((g) => !col.CALENDARS[g.c]);
-  const said = col.NO_CALENDAR_LIST.slice(0, col.NO_CALENDAR_LIST.lastIndexOf("Renseignez"));
+  const sans = col.noCalendarList(col.yearOf(today));
+  const said = sans.slice(0, sans.lastIndexOf("Renseignez"));
   const nc = without.length
     ? html`<div class="sans"><h3>Voies sans calendrier du TCO</h3><p>${said}<a href="${lienSur(col.TCO_CONTACT)}" rel="noopener">Renseignez-vous auprès du TCO →</a></p>
-${without.map((g, i) => html`${i ? "\n" : ""}<div class="card groupe" data-c="${g.commune}" data-r="${col.NO_CALENDAR}">${commune ? list(g) : brut(folded(true, html`<h3>${g.commune}\u00a0<span class="note">· ${count(g)}</span></h3>`.texte, list(g).texte))}</div>`)}</div>`
+${without.map((g, i) => html`${i ? "\n" : ""}<div class="card groupe" data-c="${g.commune}" data-r="${col.noCalendar(col.yearOf(today))}">${commune ? list(g) : brut(folded(true, html`<h3>${g.commune}\u00a0<span class="note">· ${count(g)}</span></h3>`.texte, list(g).texte))}</div>`)}</div>`
     : "";
   // On /collecte, the calendars by commune, each folded under its name, its number of calendars and of streets: the
   // 130 calendars' lines made 16 000 px on a phone. The search opens the ones it finds (SCRIPT).
@@ -190,20 +193,26 @@ function tcoNotices(avis: readonly tco.Communique[] | null | undefined, now: Dat
 
 export function collectePage(origin: string, now: Date, commune?: string, alerte?: Alerte, avis?: readonly tco.Communique[] | null): string {
   const path = commune ? `/collecte/${communeSlug(commune)}` : "/collecte";
-  const title = commune ? titleOf(commune) : TITLE;
-  const description = commune ? metaOf(commune) : META;
+  const today = col.todayOf(now);
+  // Who collects: on a commune's page its intercommunality, on /collecte all five, each on the day's year.
+  const who = commune ? [col.epciIn(commune)!] : col.EPCIS;
+  const out = who.filter((e) => col.published(e, today));
+  const missing = who.filter((e) => !col.published(e, today));
+  // Near the year's end, those whose next year's calendars are not out yet.
+  const ending = col.nearYearEnd(today) ? out.filter((e) => !col.published(e, today, col.yearOf(today) + 1)) : [];
+  // The year of the calendars read, said in the titles: the latest of those of who collects.
+  const year = Math.max(...who.map((e) => col.yearShown(e, today)));
+  const title = commune ? titleOf(commune, year) : titleAll(year);
+  const description = commune ? metaOf(commune, year) : META;
   // A commune's page is about the commune (JSON-LD), by its place in the site's list of communes.
   const place = commune ? PAGES.find((p) => p.commune && p.nom === commune) : undefined;
-  const today = col.todayOf(now);
-  // The year's end said for who collects: on a commune's page its intercommunality, on /collecte both.
-  const ici = col.epciDe(commune);
   const others = col.COMMUNES.filter((c) => c !== commune).map((c, i) => html`${i ? " · " : ""}<a href="/collecte/${communeSlug(c)}">${c}</a>`);
   // crumbBar(), connectorCta(), script(): HTML the site writes itself.
   const band = html`${brut(crumbBar(commune ? `Collecte ${a(commune)}` : "Collecte des déchets", commune ? COLLECTE : undefined))}
 <div class="wrap intro"><div class="pitch">
-  <p class="pill">Calendriers ${des(commune)} · ${col.YEAR}</p>
+  <p class="pill">Calendriers ${des(commune)} · ${year}</p>
   <h1>${commune ? h1Of(commune) : H1}</h1>
-  <p class="lead">${leadOf(commune)}</p>
+  <p class="lead">${leadOf(year, commune)}</p>
   ${tcoNotices(avis, now, commune)}
   <label class="search">Votre rue <input id="rue" type="search" placeholder="Rue, chemin, impasse…" autocomplete="off" aria-describedby="ouest"></label>
   <p class="note" id="ouest">${OUEST}</p>
@@ -211,8 +220,8 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
   const body = html`<section aria-label="Votre rue"><div id="trouve" aria-live="polite"></div><p id="rien" hidden>${NOT_FOUND_HERE}</p></section>
 <section aria-labelledby="h-voies">
   <div class="sec-h"><h2 id="h-voies">${commune ? html`Les rues ${de(commune)}` : html`Toutes les rues de l'île, sauf Sainte-Rose`}</h2>
-  <p class="note">${honesty()}</p></div>
-  ${col.pastYear(today) ? html`<p class="card">${col.notYet(ici)}</p>` : html`${col.nearYearEnd(today) ? html`<p class="card">${col.untilYearEnd(ici)}</p>` : ""}${groups(today, commune)}`}
+  <p class="note">${honesty(today)}</p></div>
+  ${missing.length ? html`<p class="card">${col.notYet(col.duOf(missing), today)}</p>` : ""}${ending.length ? html`<p class="card">${col.untilYearEnd(col.duOf(ending), today)}</p>` : ""}${out.length ? groups(today, commune) : ""}
 </section>
 <section><p>${commune ? html`Les autres communes : ${others}` : html`Par commune : ${others}`}</p>
 <p><a href="/decheteries">Les déchèteries de l'Ouest et leurs bennes en direct →</a></p></section>

@@ -37,6 +37,14 @@ WEEKDAYS = "LMMJVSD"
 COMMUNES = {"LE PORT": "Le Port", "LA POSSESSION": "La Possession", "SAINT-PAUL": "Saint-Paul", "TROIS BASSINS": "Les Trois-Bassins", "TROIS-BASSINS": "Les Trois-Bassins", "SAINT-LEU": "Saint-Leu"}
 
 
+
+def out_file(year):
+    """This year's file when it is the year of the file in place, else one of its own beside it (« -2027.json »): the
+    year before stays until its 31st of December, both listed in src/vie/collecte-jeux.ts."""
+    if OUT.exists() and json.loads(OUT.read_text(encoding="utf-8")).get("annee") == year:
+        return OUT
+    return OUT.with_name(f"{OUT.stem}-{year}.json")
+
 def get(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120).read()
 
@@ -117,8 +125,9 @@ def main():
         "calendriers": [{"code": c, "pdf": pdfs[c], **calendars[c]} for c in codes],
         "voies": [list(s) for s in streets],
     }
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"{OUT.relative_to(ROOT)} : {len(codes)} calendriers, {len(streets)} voies, jeu du {modified}", file=sys.stderr)
+    out_path = out_file(year)
+    out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(f"{out_path.relative_to(ROOT)} : {len(codes)} calendriers, {len(streets)} voies, jeu du {modified}", file=sys.stderr)
 
 
 if __name__ == "__main__":

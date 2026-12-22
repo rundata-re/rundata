@@ -24,7 +24,7 @@ the reader's name (user-agent.txt).
    not read.
 4. The holidays (F) are the year's public holidays at La Réunion.
 
-Usage: python3 -I scripts/build-collecte-civis.py [--cache DIR]
+Usage: python3 -I scripts/build-collecte-civis.py [--cache DIR] [--annee AAAA]
   DIR: what was already read (adresses-974.csv.gz, voies-<postcode>.json, adresses.json: « postcode|street » → its
   [numbers, id], calendriers.json: id → calendar, pdf/<calendar>.pdf), kept there as it is read: the first run makes
   about 6,400 requests, four and a half days at one a minute. poppler-utils (pdftotext, pdftoppm), numpy and Pillow needed.
@@ -117,6 +117,14 @@ CAPS = re.compile(r"^(?=[IVXLC]{2})M{0,3}(CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I
 SMALL = {"à", "de", "des", "du", "la", "le", "les", "et", "au", "aux", "sur", "en", "d'", "l'"}
 _last = [0.0]
 
+
+
+def out_file(year):
+    """This year's file when it is the year of the file in place, else one of its own beside it (« -2027.json »): the
+    year before stays until its 31st of December, both listed in src/vie/collecte-jeux.ts."""
+    if OUT.exists() and json.loads(OUT.read_text(encoding="utf-8")).get("annee") == year:
+        return OUT
+    return OUT.with_name(f"{OUT.stem}-{year}.json")
 
 def get(url, form=None):
     """One request (a POST of `form`, as the site's page sends it), CADENCE seconds after the one before."""
@@ -344,7 +352,10 @@ def numbers(given):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", type=Path)
-    cache = ap.parse_args().cache or Path(tempfile.mkdtemp(prefix="civis-"))
+    # The year of the calendars read: next year's can be out in December (read its year on a PDF first).
+    ap.add_argument("--annee", type=int, default=date.today().year)
+    args = ap.parse_args()
+    cache = args.cache or Path(tempfile.mkdtemp(prefix="civis-"))
     (cache / "pdf").mkdir(parents=True, exist_ok=True)
 
     ban = cache / "adresses-974.csv.gz"
@@ -404,7 +415,7 @@ def main():
 
     # Each calendar's PDF, kept in DIR/pdf; one the site no longer has (404) is listed in DIR/pdf/absents.json, its
     # streets left out, so that the build runs offline.
-    year = date.today().year
+    year = args.annee
     gone = set(kept("pdf/absents.json", []))
     days, titles = {}, {}
     for name in sorted(set(calendars_of.values()) - gone):
@@ -466,8 +477,9 @@ def main():
     index = {n: i for i, n in enumerate(names)}
     voies = sorted([name, commune, index[c]] for (name, commune), c in named.items())
     out = {"source": PAGE, "mis_a_jour": date.today().isoformat(), "annee": year, "calendriers": calendars, "voies": voies}
-    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"{OUT.relative_to(ROOT)} : {len(voies)} voies, {len(calendars)} calendriers ; {len(gone)} PDF absents", file=sys.stderr)
+    out_path = out_file(year)
+    out_path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(f"{out_path.relative_to(ROOT)} : {len(voies)} voies, {len(calendars)} calendriers ; {len(gone)} PDF absents", file=sys.stderr)
 
 
 if __name__ == "__main__":

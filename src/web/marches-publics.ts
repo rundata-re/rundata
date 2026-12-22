@@ -7,7 +7,7 @@ import type { Cached } from "../cache.js";
 import type { Avis } from "../providers/marches-publics.js";
 import { acheteur, objet } from "../tools/employeurs.js";
 import { a as aCommune } from "../tools/format.js";
-import { communeOf, COUVERTURE, type MarchesAnswer, ouvertsA } from "../tools/marches-publics.js";
+import { AUCUN_APPEL_TCO, communeOf, COUVERTURE, type MarchesAnswer, ouvertsA } from "../tools/marches-publics.js";
 import { crumbBar, crumbs, lienNom, sourcesNote, warnings, webPage } from "./domains.js";
 import type { Alerte } from "./data.js";
 import { brut, echappe as esc, html, type Html } from "./html.js";
@@ -97,6 +97,21 @@ export function marchesLive(data: Cached<MarchesAnswer> | null): Live | undefine
   return { valeur: `${d.nombre} avis`, detail: `de marché ${d.nombre > 1 ? "ouverts" : "ouvert"} aux réponses, BOAMP lu ${readAt(d.lu ? new Date(d.lu) : data.fetchedAt).a}` };
 }
 
+/**
+ * The TCO's calls and notices whose last day is not past, each with its title as the TCO writes it, that day and its
+ * page on tco.re; none open, said with when its portal was read. Nothing when the portal could not be read.
+ */
+function tcoSection(t: MarchesAnswer["tco"], now: Date): Html | string {
+  if (!t) return "";
+  const body = t.appels.length
+    ? html`<ul class="rows eau">${t.appels.map((x) => html`<li><span>${brut(lienNom(x.lien, x.titre, ' rel="noopener"'))}</span> <span class="q-none">${`jusqu'au ${jour(x.fin, now)}`}</span></li>`)}</ul>`
+    : html`<p>${AUCUN_APPEL_TCO}, d'après son portail de données lu ${readAt(new Date(t.lu), now).a}.</p>`;
+  return html`<section aria-labelledby="h-tco">
+  <div class="sec-h"><h2 id="h-tco">Appels à projets et avis du Territoire de l'Ouest</h2><p>Ce que le TCO publie dans ses appels à projets (appels à projets, avis de concertation, enquêtes publiques), tant que la date de fin n'est pas passée, d'après son portail de données.</p></div>
+  <div class="card">${body}</div>
+</section>`;
+}
+
 export function marchesPage(origin: string, data: Cached<MarchesAnswer> | null, now = new Date(), alerte?: Alerte): string {
   const d = data?.value;
   const communes = [...new Set((d?.avis ?? []).flatMap((a) => { const c = communeOf(a); return c ? [c] : []; }))].sort((x, y) => x.localeCompare(y, "fr"));
@@ -134,6 +149,7 @@ export function marchesPage(origin: string, data: Cached<MarchesAnswer> | null, 
   ${d?.injoignable ? brut(warnings([d.injoignable])) : ""}
   ${list}
 </section>
+${d ? tcoSection(d.tco, now) : ""}
 <section aria-labelledby="h-couv">
   <div class="sec-h"><h2 id="h-couv">Ce qui est couvert</h2><p>${COUVERTURE}</p></div>
   ${d && data && !d.prochaine ? brut(sourcesNote(d.sources, data)) : ""}

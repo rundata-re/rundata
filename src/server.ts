@@ -10,6 +10,7 @@ import * as radarMf from "./providers/radar.js";
 import * as casudDecheteries from "./providers/casud.js";
 import * as tcoDecheteries from "./providers/tco.js";
 import * as bornesTco from "./vie/bornes-tco.js";
+import * as tcoAppels from "./providers/tco-appels.js";
 import * as meteofranceStations from "./providers/meteofrance.js";
 import * as santeSources from "./sante/etablissements.js";
 import * as collecteTco from "./vie/collecte.js";
@@ -301,7 +302,7 @@ export const toutesLesSources = (inactives = false) =>
     ...Object.values(velo.SOURCES), geovelo.SOURCE, vitessesRn.SOURCE,
     // The public sector's job offers and the formations eligible to the CPF (emploi), the public procurement notices (the
     // page /marches-publics).
-    emploiSource.SOURCE, cpfFormations.SOURCE, marchesPublics.SOURCE,
+    emploiSource.SOURCE, cpfFormations.SOURCE, marchesPublics.SOURCE, tcoAppels.SOURCE,
     // The decrees of recreational fishing, bundled (peche_loisir).
     ...peche.SOURCES, cetaces.SOURCE]);
 /** A source's name from its id, for one served from its last copy (fraicheur.ts). */

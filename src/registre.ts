@@ -912,8 +912,9 @@ const DOMAIN_PAGES: Record<string, Page> = {
   // reads, as /eau: no read of the site on a view.
   "/emploi": { subrequests: 12, cpuMs: 90, from: ["src/tools/emploi.ts"], basis: "code" },
   // The page's copy, the store's copy of the notices (KV, written each hour by the scheduled event) and the header's
-  // reads, as /emploi: no read of the BOAMP on a view.
-  "/marches-publics": { subrequests: 11, cpuMs: 60, from: ["src/providers/marches-publics.ts"], basis: "code" },
+  // reads, as /emploi: no read of the BOAMP on a view. The TCO's calls besides (providers/tco-appels.ts, six hours'
+  // copy): KV read twice and written, the portal read, its second name when the first fails: five more.
+  "/marches-publics": { subrequests: 16, cpuMs: 60, from: ["src/providers/marches-publics.ts", "src/providers/tco-appels.ts"], basis: "code" },
 };
 
 /** The other pages that read sources. */
@@ -1106,7 +1107,10 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   velos_libre_service: { subrequests: 6, cpuMs: 30, file: "velos" },
   maree: { subrequests: 6, cpuMs: 130, file: "maree" },
   // The collège of an address: its commune's file read from the static assets (env.ASSETS), counted as 1 (wrangler dev).
-  annuaire_services_publics: { subrequests: 3, cpuMs: 20, file: "annuaire" },
+  // The public procurement (tools/marches-publics.ts): the notices' copy read from KV, and the TCO's calls
+  // (providers/tco-appels.ts, six hours' copy): KV read twice and written, the portal, its second name when the first
+  // fails, so 8 at most.
+  annuaire_services_publics: { subrequests: 8, cpuMs: 20, file: "annuaire", basis: "code" },
   restrictions_eau: { subrequests: 3, cpuMs: 60, file: "secheresse" },
   bornes_recharge: { subrequests: 3, cpuMs: 50, file: "bornes" },
   // The index (3), the copy of the measures at the stations (3), the copy of the sensors (1), test/capteurs.test.ts.

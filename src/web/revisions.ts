@@ -236,7 +236,7 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The UV index measured at Moufia with its scope and CAMS's forecast for the place beside it (`portee`, `prevision_lieu`, 20/12/2026).
   lieu: 45,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  "marches-publics": 6,
+  "marches-publics": 7,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.
   // The satellite's last pass first, its time and distance (« passage de cette nuit à 01:39 »), else « moyenne du 06/11 ».
   // Each beach with the satellite's pass time, and the corals' grid a view of /mer kept (the home page's sea bubble).

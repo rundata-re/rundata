@@ -205,6 +205,11 @@ jobs:
         id: medecins
         continue-on-error: true
         run: python3 -I scripts/verifier.py build-medecins.py --verifier 30
+      # A lycée opening or closing a section moves a few lines each rentrée.
+      - name: Formations initiales (ONISEP)
+        id: formations
+        continue-on-error: true
+        run: python3 -I scripts/verifier.py build-formations.py --verifier 20
       # An office the annuaire places far from its address, a commune's point far from its town hall: « y aller », the
       # distances and the nearest office are given wrong. Said to its producer, or the list rebuilt. A bus stop misplaced
       # by its network: the walk to it, the connections on foot and « y aller » are given wrong; said to the network.

@@ -16,6 +16,7 @@ import { decheteriesAnswer, WASTE } from "./decheteries.js";
 import { crechesAnswer, NURSERY } from "./creches.js";
 import { CHILDREN, enfantsAnswer } from "./enfants.js";
 import { collegeAnswer, ecolesAnswer, SCHOOL } from "./etablissements.js";
+import { FORMATION, formationsAnswer } from "./formations.js";
 import { JUSTICE, justiceAnswer } from "./justice.js";
 import { MARKET, marchesAnswer } from "./marches.js";
 import { asksAssociation, associationsAnswer } from "./associations.js";
@@ -179,6 +180,8 @@ export function branche(quoi: string, adresse?: string) {
   if (FAIR.test(quoi)) return "evenement";
   if (MARKET.test(quoi)) return "marches";
   if (SCHOOL.test(quoi) && EXAM.test(quoi)) return adresse?.trim() ? "college_de_secteur" : "ecoles";
+  // Where to prepare a diploma (« où préparer un bac pro cuisine »), before the schools: a lycée named stays theirs (above).
+  if (FORMATION.test(quoi)) return "formations";
   if (COLLECTION.test(quoi)) return "collecte";
   if (WASTE.test(quoi)) return "decheteries";
   // The inspection before the fuel: « contrôle technique diesel » is no fuel price.
@@ -218,6 +221,7 @@ export async function annuaireTool(cache: Cache, quoi: string, lieu: string | un
     case "medecins": return medecinsAnswer(quoi, lieu);
     case "college_de_secteur": return collegeAnswer(quoi, lieu, adresse!);
     case "ecoles": return ecolesAnswer(quoi, lieu);
+    case "formations": return formationsAnswer(quoi, lieu);
     case "creches": return crechesAnswer(lieu);
     case "enfants": return enfantsAnswer(quoi, lieu, now);
   }

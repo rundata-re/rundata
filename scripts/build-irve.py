@@ -18,6 +18,8 @@ import io
 import json
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -41,6 +43,25 @@ NETWORKS = [("Freshmile", "Freshmile"), ("Road", "EZDrive"), ("EZDRIVE", "EZDriv
 
 def opened(r):
     return urllib.request.urlopen(urllib.request.Request(r, headers=UA), timeout=300)
+
+
+# The waits before asking geo.api.gouv.fr again for a station's commune when it says it is overloaded (22/12/2026: answers
+# in 10 s and a 504 now and then, which stopped the build at the first one).
+ATTENTES_COMMUNE = (5, 15, 45)
+
+
+def commune_at(lon, lat):
+    """The official name of the commune at this point, or "" outside any; asked again after each of ATTENTES_COMMUNE on a 5xx."""
+    url = COMMUNE_AT + urllib.parse.urlencode({"lon": lon, "lat": lat})
+    for attente in (*ATTENTES_COMMUNE, None):
+        try:
+            found = json.load(opened(url))
+            return found[0]["nom"] if found else ""
+        except urllib.error.HTTPError as e:
+            if attente is None or e.code < 500:
+                raise
+            print(f"geo.api.gouv.fr : HTTP {e.code}, nouvel essai dans {attente} s", file=sys.stderr, flush=True)
+            time.sleep(attente)
 
 
 def hhmm(t, minutes):
@@ -187,8 +208,7 @@ def main():
     if args.verifier is not None:
         sys.exit(verifier(out, args.verifier))
     for s in out:
-        found = json.load(opened(COMMUNE_AT + urllib.parse.urlencode({"lon": s["lon"], "lat": s["lat"]})))
-        s["commune"] = found[0]["nom"] if found else ""
+        s["commune"] = commune_at(s["lon"], s["lat"])
         s["adresse"] = s["adresse"] or s["commune"]
     target = ROOT / "src/irve/stations.json"
     target.parent.mkdir(exist_ok=True)

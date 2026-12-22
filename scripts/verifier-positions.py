@@ -250,22 +250,35 @@ def lieux_osm():
     if not _OSM:
         data = urllib.parse.urlencode({"data": OSM_LIEUX}).encode()
         try:
+            hote = urllib.parse.urlsplit(OVERPASS).netloc
             try:
                 reponse = get(OVERPASS, data)
             except Exception as e:
                 # The second instance, one request without waits: a failure there too is the first one's, said by both.
                 print(f"overpass-api.de n'a pas répondu ({type(e).__name__}: {e}), une requête à "
                       f"{urllib.parse.urlsplit(OVERPASS_REPLI).netloc}", flush=True)
+                hote = urllib.parse.urlsplit(OVERPASS_REPLI).netloc
                 try:
                     reponse = get(OVERPASS_REPLI, data, attentes=())
                 except Exception as e2:
                     print(f"{urllib.parse.urlsplit(OVERPASS_REPLI).netloc} n'a pas répondu non plus ({type(e2).__name__}: {e2})", flush=True)
                     raise e from None
-            _OSM.extend(json.loads(reponse)["elements"])
+            try:
+                _OSM.extend(json.loads(reponse)["elements"])
+            except (ValueError, KeyError, TypeError) as e:
+                # 21/12/2026: the second instance answered something else than Overpass's JSON (a page, an error), said
+                # as « JSONDecodeError at char 0 » with no name: say which instance, and how its answer starts.
+                raise ValueError(f"{hote} a répondu autre chose que du JSON d'Overpass ({type(e).__name__}), début : {reponse[:120]!r}") from None
         except Exception as e:
             _OSM_ECHEC.append(e)
             raise
     return _OSM
+
+
+def oublier_osm():
+    """Forget the Overpass answer, and its failure: the next lieux_osm() asks again."""
+    _OSM.clear()
+    _OSM_ECHEC.clear()
 
 
 # The bus stops. The producers' positions hold (24/11/2026: 99.6 % of the 9,942 stops within 30 m of the shape of the
@@ -486,7 +499,9 @@ def main():
             print(e)
         print(f"nouvelle lecture de {', '.join(erreurs)} dans {PAUSE_RELECTURE // 60} min")
         time.sleep(PAUSE_RELECTURE)
-        _OSM.clear()  # the town halls and the bus stops come from one Overpass answer, read again
+        # The town halls and the bus stops come from one Overpass answer, asked again: its failure forgotten too (21/12/2026:
+        # only the answer was, and the read after the pause gave back the first failure without asking).
+        oublier_osm()
         erreurs = lire_tout([s for s in sources if s[0] in erreurs])
     erreurs = list(erreurs.values())
 

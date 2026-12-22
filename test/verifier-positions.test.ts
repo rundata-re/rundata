@@ -107,3 +107,55 @@ describe("an export of the annuaire cut short (verifier-positions.py)", () => {
     expect(write.ref).toBe("rewritten");
   });
 });
+
+/**
+ * The check's main() with the town halls and the bus stops read from Overpass through a stubbed get(), answering in turn
+ * each of `reponses` (an exception when it is an error's name), the annuaire stubbed whole.
+ */
+function runOverpass(reponses: string[]): { status: number; out: string; demandes: number } {
+  const ref = join(dir, `ref-overpass-${reponses.length}.json`);
+  writeFileSync(ref, JSON.stringify({ annuaire: {}, arrets: {}, centres: {}, lus: { annuaire: 383, arrets: 9942, centres: 24 } }));
+  const code = [
+    "import importlib.util, json, pathlib, sys, urllib.error",
+    `spec = importlib.util.spec_from_file_location('positions', '${SCRIPT}')`,
+    "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)",
+    `m.REFERENCE = pathlib.Path(${JSON.stringify(ref)}); m.ROOT = pathlib.Path(${JSON.stringify(dir)}); m.PAUSE_RELECTURE = 0`,
+    `reponses = ${JSON.stringify(reponses)}; demandes = []`,
+    "def get(url, data=None, headers=None, attentes=()):",
+    "    demandes.append(url); r = reponses.pop(0)",
+    "    if r == '502': raise urllib.error.HTTPError(url, 502, 'Bad Gateway', None, None)",
+    "    return r.encode()",
+    "m.get = get",
+    "m.ecarts_annuaire = lambda: (383, {})",
+    "m.ecarts_centres = lambda: (len(m.lieux_osm()) and 24, {})",
+    "m.cas_arrets = lambda: (len(m.lieux_osm()) and 9942, {})",
+    "sys.argv = ['verifier-positions.py', '--verifier']",
+    "try:",
+    "    m.main()",
+    "finally:",
+    "    print('demandes', len(demandes))",
+  ].join("\n");
+  const r = spawnSync("python3", ["-I", "-c", code], { encoding: "utf8" });
+  if (r.error) throw r.error;
+  const out = r.stdout + r.stderr;
+  return { status: r.status ?? -1, out, demandes: Number(/demandes (\d+)/.exec(out)?.[1]) };
+}
+
+describe("Overpass not answering, then answering after the pause (verifier-positions.py)", () => {
+  const osm = JSON.stringify({ elements: [{ type: "node", id: 1, lat: -20.88, lon: 55.45, tags: { amenity: "townhall" } }] });
+
+  // 21/12/2026: overpass-api.de busy, the second instance answering a page; the read after the pause gave back the
+  // first failure without asking Overpass again, and the check broke.
+  it("asks Overpass again after the pause, and goes on when it answers", () => {
+    const r = runOverpass(["502", "<html>busy</html>", osm]);
+    expect(r.out).toContain("nouvelle lecture de centres, arrets dans 0 min");
+    expect(r.demandes).toBe(3);
+    expect(r.status, r.out).toBe(0);
+  });
+
+  it("names the instance that answered something else than JSON, and how its answer starts", () => {
+    const r = runOverpass(["502", "<html>busy</html>", "502", "<html>still</html>"]);
+    expect(r.status).toBe(2);
+    expect(r.out).toContain("overpass.private.coffee a répondu autre chose que du JSON d'Overpass (JSONDecodeError), début : b'<html>still</html>'");
+  });
+});

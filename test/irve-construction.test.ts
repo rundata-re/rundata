@@ -54,6 +54,31 @@ describe("construction de la liste des bornes", () => {
     expect(out).toContain("doublon écarté : FRY55P1978091240401133570 (VMC), même nom et même position que FRAEHAGERWP0071");
   });
 
+  // 22/12/2026: geo.api.gouv.fr answering in 10 s with a 504 now and then, which stopped the build at the first one.
+  it("asks geo.api.gouv.fr again for a station's commune while it answers 5xx, and gives up on another error", () => {
+    const out = python([
+      "import io, json, urllib.error",
+      "m.ATTENTES_COMMUNE = (0, 0); m.time.sleep = lambda s: None",
+      "def suite(*codes):",
+      "    rest = list(codes)",
+      "    def opened(url):",
+      "        c = rest.pop(0)",
+      "        if c != 200: raise urllib.error.HTTPError(url, c, 'x', None, None)",
+      "        return io.StringIO(json.dumps([{'nom': 'Saint-Paul'}]))",
+      "    return opened",
+      "m.opened = suite(504, 502, 200); print(m.commune_at(55.27, -21.0))",
+      "m.opened = suite(504, 504, 504)",
+      "try: m.commune_at(55.27, -21.0)",
+      "except urllib.error.HTTPError as e: print('abandon', e.code)",
+      "m.opened = suite(404)",
+      "try: m.commune_at(55.27, -21.0)",
+      "except urllib.error.HTTPError as e: print('abandon', e.code)",
+    ].join("\n"));
+    expect(out).toContain("Saint-Paul\n");
+    expect(out.match(/nouvel essai/g)).toHaveLength(4);
+    expect(out).toContain("abandon 504\nabandon 404");
+  });
+
   it("bundles no address outside the island, no price in the wrong encoding, no station twice", () => {
     for (const s of STATIONS) {
       expect(s.adresse, s.id).not.toMatch(/\b(?!974)\d{5}\b/);

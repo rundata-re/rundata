@@ -107,7 +107,7 @@ function tcoSection(t: MarchesAnswer["tco"], now: Date): Html | string {
     ? html`<ul class="rows eau">${t.appels.map((x) => html`<li><span>${brut(lienNom(x.lien, x.titre, ' rel="noopener"'))}</span> <span class="q-none">${`jusqu'au ${jour(x.fin, now)}`}</span></li>`)}</ul>`
     : html`<p>${AUCUN_APPEL_TCO}, d'après son portail de données lu ${readAt(new Date(t.lu), now).a}.</p>`;
   return html`<section aria-labelledby="h-tco">
-  <div class="sec-h"><h2 id="h-tco">Appels à projets et avis du Territoire de l'Ouest</h2><p>Ce que le TCO publie dans ses appels à projets (appels à projets, avis de concertation, enquêtes publiques), tant que la date de fin n'est pas passée, d'après son portail de données.</p></div>
+  <div class="sec-h"><h2 id="h-tco">Appels à projets et avis du TCO (Territoire de la Côte Ouest)</h2><p>Les appels à projets et les avis que le TCO publie sur son portail de données, tant que leur date de fin n'est pas passée.</p></div>
   <div class="card">${body}</div>
 </section>`;
 }

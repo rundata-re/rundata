@@ -13,7 +13,7 @@ import { readFirst } from "./tco.js";
 
 export const SOURCE: SourceInfo = {
   id: "tco_appels",
-  nom: "Appels à projets du Territoire de l'Ouest",
+  nom: "Appels à projets du TCO (Territoire de la Côte Ouest)",
   organisme: "Territoire de l'Ouest (TCO)",
   licence: "Licence Ouverte Etalab",
   attribution: "Territoire de l'Ouest (TCO)",

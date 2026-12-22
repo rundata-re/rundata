@@ -5,7 +5,7 @@ import * as boamp from "../src/providers/marches-publics.js";
 import * as appels from "../src/providers/tco-appels.js";
 import { HOSTS } from "../src/providers/tco.js";
 import { annuaireTool, branche } from "../src/tools/annuaire.js";
-import { AUCUN_APPEL_TCO, buildMarches } from "../src/tools/marches-publics.js";
+import { appelsTcoBlock, AUCUN_APPEL_TCO, buildMarches } from "../src/tools/marches-publics.js";
 import { marchesPage } from "../src/web/marches-publics.js";
 import { dansLeWorker, horsWorker } from "./contexte.js";
 
@@ -66,7 +66,7 @@ describe("the TCO's calls (« Appel à projet »)", () => {
     expect(d.tco?.appels.map((a) => a.titre)).toEqual([FESTIVALS]);
     expect(d.sources.map((s) => s.source)).toContain(appels.SOURCE.nom);
     const p = marchesPage("https://rundata.re", { value: d, fetchedAt: NOW, stale: false }, NOW);
-    expect(p).toContain(`<h2 id="h-tco">Appels à projets et avis du Territoire de l'Ouest</h2>`);
+    expect(p).toContain(`<h2 id="h-tco">Appels à projets et avis du <abbr title="Territoire de la Côte Ouest">TCO</abbr> (Territoire de la Côte Ouest)</h2>`);
     expect(p).toContain(FESTIVALS);
     expect(p).toContain("jusqu&#39;au 23/12</span>");
     expect(p).toMatch(/href="https:\/\/www\.tco\.re\/appel_a_projets\/[^"]+"/);
@@ -79,7 +79,7 @@ describe("the TCO's calls (« Appel à projet »)", () => {
   it("are given by the tool for the island and the West, the same entries, never for another commune", async () => {
     const island = await ask(setup(), "marchés publics");
     expect(island.appels_du_tco).toEqual([{ titre: FESTIVALS, jusqu_au: "23/12/2026", lien: expect.stringMatching(/^https:\/\/www\.tco\.re\//) }]);
-    expect(island.resume).toContain("Au Territoire de l'Ouest (TCO), 1 appel à projets ou avis ouvert, d'après son portail de données lu le 22/12 à 18:00\u00a0: voir appels_du_tco.");
+    expect(island.resume).toContain("Au TCO, 1 appel à projets ou avis ouvert, d'après son portail de données lu le 22/12 à 18:00\u00a0: voir appels_du_tco.");
     expect(JSON.stringify(island.sources)).toContain(appels.SOURCE.nom);
     const west = await ask(setup(), "appel à projets", "Saint-Paul");
     expect(west.appels_du_tco).toHaveLength(1);
@@ -94,7 +94,7 @@ describe("the TCO's calls (« Appel à projet »)", () => {
     const cache = setup();
     const d = await buildMarches(cache, later);
     expect(d.tco?.appels).toEqual([]);
-    expect(marchesPage("https://rundata.re", { value: d, fetchedAt: later, stale: false }, later)).toContain(`${AUCUN_APPEL_TCO.replaceAll("'", "&#39;")}, d'après son portail de données lu le 22/12 à 18:00.</p>`);
+    expect(marchesPage("https://rundata.re", { value: d, fetchedAt: later, stale: false }, later)).toContain(`${AUCUN_APPEL_TCO}, d'après son portail de données lu le 22/12 à 18:00.</p>`);
     const r = JSON.parse((await annuaireTool(setup(), "marchés publics", undefined, later)).content[0]!.text);
     expect(r.resume).toContain(`${AUCUN_APPEL_TCO}, d'après son portail de données lu`);
     expect(r.appels_du_tco).toBeUndefined();
@@ -103,6 +103,16 @@ describe("the TCO's calls (« Appel à projet »)", () => {
     const down = await buildMarches(new Cache(new MemoryStore(), () => NOW.getTime()), NOW);
     expect(down.tco).toBeUndefined();
     expect(marchesPage("https://rundata.re", { value: down, fetchedAt: NOW, stale: false }, NOW)).not.toContain('id="h-tco"');
+  });
+
+  it("say « 1 appel … ouvert » for one and « N appels … ouverts » for several, never « appel(s) »", () => {
+    const appel = (i: number) => ({ titre: `Appel ${i}`, lien: `https://www.tco.re/appel_a_projets/${i}`, fin: "2026-12-30" });
+    const one = appelsTcoBlock({ appels: [appel(1)], lu: NOW.toISOString() });
+    expect(one.appels_du_tco_resume).toBe("Au TCO, 1 appel à projets ou avis ouvert, d'après son portail de données lu le 22/12 à 18:00\u00a0: voir appels_du_tco.");
+    const three = appelsTcoBlock({ appels: [appel(1), appel(2), appel(3)], lu: NOW.toISOString() });
+    expect(three.appels_du_tco_resume).toBe("Au TCO, 3 appels à projets ou avis ouverts, d'après son portail de données lu le 22/12 à 18:00\u00a0: voir appels_du_tco.");
+    expect(three.appels_du_tco).toHaveLength(3);
+    for (const r of [one, three]) expect(r.appels_du_tco_resume).not.toContain("(s)");
   });
 
   it("are asked by « appel à projets » and « avis de concertation », which go to the public procurement", () => {

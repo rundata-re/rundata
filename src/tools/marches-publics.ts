@@ -97,7 +97,7 @@ export async function buildMarches(cache: Cache, now = new Date()): Promise<Marc
 }
 
 /** No call open at the TCO: the page's words and the tool's. */
-export const AUCUN_APPEL_TCO = "Aucun appel à projets ni avis ouvert au Territoire de l'Ouest (TCO)";
+export const AUCUN_APPEL_TCO = "Aucun appel à projets ni avis ouvert au TCO";
 
 /**
  * The TCO's open calls in the tool's words: each title as the TCO writes it, its last day and its page; the sentence
@@ -108,7 +108,7 @@ export function appelsTcoBlock(t: NonNullable<MarchesAnswer["tco"]>): { appels_d
   const n = t.appels.length;
   if (!n) return { appels_du_tco_resume: `${AUCUN_APPEL_TCO}, d'après son portail de données lu ${le}.` };
   return {
-    appels_du_tco_resume: `Au Territoire de l'Ouest (TCO), ${n} ${n > 1 ? "appels à projets ou avis ouverts" : "appel à projets ou avis ouvert"}, d'après son portail de données lu ${le}\u00a0: voir appels_du_tco.`,
+    appels_du_tco_resume: `Au TCO, ${n} ${n > 1 ? "appels à projets ou avis ouverts" : "appel à projets ou avis ouvert"}, d'après son portail de données lu ${le}\u00a0: voir appels_du_tco.`,
     appels_du_tco: t.appels.map((x) => ({ titre: x.titre, jusqu_au: jour(x.fin), lien: x.lien })),
   };
 }

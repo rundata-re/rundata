@@ -140,11 +140,25 @@ export function releveSaid(b: ReturnType<typeof releveBlock>): string {
 }
 
 /**
- * The beaches' webcams of Île de la Réunion Tourisme (Boucan Canot, l'Hermitage, Roches Noires, la Saline, Trou d'Eau,
- * les Colimaçons, Sainte-Rose): linked only, never shown here, the legal notices of the IRT and of Viewsurf forbidding
- * any picture, frame or thumbnail without a written agreement (26/11/2026). In the answer and on /mer.
+ * The beaches' webcams of Île de la Réunion Tourisme, one link per beach (north to south of the west coast), then its
+ * whole list (l'Hermitage, Roches Noires, the volcano, Sainte-Rose): linked only, never shown here, the legal notices of
+ * the IRT and of Viewsurf forbidding any picture, frame or thumbnail without a written agreement (26/11/2026). No link
+ * of their own for l'Hermitage, whose page has no video, nor Roches Noires, whose camera sends no picture since
+ * 21/12/2026 17:40 (22/12/2026). In the answer and at the top of /mer, the same.
  */
-export const WEBCAMS_PLAGES = { texte: "Les webcams des plages en direct", lien: "https://www.reunion.fr/organisez/webcams/", site: "Île de la Réunion Tourisme (IRT)" };
+export const WEBCAMS_PLAGES = {
+  titre: "Les webcams des plages, presque en direct",
+  texte: "Avant d'aller à l'eau, regardez la plage. Les webcams de l'IRT (Île de La Réunion Tourisme) sont mises à jour toutes les 15 minutes, et s'ouvrent sur son site.",
+  webcams: [
+    { plage: "Boucan Canot (Saint-Paul)", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-boucan-canot/" },
+    { plage: "La Saline-les-Bains (Saint-Paul)", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-la-saline-les-bains/" },
+    { plage: "Trou d'Eau (La Saline-les-Bains)", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-trou-d-eau/" },
+    { plage: "Les Colimaçons, au-dessus de Saint-Leu", lien: "https://www.reunion.fr/organisez/webcams/webcam-colimacons-a-saint-leu/" },
+  ],
+  toutes: { texte: "Toutes les webcams de l'IRT, dont le volcan et Sainte-Rose", lien: "https://www.reunion.fr/organisez/webcams/" },
+  mise_a_jour: "toutes les 15 minutes",
+  site: "Île de la Réunion Tourisme (IRT)",
+};
 
 const CAVEATS = [
   "Mesure satellite de la toute première couche d'eau, sur des carrés de 2 à 4 km : " +

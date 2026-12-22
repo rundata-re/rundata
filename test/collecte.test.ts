@@ -3,7 +3,6 @@ import { annuaireTool } from "../src/tools/annuaire.js";
 import { collecteAnswer, parseLieu } from "../src/tools/collecte.js";
 import { resume } from "../src/tools/resume.js";
 import * as col from "../src/vie/collecte.js";
-import est from "../src/vie/collecte-cirest.json" with { type: "json" };
 import { insecables } from "../src/typographie.js";
 import { collectePage, communeOf, ELSEWHERE, horsTco } from "../src/web/collecte.js";
 import { pageOf } from "../src/web/places.js";
@@ -11,6 +10,8 @@ import { Cache, MemoryStore } from "../src/cache.js";
 
 // Saturday 24 October 2026, 14:00 at La Réunion.
 const NOW = new Date("2026-10-24T10:00:00Z");
+// The year of the calendars read on NOW.
+const Y = col.yearShown(col.TCO, col.todayOf(NOW));
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
 const day = (iso: string) => col.todayOf(new Date(`${iso}T08:00:00Z`));
 const days = (...isos: string[]) => isos.map(day);
@@ -132,7 +133,7 @@ describe("the bins' calendars of the West", () => {
     // Before the 1st of January the days are given: they hold until the 31st of December (24/11/2026).
     expect(col.streetLine(victoria, day("2026-12-20"))).toMatch(/\. Jours de collecte valables jusqu'au 31 décembre 2026 : les calendriers 2027 du TCO ne sont pas encore publiés\.$/);
     expect(col.streetLine(victoria, day("2026-12-20"))).not.toContain("ne peut pas encore donner");
-    expect(body(collecteAnswer("rue Victoria, La Possession", new Date("2027-01-04T08:00:00Z"))).resume).toBe(col.notYet());
+    expect(body(collecteAnswer("rue Victoria, La Possession", new Date("2027-01-04T08:00:00Z"))).resume).toBe(col.notYet(col.TCO, day("2027-01-04")));
   });
 
   it("says a street without a calendar as such, inferring nothing", () => {
@@ -229,34 +230,34 @@ describe("the tool and the pages", () => {
 
   it("gives /collecte and a page per commune, every street of it, grouped by calendar", () => {
     const all = collectePage("https://rundata.re", NOW);
-    expect(all).toContain(`<title>Collecte des déchets ${col.YEAR} à La Réunion : jours par rue</title>`);
+    expect(all).toContain(`<title>Collecte des déchets ${Y} à La Réunion : jours par rue</title>`);
     expect(all).toContain(`<h2 id="h-voies">Toutes les rues de l'île, sauf Sainte-Rose</h2>`);
     // A commune of the South-West: the CIVIS named, its calendars' PDFs.
     const pierre = collectePage("https://rundata.re", NOW, "Saint-Pierre");
-    expect(pierre).toContain(`<p class="pill">Calendriers de la <abbr title="Communauté intercommunale des villes solidaires">CIVIS</abbr> · ${col.YEAR}</p>`);
+    expect(pierre).toContain(`<p class="pill">Calendriers de la <abbr title="Communauté intercommunale des villes solidaires">CIVIS</abbr> · ${Y}</p>`);
     expect(pierre).toContain("<li>Rue Marius et Ary Leblond</li>");
     expect(pierre).toContain("de la CIVIS (PDF)</a>");
     expect(all).toContain("<h1>Quel jour passent les poubelles ?</h1>");
     expect(communeOf("trois-bassins")).toBe("Les Trois-Bassins");
     const sp = collectePage("https://rundata.re", NOW, "Saint-Paul");
-    expect(sp).toContain(`<title>Collecte des déchets Saint-Paul ${col.YEAR} : jours par rue · 974</title>`);
+    expect(sp).toContain(`<title>Collecte des déchets Saint-Paul ${Y} : jours par rue · 974</title>`);
     expect(sp).toContain("<h1>Quel jour passent les poubelles à Saint-Paul ?</h1>");
-    expect(sp).toContain(`content="Calendrier ${col.YEAR} de collecte des déchets à Saint-Paul (974)`);
+    expect(sp).toContain(`content="Calendrier ${Y} de collecte des déchets à Saint-Paul (974)`);
     expect(sp).toContain("<li>Rue Leconte Delisle</li>");
     expect(sp).not.toContain("Rue Victoria");
     expect(sp).toContain('<a href="/decheteries">');
     expect(collectePage("https://rundata.re", NOW, "Le Port")).toContain("Les rues du Port");
     // A commune of the East: the CIREST named, its calendars' PDFs; the TCO's never.
     const sa = collectePage("https://rundata.re", NOW, "Saint-André");
-    expect(sa).toContain(`<p class="pill">Calendriers de la CIREST · ${col.YEAR}</p>`);
-    expect(sa).toContain(`d'après les calendriers ${col.YEAR} publiés par la CIREST.`.replaceAll("'", "&#39;"));
+    expect(sa).toContain(`<p class="pill">Calendriers de la CIREST · ${Y}</p>`);
+    expect(sa).toContain(`d'après les calendriers ${Y} publiés par la CIREST.`.replaceAll("'", "&#39;"));
     expect(sa).toContain('rel="noopener">calendrier SA03 de la CIREST (PDF)</a>');
     expect(sa).toContain("<li>Allée Alamandas</li>");
     expect(sa).not.toContain("du TCO (PDF)");
     // Each of the East's five pages names the CIREST as its source; the West's old sentence is said nowhere.
     for (const c of ["Saint-André", "Bras-Panon", "Saint-Benoît", "Salazie", "La Plaine-des-Palmistes"]) {
       const p = collectePage("https://rundata.re", NOW, c);
-      expect(p, c).toContain(`<p class="pill">Calendriers de la CIREST · ${col.YEAR}</p>`);
+      expect(p, c).toContain(`<p class="pill">Calendriers de la CIREST · ${Y}</p>`);
       expect(p, c).toContain(`publiés par la CIREST.`);
       expect(p, c).not.toContain("Seulement les 5 communes");
     }
@@ -265,8 +266,6 @@ describe("the tool and the pages", () => {
   });
 
   it("reads the CIREST's calendars: a street of the East, its days, its PDF and the CIREST's date", () => {
-    // Both publish the same year: one YEAR for the page and the tool.
-    expect(est.annee).toBe(col.YEAR);
     const r = body(collecteAnswer("allée Alamandas, Saint-André", NOW));
     expect(r.resume).toBe("Allée Alamandas, Saint-André : ordures ménagères le mercredi\u00a0; tri le lundi, une semaine sur deux (prochain : 2/11)\u00a0; déchets verts les mercredis 4/11, 2/12\u00a0; encombrants le vendredi 30/10 et le mercredi 30/12.");
     expect(r.rues[0].calendrier_pdf).toBe("https://www.cirest.fr/wp-content/themes/econature-child/calendriers_collecte/saintandre/SA03.pdf");
@@ -323,7 +322,7 @@ describe("the tool and the pages", () => {
     }
     for (const commune of [undefined, "Saint-Paul"]) {
       const page = collectePage("https://rundata.re", new Date("2027-01-01T08:00:00Z"), commune);
-      expect(page).toContain(`<p class="card">${col.notYet(col.epciDe(commune))}</p>`);
+      expect(page).toContain(`<p class="card">${col.notYet(col.epciDe(commune), day("2027-01-01"))}</p>`);
       expect(page).not.toContain('class="card groupe"');
     }
   });
@@ -332,11 +331,11 @@ describe("the tool and the pages", () => {
     const now = new Date("2026-11-24T08:00:00Z");
     for (const commune of [undefined, "Saint-Paul"]) {
       const page = collectePage("https://rundata.re", now, commune);
-      expect(page).toContain(`<p class="card">${col.untilYearEnd(col.epciDe(commune)).replaceAll("'", "&#39;")}</p>`);
-      expect(page).not.toContain(col.notYet(col.epciDe(commune)));
+      expect(page).toContain(`<p class="card">${col.untilYearEnd(col.epciDe(commune), day("2026-11-24")).replaceAll("'", "&#39;")}</p>`);
+      expect(page).not.toContain(col.notYet(col.epciDe(commune), day("2026-11-24")));
       expect(page).toContain('class="card groupe"');
     }
-    expect(col.untilYearEnd()).toBe("Jours de collecte valables jusqu'au 31 décembre 2026 : les calendriers 2027 du TCO ne sont pas encore publiés.");
+    expect(col.untilYearEnd(col.TCO, day("2026-11-24"))).toBe("Jours de collecte valables jusqu'au 31 décembre 2026 : les calendriers 2027 du TCO ne sont pas encore publiés.");
     // On /collecte, which lists the East's, the North's and the South's streets too, all five named; on a commune's page, who collects there.
     expect(collectePage("https://rundata.re", now)).toContain("les calendriers 2027 du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS ne sont pas encore publiés.");
     expect(collectePage("https://rundata.re", now, "Cilaos")).toContain("les calendriers 2027 de la CIVIS ne sont pas encore publiés.");
@@ -348,7 +347,7 @@ describe("the tool and the pages", () => {
     expect(body(collecteAnswer("rue Victoria", jan)).resume).toMatch(/^Les calendriers 2027 du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS /);
     expect(body(collecteAnswer("rue Victoria, La Possession", jan)).resume).toMatch(/^Les calendriers 2027 du TCO ne /);
     const r = body(collecteAnswer("rue Victoria, La Possession", now));
-    expect(JSON.stringify(r)).toContain(col.untilYearEnd());
+    expect(JSON.stringify(r)).toContain(col.untilYearEnd(col.TCO, day("2026-11-24")));
     expect(JSON.stringify(r)).not.toContain("ne peut pas encore donner");
   });
 

@@ -80,7 +80,7 @@ describe("the pages people find by a question, titled by its answer", () => {
   });
 
   it("/collecte and a commune's page say the year of the calendars read", () => {
-    const y = collecte.YEAR;
+    const y = collecte.yearShown(collecte.TCO, collecte.todayOf(NOW));
     const sp = of(collectePage(O, NOW, "Saint-Paul"));
     expect(sp.title).toBe(`Collecte des déchets Saint-Paul ${y} : jours par rue · 974`);
     expect(sp.og).toBe(sp.title);

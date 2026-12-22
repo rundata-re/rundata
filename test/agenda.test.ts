@@ -826,6 +826,13 @@ describe("agenda", () => {
       expect(seen(cilaos)).toEqual([["Journée de prévention de l’AVC à Cilaos le 28 octobre 2026", [{ debut: "2026-10-28" }]]]);
       expect(cilaos[0]).toMatchObject({ commune: "Cilaos", publie_par: "Ville de Cilaos", lien: expect.stringContaining("ville-cilaos.fr") });
       expect(parseWpNews([{ date: "2026-10-23T10:00:00", link: "https://ville-cilaos.fr/conseil", title: { rendered: "Séance du conseil municipal le 28 octobre 2026" } }], "Ville de Cilaos", "Cilaos", NOW)).toEqual([]);
+      // Cilaos's news read on 22/12/2026: its Christmas illuminations, on until the 31st, are an outing as its market is;
+      // not its council's meeting nor the road works, past or a service.
+      const noel = parseWpNews(JSON.parse(fixture("actus_cilaos-2212.json")), "Ville de Cilaos", "Cilaos", new Date("2026-12-22T12:00:00+04:00"));
+      expect(seen(noel)).toEqual([
+        ["Marché de Noël à Cilaos du 22 au 24 décembre 2026", [{ debut: "2026-12-22", fin: "2026-12-24" }]],
+        ["Illuminations de Noël à Cilaos du 21 au 31 décembre 2026", [{ debut: "2026-12-21", fin: "2026-12-31" }]],
+      ]);
       // The day in the first sentence (« Du 7 au 11 novembre 2026, … »); not the hours of the swimming pools, nor the
       // holidays' stays, which give no day.
       expect(seen(parseSpipNews(fixture("rss_saint-joseph.xml"), "Ville de Saint-Joseph", "Saint-Joseph", NOW))).toEqual([

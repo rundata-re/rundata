@@ -99,8 +99,9 @@ export function ageIn(text: string): string | undefined {
  * suspension temporaire le 27 octobre », « Horaires d'ouverture des équipements nautiques », « permanence des impôts »,
  * « Séance du conseil municipal »: a council's meeting is no outing).
  * A commemoration is said as the word or the verb (« la Ville commémorera le 178ᵉ anniversaire », Saint-Pierre, 20/12/2026).
+ * Illuminations are an outing too (« Illuminations de Noël à Cilaos du 21 au 31 décembre 2026 », 22/12/2026).
  */
-const EVENT = W(`journ[ée]es?${END}|repas${END}|s[ée]ances?${END}|d[ée]pistage|caravane|caf[ée] des|c[ée]r[ée]monie|inauguration|spectacles?${END}|animations?${END}|festivit[ée]s|comm[ée]mor(?:ation|e|era|ons)|d[ée]fil[ée]${END}|tournoi`);
+const EVENT = W(`journ[ée]es?${END}|repas${END}|s[ée]ances?${END}|d[ée]pistage|caravane|caf[ée] des|c[ée]r[ée]monie|inauguration|spectacles?${END}|animations?${END}|festivit[ée]s|comm[ée]mor(?:ation|e|era|ons)|d[ée]fil[ée]${END}|tournoi|illuminations?${END}`);
 const SERVICE = W(`suspension|suspendu|fermetures?${END}|ferm[ée]e?s?${END}|travaux|coupures?${END}|perturbations?|restrictions?|recrute|recrutement|horaires?${END}|permanences?${END}|communiqu[ée]|d[ée]ratisation|circulation|stationnement|interruption|r[ée]glementation|conseil (?:municipal|communautaire)|appels? (?:à|aux)${END}|avis de publicit[ée]`);
 /**
  * An article of a mairie's news that announces an event: an event's word, and no service notice. A call (« appel à

@@ -65,8 +65,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A council's meeting without the genres its agenda's text names (« marché », « sport »; 17/12/2026).
   // A registration at school no longer among the children's outings (17/12/2026).
   // Saint-Pierre's announcements whose day or event is said lower in their text, with their place (20/12/2026).
+  // The mairies' news: their illuminations announced with their days, an outing as a market is (Cilaos, 22/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  agenda: 61,
+  agenda: 62,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
@@ -198,8 +199,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Saint-Pierre's announcements whose day or event is said lower in their text (20/12/2026).
   // Built again from OpenStreetMap and Data ES of 22/12/2026: two playgrounds mapped on 08/12, a pool listed twice gone; a
   // pool's hours by month, not read, leave it its sentence « non publiés ».
+  // The mairies' news: their illuminations announced with their days (22/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 25,
+  enfants: 26,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).
@@ -403,7 +405,20 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   "agenda:petite_ile": 4,
   // Saint-Pierre's news: an announcement whose day is said lower in its text, a commemoration said by its verb, the
   // place its sentence gives, an end before its start left (20/12/2026).
-  "agenda:saint_pierre": 4,
+  // Illuminations announced with their days, an event as below (22/12/2026).
+  "agenda:saint_pierre": 5,
+  // The mairies' news: illuminations announced with their days are an event (« Illuminations de Noël à Cilaos du 21 au
+  // 31 décembre 2026 », 22/12/2026), above « agenda »'s 3.
+  "agenda:saint_philippe": 4,
+  "agenda:cilaos": 4,
+  "agenda:saint_joseph": 4,
+  "agenda:saint_denis": 4,
+  "agenda:saint_louis_actus": 4,
+  "agenda:saint_leu": 4,
+  "agenda:plaine_des_palmistes_agenda": 4,
+  "agenda:plaine_des_palmistes_actus": 4,
+  "agenda:sainte_marie_actus": 4,
+  "agenda:salazie_actus": 4,
   // Without the « 0.00 » the OVPF's bulletin writes as the strongest of a count of 0 (17/12/2026).
   "volcan:ovpf:bulletin": 1,
   // With the time Atmo Réunion diffused the index (date_dif, `diffuse_le`), which an older entry lacks.

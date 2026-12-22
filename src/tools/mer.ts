@@ -159,7 +159,7 @@ export const WEBCAMS_PLAGES = {
   ],
   toutes: { texte: "Toutes les webcams de l'IRT, dont le volcan et Sainte-Rose", lien: "https://www.reunion.fr/organisez/webcams/" },
   mise_a_jour: "toutes les 15 minutes",
-  credit: "Webcam IRT (Île de La Réunion Tourisme), technologie Viewsurf",
+  credit: "Webcam IRT, technologie Viewsurf",
   site: "Île de la Réunion Tourisme (IRT)",
 };
 

@@ -43,8 +43,8 @@ export const WEBCAM_COOKIES = "Viewsurf y dépose des cookies, rundata.re aucun.
 // player once loaded.
 const WEBCAM_SCRIPT = `(()=>{const box=document.getElementById("vs-box"),go=document.getElementById("vs-go"),row=document.getElementById("vs-row"),open=document.getElementById("vs-open"),nom=document.getElementById("vs-nom");if(!box||!go||!row||!open||!nom)return;
 let cur=document.querySelector(".vs-plages button[aria-pressed=true]");const frame=()=>box.querySelector("iframe");
-go.addEventListener("click",()=>{const f=document.createElement("iframe");f.title="Webcam IRT en direct : "+cur.dataset.plage;f.src=cur.dataset.lecteur;f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");box.replaceChildren(f);box.hidden=false;row.hidden=true});
-document.querySelectorAll(".vs-plages button").forEach((b)=>b.addEventListener("click",()=>{cur.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");cur=b;open.href=b.dataset.lien;nom.textContent=b.dataset.plage;if(frame()){frame().src=b.dataset.lecteur;frame().title="Webcam IRT en direct : "+b.dataset.plage}}));})();`;
+go.addEventListener("click",()=>{const f=document.createElement("iframe");f.title="Webcam IRT : "+cur.dataset.plage;f.src=cur.dataset.lecteur;f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");box.replaceChildren(f);box.hidden=false;row.hidden=true});
+document.querySelectorAll(".vs-plages button").forEach((b)=>b.addEventListener("click",()=>{cur.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");cur=b;open.href=b.dataset.lien;nom.textContent=b.dataset.plage;if(frame()){frame().src=b.dataset.lecteur;frame().title="Webcam IRT : "+b.dataset.plage}}));})();`;
 
 /**
  * The beaches' webcams at the top of /mer, under the title (the user, 22/12/2026: what a surfer uses most), short
@@ -58,10 +58,10 @@ export function webcamsSection(): string {
   const [first] = w.webcams;
   return html`<section class="card webcams" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
   <div class="vs-plages" role="group" aria-label="Choisir la plage">${w.webcams.map((c, i) => html`<button type="button" aria-pressed="${i ? "false" : "true"}" data-plage="${c.plage}" data-lien="${lienSur(c.lien)}" data-lecteur="${lienSur(c.lecteur)}">${c.plage} <small>${c.commune}</small></button>`)}</div>
-  <p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button> <small>${WEBCAM_COOKIES}</small></p>
+  <p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button> <small>${WEBCAM_COOKIES} <a href="/confidentialite#webcams">En savoir plus</a></small></p>
   <div id="vs-box" class="vs-box" hidden></div>
   <p class="note">${w.texte} ${w.credit}\u00a0: <a id="vs-open" href="${lienSur(first.lien)}" target="_blank" rel="noopener"><span id="vs-nom">${first.plage}</span> sur le site de l'IRT<span aria-hidden="true">\u00a0↗</span></a></p>
-  <p class="note">Autres webcams\u00a0: ${dehors(w.toutes.lien, "de l'IRT")} · ${dehors(WEBCAMS_ILE, "de l'île")}</p></section>
+  <p class="note">Autres webcams\u00a0: ${dehors(w.toutes.lien, "IRT")} · ${dehors(WEBCAMS_ILE, "La Réunion 974 en images")}</p></section>
 ${brut(script(WEBCAM_SCRIPT))}`.texte;
 }
 

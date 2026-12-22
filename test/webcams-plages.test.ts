@@ -38,12 +38,12 @@ describe("webcams des plages", () => {
       at = k;
     });
     // One line before the click: the button and the cookies said; the player's box opens on the click only.
-    const row = '<p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">Voir la webcam (Viewsurf)</button> <small>Viewsurf y dépose des cookies, rundata.re aucun.</small></p>';
+    const row = '<p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">Voir la webcam (Viewsurf)</button> <small>Viewsurf y dépose des cookies, rundata.re aucun. <a href="/confidentialite#webcams">En savoir plus</a></small></p>';
     expect(html.indexOf(row)).toBeGreaterThan(at);
     expect(html).toContain('<div id="vs-box" class="vs-box" hidden></div>');
     // The IRT's sentence and credit, with the chosen camera's page; then the other webcams on one line.
-    expect(html).toContain(`<p class="note">Mises à jour toutes les 15 minutes par l&#39;IRT (Île de La Réunion Tourisme), sur son site et ici. Webcam IRT (Île de La Réunion Tourisme), technologie Viewsurf\u00a0: <a id="vs-open" href="${PLAGES[0][2]}" target="_blank" rel="noopener"><span id="vs-nom">Boucan Canot</span> sur le site de l'IRT<span aria-hidden="true">\u00a0↗</span></a></p>`);
-    expect(html).toContain(`<p class="note">Autres webcams\u00a0: ${dehors(LISTE, esc("de l'IRT"))} · ${dehors("https://lareunion.site/", esc("de l'île"))}</p>`);
+    expect(html).toContain(`<p class="note">Mises à jour toutes les 15 minutes par l&#39;IRT (Île de La Réunion Tourisme), sur son site et ici. Webcam IRT, technologie Viewsurf\u00a0: <a id="vs-open" href="${PLAGES[0][2]}" target="_blank" rel="noopener"><span id="vs-nom">Boucan Canot</span> sur le site de l'IRT<span aria-hidden="true">\u00a0↗</span></a></p>`);
+    expect(html).toContain(`<p class="note">Autres webcams\u00a0: ${dehors(LISTE, "IRT")} · ${dehors("https://lareunion.site/", "La Réunion 974 en images")}</p>`);
     // Once only: the old line lower on the page is gone.
     expect(html.split(`href="${LISTE}"`).length).toBe(2);
     expect(html).not.toMatch(/hermitage|roches-noires|pv\.viewsurf\.com\/882\b/);
@@ -54,10 +54,13 @@ describe("webcams des plages", () => {
     expect(html).not.toMatch(/<(iframe|img|video)[^>]*(reunion\.fr|viewsurf)/i);
     expect(html).not.toContain("broadcast.viewsurf.com");
     // The script makes the frame on the button's click only, sandboxed, opens its box, and moves the IRT link.
-    const js = html.slice(html.indexOf('document.getElementById("vs-box")') - 40);
+    const debut = html.indexOf('document.getElementById("vs-box")') - 40;
+    const js = html.slice(debut, html.indexOf("</script>", debut));
     expect(js).toMatch(/go\.addEventListener\("click",\(\)=>\{const f=document\.createElement\("iframe"\)/);
     expect(js).toContain('f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");box.replaceChildren(f);box.hidden=false;row.hidden=true');
     expect(js).toContain("open.href=b.dataset.lien;nom.textContent=b.dataset.plage");
+    expect(js).toContain('f.title="Webcam IRT : "+cur.dataset.plage');
+    expect(js).not.toMatch(/en direct/);
     expect(js).not.toMatch(/loading|DOMContentLoaded|IntersectionObserver/);
   });
 
@@ -71,7 +74,7 @@ describe("webcams des plages", () => {
 
   it("links /mer to the webcams of La Réunion 974 en images, their home page only: never their volcano page", () => {
     const html = seaPage("https://rundata.re", null, new Date("2026-12-06T06:00:00Z"));
-    expect(html).toContain(dehors("https://lareunion.site/", esc("de l'île")));
+    expect(html).toContain(dehors("https://lareunion.site/", "La Réunion 974 en images"));
     expect(html).not.toMatch(/volkan\.site|lareunion\.site\/volcan/);
     expect(html).not.toMatch(/<(iframe|img|video)[^>]*lareunion\.site/i);
   });
@@ -87,7 +90,7 @@ describe("webcams des plages", () => {
     const r = body(await temperatureMer(new Cache(undefined, () => now.getTime()), undefined, now));
     expect(r.webcams_plages).toEqual(WEBCAMS_PLAGES);
     expect(r.webcams_plages.webcams).toEqual(PLAGES.map(([plage, commune, lien, lecteur]) => ({ plage, commune, lien, lecteur })));
-    expect(r.webcams_plages.credit).toBe("Webcam IRT (Île de La Réunion Tourisme), technologie Viewsurf");
+    expect(r.webcams_plages.credit).toBe("Webcam IRT, technologie Viewsurf");
     expect(r.webcams_plages.toutes.lien).toBe(LISTE);
     expect(r.webcams_plages.mise_a_jour).toBe("toutes les 15 minutes");
     expect(asked.some((u) => u.includes("reunion.fr") || u.includes("viewsurf"))).toBe(false);

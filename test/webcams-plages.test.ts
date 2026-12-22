@@ -8,11 +8,14 @@ const CSV = readFileSync(new URL("./fixtures/coraux_dhw_5km_7j.csv", import.meta
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
 const LISTE = "https://www.reunion.fr/organisez/webcams/";
 const PLAGES = [
-  ["Boucan Canot (Saint-Paul)", `${LISTE}webcam-plage-de-boucan-canot/`],
-  ["La Saline-les-Bains (Saint-Paul)", `${LISTE}webcam-plage-de-la-saline-les-bains/`],
-  ["Trou d'Eau (La Saline-les-Bains)", `${LISTE}webcam-plage-de-trou-d-eau/`],
-  ["Les Colimaçons, au-dessus de Saint-Leu", `${LISTE}webcam-colimacons-a-saint-leu/`],
+  ["Boucan Canot", "Saint-Paul", `${LISTE}webcam-plage-de-boucan-canot/`],
+  ["La Saline-les-Bains", "Saint-Paul", `${LISTE}webcam-plage-de-la-saline-les-bains/`],
+  ["Trou d'Eau", "Saint-Paul", `${LISTE}webcam-plage-de-trou-d-eau/`],
+  ["Les Colimaçons", "Saint-Leu", `${LISTE}webcam-colimacons-a-saint-leu/`],
 ];
+/** A beach's link: its short name with the arrow held to it, then its commune in small. */
+const plageLien = (plage: string, commune: string, lien: string) =>
+  `<a href="${lien}" target="_blank" rel="noopener"><span>${plage}<span aria-hidden="true">\u00a0↗</span></span> <small>${commune}</small></a>`;
 const dehors = (lien: string, texte: string) => `<a href="${lien}" target="_blank" rel="noopener">${texte}<span aria-hidden="true"> ↗</span></a>`;
 const esc = (s: string) => s.replace(/'/g, "&#39;");
 
@@ -27,8 +30,9 @@ describe("webcams des plages", () => {
     expect(top).toBeLessThan(html.indexOf('id="h-plages"'));
     expect(top).toBeLessThan(html.indexOf("Les mesures satellite se chargent"));
     let at = top;
-    for (const [plage, lien] of PLAGES) {
-      const i = html.indexOf(dehors(lien, esc(plage)));
+    expect(html).toContain("<p>Mises à jour toutes les 15 minutes par l&#39;IRT (Île de La Réunion Tourisme), elles s&#39;ouvrent sur son site.</p>");
+    for (const [plage, commune, lien] of PLAGES) {
+      const i = html.indexOf(plageLien(esc(plage), commune, lien));
       expect(i, plage).toBeGreaterThan(at);
       at = i;
     }
@@ -58,7 +62,7 @@ describe("webcams des plages", () => {
     const now = new Date("2026-12-22T06:00:00Z");
     const r = body(await temperatureMer(new Cache(undefined, () => now.getTime()), undefined, now));
     expect(r.webcams_plages).toEqual(WEBCAMS_PLAGES);
-    expect(r.webcams_plages.webcams).toEqual(PLAGES.map(([plage, lien]) => ({ plage, lien })));
+    expect(r.webcams_plages.webcams).toEqual(PLAGES.map(([plage, commune, lien]) => ({ plage, commune, lien })));
     expect(r.webcams_plages.toutes.lien).toBe(LISTE);
     expect(r.webcams_plages.mise_a_jour).toBe("toutes les 15 minutes");
     expect(asked.some((u) => u.includes("reunion.fr") || u.includes("viewsurf"))).toBe(false);

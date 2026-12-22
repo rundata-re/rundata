@@ -35,13 +35,14 @@ const dehors = (lien: string, texte: string) => html`<a href="${lienSur(lien)}" 
 
 /**
  * The beaches' webcams at the top of /mer, under the title (the user, 22/12/2026: what a surfer uses most): a link per
- * beach to the IRT's page, then its whole list and La Réunion 974 en images, never a picture, frame or thumbnail.
+ * beach to the IRT's page, its short name with the commune under it in small (at most 330 px high at 390 px, 22/12),
+ * then its whole list and La Réunion 974 en images, never a picture, frame or thumbnail.
  */
 export function webcamsSection(): string {
   const w = WEBCAMS_PLAGES;
   return html`<section class="card webcams" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
   <p>${w.texte}</p>
-  <ul class="plain">${w.webcams.map((c) => html`<li>${dehors(c.lien, c.plage)}</li>`)}</ul>
+  <ul class="plain">${w.webcams.map((c) => html`<li><a href="${lienSur(c.lien)}" target="_blank" rel="noopener"><span>${c.plage}<span aria-hidden="true">\u00a0↗</span></span> <small>${c.commune}</small></a></li>`)}</ul>
   <p>${dehors(w.toutes.lien, w.toutes.texte)}</p>
   <p class="note">${dehors(WEBCAMS_ILE, "D'autres webcams de l'île")}, sur le site de La Réunion 974 en images.</p></section>`.texte;
 }

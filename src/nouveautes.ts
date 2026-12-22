@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-22T17:37:00+04:00", texte: "Électricité\u00a0: quand EDF ne répond pas, la page et l'outil IA le disent, sans chiffre de production." },
   { date: "2026-12-22T17:12:00+04:00", texte: "Sorties avec des enfants\u00a0: deux aires de jeux de plus (Les Trois-Bassins, La Plaine-des-Palmistes) et le parc de la luge du Maïdo." },
   { date: "2026-12-22T15:07:00+04:00", texte: "Coupures d'eau\u00a0: une coupure de CISE Réunion compte au jour où elle a lieu, plus au jour de son avis, et reste dans les avis à venir." },
   { date: "2026-12-21T14:12:00+04:00", texte: "Proposer un événement\u00a0: chaque champ à écrire montre un exemple en gris, et chaque nouvel événement repart d'un formulaire vide." },

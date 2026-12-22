@@ -184,7 +184,7 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // `journee.archive_depuis`, the archive's first hour, written by the server under the chart (25/11/2026).
   // `coupures_annoncees.a_savoir` with the link to EDF's page of cuts for works (25/11/2026).
   // The notices' block from web:courant, with a mairie that answered and could not be read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  electricite: 30,
+  electricite: 31,
   // A title written all in capitals in the case of a sentence, its employer named (« Commune du Tampon »).
   // `injoignable` of the offers and the CPF's catalogue: a site that answered and could not be read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   emploi: 10,

@@ -141,7 +141,9 @@ export async function vigilanceWarnings(cache: Cache, now = new Date()): Promise
     const r = raised(v);
     if (r.length) {
       const list = r.slice(0, 4).map((x) => `${x.couleur_max} ${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})`);
-      out.push(`Vigilance Météo-France en cours : ${list.join(", ")}${r.length > 4 ? "…" : ""}. Détails avec vigilance_meteo.`);
+      // The others counted, never « …. »: an ellipsis then a full stop.
+      const more = r.length - list.length;
+      out.push(`Vigilance Météo-France en cours : ${list.join(", ")}${more ? ` et ${more} ${more > 1 ? "autres vigilances" : "autre vigilance"}` : ""}. Détails avec vigilance_meteo.`);
     }
     return out.length ? { lignes: out, officiel: mf.officiel(alert ? mf.OFFICIEL_CYCLONE : mf.OFFICIEL_VIGILANCE) } : { lignes: [] };
   } catch (err) {

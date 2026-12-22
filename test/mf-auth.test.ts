@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { counted } from "../src/budget.js";
-import { download, keepFresh, RENEW_BEFORE_MS, session, tokensIssued, type Token, type TokenStore } from "../src/providers/mf-auth.js";
+import { download, keepFresh, RENEW_BEFORE_MS, REPLACED_WINDOW_MS, session, tokensIssued, type Token, type TokenStore } from "../src/providers/mf-auth.js";
 import { UpstreamError } from "../src/types.js";
 import { brutEnPlace, horsWorker, meteoFrance, stockageBrut } from "./contexte.js";
 
@@ -214,5 +214,64 @@ describe("the token renewed by the scheduled event before it is due", () => {
     meteoFrance({ applicationId: `app${++app}` });
     share(undefined);
     expect(await renew()).toEqual({ value: null, used: 0, issued: 0 });
+  });
+});
+
+describe("the token replaced by the scheduled event, taken from KV before a 401", () => {
+  const MIN = 60_000;
+  let now: number;
+  beforeEach(() => {
+    now = Date.parse("2026-12-22T10:00:00Z");
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+  });
+
+  it("reads KV again once its token may have been replaced, and uses the new one without a refusal", async () => {
+    kv.token = { value: "a", until: now + HOUR };
+    accepted.add("a");
+    await ask();
+    // The scheduled event renewed it in KV 15 to 20 minutes before it was due; the portal voided « a ».
+    now = kv.token.until - RENEW_BEFORE_MS - 2 * MIN;
+    kv.token = { value: "b", until: now + HOUR };
+    accepted.clear();
+    accepted.add("b");
+    expect(await ask()).toEqual({ value: "image", used: 1, issued: 0 });
+    expect(tried).toEqual(["a", "b"]);
+    expect(logs).toEqual(["jeton Météo-France relu dans KV avant son remplacement (mf_radar)"]);
+    // Held now, far from its own replacement: no more reads.
+    expect(await ask()).toEqual({ value: "image", used: 0, issued: 0 });
+  });
+
+  it("reads KV at most once a minute while it still holds the same token, and never before the window", async () => {
+    kv.token = { value: "a", until: now + HOUR };
+    accepted.add("a");
+    await ask();
+    now = kv.token.until - REPLACED_WINDOW_MS - MIN;
+    await ask();
+    expect(kv.reads).toBe(1);
+    now += 2 * MIN;
+    await ask();
+    now += 30_000;
+    await ask();
+    expect(kv.reads).toBe(2);
+    now += 30_000;
+    await ask();
+    expect(kv.reads).toBe(3);
+    expect(tried.every((t) => t === "a")).toBe(true);
+    expect(logs).toEqual([]);
+  });
+
+  it("still tries KV's token after a 401 in the minute between two reads, as before", async () => {
+    kv.token = { value: "a", until: now + HOUR };
+    accepted.add("a");
+    await ask();
+    now = kv.token.until - REPLACED_WINDOW_MS + MIN;
+    await ask();
+    // Renewed just after that read: the next question within the minute gets a 401, then KV's token.
+    now += 20_000;
+    kv.token = { value: "b", until: now + HOUR };
+    accepted.clear();
+    accepted.add("b");
+    expect((await ask()).value).toBe("image");
+    expect(logs).toEqual(["jeton Météo-France relu dans KV après un 401 (mf_radar)"]);
   });
 });

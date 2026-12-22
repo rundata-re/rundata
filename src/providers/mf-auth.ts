@@ -30,6 +30,7 @@ function identifiants(): Credentials {
   const de = contexte().secrets;
   if (de !== oauthDe) {
     oauth = undefined;
+    checked = 0;
     oauthDe = de;
   }
   return { applicationId: secret("meteofranceApplication"), apiKey: secret("meteofranceCle"), token: secret("meteofranceJeton") };
@@ -74,6 +75,7 @@ async function stored(): Promise<Token | null> {
   const store = partage();
   if (!store) return null;
   count(1, "read");
+  checked = Date.now();
   try {
     const t = await store.get();
     return t && typeof t.value === "string" && typeof t.until === "number" ? t : null;
@@ -121,7 +123,7 @@ async function newToken(source: string, reason: string): Promise<string> {
 
 /** The token held in memory, else KV's when it is still good, else a new one. */
 async function first(source: string): Promise<string> {
-  if (oauth && Date.now() < oauth.until) return oauth.value;
+  if (oauth && Date.now() < oauth.until) return mayBeReplaced(oauth) ? replaced(oauth, source) : oauth.value;
   const kept = await stored();
   if (kept && Date.now() < kept.until) {
     oauth = kept;
@@ -135,6 +137,33 @@ async function first(source: string): Promise<string> {
  * between two events, and than the 15 minutes the AROME run list is kept.
  */
 export const RENEW_BEFORE_MS = 15 * 60_000;
+
+/**
+ * When the token held may have been replaced in KV by the scheduled event (`keepFresh`, at most RENEW_BEFORE_MS plus one
+ * 5-minute step before it is due), KV is read again before it is used, unless this isolate read it in the last minute. The portal
+ * voids the old token as soon as the new one is issued: from 15 to 22/12/2026, every 401 came within 14 minutes of a
+ * renewal, 224 questions, and 36 % of those served an older copy of their reading (9 % without a 401). The 401's
+ * retry (`after401`) stays for KV's delay between places and for tokens taken outside the scheduled event.
+ */
+export const REPLACED_WINDOW_MS = RENEW_BEFORE_MS + 5 * 60_000;
+const RECHECK_MS = 60_000;
+let checked = 0;
+
+/** Whether KV is to be read again before `held` is used; else it is used as is, without waiting for anything. */
+function mayBeReplaced(held: Token): boolean {
+  const now = Date.now();
+  return held.until - now <= REPLACED_WINDOW_MS && now - checked >= RECHECK_MS && !!contexte().brut;
+}
+
+async function replaced(held: Token, source: string): Promise<string> {
+  const kept = await stored();
+  if (kept && kept.value !== held.value && Date.now() < kept.until) {
+    oauth = kept;
+    console.log(`jeton Météo-France relu dans KV avant son remplacement (${source})`);
+    return kept.value;
+  }
+  return held.value;
+}
 
 /**
  * For the Worker's scheduled event: the next token taken before KV's is due, so that a question never waits for the

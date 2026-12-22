@@ -103,7 +103,7 @@ describe("waves-submersion on several coasts", () => {
     expect(b.vagues_submersion.map((c: { zone: string }) => c.zone)).toHaveLength(3);
   });
 
-  it("in the other tools' warning: four zones named at most, the rest said by « … »", async () => {
+  it("in the other tools' warning: four zones named at most, the others counted, one full stop", async () => {
     const v = await swell();
     v.zones["VIGI974-57"] = { 9: [{ couleur: 2, debut: "2026-10-22T12:02:24Z" }] };
     v.zones["VIGI974-58"] = { 9: [{ couleur: 2, debut: "2026-10-22T12:02:24Z" }] };
@@ -111,10 +111,11 @@ describe("waves-submersion on several coasts", () => {
     await store.put(mf.KEY, { value: v, fetchedAt: NOW.getTime() });
     const w = await vigilanceWarnings(new Cache(store, () => NOW.getTime()), NOW);
     expect(w.lignes).toHaveLength(1);
-    const [head, tail] = w.lignes[0].split("…");
-    expect(head.startsWith("Vigilance Météo-France en cours : orange vagues - submersion (Zone côtière de la Pointe au Sel au Cap Chevron (Saint-Joseph)), jaune")).toBe(true);
-    expect(head.match(/vagues - submersion \(Zone côtière/g)).toHaveLength(4);
-    expect(tail).toMatch(/Détails avec vigilance_meteo\.$/);
+    const line = w.lignes[0];
+    expect(line.startsWith("Vigilance Météo-France en cours : orange vagues - submersion (Zone côtière de la Pointe au Sel au Cap Chevron (Saint-Joseph)), jaune")).toBe(true);
+    expect(line.match(/vagues - submersion \(Zone côtière/g)).toHaveLength(4);
+    expect(line).toMatch(/\) et 1 autre vigilance\. Détails avec vigilance_meteo\.$/);
+    expect(line).not.toContain("…");
     expect(w.officiel).toBe("Consulter le site officiel de Météo-France : https://vigilance.meteofrance.fr/fr/la-reunion");
   });
 });

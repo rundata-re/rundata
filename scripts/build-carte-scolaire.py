@@ -35,7 +35,7 @@ def verifier():
 
 
 def get(url: str):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+    with verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=120) as r:
         body = r.read()
     # The portal compresses its answers even unasked.
     return json.loads(gzip.decompress(body) if body[:2] == b"\x1f\x8b" else body)

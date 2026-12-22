@@ -50,7 +50,7 @@ def read(url):
     if wait > 0:
         time.sleep(wait)
     last[0] = time.time()
-    body = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=300).read()
+    body = verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=300).read()
     return json.loads(gzip.decompress(body) if body[:2] == b"\x1f\x8b" else body)
 
 

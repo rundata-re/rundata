@@ -51,7 +51,7 @@ SECTORS = {1: "secteur_1", 2: "depassement_permanent", 3: "secteur_2", 0: "non_c
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+    with controles().ouvrir(urllib.request.Request(url, headers=UA), timeout=120) as r:
         return json.load(r)
 
 

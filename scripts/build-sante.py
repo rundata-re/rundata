@@ -114,7 +114,7 @@ def geocoded(sites, codes):
             f'{body.getvalue()}\r\n--{boundary}\r\nContent-Disposition: form-data; name="columns"\r\n\r\nadresse\r\n'
             f'--{boundary}\r\nContent-Disposition: form-data; name="citycode"\r\n\r\ncitycode\r\n--{boundary}--\r\n').encode()
     req = urllib.request.Request(GEOCODE, data=data, headers={**UA, "Content-Type": f"multipart/form-data; boundary={boundary}"})
-    rows = list(csv.DictReader(io.StringIO(urllib.request.urlopen(req, timeout=120).read().decode("utf-8-sig"))))
+    rows = list(csv.DictReader(io.StringIO(verifier().ouvrir(req, timeout=120).read().decode("utf-8-sig"))))
     return [{"lon": float(r["longitude"]), "lat": float(r["latitude"]), "label": r["result_label"]}
             if r["result_type"] in ("housenumber", "street") and float(r["result_score"] or 0) >= MIN_SCORE else None for r in rows]
 
@@ -144,7 +144,7 @@ def main():
     dest = ROOT / "src/sante/etablissements.json"
     if args.verifier:
         doc = json.loads(dest.read_text())
-        meta = json.load(urllib.request.urlopen(urllib.request.Request(DATASET, headers=UA), timeout=120))
+        meta = json.load(verifier().ouvrir(urllib.request.Request(DATASET, headers=UA), timeout=120))
         put = next((r["last_modified"] for r in meta["resources"] if "cs1100507" in r["url"]), None)
         print(f"extraction embarquée du {doc['extraction']}")
         sys.exit(verifier().plus_recent("Établissements de santé (FINESS)", doc["construit"], put, "build-sante.py", "la ressource FINESS"))
@@ -156,9 +156,9 @@ def main():
     if args.csv:
         text = Path(args.csv).read_text(encoding="utf-8")
     else:
-        meta = json.load(urllib.request.urlopen(urllib.request.Request(DATASET, headers=UA), timeout=120))
+        meta = json.load(verifier().ouvrir(urllib.request.Request(DATASET, headers=UA), timeout=120))
         url = next(r["url"] for r in meta["resources"] if "cs1100507" in r["url"])
-        text = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=900).read().decode("utf-8")
+        text = verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=900).read().decode("utf-8")
     rows = list(csv.reader(io.StringIO(text), delimiter=";"))
     made = rows[0][3] if rows and rows[0][0] == "finess" else None
     where = {r[1]: (float(r[2]), float(r[3])) for r in rows if r and r[0] == "geolocalisation" and r[1].startswith("970") and r[2] and r[3]}

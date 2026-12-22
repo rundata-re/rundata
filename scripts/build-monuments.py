@@ -38,7 +38,7 @@ def opened(url):
     if wait > 0:
         time.sleep(wait)
     last[host] = time.time()
-    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=600)
+    return _commun().ouvrir(urllib.request.Request(url, headers=UA), timeout=600)
 
 
 def newest():

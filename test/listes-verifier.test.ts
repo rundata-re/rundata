@@ -126,6 +126,46 @@ describe("the bundled lists' checks", () => {
     expect(fermee.out).not.toContain("::warning::");
   });
 
+  // 22/12/2026: one 504 of data.gouv.fr's tabular API broke the Monday check of the elected officials, whose source was
+  // fine a minute later.
+  it("ask a source again while it answers 5xx, and give up on another error or after the last wait", () => {
+    const r = run([
+      "import io, urllib.error, urllib.request",
+      "v.ATTENTES = (0, 0); v.time.sleep = lambda s: None",
+      "def suite(*codes):",
+      "    rest = list(codes)",
+      "    def urlopen(req, timeout=None):",
+      "        c = rest.pop(0)",
+      "        if c != 200: raise urllib.error.HTTPError(req.full_url, c, 'x', None, None)",
+      "        return io.BytesIO(b'{\"ok\": 1}')",
+      "    return urlopen",
+      "urllib.request.urlopen = suite(504, 502, 200); print(v.lu('https://tabular-api.data.gouv.fr/x'))",
+      "for codes in ((504, 503, 504), (404,)):",
+      "    urllib.request.urlopen = suite(*codes)",
+      "    try: v.lu('https://tabular-api.data.gouv.fr/x')",
+      "    except urllib.error.HTTPError as e: print('abandon', e.code)",
+      "urllib.request.urlopen = suite(503, 200); print('sans attente :')",
+      "try: v.ouvrir(urllib.request.Request('https://x.test/'), attentes=())",
+      "except urllib.error.HTTPError as e: print('abandon', e.code)",
+    ].join("\n"));
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain("{'ok': 1}\n");
+    expect(r.out).toContain("tabular-api.data.gouv.fr : HTTP 504, nouvel essai dans 0 s");
+    expect(r.out.match(/nouvel essai/g)).toHaveLength(4);
+    expect(r.out).toContain("abandon 504\nabandon 404\nsans attente :\nabandon 503");
+  });
+
+  it("read every source of the Monday checks through it, but the two with their own waits and fallback", () => {
+    const yml = readFileSync(".github/workflows/listes.yml", "utf8");
+    const scripts = [...yml.matchAll(/scripts\/verifier\.py ([\w-]+\.py) --verifier/g)].map((m) => m[1]);
+    expect(scripts.length).toBeGreaterThan(20);
+    for (const s of scripts) {
+      const py = readFileSync(`scripts/${s}`, "utf8");
+      if (s === "build-traces.py" || s === "verifier-positions.py") expect(py, s).toMatch(/for attempt in range\(4\)|ATTENTES/);
+      else expect(py, s).not.toContain("urllib.request.urlopen(");
+    }
+  });
+
   it("are offered by each list's build script, and all run every Monday through the launcher, none failing the job on an aged list", () => {
     const yml = readFileSync(".github/workflows/listes.yml", "utf8");
     for (const name of ["irve", "dae", "ecoles", "antennes", "canyons", "marmailles", "monuments", "sante", "radars", "accidents", "loyers",

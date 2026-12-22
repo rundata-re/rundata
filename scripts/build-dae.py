@@ -44,7 +44,7 @@ DAYS = {"Mo": "lundi", "Tu": "mardi", "We": "mercredi", "Th": "jeudi", "Fr": "ve
 
 
 def opened(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=600)
+    return _commun().ouvrir(urllib.request.Request(url, headers=UA), timeout=600)
 
 
 ORDER = {"csv": 0, "json": 1, "geojson": 1}

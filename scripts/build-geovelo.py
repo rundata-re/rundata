@@ -54,7 +54,7 @@ TYPES = {
 
 def fiche():
     req = urllib.request.Request(FICHE, headers=bt.UA)
-    return json.load(urllib.request.urlopen(req, timeout=120))
+    return json.load(controles().ouvrir(req, timeout=120))
 
 
 def newest(f):
@@ -124,7 +124,7 @@ def main():
         rows = pq.read_table(a.fichier).to_pylist()
     else:
         req = urllib.request.Request(url, headers=bt.UA)
-        rows = pq.read_table(io.BytesIO(urllib.request.urlopen(req, timeout=300).read())).to_pylist()
+        rows = pq.read_table(io.BytesIO(controles().ouvrir(req, timeout=300).read())).to_pylist()
     assert {r["source"] for r in rows} == {"Les contributeurs OpenStreetmap"}, {r["source"] for r in rows}
     unknown = {s for r in rows for s in (r["ame_d"], r["ame_g"]) if s and s != "AUCUN" and s not in TYPES}
     assert not unknown, f"types inconnus : {unknown}"

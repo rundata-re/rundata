@@ -61,7 +61,7 @@ describe("construction de la liste des bornes", () => {
       "m.ATTENTES_COMMUNE = (0, 0); m.time.sleep = lambda s: None",
       "def suite(*codes):",
       "    rest = list(codes)",
-      "    def opened(url):",
+      "    def opened(url, attentes=None):",
       "        c = rest.pop(0)",
       "        if c != 200: raise urllib.error.HTTPError(url, c, 'x', None, None)",
       "        return io.StringIO(json.dumps([{'nom': 'Saint-Paul'}]))",

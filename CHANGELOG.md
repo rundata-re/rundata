@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 23 décembre 2026
 
+- Passeport, carte d'identité, carte grise : votre IA donne la marche à suivre, les liens de l'ANTS et la mairie de votre commune.
 - Cyclones : la saison passée liste à nouveau ses systèmes sur la page et dans l'outil, au lieu de « aucun système pour le moment ».
 
 ## Mardi 22 décembre 2026

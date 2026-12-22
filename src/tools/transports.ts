@@ -902,6 +902,23 @@ export const dayName = (d: Day) => `${WEEKDAYS[d.weekday]} ${d.ymd % 100 === 1 ?
 const iso = (d: Day) => `${Math.floor(d.ymd / 10000)}-${String(Math.floor(d.ymd / 100) % 100).padStart(2, "0")}-${String(d.ymd % 100).padStart(2, "0")}`;
 
 const netOf = (pattern: number) => transit.ROUTES[transit.ENDS[pattern][0]][0];
+/**
+ * For a day after the end of the published timetables of every network of these patterns (`valide_jusqu_au`, the last
+ * date of their calendars): the sentence that says so, since the bundle then has no departure to give. Estival published
+ * its 2026 timetables only on 27/01/2026; until the next ones, never a departure guessed from the year before.
+ */
+export function timetablesEnded(patterns: number[], d: Day): string | undefined {
+  const nets = [...new Set(patterns.map(netOf))];
+  const ends = nets.map((n) => Number(transit.NETWORKS[n]?.valide_jusqu_au) || 0);
+  if (!nets.length || ends.some((e) => !e || e >= d.ymd)) return undefined;
+  const last = Math.max(...ends);
+  const y = Math.floor(last / 10000), m = Math.floor(last / 100) % 100, j = last % 100;
+  const end: Day = { ymd: last, weekday: (new Date(Date.UTC(y, m - 1, j)).getUTCDay() + 6) % 7 };
+  const names = nets.map((n) => transit.NETWORKS[n].nom);
+  const of = names.length > 1 ? `des réseaux ${names.join(", ").replace(/, ([^,]+)$/, " et $1")}` : /^[AEIOUÉ]/i.test(names[0]) ? `d'${names[0]}` : `de ${names[0]}`;
+  return `les horaires publiés ${of} s'arrêtent au ${dayName(end)} ${y}, et ceux d'après ne sont pas encore publiés${NBSP}: aucun départ n'est donné au-delà`;
+}
+
 /** Whether a trip of this pattern runs on that day, by the services in the bundle. */
 const runsOn = (pattern: number, d: Day) => transit.servicesOf(pattern).some((sv) => transit.serviceRuns(netOf(pattern), sv, d.ymd, d.weekday));
 
@@ -911,9 +928,13 @@ const NBSP = "\u00a0";
 
 /**
  * What the timetables say beside a day with no departure, never as its cause: a public holiday (the State's calendar),
- * with its name unless it is only a date; a weekday they run on no week of the published timetables; else nothing.
+ * with its name unless it is only a date; a weekday they run on no week of the published timetables; else nothing. A day
+ * past the end of the published timetables says that first.
  */
-async function offDay(patterns: number[], d: Day, cache?: Cache): Promise<{ ferie: string } | { weekday: true } | undefined> {
+async function offDay(patterns: number[], d: Day, cache?: Cache): Promise<{ fin: string } | { ferie: string } | { weekday: true } | undefined> {
+  // Past the published timetables, before a holiday: the 1st of January is both, and the end is why.
+  const fin = timetablesEnded(patterns, d);
+  if (fin) return { fin };
   if (cache) {
     try {
       const name = (await holidays(cache, Math.floor(d.ymd / 10000))).value[iso(d)];
@@ -951,6 +972,7 @@ function linesAlerts(routes: number[], feeds: Map<string, rt.Realtime>, now: Dat
 async function notToday(line: string, net: string, routes: number[], patterns: number[], d: Day, now: Date, cache?: Cache) {
   const head = `Ligne ${line}${NBSP}: aucun départ aujourd'hui, ${dayName(d)}`;
   const off = await offDay(patterns, d, cache);
+  if (off && "fin" in off) return { text: `${head}${NBSP}: ${off.fin}.` };
   if (off && "ferie" in off) return { text: `${head}, ${off.ferie}, d'après les horaires publiés.` };
   const weekday = WEEKDAYS[d.weekday];
   if (off) return { text: `${head}. D'après les horaires publiés, elle ne circule pas le ${weekday}.` };
@@ -980,6 +1002,7 @@ async function quiet(groups: transit.StopGroup[], where: string | undefined, fee
   // A stop's page names the stop in its title: its sentence starts with the fact.
   const head = where ? `Arrêt${groups.length > 1 ? "s" : ""} ${where}${NBSP}: aucun départ aujourd'hui, ${dayName(today)}` : `Aucun départ aujourd'hui, ${dayName(today)}`;
   const off = await offDay(pats, today, cache);
+  if (off && "fin" in off) return { text: `${head}${NBSP}: ${off.fin}.` };
   if (off && "ferie" in off) return { text: `${head}, ${off.ferie}, d'après les horaires publiés.` };
   if (off) return { text: `${head}. D'après les horaires publiés, aucune des lignes qui le desservent ne circule le ${WEEKDAYS[today.weekday]}.` };
   const { alertes, text: told } = linesAlerts([...new Set(pats.map((p) => transit.ENDS[p][0]))], feeds, now);
@@ -1057,7 +1080,8 @@ export async function lineDay(routes: number[], now: Date, hour?: number) {
   let ahead = 0;
   let d = today;
   while (ahead < 14 && !pats.some((p) => runsOn(p, d))) d = { ymd: addDays(today.ymd, ++ahead), weekday: (today.weekday + ahead) % 7 };
-  if (ahead === 14) return { net, pats, today, d, ahead };
+  // None in two weeks: past the published timetables, `fin` says so.
+  if (ahead === 14) return { net, pats, today, d, ahead, fin: timetablesEnded(pats, today) };
   const running = pats.filter((p) => runsOn(p, d));
   const rows = await transit.patterns(running);
   const tripsOn = (p: number) => (rows.get(p)?.trips ?? []).filter(([sv]) => transit.serviceRuns(net, sv, d.ymd, d.weekday));
@@ -1132,7 +1156,8 @@ async function lineAnswer(ligne: string, asked: string, now: Date, cache?: Cache
   const day_ = await lineDay(routes, now, hour);
   const { pats, today, d, ahead } = day_;
   if (!day_.sens) {
-    return text({ resume: `La ligne ${said_line} n'a aucun départ dans les deux semaines qui viennent, d'après les horaires publiés.`, reseaux: networksOf([net]), sources: credits([transit.SOURCE]) });
+    const fin = "fin" in day_ ? day_.fin : undefined;
+    return text({ resume: fin ? `Ligne ${said_line}${NBSP}: ${fin}.` : `La ligne ${said_line} n'a aucun départ dans les deux semaines qui viennent, d'après les horaires publiés.`, reseaux: networksOf([net]), sources: credits([transit.SOURCE]) });
   }
   // Past the two weeks without a departure, the line's day is all there.
   const { running, rows, stopsOf, sens } = day_ as Required<typeof day_>;

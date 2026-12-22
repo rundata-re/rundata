@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 22 décembre 2026
 
+- Bus : quand un réseau n'a pas encore publié ses horaires suivants, le site et votre IA le disent, sans départ inventé.
 - Événements : les illuminations de Noël qu'une mairie annonce avec leurs dates sont dans l'agenda, comme son marché de Noël.
 - Mer : les webcams des plages en tête de page, une par plage (Boucan Canot, La Saline, Trou d'Eau, les Colimaçons).
 - Électricité : quand EDF ne répond pas, la page et l'outil IA le disent, sans chiffre de production.

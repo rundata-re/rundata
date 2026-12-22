@@ -49,7 +49,7 @@ def number(s):
 
 def vintages():
     """The vintages the ministry has put online, by their datasets' titles."""
-    found = json.load(urllib.request.urlopen(urllib.request.Request(SEARCH, headers=UA), timeout=120))["data"]
+    found = json.load(verifier().ouvrir(urllib.request.Request(SEARCH, headers=UA), timeout=120))["data"]
     return sorted({int(m[1]) for d in found if (m := TITLE.search(d["title"]))})
 
 
@@ -69,14 +69,14 @@ def main():
             sys.exit(verifier().vieillie("Loyers d'annonce", "build-loyers.py", f"le millésime {max(seen)} en ligne",
                                          consigne="Mettre son jeu dans DATASET et VINTAGE, lancer scripts/build-loyers.py et proposer la PR."))
         sys.exit(0)
-    meta = None if args.dir else json.load(urllib.request.urlopen(urllib.request.Request(DATASET, headers=UA), timeout=120))
+    meta = None if args.dir else json.load(verifier().ouvrir(urllib.request.Request(DATASET, headers=UA), timeout=120))
     communes = {}
     for kind, prefix in KINDS.items():
         if args.dir:
             raw = next(p for p in Path(args.dir).iterdir() if p.name.startswith(prefix)).read_bytes()
         else:
             url = next(r["url"] for r in meta["resources"] if r["url"].rsplit("/", 1)[-1].startswith(prefix))
-            raw = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=600).read()
+            raw = verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=600).read()
         # The files are in Windows-1252, with decimal commas.
         for r in csv.DictReader(io.StringIO(raw.decode("cp1252")), delimiter=";"):
             if r["DEP"] != "974":

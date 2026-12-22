@@ -53,9 +53,17 @@ TECHNOS = {"voix": "2G3G_voix", "4g": "4G_data"}
 COTE, SIMPLIFIER, MINI = 1.5, 0.7, 2.0
 
 
+def _commun():
+    """scripts/verifier.py, the checks shared by the build scripts (`python3 -I` does not put scripts/ on the path)."""
+    spec = importlib.util.spec_from_file_location("verifier", Path(__file__).with_name("verifier.py"))
+    v = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(v)
+    return v
+
+
 def lire(url: str) -> bytes:
     # data.arcep.fr answers 302 to its storage: urllib follows it.
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+    with _commun().ouvrir(urllib.request.Request(url, headers=UA), timeout=120) as r:
         return r.read()
 
 

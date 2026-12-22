@@ -41,7 +41,7 @@ def get(url):
     if wait > 0:
         time.sleep(wait)
     last[0] = time.time()
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+    with controles().ouvrir(urllib.request.Request(url, headers=UA), timeout=120) as r:
         return json.load(r)
 
 

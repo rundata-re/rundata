@@ -27,7 +27,10 @@ import json
 import os
 import runpy
 import sys
+import time
 import traceback
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -38,9 +41,28 @@ UA = {"User-Agent": (Path(__file__).parent / "user-agent.txt").read_text(encodin
 VIEILLIE, CASSEE = 1, 2
 
 
+# The waits before asking a source again when it answers 5xx (busy, gateway timeout): on 22/12/2026, one 504 of
+# data.gouv.fr's tabular API broke the Monday check of the elected officials, whose source was fine a minute later.
+ATTENTES = (30, 60, 120)
+
+
+def ouvrir(requete, timeout=120, attentes=None):
+    """urllib.request.urlopen, asked again after each of `attentes` (ATTENTES by default) while the source answers 5xx;
+    any other error, or a 5xx after the last wait, is raised as it came. The build scripts read their sources by it."""
+    for attente in (*(ATTENTES if attentes is None else attentes), None):
+        try:
+            return urllib.request.urlopen(requete, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            if attente is None or e.code < 500:
+                raise
+            hote = urllib.parse.urlsplit(getattr(requete, "full_url", requete)).hostname
+            print(f"{hote} : HTTP {e.code}, nouvel essai dans {attente} s", file=sys.stderr, flush=True)
+            time.sleep(attente)
+
+
 def lu(url, timeout=120):
     """A source's metadata, as JSON."""
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout))
+    return json.load(ouvrir(urllib.request.Request(url, headers=UA), timeout=timeout))
 
 
 def _ajoute(variable, ligne):

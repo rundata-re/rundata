@@ -54,7 +54,7 @@ def opened(url):
     if wait > 0:
         time.sleep(wait)
     last[0] = time.time()
-    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=300)
+    return verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=300)
 
 
 def resources():

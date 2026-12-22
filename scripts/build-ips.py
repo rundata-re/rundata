@@ -50,7 +50,7 @@ def read(url):
     if wait > 0:
         time.sleep(wait)
     last[0] = time.time()
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=300))
+    return json.load(verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=300))
 
 
 def rows(jeu):

@@ -53,7 +53,7 @@ def opened(url):
     if wait > 0:
         time.sleep(wait)
     last[host] = time.time()
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=bt.UA), timeout=300))
+    return json.load(verifier().ouvrir(urllib.request.Request(url, headers=bt.UA), timeout=300))
 
 
 def lines_of(g):

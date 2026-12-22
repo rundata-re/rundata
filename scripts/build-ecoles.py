@@ -113,7 +113,7 @@ def main():
     if a.json:
         rows = json.load(open(a.json, encoding="utf-8"))
     else:
-        with urllib.request.urlopen(urllib.request.Request(EXPORT, headers=UA), timeout=120) as r:
+        with _commun().ouvrir(urllib.request.Request(EXPORT, headers=UA), timeout=120) as r:
             rows = json.load(r)
     keep = [x for x in rows if x["type_etablissement"] in TYPES and x["etat"] == "OUVERT"
             and not x["libelle_nature"].startswith("SECTION") and x["libelle_nature"] != "ECOLE SANS EFFECTIFS PERMANENTS"]

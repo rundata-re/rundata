@@ -41,8 +41,9 @@ NETWORKS = [("Freshmile", "Freshmile"), ("Road", "EZDrive"), ("EZDRIVE", "EZDriv
             ("E.Leclerc", "E.Leclerc"), ("WattzHub", "WattzHub")]
 
 
-def opened(r):
-    return urllib.request.urlopen(urllib.request.Request(r, headers=UA), timeout=300)
+def opened(r, attentes=None):
+    """The source at `r`, asked again while it answers 5xx (scripts/verifier.py, ouvrir)."""
+    return _commun().ouvrir(urllib.request.Request(r, headers=UA), timeout=300, attentes=attentes)
 
 
 # The waits before asking geo.api.gouv.fr again for a station's commune when it says it is overloaded (22/12/2026: answers
@@ -55,7 +56,7 @@ def commune_at(lon, lat):
     url = COMMUNE_AT + urllib.parse.urlencode({"lon": lon, "lat": lat})
     for attente in (*ATTENTES_COMMUNE, None):
         try:
-            found = json.load(opened(url))
+            found = json.load(opened(url, attentes=()))
             return found[0]["nom"] if found else ""
         except urllib.error.HTTPError as e:
             if attente is None or e.code < 500:

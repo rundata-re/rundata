@@ -40,7 +40,7 @@ def verifier():
 
 
 def opened(url):
-    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120)
+    return verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=120)
 
 
 def latest():

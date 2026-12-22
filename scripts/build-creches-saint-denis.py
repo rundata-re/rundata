@@ -44,8 +44,16 @@ CATEGORIES = {
 GESTION = {"Etablissement Associatif": "associative", "Etablissement Privé": "privée", "Etablissement Municipal": "municipale"}
 
 
+def _commun():
+    """scripts/verifier.py, the checks shared by the build scripts (`python3 -I` does not put scripts/ on the path)."""
+    spec = importlib.util.spec_from_file_location("verifier", Path(__file__).with_name("verifier.py"))
+    v = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(v)
+    return v
+
+
 def get(url):
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120))
+    return json.load(_commun().ouvrir(urllib.request.Request(url, headers=UA), timeout=120))
 
 
 def read(folder=None):

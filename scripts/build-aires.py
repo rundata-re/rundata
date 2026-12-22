@@ -31,7 +31,7 @@ def verifier():
 
 
 def get(url):
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60))
+    return json.load(verifier().ouvrir(urllib.request.Request(url, headers=UA), timeout=60))
 
 
 def main():

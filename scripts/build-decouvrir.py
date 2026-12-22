@@ -52,7 +52,7 @@ def opened(url):
     if wait > 0:
         time.sleep(wait)
     last[host] = time.time()
-    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120)
+    return controles().ouvrir(urllib.request.Request(url, headers=UA), timeout=120)
 
 
 def words(s):

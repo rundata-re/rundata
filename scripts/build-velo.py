@@ -37,6 +37,14 @@ CUT_AT = 30
 last = {}
 
 
+def _commun():
+    """scripts/verifier.py, the checks shared by the build scripts (`python3 -I` does not put scripts/ on the path)."""
+    spec = importlib.util.spec_from_file_location("verifier", Path(__file__).with_name("verifier.py"))
+    v = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(v)
+    return v
+
+
 def opened(url):
     """One request a minute per host at most."""
     host = url.split("/")[2]
@@ -44,7 +52,7 @@ def opened(url):
     if wait > 0:
         time.sleep(wait)
     last[host] = time.time()
-    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=bt.UA), timeout=300))
+    return json.load(_commun().ouvrir(urllib.request.Request(url, headers=bt.UA), timeout=300))
 
 
 def read(dataset, local):

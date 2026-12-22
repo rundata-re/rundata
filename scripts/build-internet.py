@@ -40,7 +40,7 @@ def main():
     # the file's own column (2.3 Mo read), not its Last-Modified, which the server may change without a new quarter.
     ap.add_argument("--verifier", action="store_true", help="write nothing: fail when the ARCEP's file is of a later quarter than the list")
     args = ap.parse_args()
-    text = Path(args.csv).read_text(encoding="utf-8") if args.csv else urllib.request.urlopen(urllib.request.Request(URL, headers=UA), timeout=300).read().decode("utf-8")
+    text = Path(args.csv).read_text(encoding="utf-8") if args.csv else verifier().ouvrir(urllib.request.Request(URL, headers=UA), timeout=300).read().decode("utf-8")
     communes, day = {}, None
     for r in csv.DictReader(io.StringIO(text), delimiter=";"):
         if r["code_dep"] != "974" or r["type"] != "all":

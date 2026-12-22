@@ -59,8 +59,11 @@ export function linePage(origin: string, p: LinePage, day: Day, now = new Date()
 
   const sens = "sens" in day && day.sens ? day.sens : [];
   const when = day.ahead ? `le ${dayName(day.d)}` : "aujourd'hui";
+  const fin = "fin" in day ? day.fin : undefined;
   const head = day.ahead === 14
-    ? html`<p>Aucun départ dans les deux semaines qui viennent, d'après les horaires publiés.</p>`
+    ? fin
+      ? html`<p>Aucun départ\u00a0: ${fin}.</p>`
+      : html`<p>Aucun départ dans les deux semaines qui viennent, d'après les horaires publiés.</p>`
     : day.ahead
       ? html`<p>Aucun départ aujourd'hui d'après les horaires publiés. Prochaine journée de service : ${dayName(day.d)}.</p>`
       : "";

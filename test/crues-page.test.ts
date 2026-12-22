@@ -58,8 +58,9 @@ describe("the /crues page", () => {
     const band = html.slice(html.indexOf('<div class="band">'), html.indexOf('<div class="wrap corps">'));
     expect(band).toContain('<p class="note">Pluies fortes ou crue');
     expect(CSS).toContain(".band .note{color:var(--on-night-muted)}");
-    // No narrower rule gives a note on the band the white page's grey back.
-    expect(CSS).not.toMatch(/\.band [^{}]*\.note[^{}]*\{[^}]*var\(--muted\)/);
+    // No narrower rule gives a note on the band the white page's grey back, but in a white card of the band (22/12/2026).
+    expect(CSS).not.toMatch(/\.band (?![^{}]*\.card:not\(\.mapcard\))[^{}]*\.note[^{}]*\{[^}]*var\(--muted\)/);
+    expect(band).not.toMatch(/class="card(?! mapcard)[^"]*"[^]*Pluies fortes ou crue/);
   });
 
   it("folds the rivers when all are green, and gives each gauge its line, by river, with its reference floods", async () => {

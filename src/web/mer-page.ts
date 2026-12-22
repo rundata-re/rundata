@@ -39,7 +39,7 @@ const dehors = (lien: string, texte: string) => html`<a href="${lienSur(lien)}" 
  */
 export function webcamsSection(): string {
   const w = WEBCAMS_PLAGES;
-  return html`<section class="card" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
+  return html`<section class="card webcams" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
   <p>${w.texte}</p>
   <ul class="plain">${w.webcams.map((c) => html`<li>${dehors(c.lien, c.plage)}</li>`)}</ul>
   <p>${dehors(w.toutes.lien, w.toutes.texte)}</p>

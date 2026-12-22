@@ -16,6 +16,7 @@ import { decheteriesAnswer, WASTE } from "./decheteries.js";
 import { crechesAnswer, NURSERY } from "./creches.js";
 import { CHILDREN, enfantsAnswer } from "./enfants.js";
 import { collegeAnswer, ecolesAnswer, SCHOOL } from "./etablissements.js";
+import { demarchesAnswer, estDemarche } from "./demarches.js";
 import { FORMATION, formationsAnswer } from "./formations.js";
 import { JUSTICE, justiceAnswer } from "./justice.js";
 import { MARKET, marchesAnswer } from "./marches.js";
@@ -171,6 +172,8 @@ export function branche(quoi: string, adresse?: string) {
   // word says it (« association d'aide aux victimes » is no court), but not the town's « maison des associations ».
   if (asksAssociation(quoi)) return "associations";
   if (JUSTICE.test(quoi)) return "justice";
+  // A passport, an identity card, a carte grise: the steps and the ANTS (« où faire un passeport » found no office).
+  if (estDemarche(quoi)) return "demarches";
   // The crèches before the doctor on duty (« mode de garde ») and the places to go with children (« garde d'enfants »).
   if (NURSERY.test(quoi)) return "creches";
   if (PHARMACY.test(quoi)) return "pharmacies";
@@ -207,6 +210,7 @@ export async function annuaireTool(cache: Cache, quoi: string, lieu: string | un
   switch (branche(quoi, adresse)) {
     case "associations": return associationsAnswer(quoi, lieu);
     case "justice": return justiceAnswer(cache, quoi, lieu, now);
+    case "demarches": return demarchesAnswer(cache, quoi, lieu);
     case "pharmacies": return pharmaciesAnswer(lieu);
     case "garde": return gardeAnswer(quoi, lieu);
     case "urgences": return urgencesAnswer(lieu);

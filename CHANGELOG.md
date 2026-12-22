@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 22 décembre 2026
 
+- Événements : les illuminations de Noël qu'une mairie annonce avec leurs dates sont dans l'agenda, comme son marché de Noël.
 - Mer : les webcams des plages en tête de page, une par plage (Boucan Canot, La Saline, Trou d'Eau, les Colimaçons).
 - Électricité : quand EDF ne répond pas, la page et l'outil IA le disent, sans chiffre de production.
 - Sorties avec des enfants : deux aires de jeux de plus (Les Trois-Bassins, La Plaine-des-Palmistes) et le parc de la luge du Maïdo.

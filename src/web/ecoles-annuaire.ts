@@ -12,6 +12,8 @@ import * as ecoles from "../vie/ecoles.js";
 import * as ips from "../vie/ips.js";
 import * as parcoursup from "../vie/parcoursup.js";
 import { parCommune } from "../vie/parcoursup-formations.js";
+import * as formations from "../vie/formations.js";
+import { NOTE as NOTE_FORMATIONS } from "../tools/formations.js";
 import { CARTE, motsVoie, SOURCE as SOURCE_CARTE, trouve } from "../vie/carte-scolaire.js";
 import { credit, type Alerte } from "./data.js";
 import { crumbBar, crumbs, webPage } from "./domains.js";
@@ -269,6 +271,33 @@ function afterBacSection(): Html {
 </section>`;
 }
 
+// ---------------------------------------------------------------- the initial formations: the ONISEP
+
+/**
+ * The initial formations of the ONISEP's list (vie/formations.ts), by commune, place and formation, in alphabetical
+ * order, each with its page on onisep.fr when given: the same list as annuaire_services_publics (tools/formations.ts),
+ * and the same warning. Never the session days, nor the apprenticeship, which the list does not hold. Nothing before
+ * the list's first build.
+ */
+export function formationsSection(lieux: formations.Lieu[] = formations.LIEUX, built = formations.BUILT): Html | "" {
+  if (!lieux.length) return "";
+  const communes = [...new Set(lieux.map((l) => l.commune))].sort((a, b) => a.localeCompare(b, "fr"));
+  const fr = (a: string, b: string) => a.localeCompare(b, "fr");
+  const n = lieux.reduce((k, l) => k + l.formations.length, 0);
+  return html`<section id="formations-initiales" aria-labelledby="h-formations-initiales">
+  <div class="sec-h"><p class="eyebrow">ONISEP</p><h2 id="h-formations-initiales">Formations initiales</h2><p>${`${nombre(n)} formation${n > 1 ? "s" : ""} dans ${nombre(lieux.length)} lieu${lieux.length > 1 ? "x" : ""} de ${communes.length} commune${communes.length > 1 ? "s" : ""}.`}</p></div>
+  <div class="card"><p>${NOTE_FORMATIONS}</p><p>${"Les dates des sessions ne sont pas données ici : ce sont des dates indicatives, à demander à l'établissement."}</p></div>
+  <ul class="zones top" id="fil">${communes.map((c) => {
+    const of = lieux.filter((l) => l.commune === c).sort((x, y) => fr(x.nom, y.nom));
+    const k = of.reduce((m, l) => m + l.formations.length, 0);
+    return html`<li class="card tgt" id="${anchorId("f", c)}"><details><summary><h3>${c} <span class="note">${k} formation${k > 1 ? "s" : ""}</span></h3></summary><div class="kinds">${
+      of.map((l) => html`<div class="kind"><h4>${l.nom}</h4><div class="table-wrap"><table class="drought histo passe"><caption class="sr">${l.nom}</caption><thead><tr><th scope="col">Formation</th><th scope="col">Niveau</th></tr></thead><tbody>${
+        [...l.formations].sort((x, y) => fr(x.intitule, y.intitule)).map((f) => html`<tr><th scope="row">${f.fiche ? html`<a href="${lienSur(f.fiche)}" rel="noopener">${f.intitule}</a>` : f.intitule}</th><td>${f.niveau ?? ""}</td></tr>`)}</tbody></table></div></div>`)}</div></details></li>`;
+  })}</ul>
+  <p class="note">${`${formations.SOURCE.attribution}${built ? `, liste du ${jma(built)}` : ""}.`} <a href="${lienSur(formations.SOURCE.url)}" rel="noopener">${"Le jeu de données"}</a>.</p>
+</section>`;
+}
+
 /** Built at the first view: nothing in it changes until the next build. */
 let built: { band: string; body: string } | undefined;
 
@@ -289,7 +318,8 @@ ${list()}
 <p class="sources">Sources : ${brut(credits([credit(ecoles.SOURCE), credit(SOURCE_CARTE)]))}.</p>
 </section>
 ${profileSection()}
-${afterBacSection()}${brut(script(FILTER_SCRIPT))}`;
+${afterBacSection()}
+${formationsSection()}${brut(script(FILTER_SCRIPT))}`;
   return { band: band.texte, body: body.texte };
 }
 

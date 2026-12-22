@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FICTIF : archive LHEO écrite à la main pour les tests de scripts/build-formations.py. Aucun établissement, aucune
+     formation ni aucun code de ce fichier n'existe : les noms finissent par « (fictif) », les fiches vont vers des pages
+     inventées. Elle reprend la structure de l'archive de l'ONISEP (LHEO 2.3 : offres > formation > action >
+     lieu-de-formation > coordonnees > adresse, la fiche dans resultats-attendus, l'UAI dans code-UAI-lieu-formation). -->
+<lheo xmlns="http://lheo.gouv.fr/2.3">
+  <offres>
+    <formation numero="F-1">
+      <intitule-formation>BTS Exemple de métier (fictif)</intitule-formation>
+      <resultats-attendus>https://www.onisep.fr/http/redirection/formation/slug/FICTIF.1</resultats-attendus>
+      <code-niveau-sortie>15</code-niveau-sortie>
+      <action numero="A-1">
+        <lieu-de-formation>
+          <code-UAI-lieu-formation><code-UAI>0000001A</code-UAI></code-UAI-lieu-formation>
+          <coordonnees>
+            <adresse><denomination>Lycée Exemple Nord (fictif)</denomination><ligne>1 rue Fictive</ligne><codepostal>97400</codepostal><ville>ST DENIS</ville><departement>974</departement><code-INSEE-commune>97411</code-INSEE-commune></adresse>
+          </coordonnees>
+        </lieu-de-formation>
+      </action>
+      <action numero="A-2">
+        <lieu-de-formation>
+          <coordonnees>
+            <adresse><denomination>Lycée Exemple Ouest (fictif)</denomination><ligne>BP 2</ligne><codepostal>97821</codepostal><ville>Le Port</ville><departement>974</departement><code-INSEE-commune>97407</code-INSEE-commune></adresse>
+          </coordonnees>
+        </lieu-de-formation>
+      </action>
+      <action numero="A-3">
+        <lieu-de-formation>
+          <coordonnees>
+            <adresse><denomination>Lycée hors de l'île (fictif)</denomination><ligne>3 rue Fictive</ligne><codepostal>75001</codepostal><ville>Paris</ville><departement>75</departement><code-INSEE-commune>75101</code-INSEE-commune></adresse>
+          </coordonnees>
+        </lieu-de-formation>
+      </action>
+    </formation>
+    <formation numero="F-2">
+      <intitule-formation>CAP Autre exemple (fictif)</intitule-formation>
+      <resultats-attendus>http://example.org/fiche-non-onisep</resultats-attendus>
+      <code-niveau-sortie>13</code-niveau-sortie>
+      <action numero="A-4">
+        <lieu-de-formation>
+          <code-UAI-lieu-formation><code-UAI>0000001A</code-UAI></code-UAI-lieu-formation>
+          <coordonnees>
+            <adresse><denomination>Lycée Exemple Nord (fictif)</denomination><ligne>1 rue Fictive</ligne><codepostal>97400</codepostal><ville>SAINT-DENIS CEDEX</ville><departement>974</departement></adresse>
+          </coordonnees>
+        </lieu-de-formation>
+      </action>
+      <action numero="A-5">
+        <lieu-de-formation>
+          <coordonnees>
+            <adresse><denomination>Centre au nom de lieu-dit (fictif)</denomination><ligne>4 rue Fictive</ligne><codepostal>97499</codepostal><ville>Lieu-dit Inconnu</ville><departement>974</departement></adresse>
+          </coordonnees>
+        </lieu-de-formation>
+      </action>
+    </formation>
+    <formation numero="F-3">
+      <intitule-formation>Atelier sans niveau (fictif)</intitule-formation>
+      <code-niveau-sortie>0</code-niveau-sortie>
+      <action numero="A-6">
+        <lieu-de-formation>
+          <coordonnees>
+            <adresse><denomination>Lycée Exemple Ouest (fictif)</denomination><ligne>BP 2</ligne><codepostal>97821</codepostal><ville>Le Port</ville><departement>974</departement><code-INSEE-commune>97407</code-INSEE-commune></adresse>
+          </coordonnees>
+        </lieu-de-formation>
+      </action>
+    </formation>
+  </offres>
+</lheo>

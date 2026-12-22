@@ -156,6 +156,6 @@ describe("Overpass not answering, then answering after the pause (verifier-posit
   it("names the instance that answered something else than JSON, and how its answer starts", () => {
     const r = runOverpass(["502", "<html>busy</html>", "502", "<html>still</html>"]);
     expect(r.status).toBe(2);
-    expect(r.out).toContain("overpass.private.coffee a répondu autre chose que du JSON d'Overpass (JSONDecodeError), début : b'<html>still</html>'");
+    expect(r.out).toContain("ovp.dresel.systems a répondu autre chose que du JSON d'Overpass (JSONDecodeError), début : b'<html>still</html>'");
   });
 });

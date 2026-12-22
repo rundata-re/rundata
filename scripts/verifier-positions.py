@@ -53,9 +53,12 @@ ANNUAIRE = (
 GEOCODAGE_CSV = "https://data.geopf.fr/geocodage/search/csv"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 # A second public instance, asked once and only when the first still fails after all its waits (24/11/2026: overpass-api.de
-# answered 502 through the whole 7.5 minutes). Private.coffee (formerly overpass.kumi.systems) states no rate limit and
-# asks for a User-Agent naming the project and a contact, which user-agent.txt gives; same query, same licence (ODbL).
-OVERPASS_REPLI = "https://overpass.private.coffee/api/interpreter"
+# answered 502 through the whole 7.5 minutes; 22/12/2026: unreachable from GitHub's runners). From the OSM wiki's list
+# (« Overpass API », public instances): dresel.systems, its Africa extract (Geofabrik's, which holds La Réunion), free,
+# without a key, at most 4 queries at once per address, asks for a User-Agent naming the project (user-agent.txt);
+# updated each night, enough for a weekly check. Overpass.private.coffee, the one before, answered 200 with an error page
+# (its database missing) on 21 and 22/12/2026. build-traces.py asks the same instance.
+OVERPASS_REPLI = "https://ovp.dresel.systems/api-af/interpreter"
 # One Overpass request for both: the town halls, and the bus stops (a stop drawn as a node, or a platform for buses).
 OSM_LIEUX = (
     '[out:json][timeout:90][bbox:-21.40,55.20,-20.86,55.84];'

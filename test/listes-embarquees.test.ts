@@ -81,13 +81,54 @@ describe("le contrôle du lundi des listes embarquées", () => {
       // Both fail: the second asked once, without waits, under the same name; the first one's failure, said by both steps.
       "centres 502 overpass-api.de",
       "arrets 502 overpass-api.de",
-      `[30, 60, 120, 240] [${main5}, 'overpass.private.coffee ${ua}']`,
+      `[30, 60, 120, 240] [${main5}, 'ovp.dresel.systems ${ua}']`,
       // The second answers: its places, for both steps.
-      "[1] [1] [30, 60, 120, 240] overpass.private.coffee 6",
+      "[1] [1] [30, 60, 120, 240] ovp.dresel.systems 6",
     ]);
     expect(r.stdout).toContain("overpass-api.de occupé (HTTP 502), nouvel essai dans 30 s");
-    expect(r.stdout).toContain("overpass-api.de n'a pas répondu (HTTPError: HTTP Error 502: Bad Gateway), une requête à overpass.private.coffee");
-    expect(r.stdout).toContain("overpass.private.coffee n'a pas répondu non plus (HTTPError: HTTP Error 502: Bad Gateway)");
+    expect(r.stdout).toContain("overpass-api.de n'a pas répondu (HTTPError: HTTP Error 502: Bad Gateway), une requête à ovp.dresel.systems");
+    expect(r.stdout).toContain("ovp.dresel.systems n'a pas répondu non plus (HTTPError: HTTP Error 502: Bad Gateway)");
+  });
+
+  it("asks the second Overpass instance once for the trails too, when the first still fails after its tries", () => {
+    // 22/12/2026: overpass-api.de unreachable from GitHub's runners broke the trails' check as it broke the positions'.
+    const code = [
+      "import importlib.util, io, urllib.error, urllib.parse",
+      "spec = importlib.util.spec_from_file_location('t', 'scripts/build-traces.py')",
+      "t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)",
+      "spec = importlib.util.spec_from_file_location('v', 'scripts/verifier-positions.py')",
+      "v = importlib.util.module_from_spec(spec); spec.loader.exec_module(v)",
+      "print(t.OVERPASS_REPLI == v.OVERPASS_REPLI)",
+      "t.time.sleep = lambda s: None",
+      "def net(repli_ok):",
+      "    def urlopen(req, timeout):",
+      "        calls.append(urllib.parse.urlsplit(req.full_url).netloc)",
+      "        if calls[-1] == 'overpass-api.de' or not repli_ok:",
+      "            raise urllib.error.URLError('[Errno 101] Network is unreachable')",
+      "        return io.BytesIO(b'{\"elements\": [2]}')",
+      "    return urlopen",
+      "calls = []; t.urllib.request.urlopen = net(True)",
+      "print(t.fetch(t.OVERPASS, b'data=x'), calls)",
+      "calls = []; t.urllib.request.urlopen = net(False)",
+      "try: t.fetch(t.OVERPASS, b'data=x')",
+      "except urllib.error.URLError as e: print('échec', e.reason, len(calls))",
+      "calls = []",
+      "try: t.fetch(t.ONF)",
+      "except urllib.error.URLError: print('ONF', calls)",
+    ].join("\n");
+    const r = spawnSync("python3", ["-I", "-c", code], { encoding: "utf8", cwd: new URL("..", import.meta.url) });
+    if (r.error) throw r.error;
+    const main4 = Array(4).fill("'overpass-api.de'").join(", ");
+    expect(r.stdout.trim().split("\n")).toEqual([
+      "True",
+      `{'elements': [2]} [${main4}, 'ovp.dresel.systems']`,
+      // Both fail: the first one's failure; the second asked with its own tries.
+      "échec [Errno 101] Network is unreachable 8",
+      // Another source: no second instance.
+      `ONF ${JSON.stringify(Array(4).fill("services1.arcgis.com")).replaceAll('"', "'").replaceAll(",", ", ")}`,
+    ]);
+    expect(r.stderr).toContain("overpass-api.de n'a pas répondu (URLError: <urlopen error [Errno 101] Network is unreachable>), une requête à ovp.dresel.systems");
+    expect(r.stderr).toContain("ovp.dresel.systems n'a pas répondu non plus");
   });
 
   it("checks the places we give against a second source, saying only a gap the reference does not hold", () => {

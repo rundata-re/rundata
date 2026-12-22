@@ -39,6 +39,9 @@ OUT = ROOT / "src" / "traces" / "traces.json"
 UA = {"User-Agent": (Path(__file__).parent / "user-agent.txt").read_text(encoding="ascii").strip()}
 ONF = "https://services1.arcgis.com/Y4HgaQpzkE7kenlE/arcgis/rest/services/Sentiers_La_Reunion_public/FeatureServer/5/query"
 OVERPASS = "https://overpass-api.de/api/interpreter"
+# The second public instance, asked once when the first still fails after its tries (22/12/2026: overpass-api.de
+# unreachable from GitHub's runners): the same as verifier-positions.py's, where its choice is said.
+OVERPASS_REPLI = "https://ovp.dresel.systems/api-af/interpreter"
 COMMUNES = "https://geo.api.gouv.fr/departements/974/communes?format=geojson&geometry=contour&fields=nom"
 ALTI = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json"
 ALTI_MAX = 5000
@@ -92,10 +95,20 @@ def fetch(url, data=None, headers=None, timeout=300):
             if CACHE:
                 key.write_text(json.dumps(body))
             return body
-        except Exception:
-            if attempt == 3:
+        except Exception as e:
+            if attempt < 3:
+                time.sleep(5 * (attempt + 1))
+                continue
+            if url != OVERPASS:
                 raise
-            time.sleep(5 * (attempt + 1))
+            print(f"overpass-api.de n'a pas répondu ({type(e).__name__}: {e}), une requête à "
+                  f"{urllib.parse.urlsplit(OVERPASS_REPLI).netloc}", file=sys.stderr, flush=True)
+            try:
+                return fetch(OVERPASS_REPLI, data, headers, timeout)
+            except Exception as e2:
+                print(f"{urllib.parse.urlsplit(OVERPASS_REPLI).netloc} n'a pas répondu non plus ({type(e2).__name__}: {e2})",
+                      file=sys.stderr, flush=True)
+                raise e from None
 
 
 def slug(name):

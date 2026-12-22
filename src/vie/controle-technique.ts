@@ -91,6 +91,9 @@ export const tarifDu = (day: string, now: Date) => (ancien(day, now) ? `tarif d�
 /** The day of a line: the older of the inspection's and the re-inspection's, said once. */
 export const jourDu = (t: Tarif) => (t[6] && t[6] < t[3] ? t[6] : t[3]);
 
+/** The day of a line in a sentence: « tarif du 14/03/2025 », or « tarif déclaré en 2021 » alone past two years. */
+export const tarifDit = (day: string, now: Date) => (ancien(day, now) ? tarifDu(day, now) : `tarif du ${tarifDu(day, now)}`);
+
 /** The centre's price for this vehicle and energy, if it declared one. */
 export const tarifOf = (c: Centre, vehicule: number, energie: number) => c.tarifs.find((t) => t[0] === vehicule && t[1] === energie);
 

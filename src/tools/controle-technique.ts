@@ -72,7 +72,7 @@ export function controleTechniqueAnswer(quoi: string, lieu: string | undefined, 
       (p
         ? `Le centre de contrôle technique le plus proche ${de(p.nom)} : ${first.c.nom}, ${first.c.adresse}, ${first.c.commune} (à ${fr(Math.round(first.d! * 10) / 10)} km). `
         : `${found.length} centres de contrôle technique ont déclaré un prix pour ce véhicule à La Réunion, classés par commune. `) +
-      `Visite (${quel}) : ${l0.visite}\u00a0; contre-visite : ${l0.contre_visite}\u00a0; tarif du ${l0.tarif_du}.`,
+      `Visite (${quel}) : ${l0.visite}\u00a0; contre-visite : ${l0.contre_visite}\u00a0; ${ct.tarifDit(ct.jourDu(first.t), now)}.`,
     vehicule: ct.VEHICULES[vehicule],
     energie: ct.ENERGIES[energie],
     choix: defaut ? `Véhicule ou énergie non précisés : ${quel}. D'autres véhicules et énergies sont sur la page.` : undefined,

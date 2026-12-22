@@ -264,7 +264,7 @@ Chacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec 
 | /actualites | la page /actualites | à chaque vue |  | 20 | 1 |  |  |  |  | 160 | mesuré |
 | /enfants | la page /enfants | à chaque vue |  | 37 | 1 |  |  |  |  | 350 | mesuré |
 | /emploi | la page /emploi | à chaque vue |  | 12 |  |  |  |  |  | 90 | code |
-| /marches-publics | la page /marches-publics | à chaque vue |  | 11 |  |  |  |  |  | 60 | code |
+| /marches-publics | la page /marches-publics | à chaque vue |  | 16 |  |  |  |  |  | 60 | code |
 
 ## Questions
 
@@ -291,7 +291,7 @@ Chacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec 
 | calendrier | l'outil calendrier | à chaque vue |  | 7 |  |  |  |  |  | 70 | mesuré |
 | velos_libre_service | l'outil velos_libre_service | à chaque vue |  | 6 |  |  |  |  |  | 30 | mesuré |
 | maree | l'outil maree | à chaque vue |  | 6 |  |  |  |  |  | 130 | mesuré |
-| annuaire_services_publics | l'outil annuaire_services_publics | à chaque vue |  | 3 |  |  |  |  |  | 20 | mesuré |
+| annuaire_services_publics | l'outil annuaire_services_publics | à chaque vue |  | 8 |  |  |  |  |  | 20 | code |
 | restrictions_eau | l'outil restrictions_eau | à chaque vue |  | 3 |  |  |  |  |  | 60 | mesuré |
 | bornes_recharge | l'outil bornes_recharge | à chaque vue |  | 3 |  |  |  |  |  | 50 | mesuré |
 | qualite_air | l'outil qualite_air | à chaque vue |  | 7 | 2 |  |  |  |  | 50 | mesuré |
@@ -452,7 +452,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | /actualites | providers/actualites, providers/avis-eau |
 | /enfants | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffck, providers/salles, providers/sport-avis, providers/sport |
 | /emploi | providers/cpf, providers/emploi |
-| /marches-publics | providers/marches-publics |
+| /marches-publics | providers/avis-eau, providers/marches-publics, providers/tco |
 | resume_du_jour | connecteurs/helloasso, providers/acspo, providers/actualites, providers/agenda-azenda, providers/agenda, providers/air-mesures, providers/annuaire, providers/arome, providers/arretes-travaux, providers/atmo, providers/avis-eau, providers/baignades, providers/calendrier, providers/candhis, providers/capteurs, providers/carburants, providers/casud, providers/cmrs-carte, providers/cmrs-trace, providers/coraux, providers/coupures-courant, providers/cpf, providers/crw-serie, providers/cyclones, providers/eaupotable, providers/edf, providers/emploi, providers/ensemble, providers/feux, providers/ffck, providers/ffvl, providers/gtfsrt, providers/houle, providers/irve, providers/marches-publics, providers/maregraphes, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/modis, providers/openmeteo, providers/ovpf-bulletin, providers/prefecture, providers/radar, providers/salles, providers/seismes, providers/sentiers, providers/sites-hs, providers/sport-avis, providers/sport, providers/tco-communiques, providers/tco, providers/terrain, providers/traces, providers/uv-mesure, providers/uv, providers/velos, providers/vigicrues, providers/vigieau, providers/vigilance, providers/viirs, providers/volcan |
 | meteo_actuelle | providers/ffvl, providers/metar, providers/meteofrance, providers/meteor-oi, providers/mf-auth, providers/radar, providers/uv-mesure, providers/uv |
 | evenements | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ffck, providers/salles, providers/sport-avis, providers/sport |

@@ -17,7 +17,13 @@ export const SOURCE: SourceInfo = {
   url: "https://data.tco.re/explore/assets/meteo-des-decheteries/",
 };
 
-const URL = "https://data.tco.re/api/explore/v2.1/catalog/datasets/meteo-des-decheteries/records?limit=100";
+const PATH = "/api/explore/v2.1/catalog/datasets/meteo-des-decheteries/records?limit=100";
+/**
+ * The TCO's portal, then the same portal under its Opendatasoft name, read only when the first fails or does not
+ * resolve: on 22/12/2026 data.tco.re was gone from the DNS (NXDOMAIN) while the portal still answered as
+ * tco-lareunion.opendatasoft.com, the same data of the same producer. The source said stays data.tco.re.
+ */
+export const HOSTS = ["https://data.tco.re", "https://tco-lareunion.opendatasoft.com"] as const;
 
 /** The kinds of waste, as the dataset names them, in words. */
 export const WASTES: Record<string, string> = {
@@ -76,5 +82,18 @@ export function parse(json: { results?: Record<string, unknown>[] }): Etat[] {
 export const FRESH_SECONDS = 10 * 60;
 
 export function meteo(cache: Cache): Promise<Cached<Etat[]>> {
-  return cache.get("tco:meteo", FRESH_SECONDS, async () => parse(await getJson(SOURCE.id, URL, 15_000)));
+  return cache.get("tco:meteo", FRESH_SECONDS, async () => parse(await readFirst()));
+}
+
+/** The records from the first host that answers; the first host's error when none does. */
+async function readFirst(): Promise<{ results?: Record<string, unknown>[] }> {
+  try {
+    return await getJson(SOURCE.id, HOSTS[0] + PATH, 15_000);
+  } catch (first) {
+    try {
+      return await getJson(SOURCE.id, HOSTS[1] + PATH, 15_000);
+    } catch {
+      throw first;
+    }
+  }
 }

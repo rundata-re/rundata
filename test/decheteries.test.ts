@@ -124,6 +124,37 @@ describe("the TCO's state of the déchèteries", () => {
     expect(reads).toBe(2);
     expect(tco.FRESH_SECONDS).toBe(600);
   });
+
+  it("is read from the portal's Opendatasoft name only when data.tco.re does not answer, and still credits data.tco.re", async () => {
+    const urls: string[] = [];
+    const down = (host: string) => async (url: string) => {
+      urls.push(String(url));
+      // A name gone from the DNS: fetch itself fails, as in a Worker.
+      if (String(url).startsWith(host)) throw new TypeError("fetch failed");
+      return Response.json(FIXTURE);
+    };
+    vi.stubGlobal("fetch", down("https://data.tco.re/"));
+    const read = await tco.meteo(new Cache(new MemoryStore(), () => NOW.getTime(), false));
+    expect(read.value).toEqual(etats);
+    expect(urls.map((u) => new URL(u).host)).toEqual(["data.tco.re", "tco-lareunion.opendatasoft.com"]);
+    expect(urls[0].replace("data.tco.re", "tco-lareunion.opendatasoft.com")).toBe(urls[1]);
+    expect(tco.SOURCE.url).toBe("https://data.tco.re/explore/assets/meteo-des-decheteries/");
+
+    // data.tco.re back: its name alone is read.
+    urls.length = 0;
+    vi.stubGlobal("fetch", down("https://nowhere.invalid/"));
+    await tco.meteo(new Cache(new MemoryStore(), () => NOW.getTime(), false));
+    expect(urls.map((u) => new URL(u).host)).toEqual(["data.tco.re"]);
+
+    // Both down: the first one's error, never a site said empty.
+    urls.length = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(String(url));
+      throw new TypeError(String(url).includes("data.tco.re") ? "premier" : "second");
+    });
+    await expect(tco.meteo(new Cache(new MemoryStore(), () => NOW.getTime(), false))).rejects.toThrow(/premier/);
+    expect(urls).toHaveLength(2);
+  });
 });
 
 describe("the déchèteries outside the TCO, from the ADEME's directory", () => {

@@ -268,10 +268,15 @@ const DAY = new RegExp(`\\b(\\d{1,2})(?:er)? (${MONTHS.join("|")}) (\\d{4})|\\b(
 const HOUR = /\b([01]?\d|2[0-3])(?:h(\d\d)?\b|:(\d\d)\b| heures?\b)/i;
 const pad = (n: number | string) => String(n).padStart(2, "0");
 /** « jeudi 15 octobre 2026 », « 15/10/2026 » → « 2026-10-15 ». */
+const isoDay = (m: RegExpExecArray) => (m[1] ? `${m[3]}-${pad(MONTHS.indexOf(m[2].toLowerCase()) + 1)}-${pad(m[1])}` : `${m[6]}-${m[5]}-${m[4]}`);
 function dayOf(text: string): string | undefined {
   const m = DAY.exec(text);
-  if (!m) return undefined;
-  return m[1] ? `${m[3]}-${pad(MONTHS.indexOf(m[2].toLowerCase()) + 1)}-${pad(m[1])}` : `${m[6]}-${m[5]}-${m[4]}`;
+  return m ? isoDay(m) : undefined;
+}
+/** The last day written in a text: the one closest to what follows it. */
+function lastDayOf(text: string): string | undefined {
+  const all = [...text.matchAll(new RegExp(DAY.source, "gi"))];
+  return all.length ? isoDay(all[all.length - 1]) : undefined;
 }
 const hourOf = (m: RegExpExecArray) => `${pad(m[1])}:${m[2] ?? m[3] ?? "00"}`;
 
@@ -284,8 +289,10 @@ export function ciseTimes(text: string): Pick<Avis, "debut" | "fin"> {
   const back = returnSentence(text);
   const flat = text.replace(/\s+/g, " ");
   const head = back ? flat.slice(0, flat.indexOf(back)) : flat;
-  const day = dayOf(head);
   const start = /à partir de ([01]?\d|2[0-3])(?:h(\d\d)?\b|:(\d\d)\b| heures?\b)/i.exec(head);
+  // The day of the cut is the one written just before its start hour, not the notice's own date written above it
+  // (« Date : 21/12/2026 » … « le mardi 29 décembre 2026 à partir de 06h00 », CISE Réunion, Saint-André, 22/12/2026).
+  const day = (start && lastDayOf(head.slice(0, start.index))) ?? dayOf(head);
   const end = back ? HOUR.exec(back) : null;
   const endDay = (back && dayOf(back)) ?? day;
   return { debut: day && start ? `${day}T${hourOf(start)}` : undefined, fin: endDay && end ? `${endDay}T${hourOf(end)}` : undefined };

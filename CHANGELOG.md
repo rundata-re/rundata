@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mardi 22 décembre 2026
+
+- Coupures d'eau : une coupure de CISE Réunion compte au jour où elle a lieu, plus au jour de son avis, et reste dans les avis à venir.
+
 ## Lundi 21 décembre 2026
 
 - Proposer un événement : chaque champ à écrire montre un exemple en gris, et chaque nouvel événement repart d'un formulaire vide.

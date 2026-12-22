@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { communesIn, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
-import { annonceCoupure, compteAvis, coupuresEau, cutSaid, doNotDrink, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
+import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
 import { arretesSection, coupuresCommunePage, waterLive } from "../src/web/coupures.js";
@@ -186,6 +186,15 @@ describe("coupures d'eau", () => {
     const leak = parseSainteMarie(JSON.parse(fixture("saintemarie.json")))[2];
     expect(leak).toMatchObject({ debut: undefined, fin: "2026-07-29T18:00" });
     expect(noticeRow(leak, NOW).coupure).toEqual({ de: undefined, a: "mercredi 29/07 à 18:00", etat: undefined });
+  });
+
+  it("takes the day of a CISE Réunion cut from its start sentence, not the notice's own date written above it", () => {
+    // « Date : 21/12/2026 » heads the notice; the cut is « le mardi 29 décembre 2026 à partir de 06h00 » (published 22/12).
+    const [notice] = parseCirest(JSON.parse(fixture("cirest-saint-andre-2912.json")));
+    expect(notice).toMatchObject({ communes: ["Saint-André"], debut: "2026-12-29T06:00", fin: "2026-12-29T17:00" });
+    const at = new Date("2026-12-22T10:50:00Z");
+    expect(current([notice], at)).toEqual([notice]);
+    expect(noticeRow(notice, at).coupure).toMatchObject({ etat: "à venir" });
   });
 
   it("never says « publié le » for a notice dated after now: the date it bears (La Créole, by the day of the cut)", () => {

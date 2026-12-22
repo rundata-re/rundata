@@ -35,33 +35,33 @@ import { adressesCoupables, anchorId, chip, connector, credits, dayMonth, deg, D
 const dehors = (lien: string, texte: string) => html`<a href="${lienSur(lien)}" target="_blank" rel="noopener">${texte}<span aria-hidden="true">\u00a0↗</span></a>`;
 
 /** The button that loads a player, and what it says of cookies: Viewsurf's player sets its own, the site none. */
-export const WEBCAM_BOUTON = "Voir la webcam en direct (Viewsurf)";
+export const WEBCAM_BOUTON = "Voir la webcam (Viewsurf)";
 export const WEBCAM_COOKIES = "Viewsurf y dépose des cookies, rundata.re aucun.";
 
 // The player is Viewsurf's page: loaded on a click only, as it brings its cookies and the site promises none (like
-// Waze's map on /trafic). Choosing a beach moves the IRT link under it, and the player once loaded.
-const WEBCAM_SCRIPT = `(()=>{const box=document.getElementById("vs-box"),go=document.getElementById("vs-go"),open=document.getElementById("vs-open"),nom=document.getElementById("vs-nom");if(!box||!go||!open||!nom)return;
-let cur=document.querySelector(".vs-plages a[aria-current]");const frame=()=>box.querySelector("iframe");
-go.addEventListener("click",()=>{const f=document.createElement("iframe");f.title="Webcam IRT en direct : "+cur.dataset.plage;f.src=cur.dataset.lecteur;f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");box.replaceChildren(f);box.classList.add("on")});
-document.querySelectorAll(".vs-plages a").forEach((a)=>a.addEventListener("click",(e)=>{e.preventDefault();cur.removeAttribute("aria-current");a.setAttribute("aria-current","true");cur=a;open.href=a.href;nom.textContent=a.dataset.plage;if(frame()){frame().src=a.dataset.lecteur;frame().title="Webcam IRT en direct : "+a.dataset.plage}}));})();`;
+// Waze's map on /trafic); its 16:9 box opens then, never before. Choosing a beach moves the IRT link under it, and the
+// player once loaded.
+const WEBCAM_SCRIPT = `(()=>{const box=document.getElementById("vs-box"),go=document.getElementById("vs-go"),row=document.getElementById("vs-row"),open=document.getElementById("vs-open"),nom=document.getElementById("vs-nom");if(!box||!go||!row||!open||!nom)return;
+let cur=document.querySelector(".vs-plages button[aria-pressed=true]");const frame=()=>box.querySelector("iframe");
+go.addEventListener("click",()=>{const f=document.createElement("iframe");f.title="Webcam IRT en direct : "+cur.dataset.plage;f.src=cur.dataset.lecteur;f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";f.setAttribute("sandbox","allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");box.replaceChildren(f);box.hidden=false;row.hidden=true});
+document.querySelectorAll(".vs-plages button").forEach((b)=>b.addEventListener("click",()=>{cur.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");cur=b;open.href=b.dataset.lien;nom.textContent=b.dataset.plage;if(frame()){frame().src=b.dataset.lecteur;frame().title="Webcam IRT en direct : "+b.dataset.plage}}));})();`;
 
 /**
- * The beaches' webcams at the top of /mer, under the title (the user, 22/12/2026: what a surfer uses most): the four
- * beaches as buttons, short name and commune under it, Boucan Canot chosen; the box of the player, its size kept before
- * and after, with the button that loads Viewsurf's player (never on its own: its cookies); under it the IRT's credit
- * and the link to the chosen camera's page; then the IRT's whole list and La Réunion 974 en images. Without script,
- * each beach opens its IRT page. Never a picture copied here.
+ * The beaches' webcams at the top of /mer, under the title (the user, 22/12/2026: what a surfer uses most), short
+ * enough for the first buoy to stay on the first screen at 390 and 1280 px: the four beaches as toggle buttons, short
+ * name and commune, Boucan Canot chosen; one line with the button that loads Viewsurf's player (never on its own: its
+ * cookies) and what it says of cookies, the player's 16:9 box opening on the click only; the IRT's sentence and credit
+ * with the chosen camera's page; the IRT's whole list and La Réunion 974 en images on one line. Never a picture copied.
  */
 export function webcamsSection(): string {
   const w = WEBCAMS_PLAGES;
   const [first] = w.webcams;
   return html`<section class="card webcams" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
-  <p>${w.texte}</p>
-  <div class="vs-plages" role="group" aria-label="Choisir la plage">${w.webcams.map((c, i) => html`<a href="${lienSur(c.lien)}" target="_blank" rel="noopener" data-plage="${c.plage}" data-lecteur="${lienSur(c.lecteur)}"${i ? "" : brut(' aria-current="true"')}>${c.plage} <small>${c.commune}</small></a>`)}</div>
-  <div id="vs-box" class="vs-box"><div class="vs-cover"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button><p>${WEBCAM_COOKIES}</p></div></div>
-  <p class="note">${w.credit} : <a id="vs-open" href="${lienSur(first.lien)}" target="_blank" rel="noopener"><span id="vs-nom">${first.plage}</span> sur le site de l'IRT<span aria-hidden="true"> ↗</span></a></p>
-  <p>${dehors(w.toutes.lien, w.toutes.texte)}</p>
-  <p class="note">${dehors(WEBCAMS_ILE, "D'autres webcams de l'île")}, sur le site de La Réunion 974 en images.</p></section>
+  <div class="vs-plages" role="group" aria-label="Choisir la plage">${w.webcams.map((c, i) => html`<button type="button" aria-pressed="${i ? "false" : "true"}" data-plage="${c.plage}" data-lien="${lienSur(c.lien)}" data-lecteur="${lienSur(c.lecteur)}">${c.plage} <small>${c.commune}</small></button>`)}</div>
+  <p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button> <small>${WEBCAM_COOKIES}</small></p>
+  <div id="vs-box" class="vs-box" hidden></div>
+  <p class="note">${w.texte} ${w.credit}\u00a0: <a id="vs-open" href="${lienSur(first.lien)}" target="_blank" rel="noopener"><span id="vs-nom">${first.plage}</span> sur le site de l'IRT<span aria-hidden="true">\u00a0↗</span></a></p>
+  <p class="note">Autres webcams\u00a0: ${dehors(w.toutes.lien, "de l'IRT")} · ${dehors(WEBCAMS_ILE, "de l'île")}</p></section>
 ${brut(script(WEBCAM_SCRIPT))}`.texte;
 }
 

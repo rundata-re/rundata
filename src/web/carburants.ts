@@ -7,6 +7,7 @@ import type { Cached } from "../cache.js";
 import * as carburants from "../providers/carburants.js";
 import { eve, firstOf, fuelSay, INDISPONIBLE, keep } from "../tools/carburants.js";
 import { connectorCta, crumbBar, crumbs, jourMois, lienNom, webPage } from "./domains.js";
+import { controleTechniqueBlock } from "./controle-technique.js";
 import type { Alerte } from "./data.js";
 import { brut, href as lienSur, html } from "./html.js";
 import { credits, DESCRIPTION_MAX, layout } from "./pages.js";
@@ -102,6 +103,7 @@ export function carburantsPage(origin: string, data: Cached<carburants.Prix> | n
   // credits(), texteStable(), connectorCta(): HTML the site writes itself.
   const body = html`${table}
 <section>${p && data ? html`<p class="note">Source : ${brut(credits([{ source: carburants.SOURCE.nom, licence: carburants.SOURCE.licence, attribution: carburants.SOURCE.attribution }]))}.</p>` : ""}</section>
+${brut(controleTechniqueBlock(now))}
 ${brut(texteStable(LIRE, FAQ))}
 ${brut(connectorCta("annuaire_services_publics", "les prix des carburants"))}`;
   return layout(origin, { title, description, path, jsonld: [crumbs(origin, "Prix des carburants", path), webPage(origin, path, title, description, data), faqPage(FAQ)], alerte, iaAside: true }, band.texte, body.texte);

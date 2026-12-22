@@ -7,6 +7,7 @@ import * as annexesSd from "../vie/mairies-annexes.js";
 import { why } from "../types.js";
 import { pageOf, slugify } from "../web/places.js";
 import { carburantsAnswer, FUEL } from "./carburants.js";
+import { CONTROLE, controleTechniqueAnswer } from "./controle-technique.js";
 import { credits, de, fr, minutees, notFound, paire, text, tranche } from "./format.js";
 import { COLLECTION, collecteAnswer, parseLieu } from "./collecte.js";
 import * as tco from "../providers/tco-communiques.js";
@@ -139,7 +140,7 @@ export function ofKind(list: annuaire.Office[], quoi: string): annuaire.Office[]
 export const COUVERT =
   "Cet outil donne\u00a0: les services de l'annuaire de l'administration (mairie, préfecture, CAF, CGSS, impôts, France Travail, tribunal, gendarmerie…)\u00a0; " +
   "les pharmacies et les hôpitaux les plus proches (pharmacie de garde\u00a0: 3237.fr ou le 32\u00a037\u00a0; urgence et garde médicale\u00a0: le 15)\u00a0; " +
-  "les marchés forains et couverts\u00a0; les déchèteries\u00a0; le jour de collecte des déchets dans l'Ouest (TCO)\u00a0; les prix maximum des carburants et du gaz\u00a0; " +
+  "les marchés forains et couverts\u00a0; les déchèteries\u00a0; le jour de collecte des déchets dans l'Ouest (TCO)\u00a0; les prix maximum des carburants et du gaz\u00a0; les prix du contrôle technique, centre par centre\u00a0; " +
   "le nombre de médecins libéraux par commune\u00a0; les écoles, collèges et lycées\u00a0; les lieux où aller avec les enfants.";
 export const PROCHES = "Trouvés par la recherche de l'annuaire, mais sans le mot demandé ni dans leur nom ni dans leur type\u00a0: sans doute d'autres services. Ne pas les donner comme réponse.";
 
@@ -180,6 +181,8 @@ export function branche(quoi: string, adresse?: string) {
   if (SCHOOL.test(quoi) && EXAM.test(quoi)) return adresse?.trim() ? "college_de_secteur" : "ecoles";
   if (COLLECTION.test(quoi)) return "collecte";
   if (WASTE.test(quoi)) return "decheteries";
+  // The inspection before the fuel: « contrôle technique diesel » is no fuel price.
+  if (CONTROLE.test(quoi)) return "controle_technique";
   if (FUEL.test(quoi)) return "carburants";
   if (DOCTOR.test(quoi)) return "medecins";
   // An address: the collège of its sector; it goes nowhere else.
@@ -210,6 +213,7 @@ export async function annuaireTool(cache: Cache, quoi: string, lieu: string | un
     // The TCO's notices read only for a commune of the West (a collection put off), a feed that fails said as such.
     case "collecte": return collecteAnswer(lieu, now, tcoCommunes(lieu) ? await tco.communiques(cache).then((r) => r.value, () => null) : undefined);
     case "decheteries": return decheteriesAnswer(cache, quoi, lieu, now);
+    case "controle_technique": return controleTechniqueAnswer(quoi, lieu, now);
     case "carburants": return carburantsAnswer(cache, now);
     case "medecins": return medecinsAnswer(quoi, lieu);
     case "college_de_secteur": return collegeAnswer(quoi, lieu, adresse!);

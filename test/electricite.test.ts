@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as cc from "../src/providers/coupures-courant.js";
-import { breakdown, constraints, electricite, PERIMEE_MIN, produced } from "../src/tools/electricite.js";
+import { breakdown, constraints, electricite, PERIMEE_MIN, PRODUCTION_MUETTE, produced } from "../src/tools/electricite.js";
 import { electriciteLive, electricitePage } from "../src/web/domains.js";
 
 const fixture = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8"));
@@ -97,6 +97,30 @@ describe("electricity", () => {
     // A copy built late says it as the tool did.
     const built = { value: old, fetchedAt: after(23 * 60), stale: false };
     expect(electricitePage("https://rundata.re", built, after(23 * 60))).toContain(`<p class="note">Dernière mesure de production lue chez EDF : le 31/10 à 05:20, il y a 23 h. Ce n&#39;est pas la production de maintenant.</p><div class="now">`);
+  });
+
+  it("says EDF did not answer when no production was read nor kept, in the tool and on the page, never a figure", async () => {
+    // EDF silent and no copy, the mairies' sites answering without a readable notice: the answer is not an error, and
+    // it said nothing of the missing production.
+    const r = await electricite(new Cache(new MemoryStore(), () => NOW.getTime()), NOW);
+    expect(r.isError).toBeUndefined();
+    const b = body(r);
+    expect(PRODUCTION_MUETTE).toBe("EDF ne répond pas pour le moment\u00a0: aucune mesure de la production d'électricité à donner. Elle est publiée sur https://opendata-reunion.edf.fr.");
+    expect(b.resume.startsWith(PRODUCTION_MUETTE)).toBe(true);
+    expect(b.consulter).toBe("https://opendata-reunion.edf.fr");
+    expect(b.production).toBeUndefined();
+    expect(b.resume).not.toMatch(/\d MW|renouvelable/);
+    const html = electricitePage("https://rundata.re", { value: b, fetchedAt: NOW, stale: false }, NOW);
+    expect(html).toContain("EDF ne répond pas pour le moment\u00a0: aucune mesure de la production d&#39;électricité à donner.");
+  });
+
+  it("gives no « consulter » once the production is read", async () => {
+    const store = new MemoryStore();
+    await store.put("edf:mix", { value: mix(), fetchedAt: NOW.getTime() });
+    const b = body(await electricite(new Cache(store, () => NOW.getTime()), NOW));
+    expect(b.production).toBeDefined();
+    expect(b.consulter).toBeUndefined();
+    expect(b.resume).not.toContain("ne répond pas");
   });
 
   it("runs the strained hours together", () => {

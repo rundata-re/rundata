@@ -123,6 +123,9 @@ const quand = (t: Date, now: Date) => (daysApart(t, now) === 0 ? `à ${localTime
 export const perimeeTexte = (dayTime: string, age: number) =>
   `Dernière mesure de production lue chez EDF : le ${dayTime.replace(" ", " à ")}, ${ageText(age)}. Ce n'est pas la production de maintenant.`;
 
+/** Said in place of the production when EDF did not answer and no copy of it is kept: no figure, and where to look. */
+export const PRODUCTION_MUETTE = `EDF ne répond pas pour le moment\u00a0: aucune mesure de la production d'électricité à donner. Elle est publiée sur ${edf.SOURCE.url}.`;
+
 /** « 30/10 à 22:00 », when EDF last updated the signal's dataset. */
 const annonce = (iso: string) => localTime(new Date(iso)).replace(" ", " à ");
 
@@ -175,6 +178,9 @@ export async function electricite(cache: Cache, now = new Date(), lieu?: string,
       ...b,
       statut: m.statut === "Estimé" ? "estimé (télémesures, consolidé chaque mois)" : m.statut,
     };
+  } else {
+    // EDF unread and no copy kept, but the mairies' notices answered: say so, never a silent answer without production.
+    parts.push(PRODUCTION_MUETTE);
   }
   let signal;
   if (hours) {
@@ -210,6 +216,7 @@ export async function electricite(cache: Cache, now = new Date(), lieu?: string,
     ...(res ? { lieu: placeBlock(lieu!, res) } : {}),
     resume: parts.filter(Boolean).join(" "),
     production,
+    ...(!m && { consulter: edf.SOURCE.url }),
     meteo_electricite: signal,
     coupures_annoncees: coupures,
     avertissements: [

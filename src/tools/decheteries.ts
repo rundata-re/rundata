@@ -11,11 +11,12 @@ import * as casud from "../providers/casud.js";
 import * as tco from "../providers/tco.js";
 import * as tcoCommuniques from "../providers/tco-communiques.js";
 import { slugify } from "../web/places.js";
+import * as bornes from "../vie/bornes-tco.js";
 import * as dech from "../vie/decheteries.js";
 import { a, credits, de, fr, jourDuFichier, notFound, placeBlock, text } from "./format.js";
 
 /** Whether `quoi` asks about a déchèterie or getting rid of waste. */
-export const WASTE = /d[ée]ch[eèé]t|encombrant|gravat|\bbenne|centre de propret|centres? de tri\b/i;
+export const WASTE = /d[ée]ch[eèé]t|encombrant|gravat|\bbenne|centre de propret|centres? de tri\b|\bbornes? (?:d'apport|à verre|de tri|textile)|apport volontaire|\bconteneurs? (?:à|de|pour) (?:verre|tri|textile|v[êe]tement)|\bcolonnes? à verre|\b(?:jeter|d[ée]poser|recycler) (?:mon |ma |mes |le |la |les |du |des )?(?:verre|bouteilles|v[êe]tements|textiles?|emballages)|^\s*(?:(?:le|la|les|du|des|mon|ma|mes) )?(?:verres?|bouteilles?|v[êe]tements|textiles?|emballages)\s*$/i;
 
 const ONLY_LIVE = "Seuls le TCO (Ouest) et la CASUD (Le Tampon, Saint-Joseph) publient l'état des bennes en direct. Ailleurs, la liste des déchèteries vient de l'annuaire de l'ADEME, sans les horaires.";
 /** The TCO's notices not read: said, so that no closure is taken as none. */
@@ -88,6 +89,10 @@ export async function decheteriesAnswer(cache: Cache, quoi: string, lieu: string
   const avis = par.has("tco") && live.tco ? await tcoCommuniques.communiques(cache).then((r) => r.value, () => null) : undefined;
   const closed = avis ? tcoCommuniques.running(avis, now, "decheterie", own === "tco" ? commune : undefined) : [];
   if (closed.length) resume = `${closed.map(tcoCommuniques.line).join("\u00a0; ")}. ${resume}`;
+  const pav = bornesNear(quoi, res, commune);
+  if (pav.length) {
+    resume = `Bornes d'apport volontaire les plus proches ${de(res!.lieu.nom)}, ${bornes.FROM_TCO}\u00a0: ${pav.map((p) => `${bornes.placeOf(p)} (à ${km(p.km)})`).join("\u00a0; ")}. ${bornes.KIND_UNKNOWN} ${resume}`;
+  }
   return text({
     ...(res ? { lieu: placeBlock(lieu!, res) } : {}),
     resume,
@@ -105,6 +110,7 @@ export async function decheteriesAnswer(cache: Cache, quoi: string, lieu: string
       page: s.lien,
     })),
     avertissements: [
+      ...(pav.length ? [bornes.KIND_UNKNOWN] : []),
       ...closed.map((c) => `${tcoCommuniques.line(c)}\u00a0: ${c.lien}`),
       `État des bennes rempli par les agents sur place${par.has("tco") ? ", au TCO environ toutes les 2 heures" : ""}${par.has("casud") ? ", à la CASUD en général le matin" : ""} : une mise à jour de plus de 6 h est à vérifier sur place.`,
       ...(par.has("tco") ? ["Horaires des déchèteries du TCO sur leur page, qui les dit ouvertes 7 jours sur 7."] : []),
@@ -113,6 +119,25 @@ export async function decheteriesAnswer(cache: Cache, quoi: string, lieu: string
       ONLY_LIVE,
       ...(avis === null ? [DECHETERIE_UNREAD] : []),
     ],
-    sources: credits([...(par.has("tco") ? [tco.SOURCE] : []), ...(closed.length ? [tcoCommuniques.SOURCE] : []), ...(par.has("casud") ? [casud.SOURCE] : [])]),
+    ...(pav.length ? { bornes_apport: pav.map((p) => ({
+      rue: p.rue,
+      repere_du_tco: p.repere,
+      quartier: p.quartier,
+      commune: p.commune,
+      bornes: p.bornes,
+      distance_km: Math.round(p.km * 10) / 10,
+      lat: p.lat,
+      lon: p.lon,
+    })) } : {}),
+    sources: credits([...(par.has("tco") ? [tco.SOURCE] : []), ...(closed.length ? [tcoCommuniques.SOURCE] : []), ...(par.has("casud") ? [casud.SOURCE] : []), ...(pav.length ? [bornes.SOURCE] : [])]),
   });
+}
+
+/**
+ * The TCO's points of voluntary drop-off nearest the place asked, when the question is about one (glass, packaging,
+ * clothes, a « borne ») and the place is in the West: the same points, with the same words, as /decheteries#bornes.
+ */
+function bornesNear(quoi: string, res: ReturnType<typeof resolvePlace>, commune: string | undefined) {
+  if (!res || !commune || !bornes.COMMUNES.includes(commune) || !bornes.ASKS_BORNE.test(quoi)) return [];
+  return bornes.nearest(res.lieu.lon, res.lieu.lat, 5);
 }

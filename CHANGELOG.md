@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 22 décembre 2026
 
+- Déchèteries : les bornes d'apport volontaire de l'Ouest (verre, emballages, textile), quartier par quartier, sur la page et dans l'outil.
 - Les filtres, les choix de langue, les boutons « Oui » et « Non » et les liens du pied de page font 44 px de haut, plus faciles au doigt.
 - Prix du contrôle technique, centre par centre, avec la date de chaque tarif : sur /carburants et dans l'annuaire des services.
 - Bus : quand un réseau n'a pas encore publié ses horaires suivants, le site et votre IA le disent, sans départ inventé.

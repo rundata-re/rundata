@@ -167,6 +167,7 @@ export const FICHES: Record<string, Fiche> = {
   radars_fixes: { famille: "licence_ouverte", producteurs: ["Ministère de l'Intérieur"] },
   onisr_accidents: { famille: "licence_ouverte", producteurs: ["Ministère de l'Intérieur"] },
   tco_decheteries: { famille: "licence_ouverte", producteurs: ["TCO"] },
+  tco_bornes: { famille: "licence_ouverte", producteurs: ["TCO"] },
   casud_decheteries: { famille: "information_publique", producteurs: ["CASUD"] },
   tco_communiques: { famille: "information_publique", producteurs: ["TCO"] },
   ademe_decheteries: { famille: "licence_ouverte", producteurs: ["ADEME"] },

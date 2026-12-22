@@ -79,7 +79,7 @@ describe("the déchèteries of the West", () => {
   });
 
   it("fold each commune under its name, its number of sites and its full skips, never « aucune » deduced", () => {
-    const heads = (html: string) => new Map([...html.matchAll(/<summary><h2 id="h-([a-z-]+)">[^<]+ <small>· ([^<]+)<\/small><\/h2><\/summary>/g)].map((m) => [m[1], m[2]]));
+    const heads = (html: string) => new Map([...html.matchAll(/<summary><h2 id="h-([a-z-]+)">[^<]+ <small>· ([^<]+)<\/small><\/h2><\/summary>/g)].filter((m) => !m[1].startsWith("bornes-")).map((m) => [m[1], m[2]]));
     const now = sitesNow(etats, NOW);
     const page = heads(decheteriesPage("https://rundata.re", copy, NOW));
     expect(page.size).toBe(LIVE_COMMUNES.length + ELSEWHERE_COMMUNES.length);

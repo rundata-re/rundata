@@ -7,6 +7,7 @@
 import { porte, type Porte } from "./aller.js";
 import type { Cached } from "../cache.js";
 import { slugify } from "./places.js";
+import * as bornes from "../vie/bornes-tco.js";
 import * as dech from "../vie/decheteries.js";
 import * as tcoCommuniques from "../providers/tco-communiques.js";
 import { DECHETERIE_UNREAD } from "../tools/decheteries.js";
@@ -78,6 +79,40 @@ function communeBlock(c: string, cards: Html[], pleines = 0): Html {
 </section>`;
 }
 
+/**
+ * The TCO's points of voluntary drop-off (/decheteries#bornes), a block per commune folded under its name and its number
+ * of points, then a list per district: street, number of bins and the TCO's landmark in its own words (often in capitals,
+ * quoted, never rewritten). Which waste each bin takes is not published: said once, the tool's very sentence.
+ */
+function bornesSection(): Html {
+  const blocks = bornes.COMMUNES.map((c) => {
+    const here = bornes.POINTS.filter((p) => p.commune === c);
+    const districts = [...new Set(here.map((p) => p.quartier ?? ""))];
+    const lists = districts.map((q) => {
+      const ici = here.filter((p) => (p.quartier ?? "") === q);
+      const items = ici.map((p) =>
+        html`<li>${p.rue ?? "Sans nom de rue"} · ${p.bornes}\u00a0borne${p.bornes > 1 ? "s" : ""}${p.repere ? html`<span class="note">repère du TCO\u00a0: «\u00a0${p.repere}\u00a0»</span>` : ""}</li>`);
+      // Each district folded too: Saint-Paul open made 21 700 px on a phone.
+      return html`<details class="sous-pli"><summary><h3>${q || "Quartier non précisé"}</h3> <small>· ${ici.length}\u00a0point${ici.length > 1 ? "s" : ""}</small></summary><ul>${items}</ul></details>`;
+    });
+    const count = `${here.length}\u00a0point${here.length > 1 ? "s" : ""} d'apport`;
+    return html`<section id="bornes-${anchorOf(c)}" aria-labelledby="h-bornes-${anchorOf(c)}">
+  <details class="pli"><summary><h2 id="h-bornes-${anchorOf(c)}">${c} <small>· ${count}</small></h2></summary>
+  ${lists}</details>
+</section>`;
+  }).map((b, i) => html`${i ? "\n" : ""}${b}`);
+  return html`<section id="bornes" aria-labelledby="h-bornes">
+  <div class="sec-h"><h2 id="h-bornes">Bornes d'apport volontaire dans l'Ouest</h2></div>
+  <p class="note">${`${bornes.POINTS.length} points d'apport, ${bornes.FROM_TCO}. ${bornes.KIND_UNKNOWN}`}</p>
+</section>
+<div class="plis">
+${blocks}
+</div>`;
+}
+
+// Built once: the bundled points do not change between visits.
+let BORNES: Html | undefined;
+
 export function decheteriesPage(origin: string, data: Cached<DechetsAnswer> | null, now = new Date(), alerte?: Alerte): string {
   const g = porte(alerte);
   const path = "/decheteries";
@@ -110,6 +145,7 @@ ${dech.ELSEWHERE_COMMUNES.map((c, i) => html`${i ? "\n" : ""}${communeBlock(c, d
 ${blocks}
 </div>
 ${elsewhere}
+${BORNES ??= bornesSection()}
 ${others}
 ${brut(connectorCta("annuaire_services_publics", "les déchèteries"))}${brut(g.feuille)}`.texte;
   return layout(origin, { title: TITLE, description, path, jsonld: [crumbs(origin, "Déchèteries", path), webPage(origin, path, TITLE, description, data)], alerte }, band, g.ligne + body);

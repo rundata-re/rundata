@@ -347,7 +347,7 @@ font:800 1.2rem Bricolage,system-ui,sans-serif}
 .step .connect code{font-size:.92rem}
 .tabs{display:flex;flex-wrap:wrap;gap:.35rem}
 .tabs input{position:absolute;opacity:0;pointer-events:none}
-.tabs label{font-size:.9rem;font-weight:600;padding:.3rem .8rem;border-radius:999px;border:1px solid var(--line);cursor:pointer;color:var(--muted)}
+.tabs label{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;font-size:.9rem;font-weight:600;padding:.3rem .8rem;border-radius:999px;border:1px solid var(--line);cursor:pointer;color:var(--muted)}
 .tabs input:checked+label{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #ctf .tabs button{font:inherit;font-size:.9rem;font-weight:600;min-height:44px;padding:.3rem .9rem;border-radius:999px;border:1px solid var(--line);background:none;cursor:pointer;color:var(--muted)}
 #ctf .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -384,9 +384,9 @@ text-decoration:none;background:var(--sun);color:var(--sun-ink);box-shadow:var(-
 /* The two languages on one line while they fit; with larger text on a narrow screen, the second goes under the first
    rather than pushing the block out of the screen. A radius over half the one-line height draws the same pill, and
    follows the buttons' corners on two lines. */
-.lang{display:inline-flex;flex-wrap:wrap;gap:.2rem;padding:.2rem;border-radius:calc(1.1rem + 1px);border:1px solid var(--line)}
+.lang{display:inline-flex;flex-wrap:wrap;gap:.2rem;padding:.2rem;border-radius:calc(22px + .2rem + 1px);border:1px solid var(--line)}
 .band .lang{border-color:rgb(255 255 255/.22)}
-.lang button{display:inline-flex;align-items:center;gap:.4rem;font:600 .88rem/1 system-ui,sans-serif;padding:.4rem .8rem;border:0;border-radius:999px;
+.lang button{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;font:600 .88rem/1 system-ui,sans-serif;padding:.4rem .8rem;border:0;border-radius:999px;
 background:none;color:var(--muted);cursor:pointer}
 .band .lang button{color:var(--on-night-muted)}
 .lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -662,9 +662,9 @@ details.sect{margin-bottom:.8rem}details.sect>summary{cursor:pointer}details.sec
 .wz-box{position:relative}.wz-box>.map{width:min(100%,calc(clamp(22rem,65vh,34rem)*${MAP_W}/${MAP_H}));margin:0 auto}.wz-cover{position:absolute;inset:0;display:grid;place-items:center;padding:1rem}.wz-cover .btn{text-align:center}
 .wz-box.on iframe{display:block;width:100%;height:clamp(22rem,65vh,34rem);border:0;border-radius:18px;background:var(--surface)}
 .wz-views{display:flex;flex-wrap:wrap;gap:.4rem;margin:.7rem 0}
-.wz-views a{padding:.3rem .75rem;border-radius:999px;border:1px solid var(--line);color:var(--link);text-decoration:none;font-size:.85rem;background:var(--surface)}
+.wz-views a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:.3rem .75rem;border-radius:999px;border:1px solid var(--line);color:var(--link);text-decoration:none;font-size:.85rem;background:var(--surface)}
 .wz-views a[aria-current]{background:var(--sun);color:var(--sun-ink);border-color:var(--sun)}.wz-open{color:var(--link);font-weight:700}
-.parts{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}.parts a{padding:.35rem .85rem;border-radius:999px;border:1px solid var(--line);color:var(--link);text-decoration:none;font-size:.9rem;background:var(--surface)}
+.parts{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}.parts a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:.35rem .85rem;border-radius:999px;border:1px solid var(--line);color:var(--link);text-decoration:none;font-size:.9rem;background:var(--surface)}
 .parts a[aria-current]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .link-card{display:block;text-decoration:none;color:inherit}.link-card h3{display:flex;gap:.5rem;align-items:center;color:var(--link)}.link-card:hover{border-color:var(--accent)}
 .two>.card>.ic{width:1.6rem;height:1.6rem;color:var(--accent)}.two .card h4{margin-top:.5rem}
@@ -780,7 +780,7 @@ border-radius:6px;padding:.2rem .5rem;background:var(--warn-bg);color:var(--lave
 .now p{color:var(--on-night-muted);max-width:22rem;font-size:.95rem}
 .now p b{color:var(--on-night)}
 .band .mapcard{background:rgb(255 255 255/.06);border-color:rgb(255 255 255/.12);box-shadow:none}
-.airmap .aqtabs{margin-bottom:.5rem}.wxbar{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:space-between;align-items:flex-start}.wxbar .pe-b{font:inherit;font-size:.9rem;font-weight:600;padding:.3rem .8rem;border-radius:999px;border:1px solid rgb(255 255 255/.25);background:none;color:var(--on-night-muted);cursor:pointer;margin-bottom:.5rem}.pe-on .wxbar :is(.aqtabs,.pe-b){margin:0}.wxbox.pe-on .pe-c{position:static;padding:.5rem 1rem}.band .aqtabs label{color:var(--on-night-muted);border-color:rgb(255 255 255/.25)}.band .aqtabs input:checked+label{background:var(--on-night);color:var(--night);border-color:var(--on-night)}
+.airmap .aqtabs{margin-bottom:.5rem}.wxbar{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:space-between;align-items:flex-start}.wxbar .pe-b{font:inherit;font-size:.9rem;font-weight:600;min-height:44px;padding:.3rem .8rem;border-radius:999px;border:1px solid rgb(255 255 255/.25);background:none;color:var(--on-night-muted);cursor:pointer;margin-bottom:.5rem}.pe-on .wxbar :is(.aqtabs,.pe-b){margin:0}.wxbox.pe-on .pe-c{position:static;padding:.5rem 1rem}.band .aqtabs label{color:var(--on-night-muted);border-color:rgb(255 255 255/.25)}.band .aqtabs input:checked+label{background:var(--on-night);color:var(--night);border-color:var(--on-night)}
 /* /air's map: one pollutant's layer and legend at a time; without :has, the default one. */
 .airmap .ly,.airmap .lg{display:none}.airmap .ly.on,.airmap .lg.on{display:inline}.airmap:has(.aqtabs input:checked:not(.on)) .on:is(.ly,.lg){display:none}
 /* /antennes: one layer and legend at a time, as /air's map; a dot per support, filled when active, a ring when only planned. */
@@ -857,7 +857,7 @@ html:has([data-js]:not([hidden])) #stl.plie>li:nth-child(n+13){display:none}.stm
 :is(#stl,#sta>.stations) .pl>span{display:inline-flex;align-items:center;gap:.22rem}:is(#stl,#sta>.stations) .pl svg{width:.85rem;height:.85rem}
 :is(#stl,#sta>.stations) .ar{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}:is(#stl,#sta>.stations) .dr{fill:#2456b8}
 :is(#stl,#sta>.stations) .pl.wet{background:#2456b8;border-color:#2456b8;color:#fff}:is(#stl,#sta>.stations) .pl.wet .dr{fill:#fff}
-.sttri{display:grid;gap:.3rem}.sttri .tabs{gap:.3rem}
+.sttri{display:grid;gap:.3rem}.sttri .tabs{gap:.3rem}.sttri .tabs button{min-height:44px}
 .stmore{margin-top:.8rem}
 .wxmap .vgrad{display:inline-block;width:4.5rem;height:.6rem;border-radius:.3rem;background:linear-gradient(90deg,#2a6a9a,#248c78,#d6a828,#de7028,#c8301c);vertical-align:middle}
 .wxmap .wgrad{background:linear-gradient(90deg,#4668b0,#2e96ac 17%,#4aaa62 33%,#deb83e 50%,#de702e 75%,#b22c48)}
@@ -1108,7 +1108,7 @@ ${CSS_CHIFFRES}
 .social,.social>span{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem}.social>.suivre{display:block}.social a{display:inline-flex;align-items:center;gap:.35rem}.social svg{width:1.1rem;height:1.1rem;flex:none}
 /* Two accounts kept on one line while they fit; on a narrow screen or with larger text, the second goes under the first
    rather than widening the footer's column, and the whole page with it. */
-.social .pair{display:inline-flex;flex-wrap:wrap;align-items:center;gap:inherit}
+.social .pair{display:inline-flex;flex-wrap:wrap;align-items:center;gap:inherit}.social .pair a{display:inline-flex;align-items:center;min-height:44px}.social,.social .pair{row-gap:0}
 /* Touch targets of 24 px at least (WCAG 2.5.8), the page unmoved: an account link or a hike's grows by padding that its
    margin takes back; a link alone in a list, a table, the crumbs or the cyclone line grows by vertical padding, which
    moves no line around an inline box (« kit » also in width, taken back by its margin); a summary is never shorter. */

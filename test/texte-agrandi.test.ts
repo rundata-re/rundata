@@ -6,10 +6,11 @@ import { ELECTRICITE_CSS } from "../src/web/electricite-carte.js";
 // /air at 320 px with the text at 150 %: the language choice and the source list went past the screen; nothing moves at 100 %.
 describe("larger text on a narrow screen", () => {
   it("lets the second language go under the first, in a pill whose radius is over half its one-line height", () => {
-    expect(CSS).toContain(".lang{display:inline-flex;flex-wrap:wrap;gap:.2rem;padding:.2rem;border-radius:calc(1.1rem + 1px);");
-    // Half the one-line height: the buttons' .88rem line and .4rem padding each side, the group's .2rem each side, its 1 px border.
-    expect(CSS).toContain(".lang button{display:inline-flex;align-items:center;gap:.4rem;font:600 .88rem/1 system-ui,sans-serif;padding:.4rem .8rem;");
-    expect((0.88 + 0.8 + 0.4) / 2).toBeLessThan(1.1);
+    expect(CSS).toContain(".lang{display:inline-flex;flex-wrap:wrap;gap:.2rem;padding:.2rem;border-radius:calc(22px + .2rem + 1px);");
+    // Half the one-line height: the buttons' 44 px (a finger's target), the group's .2rem each side, its 1 px border.
+    expect(CSS).toContain(".lang button{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;font:600 .88rem/1 system-ui,sans-serif;padding:.4rem .8rem;");
+    // The button's own line, .88rem and .4rem of padding each side (33 px at 16 px), stays under the 44 px: its height is 44 px.
+    expect((0.88 + 0.8) * 16).toBeLessThan(44);
   });
 
   it("breaks a word of a fact that does not fit on its line", () => {

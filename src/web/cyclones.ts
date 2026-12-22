@@ -23,11 +23,12 @@ function activeCard(r: NonNullable<CyclonesAnswer["systemes_actifs"]>[number]): 
   return html`<article class="card"><h3>${capital(r.nom)}${r.stade ? html` <span class="note">${r.stade}</span>` : ""}</h3><p>${r.d_apres ? "Dernier bulletin du CMRS" : "Dernier avis du CMRS"} : ${r.dernier_avis}.${r.avis_a_lire ? html` ${r.avis_a_lire}` : ""}</p><p class="note">Bulletins : ${r.centre}, <a href="${lienSur(r.rapport)}" rel="noopener">fiche GDACS</a>.</p></article>`.texte;
 }
 
-function seasonTable(s: NonNullable<CyclonesAnswer["saison_en_cours"]>): string {
+/** `passee`: a season over, said without « pour le moment ». */
+function seasonTable(s: NonNullable<CyclonesAnswer["saison_en_cours"]>, passee = false): string {
   return s.systemes.length
     ? html`<div class="card table-wrap"><table class="drought"><caption class="sr">${`Saison ${s.nom}`}</caption><thead><tr><th>Système</th><th>Dates</th></tr></thead><tbody>${s.systemes.map((x) =>
         html`<tr><th scope="row"><a href="${lienSur(x.rapport)}" rel="noopener">${capital(x.nom)}</a></th><td>${x.du} – ${x.au}</td></tr>`)}</tbody></table></div>`.texte
-    : `<p class="card">Aucun système pour le moment.</p>`;
+    : passee ? `<p class="card">Aucun système dans le bassin cette saison.</p>` : `<p class="card">Aucun système pour le moment.</p>`;
 }
 
 /**
@@ -149,7 +150,7 @@ ${d?.saison_en_cours ? html`<section aria-labelledby="h-saison">
 </section>` : ""}
 ${d?.saison_precedente ? html`<section aria-labelledby="h-saison-prec">
   <div class="sec-h"><p class="eyebrow">Saison passée</p><h2 id="h-saison-prec">Saison ${d.saison_precedente.nom}</h2></div>
-  ${brut(seasonTable(d.saison_precedente))}
+  ${brut(seasonTable(d.saison_precedente, true))}
 </section>` : ""}
 <section aria-labelledby="h-passes">
   <div class="sec-h"><p class="eyebrow">Mesures Météo-France</p><h2 id="h-passes">Cyclones passés</h2>

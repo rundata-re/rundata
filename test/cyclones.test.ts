@@ -197,6 +197,29 @@ describe("cyclones", () => {
     expect(calls.some((u) => u.includes("getepisodedata"))).toBe(false);
   });
 
+  it("gives a question in another data center the seasons the scheduled event kept in the durable store", async () => {
+    // The scheduled event in one data center writes the seasons there and in KV; a question elsewhere finds them in KV.
+    const kv = new MemoryStore();
+    await prepared(OCTOBER, new Cache(new MemoryStore(), () => OCTOBER.getTime(), true, kv));
+    calls = [];
+    const r = body(await cyclones(new Cache(new MemoryStore(), () => OCTOBER.getTime(), true, kv), undefined, OCTOBER));
+    expect(r.saison_precedente.nom).toBe("2025-2026");
+    expect(r.saison_precedente.systemes.map((s: { nom: string }) => s.nom)).toEqual(expect.arrayContaining(["Fytia", "Gezani", "Chenge", "Blossom", "Awo"]));
+    expect(calls.filter((u) => u.includes("fromDate=2025-07-01"))).toEqual([]);
+  });
+
+  it("never says a past season empty when its seasons were not read, and says an empty one over without « pour le moment »", async () => {
+    // No scheduled event yet: only the last days are read, and the season before is not said at all.
+    const r = body(await cyclones(cache(OCTOBER), undefined, OCTOBER));
+    expect(r.saison_precedente).toBeUndefined();
+    expect(cyclonesPage("https://rundata.re", { value: r, fetchedAt: OCTOBER, stale: false }, OCTOBER)).not.toContain("Saison passée");
+    const vide = { ...r, saison_precedente: { nom: "2025-2026", systemes: [] } } as CyclonesAnswer;
+    const page = cyclonesPage("https://rundata.re", { value: vide, fetchedAt: OCTOBER, stale: false }, OCTOBER);
+    const passee = page.slice(page.indexOf('id="h-saison-prec"'));
+    expect(passee).toContain('<p class="card">Aucun système dans le bassin cette saison.</p>');
+    expect(passee).not.toContain("pour le moment");
+  });
+
   it("leads to the kit as /cyclones does, with the plan's own line on the radio and the batteries, until the orange alert", async () => {
     const r = body(await cyclones(cache(OCTOBER), undefined, OCTOBER));
     expect(r.se_preparer).toEqual({
@@ -258,7 +281,7 @@ describe("cyclones", () => {
     expect(page).toContain("<title>Cyclone en ce moment : trajectoire, alerte · 974</title>");
     expect(page).toContain("Néna in siklone pa loin La Rényon ? Gèt si <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>cyclones</span> é di amwin sak Météo-France é la préfektir i di.");
     expect(page).toContain("Y a-t-il un cyclone près de La Réunion ? Lis <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>cyclones</span> et dis-moi ce qu'en disent Météo-France et la préfecture.");
-    const out = body(await cyclones(cache(OCTOBER), undefined, OCTOBER)) as CyclonesAnswer;
+    const out = body(await cyclones(await prepared(OCTOBER), undefined, OCTOBER)) as CyclonesAnswer;
     const quiet = cyclonesPage("https://rundata.re", { value: out, fetchedAt: OCTOBER, stale: false }, OCTOBER);
     expect(quiet).toContain("<thead><tr><th>Système</th><th>Dates</th></tr></thead>");
     expect(quiet).not.toMatch(/Au plus fort|Vent moyen max|vent moyen sur 10 minutes/);

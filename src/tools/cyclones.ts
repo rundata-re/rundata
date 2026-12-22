@@ -224,8 +224,11 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
   // within the answer's wait (server.ts TOOL_WAIT_MS; 06/11/2026, its copy served 48 minutes old). It never throws.
   const alerted = alert(cache, now);
   let list: gdacs.Systeme[];
+  let saisonsLues = false;
   try {
-    list = (await gdacs.systemes(cache, now)).value.filter((s) => s.debut <= now.toISOString());
+    const lu = await gdacs.systemes(cache, now);
+    saisonsLues = lu.saisons;
+    list = lu.value.filter((s) => s.debut <= now.toISOString());
   } catch (err) {
     console.error(`source ${gdacs.SOURCE.id} indisponible:`, why(err));
     // The RSMC's own bulletins are read without GDACS (providers/cmrs-trace.ts `passage`): the systems they follow are
@@ -309,7 +312,8 @@ export async function cyclones(cache: Cache, _lieu: string | undefined, now = ne
     suivi_cmrs: suivis.length ? suivis : undefined,
     carte_officielle: carte,
     saison_en_cours: { nom: season.nom, systemes: thisSeason.map(seasonRow) },
-    saison_precedente: rows.length ? undefined : { nom: previous, systemes: lastSeason.map(seasonRow) },
+    // Never a past season said empty when its copy was not read: only the last days are known then.
+    saison_precedente: rows.length || !saisonsLues ? undefined : { nom: previous, systemes: lastSeason.map(seasonRow) },
     cyclone_passe: nom?.trim()
       ? `Pas de mesures sur rundata.re pour « ${nom.trim()} »\u00a0; cyclones passés disponibles : ${PASSES_LIST}.`
       : undefined,

@@ -148,12 +148,12 @@ export function releveSaid(b: ReturnType<typeof releveBlock>): string {
  */
 export const WEBCAMS_PLAGES = {
   titre: "Les webcams des plages, presque en direct",
-  texte: "Avant d'aller à l'eau, regardez la plage. Les webcams de l'IRT (Île de La Réunion Tourisme) sont mises à jour toutes les 15 minutes, et s'ouvrent sur son site.",
+  texte: "Mises à jour toutes les 15 minutes par l'IRT (Île de La Réunion Tourisme), elles s'ouvrent sur son site.",
   webcams: [
-    { plage: "Boucan Canot (Saint-Paul)", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-boucan-canot/" },
-    { plage: "La Saline-les-Bains (Saint-Paul)", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-la-saline-les-bains/" },
-    { plage: "Trou d'Eau (La Saline-les-Bains)", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-trou-d-eau/" },
-    { plage: "Les Colimaçons, au-dessus de Saint-Leu", lien: "https://www.reunion.fr/organisez/webcams/webcam-colimacons-a-saint-leu/" },
+    { plage: "Boucan Canot", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-boucan-canot/" },
+    { plage: "La Saline-les-Bains", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-la-saline-les-bains/" },
+    { plage: "Trou d'Eau", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-trou-d-eau/" },
+    { plage: "Les Colimaçons", commune: "Saint-Leu", lien: "https://www.reunion.fr/organisez/webcams/webcam-colimacons-a-saint-leu/" },
   ],
   toutes: { texte: "Toutes les webcams de l'IRT, dont le volcan et Sainte-Rose", lien: "https://www.reunion.fr/organisez/webcams/" },
   mise_a_jour: "toutes les 15 minutes",

@@ -514,6 +514,9 @@ ${sombre(".hero::after{content:none}")}
 .hero .lead b{color:#fff}
 /* A warning card in the night band (white text, white links): the page's ink and links (#1288). */
 .band .card.warn{color:var(--ink)}.band .card.warn a{color:var(--link)}
+.band .card:not(.mapcard){color:var(--ink)}.band .card:not(.mapcard) a{color:var(--link)}.band .card:not(.mapcard) .note{color:var(--muted)}
+.webcams ul.plain{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .8rem}.webcams li a{display:flex;align-items:center;min-height:44px;padding:.35rem 0;box-sizing:border-box}
+@media (max-width:22.4rem){.webcams ul.plain{grid-template-columns:minmax(0,1fr)}}
 .hero-cta{display:flex;flex-wrap:wrap;gap:.6rem;width:100%;max-width:30rem}.hero-cta .btn{flex:1 1 auto;justify-content:center}
 .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.85rem 1.25rem;border-radius:16px;font:800 1rem/1 system-ui,sans-serif;text-decoration:none;transition:transform .15s,box-shadow .15s}
 .btn .ic{width:1.15rem;height:1.15rem}

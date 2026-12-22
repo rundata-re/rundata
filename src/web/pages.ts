@@ -1093,7 +1093,7 @@ export function stationsList(every: StationNow[], now: Date): string {
     const [day, time] = localTime(new Date(s.time)).split(" ");
     const when = day === localTime(now).split(" ")[0] ? `<span class="sr">mesurée le ${day} à\u00a0</span>${time}` : `<span class="sr">mesurée le\u00a0</span>${day} <span class="sr">à\u00a0</span>${time}`;
     return html`<li class="st tgt" id="${brut(stationId(s.nom))}" data-c="${c}" data-z="${s.altitude_m}" data-t="${s.temperature ?? ""}" data-n="${s.nom}">`.texte +
-      html`<p class="th">${brut(t)}<span class="when">${brut(when)}${brut(old)}</span></p><h3>${brut(s.source === "meteofrance" && s.id && stationOf(s.id) ? html`<a href="${brut(stationPath(s.id))}">${s.nom}</a>`.texte : html`${s.nom}`.texte)}</h3><p class="ou">${c} · ${brut(metres(s.altitude_m))}</p>`.texte +
+      html`<p class="th">${brut(t)}<span class="when">${brut(when)}${brut(old)}</span></p><h3>${brut(s.source === "meteofrance" && s.id && stationOf(s.id) ? html`<a href="${brut(stationPath(s.id))}">${s.nom}<span class="sr"> (station)</span></a>`.texte : html`${s.nom}`.texte)}</h3><p class="ou">${c} · ${brut(metres(s.altitude_m))}</p>`.texte +
       `${pills ? `<p class="pls">${pills}</p>` : ""}${s.amateur ? html`<p class="cr">${ditAmateur(s.source) ?? ""}</p>`.texte : ""}${meteorNote(s)}</li>`;
   };
   const rows = [...all].sort((a, b) => a.altitude_m - b.altitude_m).map(row).join("");

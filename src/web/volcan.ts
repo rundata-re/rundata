@@ -168,12 +168,12 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
   // The alerts before this one, from the releases (tools/volcan-historique.ts): the same list whatever the copy says.
   const moment = (m: historique.Moment): Html =>
     // Non-breaking spaces inside the quotes and before the colon: a lone « at the end of a line at 390 px.
-    html`<li><b>${historique.date(m.jour)}</b>, ${m.quoi} : « ${m.dit} » <a href="${href(m.communique.copie)}">${historique.label(m.communique)} →</a></li>`;
+    html`<li><b>${historique.date(m.jour)}</b>, ${m.quoi} : « ${m.dit} » <a href="${href(m.communique.copie)}">${historique.label(m.communique)}<span class="sr">\u00a0: ${m.quoi}</span> →</a></li>`;
   const episodes = (list: historique.Episode[]) =>
     html`<ul class="posts">${list.map((x) => html`<li class="card"><p class="note">Début</p><ul class="plain">${x.debut.map(moment)}</ul><p class="note">Fin</p><ul class="plain">${moment(x.fin)}</ul>${x.puis ? then(x.puis) : ""}</li>`)}</ul>`;
   // « Le même jour, nouvelle alerte 2-2 : « … » (communiqué du 19/02/2019 →). Sa fin n'est pas… ».
   const then = (m: historique.Moment) =>
-    html`<p>${historique.PUIS} ${m.quoi} : « ${m.dit} » (<a href="${href(m.communique.copie)}">${historique.label(m.communique)} →</a>). ${historique.SANS_FIN}</p>`;
+    html`<p>${historique.PUIS} ${m.quoi} : « ${m.dit} » (<a href="${href(m.communique.copie)}">${historique.label(m.communique)}<span class="sr">\u00a0: ${m.quoi}</span> →</a>). ${historique.SANS_FIN}</p>`;
   // Before the plan of 2021, folded: as many cards again at 390 px, under the levels of the plan then.
   // A release of the prefecture newer than the list's last day, said under its title.
   const alertes = historique.liste(d?.releve);
@@ -189,7 +189,7 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
   const readText = (t: string, open: boolean) => html`<details${open ? " open" : ""}><summary>${LU_DANS_L_IMAGE}</summary>${t.split("\n\n").map((x) => html`<p>${x}</p>`)}</details>`;
   const list = Array.isArray(d?.publications_ovpf) ? d.publications_ovpf.slice(0, a ? 3 : 4) : [];
   const cards = list.length
-    ? html`<ul class="posts" id="ovpf">${list.map((p, i) => html`<li class="card"><p class="note">${p.date}</p><p>${brut(adressesCoupables(p.texte))}</p>${p.texte_lu_dans_l_image ? readText(p.texte_lu_dans_l_image, !!a && i === 0) : ""}${p.lien ? html`<p><a href="${href(p.lien)}">${p.image ? "Voir les images sur Bluesky" : "Lire le message"} →</a></p>` : ""}</li>`)}</ul>`
+    ? html`<ul class="posts" id="ovpf">${list.map((p, i) => html`<li class="card"><p class="note">${p.date}</p><p>${brut(adressesCoupables(p.texte))}</p>${p.texte_lu_dans_l_image ? readText(p.texte_lu_dans_l_image, !!a && i === 0) : ""}${p.lien ? html`<p><a href="${href(p.lien)}">${p.image ? "Voir les images sur Bluesky" : "Lire le message"}<span class="sr"> (${p.date})</span> →</a></p>` : ""}</li>`)}</ul>`
     : "";
   // During an alert, the official texts in one section: the prefecture's release, then the OVPF's posts.
   const official = a

@@ -131,7 +131,7 @@ describe("volcano", () => {
     expect(r.publications_ovpf[0]).toMatchObject({ texte: "Publication en une image, sans texte", image: true, lien: "https://bsky.app/profile/ovpf.bsky.social/post/arret", a_lire: A_LIRE });
     expect(r.publications_ovpf[1].a_lire).toBeUndefined();
     const html = volcanPage("https://rundata.re", { value: r, fetchedAt: NOW, stale: false }, NOW);
-    expect(html).toContain(`<p>Publication en une image, sans texte</p><p><a href="https://bsky.app/profile/ovpf.bsky.social/post/arret">Voir les images sur Bluesky →</a></p>`);
+    expect(html).toContain(`<p>Publication en une image, sans texte</p><p><a href="https://bsky.app/profile/ovpf.bsky.social/post/arret">Voir les images sur Bluesky<span class="sr"> (${r.publications_ovpf[0].date})</span> →</a></p>`);
     expect(html).toContain(`<p class="lead">La dernière publication de l&#39;OVPF est une image, qui n&#39;est pas lue\u00a0: l&#39;état ci-dessus peut ne pas en tenir compte.</p>`);
 
     // An image older than what the state comes from, the day of the release: nothing more said.
@@ -176,7 +176,7 @@ describe("volcano", () => {
     expect(html).toContain(`<p class="note">La dernière publication de l'OVPF, le 25/10 à 08:02, est en images, qui ne sont pas lues\u00a0: <a href="${lien}">la voir sur Bluesky ↗</a></p>`);
     expect(html.split("facebook.com/ObsVolcano")).toHaveLength(2);
     expect(html).not.toContain("peut ne pas en tenir compte");
-    expect(html).toContain(`<p>Publication en 3 images, sans texte</p><p><a href="${lien}">Voir les images sur Bluesky →</a></p>`);
+    expect(html).toContain(`<p>Publication en 3 images, sans texte</p><p><a href="${lien}">Voir les images sur Bluesky<span class="sr"> (25/10 08:02 heure de La Réunion)</span> →</a></p>`);
     const demo = demos({ volcan: { value: v, fetchedAt: now, stale: false } } as unknown as HomeLive, now).find((d) => d.call === "volcan_seismes()")!;
     expect(demo.answer.replace(/&#39;/g, "'")).toContain(`dans les textes lus par rundata.re. La dernière publication de l'OVPF, le 25/10 à 08:02, est en images, qui ne sont pas lues : <a href="${lien}">la voir sur Bluesky ↗</a>, ou suivre <a href="https://www.facebook.com/ObsVolcanoPitonFournaise">l'OVPF sur Facebook ↗</a>. Le volcan est en alerte 1`);
   });

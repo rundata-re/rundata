@@ -179,8 +179,8 @@ describe("the alerts before this one", () => {
     expect(html).toContain(`<h2 id="h-alertes">Les alertes précédentes</h2><p>${CHAPEAU.replace(/'/g, "&#39;")}</p>`);
     // Whose the end is: the prefecture's release, often weeks after the stop the OVPF announces.
     expect(CHAPEAU).toContain("Les phrases sont citées telles quelles. Leur fin est celle de la préfecture, qui lève l'alerte par un communiqué, parfois des semaines après l'arrêt de l'éruption annoncé par l'OVPF. Ce n'est pas");
-    expect(html).toContain(`<li><b>05/10/2022</b>, éruption arrêtée\u00a0: «\u00a0Éruption arrêtée mais enclos toujours fermé\u00a0» <a href="https://web.archive.org/web/20221005174746/https://www.reunion.gouv.fr/piton-de-la-fournaise-eruption-arretee-mais-enclos-a9951.html">communiqué du 05/10/2022 →</a></li>`);
-    expect(html).toContain("communiqué mis à jour le 06/09/2023 →");
+    expect(html).toContain(`<li><b>05/10/2022</b>, éruption arrêtée\u00a0: «\u00a0Éruption arrêtée mais enclos toujours fermé\u00a0» <a href="https://web.archive.org/web/20221005174746/https://www.reunion.gouv.fr/piton-de-la-fournaise-eruption-arretee-mais-enclos-a9951.html">communiqué du 05/10/2022<span class="sr">\u00a0: éruption arrêtée</span> →</a></li>`);
+    expect(html).toContain("communiqué mis à jour le 06/09/2023<span class=\"sr\">\u00a0: Enclos accessible au public</span> →");
     // February 2026 dated by the release of its day, quoted as written: no « selon », never the end's release.
     expect(html).toContain(`<li><b>13/02/2026</b>, alerte 2-1\u00a0: «\u00a0L’observatoire volcanologique du piton de la Fournaise (OPVF)`);
     expect(html).not.toContain("selon le communiqué du 07/05/2026");
@@ -191,12 +191,12 @@ describe("the alerts before this one", () => {
     expect(older).toMatch(/^<summary>De 2016 à novembre 2021 \(12\u00a0épisodes\)<\/summary><p class="note">Avant novembre 2021, les niveaux d&#39;alerte étaient ceux du plan précédent\u00a0: ils sont cités tels que les communiqués les écrivent.<\/p><ul class="posts">/);
     expect(older.match(/<li class="card">/g)).toHaveLength(12);
     // February 2019: the alert again the same day, said after the end, or the reader thinks all stopped on 19/02.
-    expect(older).toContain(`<p>Le même jour, nouvelle alerte 2-2\u00a0: «\u00a0le Préfet a décidé la mise en œuvre de la phase d’alerte 2-2 […] ce mardi 19 février à 18h30\u00a0» (<a href="https://web.archive.org/web/20190222142555/http://www.reunion.gouv.fr/piton-de-la-fournaise-passage-en-alerte-2-2-a4948.html">communiqué du 19/02/2019 →</a>). Sa fin n&#39;est pas dans les communiqués retrouvés.</p></li>`);
+    expect(older).toContain(`<p>Le même jour, nouvelle alerte 2-2\u00a0: «\u00a0le Préfet a décidé la mise en œuvre de la phase d’alerte 2-2 […] ce mardi 19 février à 18h30\u00a0» (<a href="https://web.archive.org/web/20190222142555/http://www.reunion.gouv.fr/piton-de-la-fournaise-passage-en-alerte-2-2-a4948.html">communiqué du 19/02/2019<span class="sr">\u00a0: alerte 2-2</span> →</a>). Sa fin n&#39;est pas dans les communiqués retrouvés.</p></li>`);
     expect(older.match(/Le même jour/g)).toHaveLength(1);
     const feb2019 = p.episodes.find((e) => e.fin.startsWith("19/02/2019"))!;
     expect(feb2019.puis).toBe("Le même jour, nouvelle alerte 2-2 (communiqué du 19/02/2019 : https://web.archive.org/web/20190222142555/http://www.reunion.gouv.fr/piton-de-la-fournaise-passage-en-alerte-2-2-a4948.html). Sa fin n'est pas dans les communiqués retrouvés.");
     expect(p.episodes.filter((e) => "puis" in e)).toHaveLength(1);
-    expect(older).toContain(`<li><b>26/05/2016</b>, alerte 2-2\u00a0: «\u00a0le préfet de la Réunion a déclenché ce jour (jeudi 26 mai 2016) à 8h30 l’alerte 2-2\u00a0» <a href="https://web.archive.org/web/20160530083219/http://www.reunion.gouv.fr/piton-de-la-fournaise-eruption-en-cours-dans-l-a1635.html">communiqué du 26/05/2016 →</a></li>`);
+    expect(older).toContain(`<li><b>26/05/2016</b>, alerte 2-2\u00a0: «\u00a0le préfet de la Réunion a déclenché ce jour (jeudi 26 mai 2016) à 8h30 l’alerte 2-2\u00a0» <a href="https://web.archive.org/web/20160530083219/http://www.reunion.gouv.fr/piton-de-la-fournaise-eruption-en-cours-dans-l-a1635.html">communiqué du 26/05/2016<span class="sr">\u00a0: alerte 2-2</span> →</a></li>`);
   });
 });
 
@@ -281,7 +281,7 @@ describe("the collector's record of the alerts after the list", () => {
     expect(depuis({ titre: vigilance.titre, jour: "2026-10-26", lien: vigilance.lien }, all)).toBeUndefined();
     const html = volcanPage("https://rundata.re", { value: { resume: "", sources: [], avertissements: [], etat: { eruption_en_cours: false, niveau_orsec: "Vigilance", communique_prefecture: { niveau: "Vigilance", ...vigilance, jour: "2026-10-26" } }, releve: entrees } as unknown as VolcanAnswer, fetchedAt: NOW, stale: false }, NOW);
     // The page's spaces before « : » and inside « » are no-break ones (typo).
-    expect(html.replace(/[\u00a0\u202f]/g, " ")).toContain(`<li><b>24/10/2026</b>, alerte 1 : « Piton de la Fournaise : passage en alerte 1, fermeture de l’enclos » <a href="${alerte1.lien}">communiqué du 24/10/2026 →</a></li>`);
+    expect(html.replace(/[\u00a0\u202f]/g, " ")).toContain(`<li><b>24/10/2026</b>, alerte 1 : « Piton de la Fournaise : passage en alerte 1, fermeture de l’enclos » <a href="${alerte1.lien}">communiqué du 24/10/2026<span class="sr"> : alerte 1</span> →</a></li>`);
     expect(html).not.toContain("Cette liste s&#39;arrête au");
     expect(html).toContain("leurs liens mènent à son site.");
   });

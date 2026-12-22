@@ -155,8 +155,8 @@ describe("a station's page", () => {
     const cirad = STATIONS.find((s) => / - CIRAD$/.test(s.nom))!;
     const st = (id: string, nom: string) => ({ nom, id, source: "meteofrance", lon: 55.5, lat: -21.1, altitude_m: 10, time: "2026-10-24T07:54:00Z", stale: false, temperature: 25 });
     const html = meteoPage("https://rundata.re", { value: { stations: [], toutes: [st(GILLOT, "Saint-Denis Gillot (aéroport)"), st(cirad.id, cirad.nom)], mer: [], sources: [], indisponibles: [] }, fetchedAt: NOW, stale: false }, NOW);
-    expect(html).toContain(`<h3><a href="/meteo/station/97418110">Saint-Denis Gillot (aéroport)</a></h3>`);
-    expect(html).toContain(`<h3><a href="${stationPath(cirad.id)}">${esc(cirad.nom)}</a></h3>`);
+    expect(html).toContain(`<h3><a href="/meteo/station/97418110">Saint-Denis Gillot (aéroport)<span class="sr"> (station)</span></a></h3>`);
+    expect(html).toContain(`<h3><a href="${stationPath(cirad.id)}">${esc(cirad.nom)}<span class="sr"> (station)</span></a></h3>`);
     // Each station a h3 under « Les N stations », the h2 of the list: never a h4 straight under it.
     expect(sautsDeTitre(html)).toEqual([]);
   });

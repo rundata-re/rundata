@@ -13,7 +13,7 @@ import { ageRange } from "../providers/agenda-mots.js";
 import type { SourceInfo } from "../types.js";
 import data from "./enfants.json" with { type: "json" };
 import { particules } from "../noms.js";
-import { spansOn, withMinutes } from "./marches.js";
+import { horairesLus, spansOn, withMinutes } from "./marches.js";
 
 export type Kind = "aire_de_jeux" | "parc" | "piscine" | "mediatheque" | "animaux" | "loisirs" | "salle_jeux" | "sport" | "escalade" | "musee" | "ludotheque";
 
@@ -193,7 +193,8 @@ export const POOL_PAGES: Record<string, string> = {
   "Saint-Philippe": "https://saintphilippe.re/?s=piscine",
 };
 export function poolHours(l: Lieu): { texte: string; lien?: string } | undefined {
-  if (l.type !== "piscine" || l.horaires_osm) return undefined;
+  // OpenStreetMap hours not read (by month) say nothing either: the pool keeps its sentence.
+  if (l.type !== "piscine" || horairesLus(l)) return undefined;
   const lien = POOL_PAGES[l.commune];
   return lien
     ? { texte: typo("Horaires et fermetures : non publiés en données ouvertes ; la mairie les annonce sur ses pages"), lien }

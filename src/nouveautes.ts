@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-22T20:48:00+04:00", texte: "Les filtres, les choix de langue, les boutons «\u00a0Oui\u00a0» et «\u00a0Non\u00a0» et les liens du pied de page font 44 px de haut, plus faciles au doigt." },
   { date: "2026-12-22T19:57:00+04:00", texte: "Prix du contrôle technique, centre par centre, avec la date de chaque tarif\u00a0: sur /carburants et dans l'annuaire des services." },
   { date: "2026-12-22T19:27:00+04:00", texte: "Bus\u00a0: quand un réseau n'a pas encore publié ses horaires suivants, le site et votre IA le disent, sans départ inventé." },
   { date: "2026-12-22T18:17:00+04:00", texte: "Événements\u00a0: les illuminations de Noël qu'une mairie annonce avec leurs dates sont dans l'agenda, comme son marché de Noël." },

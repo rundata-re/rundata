@@ -69,7 +69,7 @@ const[c,n]=venu(m,new Date(Date.now()+144e5).toISOString().slice(0,10));localSto
 export const AIDE_CSS = `.aide{padding-bottom:1rem}
 .aide p{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;font-weight:600;margin:0}
 .aide [hidden]{display:none}
-.aide button{font:700 .95rem system-ui,sans-serif;background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:10px;padding:.45rem 1.1rem;cursor:pointer}`.replace(/\n/g, "");
+.aide button{font:700 .95rem system-ui,sans-serif;background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:10px;padding:.45rem 1.1rem;min-height:44px;cursor:pointer}`.replace(/\n/g, "");
 
 /** The question, just above the feedback form (whose #avis the « non » leads to); shown only with a script. */
 export function aide(): string {

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 22 décembre 2026
 
+- Les filtres, les choix de langue, les boutons « Oui » et « Non » et les liens du pied de page font 44 px de haut, plus faciles au doigt.
 - Prix du contrôle technique, centre par centre, avec la date de chaque tarif : sur /carburants et dans l'annuaire des services.
 - Bus : quand un réseau n'a pas encore publié ses horaires suivants, le site et votre IA le disent, sans départ inventé.
 - Événements : les illuminations de Noël qu'une mairie annonce avec leurs dates sont dans l'agenda, comme son marché de Noël.

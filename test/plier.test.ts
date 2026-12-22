@@ -68,7 +68,7 @@ describe("long lists folded by category, each opened with a tap", () => {
     // A filter opens the kinds that keep a place.
     expect(big).toContain(`if(t)document.querySelectorAll("#ecl details").forEach((d)=>{d.open=!!d.querySelector("li[data-i]:not([hidden])")})`);
 
-    for (const slug of ["les-avirons", "les-trois-bassins"]) {
+    for (const slug of ["les-avirons", "sainte-rose"]) {
       const c = pageOf(slug)!;
       expect(enfants.inCommune(c.nom).length).toBeLessThanOrEqual(FOLD_ROWS);
       expect(enfantsCommunePage(O, c, null, NOW)).not.toContain("<details><summary><h3>");

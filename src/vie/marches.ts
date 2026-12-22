@@ -111,6 +111,12 @@ export function spansOn(m: Pick<Marche, "horaires_osm">, now: Date): [number, nu
 const RULE = /^\s*([A-Za-z,-]+)\s+([\d:,\s-]+)$/;
 const spansOf = (times: string) => times.split(",").map((span) => span.trim().split("-").map(minutes) as [number, number]);
 
+/**
+ * Whether every rule of a place's OpenStreetMap hours is in the form spansOn() reads (« Mo-Sa 07:00-17:00 »): rules by
+ * month (« Nov-Apr: Mo,Tu 09:30-18:00 », Piscine du Butor, 22/12/2026) are not, and are never said as hours.
+ */
+export const horairesLus = (m: { horaires_osm?: string | null }) => !!m.horaires_osm && m.horaires_osm.split(";").every((rule) => RULE.test(rule));
+
 /** Whether a place's hours are written with their minutes, on every day: when one of its times, any day, has some (minutees()). */
 export const withMinutes = (m: Pick<Marche, "horaires_osm">) =>
   minutees((m.horaires_osm ?? "").split(";").flatMap((rule) => {

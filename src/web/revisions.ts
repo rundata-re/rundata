@@ -196,8 +196,10 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A council's meeting without the genres its agenda's text names (« marché », « sport »; 17/12/2026).
   // A registration at school no longer among the children's outings (17/12/2026).
   // Saint-Pierre's announcements whose day or event is said lower in their text (20/12/2026).
+  // Built again from OpenStreetMap and Data ES of 22/12/2026: two playgrounds mapped on 08/12, a pool listed twice gone; a
+  // pool's hours by month, not read, leave it its sentence « non publiés ».
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 24,
+  enfants: 25,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).

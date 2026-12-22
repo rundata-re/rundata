@@ -171,6 +171,13 @@ describe("a pool's hours, which no open source gives", () => {
     const pools = enfants.LIEUX.filter((l) => l.type === "piscine");
     for (const l of pools) expect(enfants.poolHours(l)?.texte).toMatch(/^Horaires et fermetures\u00a0: non publiés en données ouvertes/);
     expect(enfants.LIEUX.filter((l) => l.type !== "piscine").every((l) => !enfants.poolHours(l))).toBe(true);
+    // Hours by month (Piscine du Butor, OpenStreetMap, 22/12/2026) are not read: the pool still says it, never nothing.
+    const butor = enfants.LIEUX.find((l) => l.nom === "Piscine du Butor" && l.commune === "Saint-Denis")!;
+    expect(butor.horaires_osm).toMatch(/^Nov-Apr: /);
+    expect(enfants.hoursToday(butor, NOW)).toBeUndefined();
+    expect(enfants.poolHours(butor)?.texte).toMatch(/^Horaires et fermetures\u00a0: non publiés en données ouvertes/);
+    // Hours that are read stand instead of the sentence.
+    expect(enfants.poolHours({ ...butor, horaires_osm: "Mo-Sa 09:00-18:00" })).toBeUndefined();
     const b = body(enfantsAnswer("piscine", "Saint-Philippe", NOW));
     const baril = b.lieux.find((l: { nom: string }) => /Puits des Anglais/.test(l.nom));
     expect(baril.horaires).toBe("Horaires et fermetures\u00a0: non publiés en données ouvertes\u00a0; la mairie les annonce sur ses pages");

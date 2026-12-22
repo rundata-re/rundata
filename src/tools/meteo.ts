@@ -406,7 +406,9 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     radar: rain?.bloc,
     pluie_recente: pluie && (({ resume: _, ...block }) => block)(pluie),
     pluie_commune: commune && (({ resume: _, ...block }) => block)(commune),
-    indice_uv_mesure: uvMesure_,
+    // Without what the answer already says once (22/12/2026: the answer near Moufia neared its size limit, the block alone 1.4 KB): its summary is in `resume`,
+    // CAMS's forecast for the place in `indice_uv_prevu`, ENERGY-Lab's citation and its link in `sources`.
+    indice_uv_mesure: uvMesure_ && (({ resume: _r, prevision_lieu: _p, citation: _c, lien: _l, ...block }) => block)(uvMesure_),
     indice_uv_prevu: uvPrevu && (({ resume: _, ...block }) => block)(uvPrevu),
     sources_indisponibles: indisponibles,
     couverture: coverage(toutes(obs).length, true),

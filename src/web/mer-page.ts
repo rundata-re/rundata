@@ -30,6 +30,22 @@ import { bathingBlock, ruleTop } from "./baignade.js";
 import { coupable } from "./domains.js";
 import { adressesCoupables, anchorId, chip, connector, credits, dayMonth, deg, DESCRIPTION_MAX, icon, ISLAND, jourDe, layout, leAt, leJour, lesJours, seaName, SITE, thin } from "./pages.js";
 
+/** An outside link, opened in a new tab: the IRT's webcams and La Réunion 974 en images. */
+const dehors = (lien: string, texte: string) => html`<a href="${lienSur(lien)}" target="_blank" rel="noopener">${texte}<span aria-hidden="true">\u00a0↗</span></a>`;
+
+/**
+ * The beaches' webcams at the top of /mer, under the title (the user, 22/12/2026: what a surfer uses most): a link per
+ * beach to the IRT's page, then its whole list and La Réunion 974 en images, never a picture, frame or thumbnail.
+ */
+export function webcamsSection(): string {
+  const w = WEBCAMS_PLAGES;
+  return html`<section class="card" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
+  <p>${w.texte}</p>
+  <ul class="plain">${w.webcams.map((c) => html`<li>${dehors(c.lien, c.plage)}</li>`)}</ul>
+  <p>${dehors(w.toutes.lien, w.toutes.texte)}</p>
+  <p class="note">${dehors(WEBCAMS_ILE, "D'autres webcams de l'île")}, sur le site de La Réunion 974 en images.</p></section>`.texte;
+}
+
 const CROWDED = new Set(["Plage de la Saline les Bains", "Plage de Saint-Paul"]);
 
 /**
@@ -234,6 +250,7 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
   <div class="pitch">
     <p class="pill">${latest ? `Dernière mesure des bouées · ${latest.mesuree_a.replace(" ", " à ")}` : `Mesure satellite${day ? ` · ${lesJours(seen.map((b) => b.jour!)).replace(/^(le|les|du) /, "")}` : ""}`}</p>
     <h1>La mer à La Réunion\u00a0: température et houle</h1>
+    ${brut(webcamsSection())}
     ${status}
     ${tideTop ? html`${brut(tideTop)}<div class="now"><p><a href="#h-maree">La marée en ce moment, et les prochaines →</a></p></div>` : ""}
     ${brut(ruleTop(now))}
@@ -261,8 +278,6 @@ ${swell}
   <div class="card">${list}</div>
   ${brut(satelliteSection(d?.courbes))}
   <p><a href="/mer/historique">Les années d'avant\u00a0: l'histoire de la mer, ses records et le même jour chaque année →</a></p>
-  <p><a href="${lienSur(WEBCAMS_PLAGES.lien)}">${WEBCAMS_PLAGES.texte}</a> (sur le site de l'IRT).</p>
-  <p><a href="${lienSur(WEBCAMS_ILE)}">D'autres webcams de l'île</a>, sur le site de La Réunion 974 en images.</p>
 </section>
 ${brut(bathingBlock(now, undefined, g) + g.feuille)}
 <p class="lead"><a href="/peche">Pêche de loisir\u00a0: langouste, bichiques, capucin nain, ce qui est fermé aujourd'hui →</a></p>

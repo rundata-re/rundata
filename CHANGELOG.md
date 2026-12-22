@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 22 décembre 2026
 
+- Mer : les webcams des plages en tête de page, une par plage (Boucan Canot, La Saline, Trou d'Eau, les Colimaçons).
 - Électricité : quand EDF ne répond pas, la page et l'outil IA le disent, sans chiffre de production.
 - Sorties avec des enfants : deux aires de jeux de plus (Les Trois-Bassins, La Plaine-des-Palmistes) et le parc de la luge du Maïdo.
 - Coupures d'eau : une coupure de CISE Réunion compte au jour où elle a lieu, plus au jour de son avis, et reste dans les avis à venir.

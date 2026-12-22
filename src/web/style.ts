@@ -349,6 +349,9 @@ font:800 1.2rem Bricolage,system-ui,sans-serif}
 .tabs input{position:absolute;opacity:0;pointer-events:none}
 .tabs label{font-size:.9rem;font-weight:600;padding:.3rem .8rem;border-radius:999px;border:1px solid var(--line);cursor:pointer;color:var(--muted)}
 .tabs input:checked+label{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#ctf .tabs button{font:inherit;font-size:.9rem;font-weight:600;min-height:44px;padding:.3rem .9rem;border-radius:999px;border:1px solid var(--line);background:none;cursor:pointer;color:var(--muted)}
+#ctf .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#ctf label{flex:1 1 16rem}
 .tabs input:focus-visible+label{outline:2px solid var(--link);outline-offset:2px}
 /* An assistant's tab of the connector's steps (home page, /mcp): one column the width of its box, so that its longest
    word (« authentification », 270 px with the text at 200 %) is cut there rather than widening the page to 336 px. */

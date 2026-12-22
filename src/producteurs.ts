@@ -163,6 +163,7 @@ export const FICHES: Record<string, Fiche> = {
   anfr_installations_5w: { famille: "licence_ouverte", producteurs: ["ANFR"] },
   arcep_sites_indisponibles: { famille: "licence_ouverte", producteurs: ["Arcep"] },
   prefecture_carburants: { famille: "licence_ouverte", producteurs: [PREFECTURE] },
+  dgccrf_controle_technique: { famille: "licence_ouverte", producteurs: ["DGCCRF"] },
   radars_fixes: { famille: "licence_ouverte", producteurs: ["Ministère de l'Intérieur"] },
   onisr_accidents: { famille: "licence_ouverte", producteurs: ["Ministère de l'Intérieur"] },
   tco_decheteries: { famille: "licence_ouverte", producteurs: ["TCO"] },

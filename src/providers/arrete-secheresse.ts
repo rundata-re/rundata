@@ -34,6 +34,11 @@ export interface Arrete {
   /** Where it was published. */
   recueil: string;
   url: string;
+  /**
+   * Its last day, YYYY-MM-DD, only when its text writes one; none means until a new order changes or lifts it. With
+   * VigiEau's list empty, the table holds only within these dates (tools/secheresse.ts `tableTientEncore`).
+   */
+  jusqu_au?: string;
   /** The order it replaces, as article 1 names it. */
   remplace: string;
   /** Per INSEE code: [groundwater, rivers and springs]. */

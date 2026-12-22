@@ -74,8 +74,14 @@ interface Raw {
 // no-break space that the collapse of the spaces would turn back into an ordinary one.
 const tidy = (s: string) => s.replace(/[​-‍﻿]/g, "").replace(/\s*\n\s*/g, "\n").replace(/[^\S\n]+/g, " ").replace(/\n/g, "\u00a0; ").trim();
 
+/**
+ * The zones of La Réunion. An empty list is VigiEau saying no restriction is in force (every order lifted); an answer
+ * that is not a list, or a list of which no zone is read (a changed format), throws, so that the last read stays
+ * rather than read as the end of the drought.
+ */
 export function parse(raw: Raw[]): Zone[] {
-  return raw
+  if (!Array.isArray(raw)) throw new Error("VigiEau : la réponse n'est pas une liste de zones");
+  const zones = raw
     .filter((z) => /^04_974_\d\d$/.test(z.code) && ["AEP", "SUP", "SOU"].includes(z.type) && LEVELS.includes(z.niveauGravite as Niveau))
     .map((z) => ({
       insee: `974${z.code.slice(-2)}`,
@@ -94,6 +100,8 @@ export function parse(raw: Raw[]): Zone[] {
         exploitation: !!u.concerneExploitation,
       })),
     }));
+  if (raw.length && !zones.length) throw new Error(`VigiEau : aucune des ${raw.length} zones lue (format changé ?)`);
+  return zones;
 }
 
 export async function zones(cache: Cache): Promise<Cached<Zone[]>> {

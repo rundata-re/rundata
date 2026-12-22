@@ -83,6 +83,18 @@ export function enVigueur(vz: vigieau.Zone[], t: arrete.Arrete = arrete.ARRETE):
   return { zones, table: t, vigieau_anterieur: same ? undefined : since, ecarts };
 }
 
+/** The day of a read in La Réunion (UTC+4, no daylight saving), YYYY-MM-DD. */
+const jourLocal = (d: Date) => new Date(d.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
+
+/**
+ * With VigiEau's list empty (every restriction lifted, as VigiEau says it), whether the order written by hand still
+ * holds on `jour`: only within its own dates (in force from `depuis`, up to `jusqu_au` when its text writes one), and
+ * while no later drought order, seen in the prefecture's recueil, has replaced it.
+ */
+export function tableTientEncore(t: arrete.Arrete, jour: string, recueil?: raa.ArreteSecheresse): boolean {
+  return t.depuis <= jour && (!t.jusqu_au || jour <= t.jusqu_au) && !(recueil && recueil.signe_le > t.signe_le);
+}
+
 /** A drought order newer than the levels given, seen in the prefecture's recueil and not taken into account yet. */
 export interface PlusRecent {
   numero?: string;
@@ -137,13 +149,19 @@ export async function restrictionsEau(cache: Cache, lieu: string | undefined, pr
     unread = illisible(err) && !outOfBudget(err);
   }
   // VigiEau silent, without a copy kept: the levels of the order written by hand alone (providers/arrete-secheresse.ts),
-  // said as such, nothing read elsewhere; no level of VigiEau's to set beside them.
-  const v = read ? enVigueur(read.value) : { ...enVigueur([]), ecarts: [] };
+  // said as such, nothing read elsewhere; no level of VigiEau's to set beside them. An error is never an empty list:
+  // VigiEau's last read, kept, is the one given (cache.ts).
+  const enRecueil = (await raa.copie(cache))?.value.secheresse;
+  // VigiEau answering an empty list: no restriction in force, unless the order written by hand still holds by its own
+  // dates and is not replaced, whose levels are then given, said as the prefecture's.
+  const vide = !!read && !read.value.length;
+  const tableSeule = vide && tableTientEncore(arrete.ARRETE, jourLocal(read!.fetchedAt), enRecueil);
+  const v: EnVigueur = vide ? (tableSeule ? { ...enVigueur([]), ecarts: [] } : { zones: [], ecarts: [] }) : read ? enVigueur(read.value) : { ...enVigueur([]), ecarts: [] };
   const zones = v.zones;
   const since = zones.map((z) => z.depuis).filter(Boolean).sort().pop();
   // VigiEau's own order, by the day it took effect, whatever the levels given.
   const vigieauDepuis = read?.value.map((z) => z.depuis).filter((x): x is string => !!x).sort().pop();
-  const recent = plusRecent((await raa.copie(cache))?.value.secheresse, v, vigieauDepuis);
+  const recent = plusRecent(enRecueil, v, vigieauDepuis);
   const t = v.table;
   const ecartsOf = (commune?: string) => v.ecarts.filter((e) => !commune || e.commune === commune);
   // Said first, before the levels: the order the levels are from, and VigiEau's when it still serves an older one.
@@ -163,6 +181,9 @@ export async function restrictionsEau(cache: Cache, lieu: string | undefined, pr
     ...(t && !read && {
       vigieau: `${unread ? "VigiEau répond, mais rundata.re n'arrive pas à le lire." : "VigiEau n'a pas répondu."} Les niveaux donnés ici sont ceux de l'arrêté ${t.numero} du ${day(t.signe_le)}, en vigueur depuis le ${day(t.depuis)}, d'après son texte (${t.recueil}).`,
     }),
+    ...(t && tableSeule && {
+      vigieau: `VigiEau n'affiche plus aucune restriction (lu le ${localTime(read!.fetchedAt)}), mais l'arrêté ${t.numero} du ${day(t.signe_le)} est encore en vigueur d'après ses dates. Les niveaux donnés ici sont ceux de son texte, publié par la préfecture (${t.recueil}).`,
+    }),
     ...(t && read && v.vigieau_anterieur && {
       vigieau: `VigiEau affiche encore l'arrêté précédent, en vigueur depuis le ${day(v.vigieau_anterieur)} (VigiEau lu le ${localTime(read!.fetchedAt)}). Les niveaux donnés ici sont ceux de l'arrêté ${t.numero} du ${day(t.signe_le)}, en vigueur depuis le ${day(t.depuis)}, qui le remplace.`,
     }),
@@ -179,7 +200,14 @@ export async function restrictionsEau(cache: Cache, lieu: string | undefined, pr
   };
 
   if (!lieu?.trim()) {
-    if (!zones.length) return text({ resume: "Aucune restriction d'eau en vigueur à La Réunion.", ...common });
+    if (!zones.length) {
+      return text({
+        ...lead,
+        resume: `Aucune restriction d'eau en vigueur à La Réunion${read ? `, d'après VigiEau lu le ${localTime(read.fetchedAt)}` : ""}.`,
+        communes: [],
+        ...common,
+      });
+    }
     const rows = Object.values(INSEE).map((code) => communeRow(zones, code)).sort((x, y) => y.niveau_max - x.niveau_max || x.commune.localeCompare(y.commune, "fr"));
     const tap = [...vigieau.LEVELS].reverse()
       .map((lvl) => ({ lvl, list: rows.filter((r) => r.eau_du_robinet === name(lvl)).map((r) => r.commune) }))
@@ -199,7 +227,7 @@ export async function restrictionsEau(cache: Cache, lieu: string | undefined, pr
   const mine = zones.filter((z) => z.insee === insee);
   const aep = mine.find((z) => z.ressource === "AEP");
   if (!mine.length) {
-    return text({ lieu: placeBlock(lieu, res), ...lead, resume: `Aucune restriction d'eau en vigueur ${a(res.lieu.commune)}.`, ...common });
+    return text({ lieu: placeBlock(lieu, res), ...lead, resume: `Aucune restriction d'eau en vigueur ${a(res.lieu.commune)}${vide ? `, d'après VigiEau lu le ${localTime(read!.fetchedAt)}` : ""}.`, ...common });
   }
   const pick = (z?: vigieau.Zone) => (z?.usages ?? []).filter((u) => u[profil] && !NONE.test(u.restriction)).map((u) => ({ usage: u.nom, restriction: u.restriction }));
   const others = mine.filter((z) => z.ressource !== "AEP");

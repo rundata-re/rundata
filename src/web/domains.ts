@@ -1683,7 +1683,7 @@ export function secheressePage(origin: string, data: Cached<SecheresseAnswer> | 
   const band = html`${brut(crumbBar("Sécheresse"))}
 <div class="wrap intro">
   <div class="pitch">
-    <p class="pill"><span class="dot"></span>Arrêté en vigueur</p>
+    <p class="pill"><span class="dot"></span>${d && !d.communes.length ? "Aucune restriction" : "Arrêté en vigueur"}</p>
     <h1>Sécheresse et restrictions d'eau à La Réunion</h1>
     ${status}
     ${brut(ask(`Mi gingn arouz mon zardin Sin-Zozèf ? Gèt si ${url} é di amwin sak lé défandi.`,

@@ -38,12 +38,18 @@ describe("a white card in the band", () => {
     expect(CSS.indexOf(".band .card:not(.mapcard) .note{")).toBeGreaterThan(CSS.indexOf(".band .note{"));
   });
 
-  it("is what the beaches' webcams of /mer are, in the band, two beaches a row from 360 px with 44 px links, the commune in small under each name", () => {
+  it("is what the beaches' webcams of /mer are, in the band: four beaches a row, two below 40rem, 44 px buttons, the player's box kept 16:9", () => {
     const html = seaPage("https://rundata.re", null, new Date("2026-12-22T06:00:00Z"));
     const band = html.slice(html.indexOf('<div class="band'), html.indexOf('id="h-plages"'));
     expect(band).toContain('<section class="card webcams" aria-labelledby="h-webcams">');
-    expect(rule(".webcams ul.plain", "grid-template-columns")).toBe("repeat(2,minmax(0,max-content))");
-    expect(rule(".webcams li a", "min-height")).toBe("44px");
-    expect(CSS).toContain("@media (max-width:22.4rem){.webcams ul.plain{grid-template-columns:minmax(0,1fr)}}");
+    expect(rule(".vs-plages", "grid-template-columns")).toBe("repeat(4,minmax(0,1fr))");
+    expect(CSS).toContain("@media (max-width:40rem){.vs-plages{grid-template-columns:repeat(2,minmax(0,1fr))}}");
+    expect(rule(".vs-plages a", "min-height")).toBe("44px");
+    expect(rule(".vs-box", "aspect-ratio")).toBe("16/9");
+    expect(rule(".vs-box.on iframe", "height")).toBe("100%");
+    // The beach chosen on the yellow, above the band's white-card link colour; the cover's words on the night.
+    expect(rule(".card.webcams .vs-plages a[aria-current]", "color")).toBe("var(--sun-ink)");
+    expect(ratio(token("sun-ink"), token("sun"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(token("on-night"), token("night"))).toBeGreaterThanOrEqual(4.5);
   });
 });

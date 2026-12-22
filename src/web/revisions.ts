@@ -133,8 +133,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Saint-Joseph's feed read once an hour with its news, said at the hour of that read (`avis_lus_le_par_site`), and
   // Sudéau's communiqués named after « Pas d'avis » there (GUIDES_AVIS, 27/11/2026).
   // A distributor's site that answered and could not be read said apart (`injoignable[].illisible`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
+  // The day of a CISE Réunion cut read in its start sentence, not the notice's own date above it (22/12/2026).
   // Built again with Saint-Joseph's water notices from its feed, kept with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  coupures: 30,
+  coupures: 31,
   // Saint-André's notices read again, with its written agreement of 16/11/2026.
   // The notices of Cilaos, Saint-Philippe and Sainte-Suzanne read as the communes' public information (20/11/2026).
   // A notice written in the bold letters of Unicode read (Saint-André's of 19/11/2026, typographie.ts `unstyled`).
@@ -168,7 +169,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each bathing site's classification by the ARS, read in its own tag (« Excellent »), none when empty (24/11/2026).
   // Rebuilt from each site's entry read again (SOURCE_REVISION.baignade): the copy of 1.0.825 had no classification.
   // A half of the island's copy kept because its source answered and could not be read said apart (`baignades_illisible`, `communes_illisible`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  eau: 8,
+  // The water notices' cut days read again (CISE Réunion, the day of the start sentence, 22/12/2026).
+  eau: 9,
   // EDF's line older than an hour said first (perimee, avertissement), its day when not today's, never « en ce moment ».
   // Saint-André's notices read again, with its written agreement of 16/11/2026 (`coupures_annoncees`, from web:courant).
   // A past notice in `coupures_annoncees`: its sentence, its commune and its link only (19/11/2026).
@@ -415,7 +417,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // Sudéau's notices posted by the town of Le Tampon, one feed more (24/11/2026).
   // Saint-Joseph's feed and Les Avirons's sitemap, two sites more (24/11/2026).
   // Saint-Joseph's notices from the hourly read of its news, with the hour of that read (`lu_le`, 27/11/2026).
-  "avis-eau:flux": 9,
+  // The day of a CISE Réunion cut read in its start sentence, not the notice's own date above it (22/12/2026).
+  "avis-eau:flux": 10,
   // The date and the cause of a notice parted by « · » (avis(), Sentier Bayonne).
   "onf:sentiers": 1,
   // The index of that map for the trails' pages (tools/sentiers.ts `repere`): it keeps `horsCarte`'s sentence, so a

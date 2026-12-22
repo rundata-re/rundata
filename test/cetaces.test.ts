@@ -81,6 +81,9 @@ describe("cétacés", () => {
     expect(html).toContain(h("Ces règles ne disent pas s'il y a des baleines en ce moment."));
     expect(html.match(/<tr><td data-label="Règle">/g)).toHaveLength(12);
     for (const u of [cetaces.PDF_944, cetaces.PAGE_944, cetaces.PDF_1098, cetaces.PAGE_1098]) expect(html).toContain(`href="${u}"`);
+    // Each « sa page » names its decree to a screen reader, unseen: two links of the same words to two pages.
+    for (const l of cetaces.LIENS) expect(html).toContain(h(`<a href="${l.page}">sa page<span class="sr"> (${l.texte})</span></a>`));
+    expect(html.match(/>sa page</g)).toHaveLength(2);
     expect(whaleSection(at("2026-07-14T09:00:00Z"))).toContain(h("Du 1er\u00a0juillet au 30\u00a0septembre, l'arrêté encadre l'approche des baleines à bosse."));
   });
 });

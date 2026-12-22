@@ -80,7 +80,7 @@ export function reefSection(c: Cached<coraux.Coraux> | null): string {
  */
 export function whaleSection(now: Date): string {
   const rows = cetaces.REGLES.map((r) => html`<tr><td data-label="Règle">${r.regle}</td><td data-label="Texte">${r.article.charAt(0).toUpperCase() + r.article.slice(1)}</td></tr>`);
-  const links = cetaces.LIENS.map((l, i) => html`${i ? "\u00a0; " : ""}<a href="${lienSur(l.pdf)}">${l.texte}</a> (<a href="${lienSur(l.page)}">sa page</a>)`);
+  const links = cetaces.LIENS.map((l, i) => html`${i ? "\u00a0; " : ""}<a href="${lienSur(l.pdf)}">${l.texte}</a> (<a href="${lienSur(l.page)}">sa page<span class="sr"> (${l.texte})</span></a>)`);
   return html`<section aria-labelledby="h-cetaces">
   <div class="sec-h"><p class="eyebrow">${cetaces.T.surtitre}</p><h2 id="h-cetaces">${cetaces.T.titre}</h2>
   <p>${cetaces.etatDuJour(now)} ${cetaces.T.presence}</p></div>

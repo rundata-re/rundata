@@ -206,12 +206,12 @@ describe("the shark rule and the zones where bathing is allowed", () => {
 
     const html = await (await handle(new Request(`${O}/baignade`), new Cache(new MemoryStore(), () => NOW.getTime()))).text();
     expect(html).toContain(`Source\u00a0: <a href="${CSR_URL}">GIP Centre Sécurité Requin</a>.`);
-    expect(html).toContain(`<a href="${STORIES.instagram}">Instagram</a> et <a href="${STORIES.facebook}">Facebook</a> du GIP Centre Sécurité Requin.`);
+    expect(html).toContain(`<a href="${STORIES.instagram}">Instagram<span class="sr"> (Centre Sécurité Requin)</span></a> et <a href="${STORIES.facebook}">Facebook<span class="sr"> (Centre Sécurité Requin)</span></a> du GIP Centre Sécurité Requin.`);
     expect(html).toContain("<p>BSAN\u00a0: Brigade de sécurité des activités nautiques.</p>");
     // The block of a coastal place's page links them too.
     const place = placePage(O, pageOf("saint-leu")!, null, NOW);
     expect(place).toContain(`<a href="${CSR_URL}">GIP Centre Sécurité Requin</a>`);
-    expect(place).toContain(`<a href="${STORIES.instagram}">Instagram</a>`);
+    expect(place).toContain(`<a href="${STORIES.instagram}">Instagram<span class="sr"> (Centre Sécurité Requin)</span></a>`);
   });
 
   it("say « près du Port » when no zone is near a place whose name takes an article", () => {

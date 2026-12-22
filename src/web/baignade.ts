@@ -24,8 +24,8 @@ const say = (s: string) => echappe(keep(s)).replaceAll(/(\d\d\/\d\d\/)(\d{4})/g,
 
 /** Where the GIP Centre Sécurité Requin announces the day's zones, with the links on « Instagram » and « Facebook ». */
 const STORIES_HTML = echappe(T.stories)
-  .replace("Instagram", () => html`<a href="${lienSur(STORIES.instagram)}">Instagram</a>`.texte)
-  .replace("Facebook", () => html`<a href="${lienSur(STORIES.facebook)}">Facebook</a>`.texte);
+  .replace("Instagram", () => html`<a href="${lienSur(STORIES.instagram)}">Instagram<span class="sr"> (Centre Sécurité Requin)</span></a>`.texte)
+  .replace("Facebook", () => html`<a href="${lienSur(STORIES.facebook)}">Facebook<span class="sr"> (Centre Sécurité Requin)</span></a>`.texte);
 
 /** « Source : » and the GIP's name, linked to its map, as its agreement asks. */
 const SOURCE_HTML = echappe(T.source).replace(echappe(CSR), () => html`<a href="${lienSur(CSR_URL)}">${CSR}</a>`.texte);

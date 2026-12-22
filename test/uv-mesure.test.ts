@@ -258,9 +258,13 @@ describe("the measurement's scope, and CAMS's forecast for the place beside it",
     dansLeWorker({ [uvm.KEY]: async () => state }, { solardb: SECRET });
     const a = body(await meteoActuelle(await cache(), "Saint-Denis", NOW));
     expect(a.indice_uv_mesure).toMatchObject({ nature: "mesure", indice: "1 (faible)", mesure_a: "12:17", portee: uvm.PORTEE });
-    expect(a.indice_uv_mesure.prevision_lieu).toMatchObject({ lieu: "Saint-Denis", valeur: "9 (très élevé)" });
+    expect(a.indice_uv_mesure.incertitude).toBe(uvm.INCERTITUDE);
     expect(a.indice_uv_prevu).toMatchObject({ nature: "prevision", valeur: "9 (très élevé)" });
-    expect(a.resume).toContain(a.indice_uv_mesure.resume);
+    // Said once: the summary in `resume`, the forecast in `indice_uv_prevu`, the citation in `sources`.
+    expect(a.resume).toMatch(/Indice UV MESURÉ au Moufia \(Saint-Denis\), à \d+\s*km\s*:\s*1\s*\(faible\)\s*à\s*12:17/);
+    expect(a.resume).toContain(`${uvm.PORTEE} PRÉVISION Copernicus CAMS pour Saint-Denis à 12\u00a0h\u00a0: 9 (très élevé).`);
+    for (const k of ["resume", "prevision_lieu", "citation", "lien"]) expect(a.indice_uv_mesure).not.toHaveProperty(k);
+    expect(a.sources).toContainEqual(expect.objectContaining({ source: uvm.SOURCE.nom, attribution: uvm.citation(2026) }));
     expect(a.resume).not.toContain("aucune de ces stations ne le mesure");
     expect(a.sources.map((s: { source: string }) => s.source)).toContain(uvm.SOURCE.nom);
     // Far from Moufia: CAMS's forecast alone, as before.

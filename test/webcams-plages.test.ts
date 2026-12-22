@@ -16,7 +16,7 @@ const PLAGES = [
 ];
 /** A beach's button: its IRT page without script, its player for the script, its short name, its commune in small. */
 const plageBouton = (plage: string, commune: string, lien: string, lecteur: string, courant: boolean) =>
-  `<a href="${lien}" target="_blank" rel="noopener" data-plage="${plage}" data-lecteur="${lecteur}"${courant ? ' aria-current="true"' : ""}>${plage}<small>${commune}</small></a>`;
+  `<a href="${lien}" target="_blank" rel="noopener" data-plage="${plage}" data-lecteur="${lecteur}"${courant ? ' aria-current="true"' : ""}>${plage} <small>${commune}</small></a>`;
 const dehors = (lien: string, texte: string) => `<a href="${lien}" target="_blank" rel="noopener">${texte}<span aria-hidden="true"> ↗</span></a>`;
 const esc = (s: string) => s.replace(/'/g, "&#39;");
 

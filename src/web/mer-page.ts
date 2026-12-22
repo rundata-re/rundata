@@ -57,7 +57,7 @@ export function webcamsSection(): string {
   const [first] = w.webcams;
   return html`<section class="card webcams" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
   <p>${w.texte}</p>
-  <div class="vs-plages" role="group" aria-label="Choisir la plage">${w.webcams.map((c, i) => html`<a href="${lienSur(c.lien)}" target="_blank" rel="noopener" data-plage="${c.plage}" data-lecteur="${lienSur(c.lecteur)}"${i ? "" : brut(' aria-current="true"')}>${c.plage}<small>${c.commune}</small></a>`)}</div>
+  <div class="vs-plages" role="group" aria-label="Choisir la plage">${w.webcams.map((c, i) => html`<a href="${lienSur(c.lien)}" target="_blank" rel="noopener" data-plage="${c.plage}" data-lecteur="${lienSur(c.lecteur)}"${i ? "" : brut(' aria-current="true"')}>${c.plage} <small>${c.commune}</small></a>`)}</div>
   <div id="vs-box" class="vs-box"><div class="vs-cover"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button><p>${WEBCAM_COOKIES}</p></div></div>
   <p class="note">${w.credit} : <a id="vs-open" href="${lienSur(first.lien)}" target="_blank" rel="noopener"><span id="vs-nom">${first.plage}</span> sur le site de l'IRT<span aria-hidden="true"> ↗</span></a></p>
   <p>${dehors(w.toutes.lien, w.toutes.texte)}</p>

@@ -5,7 +5,7 @@ import { parse } from "../src/providers/vigieau.js";
 import { heuresDites } from "../src/tools/format.js";
 import { INSEE } from "../src/places/insee.js";
 import * as arrete from "../src/providers/arrete-secheresse.js";
-import { enVigueur, plusRecent, restrictionsEau } from "../src/tools/secheresse.js";
+import { enVigueur, plusRecent, restrictionsEau, tableTientEncore } from "../src/tools/secheresse.js";
 import * as raa from "../src/providers/raa.js";
 import { buildSecheresse } from "../src/web/data.js";
 import { secheresseLive, secheressePage, wholeName } from "../src/web/domains.js";
@@ -430,5 +430,85 @@ describe("a newer drought order out in the recueil des actes administratifs (too
     expect(at).toBeLessThan(html.indexOf('<div class="now">'));
     expect(html).toContain(`<a href="${pdf}">Lire l'arrêté (PDF)</a>`);
     expect(html).toContain("Il n&#39;est pas encore pris en compte par rundata.re");
+  });
+});
+
+describe("restrictions_eau when VigiEau answers an empty list (every restriction lifted)", () => {
+  const recueil = { titre: "Spécial n° 300 du 20 janvier 2027", numero: 300, date: "2027-01-20", lien: "https://www.reunion.gouv.fr/recueil-300" };
+  const levee: raa.ArreteSecheresse = { titre: "Arrêté n°2027-0100 du 19 janvier 2027 levant les mesures de restriction des usages de l'eau", numero: "2027-0100", signe_le: "2027-01-19", recueil, pdf: "https://www.reunion.gouv.fr/contenu/telechargement/1/3/file/arrete-0100.pdf" };
+  const copie = (secheresse?: raa.ArreteSecheresse): raa.Copie => ({ actes: [], recueils: [], ...(secheresse && { secheresse }), lu_le: "2027-01-20T06:00:00.000Z" });
+  const t = arrete.ARRETE;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-21T05:30:00Z"));
+    vi.stubGlobal("fetch", async () => new Response("[]", { headers: { "content-type": "application/json" } }));
+  });
+  afterEach(() => {
+    horsWorker();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("holds the order written by hand only within its own dates, and while no later order replaced it", () => {
+    expect(tableTientEncore(t, "2026-12-22")).toBe(true);
+    expect(tableTientEncore(t, "2026-11-11")).toBe(false);
+    expect(tableTientEncore({ ...t, jusqu_au: "2026-12-31" }, "2026-12-31")).toBe(true);
+    expect(tableTientEncore({ ...t, jusqu_au: "2026-12-31" }, "2027-01-01")).toBe(false);
+    expect(tableTientEncore(t, "2027-01-21", levee)).toBe(false);
+    // The order itself, or an older one, seen in the recueil: not a replacement.
+    expect(tableTientEncore(t, "2026-12-22", { ...levee, numero: "2026-2094", signe_le: t.signe_le })).toBe(true);
+  });
+
+  it("says no restriction once the order is replaced, with VigiEau's hour of reading, for the island and for a commune", async () => {
+    dansLeWorker({ [raa.KV_KEY]: async () => copie(levee) });
+    const island = body(await restrictionsEau(cache(), undefined));
+    expect(island.resume).toBe("Aucune restriction d'eau en vigueur à La Réunion, d'après VigiEau lu le 21/01 09:30.");
+    expect(island.communes).toEqual([]);
+    expect(island.arrete).toBeUndefined();
+    expect(island.vigieau).toBeUndefined();
+    expect(JSON.stringify(island.sources)).toContain("VigiEau");
+    expect(JSON.stringify(island.sources)).not.toContain("Arrêté sécheresse n°2026-2094");
+    const place = body(await restrictionsEau(cache(), "Saint-Joseph"));
+    expect(place.resume).toBe("Aucune restriction d'eau en vigueur à Saint-Joseph, d'après VigiEau lu le 21/01 09:30.");
+    expect(place.niveaux).toBeUndefined();
+  });
+
+  it("keeps the order's levels while it is still in force by its dates, said as the prefecture's", async () => {
+    vi.setSystemTime(new Date("2026-12-22T15:00:00Z"));
+    dansLeWorker({ [raa.KV_KEY]: async () => null });
+    const b = body(await restrictionsEau(cache(), undefined));
+    expect(b.vigieau).toBe(`VigiEau n'affiche plus aucune restriction (lu le 22/12 19:00), mais l'arrêté ${t.numero} du 12/11/2026 est encore en vigueur d'après ses dates. Les niveaux donnés ici sont ceux de son texte, publié par la préfecture (${t.recueil}).`);
+    expect(Object.keys(b).indexOf("vigieau")).toBeLessThan(Object.keys(b).indexOf("resume"));
+    expect(b.arrete).toMatchObject({ numero: t.numero, lien: t.url });
+    expect(b.communes).toHaveLength(24);
+    expect(b.communes.find((x: { commune: string }) => x.commune === "Saint-Joseph")).toMatchObject({ eau_du_robinet: "crise" });
+    // VigiEau's empty list is no level beside the order's.
+    expect(b.communes.some((x: { vigieau_differe?: unknown }) => x.vigieau_differe)).toBe(false);
+    expect(JSON.stringify(b.sources)).toContain("Préfecture de La Réunion");
+  });
+
+  it("never reads an error or an unknown format as an empty list: the last read stays", async () => {
+    expect(() => parse({ message: "erreur" } as never)).toThrow();
+    expect(() => parse([{ code: "X", type: "Y", nom: "Z", niveauGravite: "inconnu" }])).toThrow(/aucune des 1 zones/);
+    expect(parse([])).toEqual([]);
+    dansLeWorker({ [raa.KV_KEY]: async () => copie(levee) });
+    const c = cache();
+    vi.stubGlobal("fetch", async () => new Response(raw, { headers: { "content-type": "application/json" } }));
+    await restrictionsEau(c, undefined);
+    // An hour and more later, VigiEau answers something that is not its list.
+    vi.setSystemTime(new Date("2027-01-21T07:00:00Z"));
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ statusCode: 500, message: "Internal server error" }), { headers: { "content-type": "application/json" } }));
+    const b = body(await restrictionsEau(c, undefined));
+    expect(b.resume).not.toMatch(/^Aucune restriction/);
+    expect(b.communes.length).toBe(24);
+  });
+
+  it("shows « aucune restriction » on /secheresse with VigiEau's hour, no table", async () => {
+    dansLeWorker({ [raa.KV_KEY]: async () => copie(levee) });
+    const now = new Date("2027-01-21T05:30:00Z");
+    const html = secheressePage("https://rundata.re", { value: await buildSecheresse(cache(), now), fetchedAt: now, stale: false }, now);
+    expect(html).toContain("Aucune restriction d&#39;eau en vigueur à La Réunion, d&#39;après VigiEau lu le 21/01 09:30.");
+    expect(html).toContain('<span class="dot"></span>Aucune restriction</p>');
+    expect(html).not.toContain("<table");
   });
 });

@@ -271,7 +271,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  secheresse: 4,
+  // VigiEau's empty list read as no restriction, unless the order written by hand still holds by its own dates (22/12/2026).
+  secheresse: 5,
   // Its copy keeps the fires' lines of sentiers_randonnee (tools/feux.ts `when`), now with their day.
   // Its copy keeps the trail pages' previews, which drop a weekend notice past its last day (web/domains.ts stateHead).
   // Its copies keep the notices' words (providers/sentiers.ts nuance): past its last day, a weekend notice is quoted, without « ouvert ».

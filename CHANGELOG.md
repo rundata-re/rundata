@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mercredi 23 décembre 2026
+
+- Cyclones : la saison passée liste à nouveau ses systèmes sur la page et dans l'outil, au lieu de « aucun système pour le moment ».
+
 ## Mardi 22 décembre 2026
 
 - Écoles : où préparer chaque formation après le collège ou le bac, lieu par lieu, commune par commune, d'après l'ONISEP (hors apprentissage).

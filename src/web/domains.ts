@@ -286,11 +286,13 @@ export const silentItem = (s: { texte: string; site: string }) => html`<li><span
  * One notice of power cut, its link after it. A PDF letter's sentence ends on its link (the validated words): « l'avis
  * publié par la mairie (PDF) → », « dans l'avis (PDF) → », a target tall enough for a finger.
  */
-export function courantItem(x: Pick<CourantRow, "texte" | "lien" | "nature" | "pdf">): string {
+export function courantItem(x: Pick<CourantRow, "texte" | "lien" | "nature" | "pdf"> & { commune?: string }): string {
+  // The commune in the link's name, unseen: four « l'avis → » read alone in a screen reader's list of links.
+  const ou = x.commune ? html`<span class="sr"> (${x.commune})</span>` : "";
   const li = x.nature === "en cours" ? brut('<li class="warn">') : brut("<li>");
   const end = x.pdf ? /(l'avis publié par la mairie|dans l'avis)$/.exec(x.texte) : null;
-  if (!end) return html`${li}${x.texte} <a href="${lienSur(x.lien)}" rel="noopener">l'avis →</a></li>`.texte;
-  return html`${li}${x.texte.slice(0, end.index)}<a class="tap" href="${lienSur(x.lien)}" rel="noopener">${end[1]} (PDF) →</a></li>`.texte;
+  if (!end) return html`${li}${x.texte} <a href="${lienSur(x.lien)}" rel="noopener">l'avis${ou} →</a></li>`.texte;
+  return html`${li}${x.texte.slice(0, end.index)}<a class="tap" href="${lienSur(x.lien)}" rel="noopener">${end[1]} (PDF)${ou} →</a></li>`.texte;
 }
 
 /** EDF's words that a resident does not know, said once on /electricite (UX review of 04/11/2026). */

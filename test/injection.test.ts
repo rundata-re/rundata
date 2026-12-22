@@ -1380,7 +1380,7 @@ describe("in the frame of every page and its shared pieces, a text read elsewher
     // A Météo-France station whose page the site has: its name, written as its link.
     const lie = stationsList([{ ...station, id: STATIONS[0].id }] as never, now);
     sansInjection(lie);
-    expect(lie).toContain(`">${ECHAPPE}</a></h3>`);
+    expect(lie).toContain(`">${ECHAPPE}<span class="sr"> (station)</span></a></h3>`);
     const item = stationItem(station as never, now);
     sansInjection(item);
     expect(item).toContain(`<h4>${ECHAPPE} <small>`);

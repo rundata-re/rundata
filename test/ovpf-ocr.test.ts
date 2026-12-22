@@ -132,7 +132,7 @@ describe("the text read, in the answers", () => {
     expect(html).toContain(`<p class="note">${enImages("25/10", "08:02")}\u00a0: <a href="#ovpf">son texte, lu automatiquement, plus bas ↓</a></p>`);
     expect(html.split("facebook.com/ObsVolcano")).toHaveLength(2);
     expect(html).toContain(`<p>Publication en 3 images, sans légende</p><details open><summary>${LU_DANS_L_IMAGE}</summary><p>Retour sur l’intrusion du 24 octobre 2026.`);
-    expect(html).toContain(`<p>Niveau d'alerte en cours : Alerte 1</p></details><p><a href="${lien}">Voir les images sur Bluesky →</a></p>`);
+    expect(html).toContain(`<p>Niveau d'alerte en cours : Alerte 1</p></details><p><a href="${lien}">Voir les images sur Bluesky<span class="sr"> (25/10 08:02 heure de La Réunion)</span> →</a></p>`);
     const demo = demos({ volcan: { value: v, fetchedAt: now, stale: false } } as unknown as HomeLive, now).find((d) => d.call === "volcan_seismes()")!;
     // The demo does not quote the text: where it is.
     expect(demo.answer.replace(/&#39;/g, "'")).toContain(`${enImagesLuesAilleurs("25/10", "08:02")} : <a href="${lien}">la voir sur Bluesky ↗</a>, ou suivre <a href="https://www.facebook.com/ObsVolcanoPitonFournaise">l'OVPF sur Facebook ↗</a>.`);

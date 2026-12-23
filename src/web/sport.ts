@@ -76,10 +76,12 @@ export function sportPage(origin: string, data: Cached<SportAnswer> | null, now 
     // As sport counts them: all of them, cancelled ones included, with the sports there are (26/10/2026: 39 here for 77,
     // the triathlon left out and the motor sport said without any).
     // `said`: our words as they are, a sport the source names escaped. One meeting said in the singular (23/12/2026).
-    : html`<div class="now"><span class="big">${total}</span><p>${total < 2 ? "rendez-vous officiel" : "rendez-vous officiels"} dans les quinze prochains jours${said.length ? html`\u00a0: ${brut(enumeration(said))}` : ""}${listedRows < total ? html`\u00a0; ${listedRows < 2 ? "le premier" : `les ${listedRows} premiers`} ci-dessous` : ""}.</p></div>`;
+    : html`<div class="now"><span class="big">${total}</span><p>${total < 2 ? "rendez-vous officiel" : "rendez-vous officiels"} dans les quinze prochains jours${said.length ? html`\u00a0: ${brut(enumeration(said))}` : ""}${listedRows < total ? html`\u00a0; ${listedRows < 2 ? "le premier" : `les ${listedRows} premiers`} ci\u2011dessous` : ""}.</p></div>`;
 
+  // « ci-dessous » (U+2011) with a no-break hyphen, never cut at its hyphen on a phone; one meeting said in the singular in its
+  // title too (24/12/2026).
   const next = soon.length
-    ? html`<figure class="card mapcard"><h2 style="color:var(--on-night)">Les prochains rendez-vous</h2><ul class="plain">${soon.map((r) =>
+    ? html`<figure class="card mapcard"><h2 style="color:var(--on-night)">${soon.length < 2 ? "Le prochain rendez-vous" : "Les prochains rendez-vous"}</h2><ul class="plain">${soon.map((r) =>
         html`<li><b>${r.quand}</b> : ${r.epreuve} <span class="note" style="color:var(--on-night-muted)">(${r.competition ? `${sportOf(r.sport)}, ${r.competition}` : sportOf(r.sport)})</span></li>`)}</ul></figure>`
     : "";
 
@@ -139,7 +141,7 @@ ${d?.programmes_communes?.length ? html`<section aria-labelledby="h-prog">
 </section>` : ""}
 ${d?.resultats?.length ? html`<section aria-labelledby="h-res">
   <div class="sec-h"><p class="eyebrow">Sept derniers jours</p><h2 id="h-res">Derniers résultats</h2>
-  ${d.resultats_en_tout ? html`<p>${d.resultats_en_tout} résultats${d.periode ? html` depuis le ${d.periode.du}` : ""}\u00a0: les ${d.resultats.length} plus récents ci-dessous.</p>` : ""}</div>
+  ${d.resultats_en_tout ? html`<p>${d.resultats_en_tout} résultats${d.periode ? html` depuis le ${d.periode.du}` : ""}\u00a0: les ${d.resultats.length} plus récents ci\u2011dessous.</p>` : ""}</div>
   ${bySport(d.resultats, true, true)}
 </section>` : ""}
 ${standings ? html`<section aria-labelledby="h-class">

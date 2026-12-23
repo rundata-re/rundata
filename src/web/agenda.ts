@@ -3,6 +3,7 @@
  * rows of a day, their hours and links, the events' structured data, the genres' filter. Moved out of domains.ts as it
  * was; the helpers common to every domain's page stay there.
  */
+import { jourDit } from "../geo.js";
 import { BILLETTERIES } from "../http.js";
 import { adresseTexte } from "./adresse.js";
 import { AHEAD_DAYS, CINEMAS, type Jour, NEXT_MAX, nombreDuJour, occurrences, parJour, weekend } from "../tools/agenda.js";
@@ -27,7 +28,8 @@ import { agendaNotes, clubsLink, connectorCta, crumbBar, crumbs, describe, jourM
 
 const AGENDA_WEEKEND = 7;
 type AgendaRow = AgendaAnswer["ce_week_end"][number];
-const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** « dimanche 1er novembre », « lundi 2 novembre »: the first of a month said « 1er », as it is read. */
+const longDay = (day: string) => jourDit(new Date(`${day}T12:00:00Z`), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /** The hours of a row within its day, as the brand kit writes them: « 14 h–18 h », « 19:30 », « 20 h », « jusqu'au dimanche 25/10 ». */
 export function agendaHours(q: string): string {

@@ -655,7 +655,11 @@ export function annonceManque(date: string, lieu: string | undefined, qui: strin
   return dit && `L'annonce ne donne ${dit}\u00a0; le détail est peut-être sur sa source\u00a0: ${qui}.`;
 }
 
-export function eventRow(e: src.Evenement, seances: src.Seance[], place = false, outil = false) {
+/** « lu à 10:19 » for a read of the day, « lu le 27/10 à 10:19 » for an older one (`lu`, local YYYY-MM-DDTHH:MM). */
+export const luAzenda = (lu: string, aujourdhui?: string) =>
+  !aujourdhui || lu.slice(0, 10) === aujourdhui ? `lu à ${lu.slice(11, 16)}` : `lu le ${lu.slice(8, 10)}/${lu.slice(5, 7)} à ${lu.slice(11, 16)}`;
+
+export function eventRow(e: src.Evenement, seances: src.Seance[], place = false, outil = false, aujourdhui?: string) {
   const { toutes_dates, ...quand } = dates(seances);
   const vu = e.via
     ? `l'association ${e.publie_par}, via ${e.via.plateforme}, ${luVia(e.via)}`
@@ -699,11 +703,12 @@ export function eventRow(e: src.Evenement, seances: src.Seance[], place = false,
     source: outil && !mentionDue(e) ? undefined : vu,
     /**
      * What the pages' rows say of their source when its terms or agreement ask it beside each event (mentionDue), with
-     * the hour of the read they promise; Azenda.re's as its agreement of 03/12/2026 asks, « Azenda.re, lu à 10:19 ».
+     * the hour of the read they promise; Azenda.re's as its agreement of 03/12/2026 asks, « Azenda.re, lu à 10:19 », with
+     * its day when the read is not of `aujourdhui` (the day of La Réunion, YYYY-MM-DD): « Azenda.re, lu le 27/10 à 10:19 ».
      * The other rows name who publishes them, and the hour once per source under the list. Not in the tool's answer,
      * which keeps `source`.
      */
-    source_due: outil || e.via || !e.lu_le || !mentionDue(e) ? undefined : e.credit === AZENDA_CREDIT ? `${e.credit}, lu à ${e.lu_le.slice(11, 16)}` : vu,
+    source_due: outil || e.via || !e.lu_le || !mentionDue(e) ? undefined : e.credit === AZENDA_CREDIT ? `${e.credit}, ${luAzenda(e.lu_le, aujourdhui)}` : vu,
     /** The platform an association linked, and its last reading: for the page's « via HelloAsso » and its logo. */
     via: e.via ? { plateforme: e.via.plateforme, lu: luVia(e.via) } : undefined,
     /** Proposed by its organiser on rundata.re: said so, with the day, never « checked ». */
@@ -993,6 +998,7 @@ export async function agenda(cache: Cache, lieu?: string, quand?: string, quoi?:
   }
 
   const p = periode(quand, now);
+  const aujourdhui = src.toLocal(now.toISOString()).slice(0, 10);
   const what = matcher(quoi);
   // The communes' sports programmes go to the sport tool (src.programmesSportifs).
   const all = withNews(unique(got.flatMap((g) => g.value ? g.value.value.filter((e) => !src.programmeSportif(e) && (adherent || !e.reserve_adherents)).map((e) => ({ ...e, lu_le: src.toLocal(g.value!.fetchedAt.toISOString()), site_commune: g.agenda.site_commune, credit: g.agenda.credit, mention: g.agenda.mention, source_agenda: g.agenda.source })).flatMap((e) => appelAuPublic(e) ?? []) : [])), news?.value.infos, now)
@@ -1057,9 +1063,9 @@ export async function agenda(cache: Cache, lieu?: string, quand?: string, quoi?:
       jours: jours.map((j) => ({ jour: `${dayText(j.jour)}${p.vendredi && j.jour === p.du ? ` dès ${p.vendredi}` : ""}`, nombre: nombreDuJour(j), aussi_en_cours: j.aussi.length || undefined })),
     } : undefined,
     quand_non_compris: p.incompris ? `« ${quand} » n'a pas été compris : les deux semaines qui viennent sont données. Dire « aujourd_hui », « ce_soir », « demain », « ce_week_end », « cette_semaine », un jour (« samedi ») ou une date (« 2026-10-31 »).` : undefined,
-    evenements: n ? listedEvents.map((x) => eventRow(x.e, x.seances, place, !place)) : undefined,
+    evenements: n ? listedEvents.map((x) => eventRow(x.e, x.seances, place, !place, aujourdhui)) : undefined,
     autres: n > listed ? `${n - listed} autres événements : préciser le lieu, le jour ou le genre (quoi).` : undefined,
-    ailleurs_sur_l_ile: elsewhere.length ? elsewhere.map((x) => eventRow(x.e, x.seances, false, !place)) : undefined,
+    ailleurs_sur_l_ile: elsewhere.length ? elsewhere.map((x) => eventRow(x.e, x.seances, false, !place, aujourdhui)) : undefined,
     marches_reguliers: market ? MARCHES_REGULIERS : undefined,
     // The markets held on the period's days, apart from the events and not counted among them (vie/marches.ts).
     marches_forains: place ? undefined : marchesDesJours(p, commune, !quoi || market, now),

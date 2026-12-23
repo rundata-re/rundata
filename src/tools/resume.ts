@@ -11,7 +11,7 @@ import { afterAnswer, costOf, left, measured } from "../budget.js";
 import { breakerMs, type Cache, type Cached } from "../cache.js";
 import { deNom } from "../articles.js";
 import { distributeur, nomDit, partageLu, SITES_DISTRIBUTEURS } from "../eau/distributeurs.js";
-import { distanceKm, localTime } from "../geo.js";
+import { distanceKm, jourDit, localTime } from "../geo.js";
 import { apart, noteLecture } from "../lectures.js";
 import { normalize, type Place, resolvePlace, wholeIsland } from "../places/resolve.js";
 import * as atmo from "../providers/atmo.js";
@@ -605,7 +605,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     v?.ecoles && (v.au_dessus_du_vert || v.alerte_cyclonique) ? v.ecoles : "",
   ].filter(Boolean).join(" ") || undefined;
   const resumeText = [
-    `${nom}, ${DAY_FR.format(now)}`,
+    `${nom}, ${jourDit(now, DAY_FR)}`,
     dry ? waterText : "",
     // Whose weather it is, when not the commune's: the centre's, or the place's own.
     centre ?? (far && meteoDuLieu && w ? `météo ${de(lieu!.nom)}` : ""),

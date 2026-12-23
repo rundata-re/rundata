@@ -30,7 +30,7 @@ import { climb, relief } from "../tools/sentiers.js";
 import { COMMUNES as BIKE_COMMUNES } from "../tools/velos.js";
 import { lienJeux } from "./transport-donnees.js";
 import { OUVERT_ONF, ROAD_NEAR_M, type ActualitesAnswer, type AgendaAnswer, type Alerte, type BorneStation, type BornesAnswer, type BusData, type GareNow, type CoupuresAnswer, lusLe, type DaeAnswer, type EauAnswer, type ElectriciteAnswer, type Enclos, type HikeCard, type RandonneesAnswer, type SecheresseAnswer, type SentiersAnswer, type TraceAnswer, type TrailItem, type VeloStation, type VelosAnswer } from "./data.js";
-import { ageMinutes, localTime } from "../geo.js";
+import { ageMinutes, jourDit, localTime } from "../geo.js";
 import { agendasNonLus, mediasNonLus } from "../tools/injoignable.js";
 import { FAST_KW, RECHARGEPEI } from "../tools/bornes.js";
 import { AFTER_CUT, ARS_COUPURE, muetPour, NE_PAS_BOIRE, periodeCoupure } from "../tools/coupures.js";
@@ -257,7 +257,7 @@ export const connectorAsk = (what: string, commune: string) => html`<section ari
   <p>Demandez aussi à votre IA, avec le <a href="/mcp">connecteur rundata.re</a>\u00a0: «\u00a0L'eau du robinet est-elle bonne ${a(commune)}\u00a0?\u00a0»</p></div>
 </section>`.texte;
 
-const dayOf = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Indian/Reunion" });
+const dayOf = (iso: string) => jourDit(new Date(iso), { day: "numeric", month: "long", year: "numeric", timeZone: "Indian/Reunion" });
 
 // The Enclos as the official texts say it: the prefecture's release in its title's own words, « 20/10 » its
 // day, or closed by the level of an alert whose title says nothing of it; in vigilance from a release, the plan's rule.

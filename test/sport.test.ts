@@ -283,9 +283,9 @@ describe("sport", () => {
     expect(page.resume).toMatch(new RegExp(`^${n} résultats depuis le .+ \\(les 30 plus récents ci-dessous\\)\\.`));
     // The page says it too, above its 30 (20/11/2026: the tool said 32, the page showed 30 without a total).
     const html = sportPage("https://rundata.re", { value: { ...page, classements: [] } as SportAnswer, fetchedAt: NOW, stale: false }, NOW).replace(/\u00a0/g, " ");
-    expect(html).toContain(`<p>${n} résultats depuis le ${page.periode.du} : les 30 plus récents ci-dessous.</p>`);
+    expect(html).toContain(`<p>${n} résultats depuis le ${page.periode.du} : les 30 plus récents ci\u2011dessous.</p>`);
     const whole = sportPage("https://rundata.re", { value: { ...all, classements: [] } as SportAnswer, fetchedAt: NOW, stale: false }, NOW);
-    expect(whole).not.toContain("plus récents ci-dessous");
+    expect(whole).not.toContain("plus récents ci\u2011dessous");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     try {
@@ -726,12 +726,12 @@ describe("the count of /sport", () => {
 
   it("is the tool's, with the sports there are, and says the list keeps the first", () => {
     const page = sportPage("https://rundata.re", { value: answer, fetchedAt: NOW, stale: false }, NOW);
-    expect(page).toContain(`<span class="big">77</span><p>rendez-vous officiels dans les quinze prochains jours : handball, volley et triathlon ; les 3 premiers ci-dessous.</p>`);
+    expect(page).toContain(`<span class="big">77</span><p>rendez-vous officiels dans les quinze prochains jours : handball, volley et triathlon ; les 3 premiers ci\u2011dessous.</p>`);
     expect(page).toContain("Triathlon de Saint-Paul");
     // All of them listed: the count alone.
     // A sport only beyond the first: named too.
     const beyond = sportPage("https://rundata.re", { value: { ...answer, sports_a_venir: ["volley-ball", "handball", "triathlon", "golf"] }, fetchedAt: NOW, stale: false }, NOW);
-    expect(beyond).toContain("quinze prochains jours\u00a0: handball, volley, golf et triathlon\u00a0; les 3 premiers ci-dessous.");
+    expect(beyond).toContain("quinze prochains jours\u00a0: handball, volley, golf et triathlon\u00a0; les 3 premiers ci\u2011dessous.");
     const few = sportPage("https://rundata.re", { value: { ...answer, a_venir_en_tout: undefined }, fetchedAt: NOW, stale: false }, NOW);
     expect(few).toContain(`<span class="big">3</span><p>rendez-vous officiels dans les quinze prochains jours : handball, volley et triathlon.</p>`);
   });
@@ -741,7 +741,21 @@ describe("the count of /sport", () => {
     expect(sportPage("https://rundata.re", { value: one, fetchedAt: NOW, stale: false }, NOW)).toContain(`<span class="big">1</span><p>rendez-vous officiel dans les quinze prochains jours\u00a0: triathlon.</p>`);
     expect(sportLive({ value: one, fetchedAt: NOW, stale: false })!.detail).toBe("officiel d'ici quinze jours ; prochain : Triathlon de Saint-Paul (triathlon), samedi 31/10 à 18:00");
     const firstOnly = { ...answer, a_venir: [answer.a_venir![0]], a_venir_en_tout: 5 } as SportAnswer;
-    expect(sportPage("https://rundata.re", { value: firstOnly, fetchedAt: NOW, stale: false }, NOW)).toContain("\u00a0; le premier ci-dessous.</p>");
+    expect(sportPage("https://rundata.re", { value: firstOnly, fetchedAt: NOW, stale: false }, NOW)).toContain("\u00a0; le premier ci\u2011dessous.</p>");
+  });
+
+  it("titles the next meetings' card in the singular when there is only one", () => {
+    const title = (a: SportAnswer) => sportPage("https://rundata.re", { value: a, fetchedAt: NOW, stale: false }, NOW).match(/<figure class="card mapcard"><h2[^>]*>([^<]+)<\/h2>/)?.[1];
+    expect(title({ ...answer, a_venir: [answer.a_venir![2]], a_venir_en_tout: undefined } as SportAnswer)).toBe("Le prochain rendez-vous");
+    expect(title(answer)).toBe("Les prochains rendez-vous");
+  });
+
+  it("says « ci-dessous » with a no-break hyphen, never cut at a phone's line end", () => {
+    const page = sportPage("https://rundata.re", { value: answer, fetchedAt: NOW, stale: false }, NOW);
+    // The count's sentence; the assistants' buttons common to every page are not this page's words.
+    const now = page.match(/<div class="now">.*?<\/div>/s)?.[0] ?? "";
+    expect(now).toContain("premiers ci\u2011dessous");
+    expect(now).not.toContain("ci-dessous");
   });
 
   it("is the home page tile's too, the same word for the same number", () => {
@@ -791,7 +805,7 @@ describe("the clubs' box of /sport", () => {
     // In the introduction too, before the next matches, seen on a phone without scrolling.
     const top = page.indexOf(`<p class="clubs-top"><a href="/associations/proposer?ref=sport-entete">Votre club organise un événement\u00a0? Proposez-le →</a></p>`);
     expect(top).toBeGreaterThan(page.indexOf("<h1>"));
-    expect(top).toBeLessThan(page.indexOf("Les prochains rendez-vous"));
+    expect(top).toBeLessThan(page.indexOf("Le prochain rendez-vous"));
     expect(page).toContain(`<a href="/associations?ref=site">Votre club ou votre association n'y est pas\u00a0? Faites connaître vos événements</a>`);
   });
 

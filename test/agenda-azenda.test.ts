@@ -149,4 +149,21 @@ describe("Azenda.re's outings, with its written agreement of 03/12/2026", () => 
       vi.unstubAllGlobals();
     }
   });
+
+  it("says the day of the read too when Azenda.re's copy is not of the day: « lu le 02/12 à 10:19 »", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("pas de réseau");
+    });
+    try {
+      const store = new MemoryStore();
+      const veille = (v: unknown) => ({ value: v, fetchedAt: NOW.getTime() - 24 * 3600_000 - 60_000 });
+      const concert = { id: "https://azenda.re/musique/tiroule-karaoke/", titre: "Tiroule Karaoké", seances: [{ debut: "2026-12-05T19:30" }], lieu: "Chez Tiroule (Ouest)", categories: ["Musique"], lien: "https://azenda.re/musique/tiroule-karaoke/", publie_par: "Azenda.re" };
+      await store.put(PLANIFIES, veille({ "agenda:azenda": veille([concert]) }));
+      const page = agendaPage("https://rundata.re", { value: await buildAgenda(new Cache(store, () => NOW.getTime()), NOW), fetchedAt: NOW }, NOW);
+      const texte = page.split(/<[^>]*>/).join("").replaceAll("\u00a0", " ");
+      expect(texte).toContain("Tiroule Karaoké Chez Tiroule (Ouest) · Source : Azenda.re, lu le 02/12 à 10:19");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

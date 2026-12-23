@@ -60,6 +60,15 @@ export function localTime(d: Date): string {
   return LOCAL.format(d).replace(",", "").replace(" à ", " ");
 }
 
+/**
+ * A day as Intl writes it in French, the first of a month said « 1er », as it is read: « vendredi 1er janvier 2027 »,
+ * « 1er novembre », never « 1 janvier ». `f`: the format, or its options (fr-FR).
+ */
+export function jourDit(d: Date, f: Intl.DateTimeFormat | Intl.DateTimeFormatOptions): string {
+  const s = f instanceof Intl.DateTimeFormat ? f.format(d) : d.toLocaleDateString("fr-FR", f);
+  return s.replace(/(?<![\d,])1(?=[ \u00a0](?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)(?!\p{L}))/u, "1er");
+}
+
 /** Whole days from `a`'s day to `b`'s, in La Réunion: 1 from 23:59 to 00:00. */
 export function daysApart(a: Date, b: Date): number {
   const day = (d: Date) => Date.parse(new Date(d.getTime() + 4 * 3600_000).toISOString().slice(0, 10));

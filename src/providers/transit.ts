@@ -215,19 +215,30 @@ export function stopPages(): Map<string, StopPage> {
   }
   return pages;
 }
+/** pagesNear's answers, by page and count: a few kB for the few hundred pages an isolate shows. */
+const NEAR = new Map<string, { page: StopPage; m: number }[]>();
 /**
  * The stop pages nearest a page, as the crow flies, of any network, never the page itself: from where its first group
- * stands to where each other page's does (a stop's sides of the road stand together in one group). Some 4 900 distances,
- * a fraction of a millisecond, at each view of a stop's page.
+ * stands to where each other page's does (a stop's sides of the road stand together in one group). Some 4 900 distances
+ * and their sort, the first cost of a stop's page in the Worker (23/12/2026): worked out once per page and isolate, as
+ * the stops are bundled and only change with a new deployment, so a new isolate.
  */
 export function pagesNear(p: StopPage, n = 5): { page: StopPage; m: number }[] {
-  const [at] = p.groups;
-  if (!at) return [];
-  return [...stopPages().values()]
-    .filter((q) => q.slug !== p.slug)
-    .map((q) => ({ page: q, m: distanceKm(at.lon, at.lat, q.groups[0].lon, q.groups[0].lat) * 1000 }))
-    .sort((x, y) => x.m - y.m)
-    .slice(0, n);
+  const key = `${p.slug}|${n}`;
+  let found = NEAR.get(key);
+  if (!found) {
+    const [at] = p.groups;
+    found = at
+      ? [...stopPages().values()]
+          .filter((q) => q.slug !== p.slug)
+          .map((q) => ({ page: q, m: distanceKm(at.lon, at.lat, q.groups[0].lon, q.groups[0].lat) * 1000 }))
+          .sort((x, y) => x.m - y.m)
+          .slice(0, n)
+      : [];
+    NEAR.set(key, found);
+  }
+  // A copy of the list: a caller may change its own.
+  return found.map((x) => ({ ...x }));
 }
 
 /** The page of a stop (island-wide index); none for a number no stop has (an old link's). */

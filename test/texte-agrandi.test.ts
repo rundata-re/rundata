@@ -174,7 +174,7 @@ describe("the whole page, the text grown by a page zoom of 250 % and more", () =
     const rules = CSS.slice(under12, CSS.indexOf("}}", under12) + 2);
     for (const r of ["body{overflow-wrap:break-word}.table-wrap>table:not(.niveaux){min-width:min-content}", ".plain,.corps,.ech-g,.vis-grid.phones{grid-template-columns:minmax(0,1fr)}",
       ".fonds label,.legend span,.aller{white-space:normal}", ".aller,.btn{min-width:0;max-width:100%}.btn{padding-inline:.8rem}", ".cs .btn{flex-shrink:1}",
-      ".pill{flex-wrap:wrap;padding:.3rem .5rem;gap:.1rem .3rem;letter-spacing:0}", ".pitch>*,.badge{max-width:100%}", ".badge{letter-spacing:.02em}",
+      ".pill{padding:.3rem .5rem;letter-spacing:0}", ".pitch>*,.badge{max-width:100%}", ".badge{letter-spacing:.02em}",
       ".ech-rj input{min-width:0}", ".big.span{font-size:1.5rem}", "table.niveaux{width:100%;table-layout:fixed}",
       ".wrap{padding-left:max(.5rem,env(safe-area-inset-left,0px));padding-right:max(.5rem,env(safe-area-inset-right,0px))}",
       ".card{padding:.7rem}", ":where(ul,ol){padding-left:1.2rem}.kchips{margin-inline:-.5rem;padding-inline:.5rem}}"])
@@ -198,7 +198,7 @@ describe("the whole page, the text grown by a page zoom of 250 % and more", () =
   });
 
   it("comes after the rules it adjusts, at the end of the sheet, each block with its twin on the page's container", () => {
-    for (const r of [".avis button{", ".inst ol{", ".pill{display:inline-flex", ".stcard .t{display:inline-block", ".status{display:grid",
+    for (const r of [".avis button{", ".inst ol{", ".pill{display:inline-block", ".stcard .t{display:inline-block", ".status{display:grid",
       ".plain{list-style:none", ".corps{display:grid", ".ech-g{display:grid", ".vis-grid.phones{", ".fonds label{", ".legend span{",
       ".aller{display:inline-flex", ".btn{display:inline-flex", ".cs .btn{", ".big.span{", ".kchips{display:flex", ".kch>summary{", "details.pli{background:",
       ".pitch{display:grid", ".badge{display:inline-block", ".ech-rj input{", ".table-wrap{overflow-x:auto}"])

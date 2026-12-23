@@ -43,7 +43,7 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | queue « veille », sous-requêtes | 2 | 100 |
 | queue « espace club », sous-requêtes | 4 | 100 |
 | pire passage planifié, appels KV et D1 | 221 | 1 000 |
-| pire passage planifié, CPU (ms) | 12 498 | 30 000 |
+| pire passage planifié, CPU (ms) | 12 418 | 30 000 |
 | pire passage planifié, mémoire déclarée (Mo) | 112 | 128 |
 | passage le plus chargé (cadences les plus courtes), sous-requêtes | 229 | 720 |
 | vue la plus chère, sous-requêtes | 100 | 200 |
@@ -63,16 +63,18 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 | | sous-requêtes | lectures KV | écritures KV | appels D1 | lignes D1 lues | lignes D1 écrites | CPU (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| pire passage planifié | 3 567 | 82 | 82 | 57 | 4 006 | 2 294 | 12 498 |
-| tâche planifiée, par jour | 100 758 | 8 451 | 6 219 | 3 321 | 348 457 | 61 861 | 430 845 |
-| tâche planifiée, par jour, cadences les plus courtes | 121 714 | 10 275 | 8 955 | 3 801 | 353 497 | 61 861 | 579 125 |
-| tâche planifiée, par mois (30 jours) | 3 022 737 | 253 530 | 186 570 | 99 643 | 10 453 701 | 1 855 821 | 12 925 347 |
+| pire passage planifié | 3 567 | 82 | 82 | 57 | 4 006 | 2 294 | 12 418 |
+| tâche planifiée, par jour | 100 758 | 8 451 | 6 219 | 3 321 | 348 457 | 61 861 | 407 805 |
+| tâche planifiée, par jour, cadences les plus courtes | 121 714 | 10 275 | 8 955 | 3 801 | 353 497 | 61 861 | 556 085 |
+| tâche planifiée, par mois (30 jours) | 3 022 737 | 253 530 | 186 570 | 99 643 | 10 453 701 | 1 855 821 | 12 234 147 |
 | tâches planifiées à part, par jour | 5 810 | 169 | 169 |  |  |  | 2 933 |
 | tâches planifiées à part, par mois (30 jours) | 174 300 | 5 070 | 5 070 |  |  |  | 87 990 |
 | tâches GitHub, par jour | 0 |  | 5 | 2 |  | 28 700 |  |
 | tâches GitHub, par mois (30 jours) | 0 |  | 150 | 60 |  | 861 000 |  |
 
 Les visites et les questions sont comptées par vue : leur total dépend du trafic.
+
+CPU mesuré dans les journaux du Worker du 22/12/2026 07:55 au 23/12/2026 07:55, heure de La Réunion : 154 678 ms pour les tâches planifiées (432 invocations, 892 ms au 95e centile pour celle des 5 minutes). Les totaux par jour ci-dessus additionnent le pire passage de chaque entrée, à froid : ils majorent cette mesure.
 
 Écritures KV par mois (30 jours) : 191 790 pour les tâches ci-dessus, et 475 200 au plus pour les copies de pages de l'île (web/data.ts ISLAND_PAGES : 55 clés, une écriture par clé toutes les 5 minutes au plus, quel que soit le trafic). Soit 666 990 au pire, face aux 1 000 000 incluses par mois. Les visites qui écrivent une copie d'une source de l'île (ISLAND_READS) s'y ajoutent selon le trafic.
 
@@ -152,7 +154,7 @@ Les visites et les questions sont comptées par vue : leur total dépend du tra
 | cpf:formations | formations CPF : les lignes de La Réunion du catalogue de Mon Compte Formation (Caisse des Dépôts, environ 780 Ko), écrites dans KV une fois par jour (queue « formations CPF ») | 1440 min | 12:15 | 4 | 1 | 1 |  |  |  | 60 | estimé |
 | capteurs:air | capteurs amateurs de particules (Sensor.Community) : les 5 dernières minutes sur l'île, une requête, gardées 2 heures dans KV (queue « capteurs amateurs ») | 15 min | 00:10 | 3 | 1 | 1 |  |  |  | 10 | code |
 | capteurs:social | capteurs amateurs de particules (sensors.social) : la dernière heure sur l'île, sa liste puis une requête par capteur de l'île (les 10 qui ont émis en dernier au plus), dans la copie de capteurs:air (queue « capteurs amateurs ») | 60 min | 00:10 | 11 |  |  |  |  |  | 10 | code |
-| radar:6h | pluie radar des 6 dernières heures pour le rejeu de /meteo : la dernière image de Météo-France ajoutée dans KV quand elle est nouvelle, ou un trou daté, et chaque quart d'heure une image gardée 24 heures (queue « historique radar ») | 5 min | 00:00 | 9 | 2 | 2 |  |  |  | 200 | estimé |
+| radar:6h | pluie radar des 6 dernières heures pour le rejeu de /meteo : la dernière image de Météo-France ajoutée dans KV quand elle est nouvelle, ou un trou daté, et chaque quart d'heure une image gardée 24 heures (queue « historique radar ») | 5 min | 00:00 | 9 | 2 | 2 |  |  |  | 120 | estimé |
 | radar:7j | semaine du radar pour le rejeu 7 jours de /meteo : chaque heure finie ajoutée par le passage du radar, la pluie la plus forte de l'heure, et chaque image de 5 min dans la clé de son jour (queue « historique radar ») | 60 min | 00:05 | 0 | 3 | 3 |  |  |  | 40 | estimé |
 | meteofrance:jeton | jeton Météo-France commun à tous les isolats : lu dans KV au premier besoin d'un isolat, à son échéance, après un refus (401) ou par le passage planifié quand son isolat n'en tient pas un bon pour 15 minutes de plus, au plus une fois par invocation | 1 min | 00:00 | 1 | 1 |  |  |  |  |  | estimé |
 | meteofrance:jeton:nouveau | jeton Météo-France commun à tous les isolats : un nouveau jeton demandé au portail et écrit dans KV par le passage planifié, 15 minutes avant l'échéance du précédent, soit environ toutes les 40 minutes | 40 min | 00:00 | 2 |  | 1 |  |  |  |  | estimé |

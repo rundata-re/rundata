@@ -41,6 +41,11 @@ import { COMMUNE_TILES, DOMAINS, HOME_TILES } from "./web/site.js";
 
 /** Where the measured figures come from. */
 export const MEASURED = "du 23/10/2026 23:07 au 25/10/2026 23:07, heure de La Réunion, dans les journaux du Worker";
+/**
+ * The CPU of the scheduled events as the Worker's logs measure it over a day (cpu_ms of each invocation), against the
+ * totals above, which add up each entry's worst run, cold: they bound it from above.
+ */
+export const CRONS_MESURES = { quand: "du 22/12/2026 07:55 au 23/12/2026 07:55, heure de La Réunion", ms: 154_678, invocations: 432, p95: 892 };
 
 /** The scheduled event's cadence (wrangler.jsonc, `*\/5 * * * *`), in minutes. */
 export const EVENT_MINUTES = 5;
@@ -571,6 +576,9 @@ const SCHEDULED: Entry[] = [
   // of 461 in 38 hours from 29/10/2026 18:00), up to two more reads of the radar a minute apart, one subrequest and
   // about 32 ms each: 9 and 200 ms at most. Since 01/11/2026 each image of 5 minutes keeps its lame d'eau in mm besides
   // (web/pluie-radar.ts, `mmChar`), with no read or write more: +48 % on the images of the rainy 31/10/2026, so 7 Mo.
+  // Measured again in Node on 23/12/2026: the HDF5 image 30 ms, the grid 8 ms, the 6 hours read, lengthened and written
+  // 0.3 ms dry (38 Ko) to 15 ms with rain over the whole island at every image (3.4 Mo), the 24 hours 0.3 to 3.4 ms: about
+  // 40 ms a run, 55 in heavy rain. At most, two more reads of the radar (2 × 38 ms) besides: 120 ms, no longer 200.
   {
     id: "radar:6h",
     queue: "historique radar",
@@ -578,7 +586,7 @@ const SCHEDULED: Entry[] = [
     what: "pluie radar des 6 dernières heures pour le rejeu de /meteo : la dernière image de Météo-France ajoutée dans KV quand elle est nouvelle, ou un trou daté, et chaque quart d'heure une image gardée 24 heures",
     every: EVENT_MINUTES,
     offset: 0,
-    run: { subrequests: 9, kvReads: 2, kvWrites: 2, cpuMs: 200, memoryMb: 7 },
+    run: { subrequests: 9, kvReads: 2, kvWrites: 2, cpuMs: 120, memoryMb: 7 },
     from: ["src/web/pluie-retro.ts"],
     basis: "estimé",
   },
@@ -1407,6 +1415,7 @@ export function budget(entries = REGISTRY): string {
     totalRow("tâches GitHub, par jour", actions) + "\n" +
     totalRow("tâches GitHub, par mois (30 jours)", actions, 30) + "\n\n" +
     `Les visites et les questions sont comptées par vue : leur total dépend du trafic.\n\n` +
+    `CPU mesuré dans les journaux du Worker ${CRONS_MESURES.quand} : ${n(CRONS_MESURES.ms)} ms pour les tâches planifiées (${n(CRONS_MESURES.invocations)} invocations, ${n(CRONS_MESURES.p95)} ms au 95e centile pour celle des 5 minutes). Les totaux par jour ci-dessus additionnent le pire passage de chaque entrée, à froid : ils majorent cette mesure.\n\n` +
     kvWritesMonth(day, own, actions) +
     `## Tâche planifiée\n\n${HEAD}\n${by("planifiée")}\n\n` +
     `## Tâches planifiées à part\n\nChacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec le budget d'une construction de copie (${n(BUILD_BUDGET)} sous-requêtes)\u00a0: elle ne compte ni dans la tâche planifiée des 5 minutes ni dans son pire passage.\n\n${HEAD}\n${by("planifiée à part")}\n\n` +

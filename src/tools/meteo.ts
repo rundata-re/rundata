@@ -376,6 +376,19 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
   if (complement) chosen.push(complement);
 
   const shown = chosen.filter((x) => x !== complement).slice(0, 2);
+  // The present weather and the sky of an airport (METAR), beside the Météo-France station at the same spot: the place
+  // pages show the first two stations, and the METAR, at the same spot as that station, was never one of them
+  // (23/12/2026: « +RA » at Gillot said to the tool only). Not for the tool when the METAR is listed already; never an
+  // old or unreachable one.
+  const aeroport = new Map(shown.flatMap((x) => {
+    if (x.o.station.source !== meteofrance.SOURCE.id) return [];
+    const m = obs.find(({ o }) => o.station.source === "metar" && sameSpot(o, x.o));
+    if (!m || m.stale || (recent === true && chosen.some((y) => y.o === m.o))) return [];
+    const t = when(m.o.time, now);
+    const mesures = Object.fromEntries(m.o.readings.filter((rd) => rd.variable === "temps_present" || rd.variable === "ciel").map((rd) => [rd.variable, show(rd)]));
+    if (t.age_min > OLD_MINUTES || !Object.keys(mesures).length) return [];
+    return [[x, { station: m.o.station.nom, source: m.o.station.source, heure_mesure: t.heure_mesure, mesures }] as const];
+  }));
   // Named, since the warning often concerns the second station only.
   const warnings = [...new Set(shown.filter((x) => x.f.pertinence !== "bonne" && x.f.avertissements[0])
     .map((x) => `${x.o.station.nom} : ${x.f.avertissements[0].replace(/^La station est/, "station")}`))];
@@ -403,7 +416,7 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
   // The networks whose measures the answer says (rule 3): for the tool, the stations listed, and Météo-France's for the
   // hourly rain and temperatures; the place pages keep every network, as they always did.
   const dits = recent === true
-    ? list.map((p) => p.source).filter((n) => chosen.some((x) => x.o.station.source === n.id) || (n.id === meteofrance.SOURCE.id && (pluie || commune || jour)))
+    ? list.map((p) => p.source).filter((n) => chosen.some((x) => x.o.station.source === n.id) || (n.id === meteofrance.SOURCE.id && (pluie || commune || jour)) || [...aeroport.values()].some((a) => a.source === n.id))
     : list.map((p) => p.source);
   const sources = credits([...dits, ...(rain ? [radar.SOURCE] : []), ...(uvPrevu ? [uv.SOURCE] : []), ...(uvMesure_ ? [uvMesure.SOURCE, uvMesure.SOURCE_OZONE] : [])]);
 
@@ -421,9 +434,10 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
   return text({
     lieu: placeBlock(lieu, r),
     resume: resumeAll,
-    stations: chosen.map(({ o, stale, f }) => {
+    stations: chosen.map((x) => {
+      const { o, stale, f } = x;
       const { avertissements, score: _score, ...fit } = f;
-      const block = stationBlock(o, stale, now, recent === true);
+      const block = { ...stationBlock(o, stale, now, recent === true), ...(aeroport.has(x) ? { aeroport: aeroport.get(x) } : {}) };
       const all = [...avertissements, ...(block.avertissements ?? [])];
       // For the tool, a station's commune and side of the island only when they are not the place's (`lieu` says those
       // once): 23/12/2026, « centre (cirques, plaines) » four times at Cilaos. The place pages read them on each.

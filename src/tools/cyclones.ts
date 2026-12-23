@@ -136,16 +136,23 @@ const PREFECTURE_WAIT_MS = 3000;
 /** The vigilance not read: said first, never an answer that reads as « no alert » (23/11/2026). */
 export const ALERTE_NON_LUE = "L'alerte cyclonique de Météo-France n'a pas pu être lue à l'instant : voir vigilance.meteofrance.fr et la préfecture (reunion.gouv.fr).";
 
+/**
+ * The prefecture not answering and no decision kept: a decision of the day may be missing, said with where they are
+ * published, never an answer that reads as « no decision ».
+ */
+export const PREFECTURE_MUETTE = `La préfecture n'a pas répondu\u00a0: une décision prise aujourd'hui peut manquer ici. Ses décisions sont publiées sur ${OFFICIAL.prefecture}.`;
+
 /** The cyclone alert of the prefecture through Météo-France's vigilance, and what it means for the schools; `non_lue` when it cannot be read, undefined without the key. */
 async function alert(cache: Cache, now: Date) {
   if (!mf.enabled()) return undefined;
   try {
     // The prefecture's last decision beside the bulletin: never more than the bulletin's wait, and none when it fails.
-    const decision = prefecture.cyclone(cache).then((x) => x.value).catch(() => null);
-    const [lue, c] = await Promise.all([mf.vigilance(cache), Promise.race([decision, new Promise<null>((r) => setTimeout(() => r(null), PREFECTURE_WAIT_MS))])]);
+    // `undefined` when the prefecture fails or is late with no decision kept; `null` when it answers without one.
+    const decision = prefecture.cyclone(cache).then((x) => x.value, () => undefined);
+    const [lue, c] = await Promise.all([mf.vigilance(cache), Promise.race([decision, new Promise<undefined>((r) => setTimeout(() => r(undefined), PREFECTURE_WAIT_MS))])]);
     const v = lue.value;
     // The cyclone's section of the prefecture not read: a decision may be missing, said beside the alert.
-    const silent = await prefecture.rubriqueNonLue(cache, now).catch(() => undefined);
+    const silent = (await prefecture.rubriqueNonLue(cache, now).catch(() => undefined)) ?? (c === undefined ? PREFECTURE_MUETTE : undefined);
     return { texte: cycloneAlert(v, now), ecoles: ecolesBlock(v, now, c), vie_quotidienne: quotidienLine(v, now), injoignable: silent, lecture: lectureGardee(lue) };
   } catch (err) {
     console.error(`source ${mf.SOURCE.id} indisponible:`, why(err));

@@ -1517,6 +1517,8 @@ export interface CyclonesAnswer {
   alerte_cyclonique?: string;
   /** The alert read from the vigilance's last copy: the time of that read (tools/vigilance.ts `lectureGardee`). */
   lecture_alerte?: string;
+  /** The prefecture's cyclone section or the prefecture itself not answering: a decision may be missing (tools/cyclones.ts). */
+  injoignable?: string;
   vie_quotidienne?: string;
   ecoles?: ReturnType<typeof ecolesBlock>;
   systemes_actifs?: ReturnType<typeof activeRow>[];

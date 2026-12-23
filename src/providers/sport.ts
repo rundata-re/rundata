@@ -7,7 +7,8 @@
  * - Handball: the regional D1, men and women, from the FFHB's competition pages (the matches of the next and of the
  *   last round, the standings).
  * - Volleyball: every pool of the league (R1 and R2, men and women), from the FFVB's results pages (every match of the
- *   season, the sets). Cancellations are not there: see sport-avis.ts.
+ *   season, the sets). Cancellations are not there: see sport-avis.ts. Since the FFVB's site refuses us (17/12/2026), the
+ *   results of the week, as the league's articles « Résultats seniors : semaine du … » give them (lrvb.re), read apart.
  * - Sailing: the regattas of the league from the FFVoile's API (calendar, results published or not).
  * - Golf: the club competitions of the three courses from ffgolf's search.
  * - Motor sport: the calendar of the Ligue du sport automobile de La Réunion (rallies, karting, acceleration).
@@ -56,6 +57,14 @@ export const SOURCES = {
     licence: "Information publique (avis officiels de la Ligue, cités avec leur lien)",
     attribution: "LRVB",
     url: "https://lrvb.re/",
+  },
+  lrvb_resultats: {
+    id: "lrvb_resultats",
+    nom: "Volley-ball : résultats seniors de la Ligue réunionnaise (articles de la semaine)",
+    organisme: "Ligue réunionnaise de volley-ball (LRVB)",
+    licence: "Information publique (résultats publiés par la Ligue, chacun cité avec le lien de son article)",
+    attribution: "LRVB",
+    url: "https://lrvb.re/tag/senior/",
   },
   lrvb_tournois: {
     id: "lrvb_tournois",
@@ -246,6 +255,13 @@ export interface Match {
   salle?: string;
   /** Volley: the FFVB's pool code, « R2F ». */
   poule?: string;
+  /**
+   * Volley, from the league's article of the week (`resultatsLigue`): the week the match was played in, its day not
+   * given; `date` is then the week's last day, for sorting only.
+   */
+  semaine?: { du: string; au: string };
+  /** Volley, from the league's article of the week: that article. */
+  article?: string;
 }
 
 export interface Rang {
@@ -383,6 +399,68 @@ export async function championnats(cache: Cache, which: "handball" | "volley"): 
     });
     if (parts.every((p) => p.status === "rejected") && !all.some((c) => c.lu_a)) throw (parts[0] as PromiseRejectedResult).reason;
     return all;
+  });
+}
+
+// The league's posts (WordPress), the latest first: the articles of results among them, each with its content.
+const LIGUE_POSTS = "https://lrvb.re/wp-json/wp/v2/posts?search=resultats%20seniors&per_page=5&_fields=date,link,title,content";
+// « Résultats seniors : semaine du 07 au 13 décembre 2026 », « … du 30 novembre au 6 décembre 2026 ».
+const WEEK = /^R[ée]sultats seniors\s*:\s*semaine du (\d{1,2})(?:er)?(?: (\p{L}+))? au (\d{1,2})(?:er)? (\p{L}+) (\d{4})$/u;
+// « -R1F VBC ST LEU // VBC SD : 3/2 score final : (25:16, 22:25, 20:25, 25:17, 15:12) »; « … : en attente du score ».
+const RESULT = /^-?\s*(R?\d[FM][AB]?)\s+(.+?)\s+\/\/\s+(.+?)\s*:\s*(\d)\s*\/\s*(\d)\s+score final\s*:\s*\(([\d:,\s]+)\)$/;
+
+export interface PostLigue {
+  date: string;
+  link: string;
+  title: { rendered: string };
+  content: { rendered: string };
+}
+
+/** « 07 », « décembre », « 2026 » → « 2026-12-07 »; undefined for a month it does not know. */
+function frenchDate(d: string, month: string, year: number): string | undefined {
+  const m = MONTHS.indexOf(month.toLowerCase());
+  return m < 0 ? undefined : `${year}-${String(m + 1).padStart(2, "0")}-${d.padStart(2, "0")}`;
+}
+
+/**
+ * The matches played that the league's articles of the week give, pool by pool: teams, sets won, sets, the week and
+ * the article. A match « en attente du score » and an article of another kind (« Résultats de ce mois de mai ») are
+ * left out.
+ */
+export function parseResultatsLigue(posts: PostLigue[]): Match[] {
+  const seen = new Set<string>();
+  return posts.flatMap((p) => {
+    const w = WEEK.exec(clean(p.title.rendered));
+    if (!w) return [];
+    const year = Number(w[5]);
+    const au = frenchDate(w[3], w[4], year);
+    // « du 30 novembre au 6 décembre »: its own month; « du 28 décembre au 3 janvier 2027 »: the year before.
+    const firstMonth = w[2] ?? w[4];
+    const du = frenchDate(w[1], firstMonth, w[2] && MONTHS.indexOf(w[2].toLowerCase()) > MONTHS.indexOf(w[4].toLowerCase()) ? year - 1 : year);
+    if (!du || !au) return [];
+    const link = httpUrl(p.link);
+    return [...p.content.rendered.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].flatMap(([, li]) => {
+      const r = RESULT.exec(clean(li));
+      if (!r) return [];
+      const key = `${r[1]}|${r[2]}|${r[3]}|${du}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ date: au, domicile: r[2], exterieur: r[3], score: `${r[4]}-${r[5]}`, detail: r[6].replace(/\s+/g, " ").trim(), poule: r[1], semaine: { du, au }, ...(link && { article: link }) }];
+    });
+  });
+}
+
+/**
+ * The results of the league's articles, as one championship per pool (VOLLEY's names), without standings. Read every
+ * 6 hours: the league posts once a week, on Sunday night or Monday.
+ */
+export async function resultatsLigue(cache: Cache): Promise<Cached<Championnat[]>> {
+  return cache.get("sport:volley-ligue", 6 * 3600, async () => {
+    const matchs = parseResultatsLigue(await getJson<PostLigue[]>(SOURCES.lrvb_resultats.id, LIGUE_POSTS, 15_000, UA_JSON));
+    return VOLLEY.flatMap((c) => {
+      const mine = matchs.filter((m) => m.poule === c.poule);
+      return mine.length ? [{ sport: "volley" as const, nom: c.nom, matchs: mine, classement: [], lien: SOURCES.lrvb_resultats.url }] : [];
+    });
   });
 }
 

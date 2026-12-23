@@ -180,6 +180,8 @@ export interface Item {
   /** The volley league's calendar gives this match another day or hour than the FFVB (`dateLigue`): said, to check with the club. */
   autre_date?: string;
   lien?: string;
+  /** A volley result read in the league's article of the week (`src.resultatsLigue`): that article, also its `lien`. */
+  article?: string;
   /** « réservé aux adhérents de <club> »: a club's session, told only to who says they are a member. */
   acces?: string;
   site_du_club?: string;
@@ -220,9 +222,23 @@ export function dateLigue(m: Pick<src.Match, "date" | "domicile" | "exterieur" |
  */
 export const sets = (detail: string | undefined) => detail?.replace(/\b(\d{1,2}):(\d{1,2})\b/g, "$1-$2");
 
+/** « semaine du lundi 07/12 au dimanche 13/12 »: a result of the league's article, its day not given. */
+export const semaine = (w: { du: string; au: string }) => `semaine ${duAu(w.du, w.au)}`;
+
+/**
+ * The day and hour of a result of the league's article, when the league's calendar gave that match in that week (same
+ * pool, same teams); else undefined, and the week is said.
+ */
+export function jourLigue(m: Pick<src.Match, "domicile" | "exterieur" | "poule" | "semaine">, ligue: MatchLigue[]): string | undefined {
+  if (!m.semaine || !m.poule) return undefined;
+  const { du, au } = m.semaine;
+  return ligue.find((l) => l.poule === m.poule && team(l.domicile) === team(m.domicile) && team(l.exterieur) === team(m.exterieur) && l.date.slice(0, 10) >= du && l.date.slice(0, 10) <= au)?.date;
+}
+
 function matchRow(c: src.Championnat, m: src.Match, calledOff: avis.Avis[], ligue: MatchLigue[] = []): Row {
   const cs = CLUB_SPORTS[c.sport]!;
   const other = c.sport === "volley" ? dateLigue(m, ligue) : undefined;
+  const jour = jourLigue(m, ligue);
   const home = clubOf(cs, m.domicile);
   const away = clubOf(cs, m.exterieur);
   const salle = m.salle ? title(m.salle) : undefined;
@@ -230,8 +246,8 @@ function matchRow(c: src.Championnat, m: src.Match, calledOff: avis.Avis[], ligu
   return {
     sport: NAMES[c.sport],
     competition: c.nom,
-    quand: quand(m.date),
-    date: m.date,
+    quand: jour ? quand(jour) : m.semaine ? semaine(m.semaine) : quand(m.date),
+    date: jour ?? m.date,
     epreuve: `${m.domicile} – ${m.exterieur}`,
     equipes: home?.sigle || away?.sigle ? `${full(m.domicile, home)} – ${full(m.exterieur, away)}` : undefined,
     score: m.score,
@@ -242,7 +258,9 @@ function matchRow(c: src.Championnat, m: src.Match, calledOff: avis.Avis[], ligu
     selon: off ? `${off.source}${off.reporte_au ? `, reporté au ${quand(off.reporte_au)}` : off.a_rejouer ? ", à rejouer à une date à fixer" : ""}` : undefined,
     lien_avis: off?.lien,
     autre_date: other ? `La Ligue réunionnaise de volley-ball annonce ce match le ${quand(other.date)} : vérifier auprès du club.` : undefined,
-    lien: c.lien,
+    // A result of the league's article: that article (cited with its link, 23/12/2026).
+    lien: m.article ?? c.lien,
+    article: m.article,
     communes: [home?.commune, away?.commune],
     clubs: [home, away],
   };
@@ -373,10 +391,12 @@ export async function gather(cache: Cache, sport: Sport | undefined, now: Date, 
   // The volley league's calendar: its events on the sand are the beach volley's (« beach »), the others the volley's.
   const league = want("volley") || want("beach_volley");
   const agendasWanted = league || clubsWanted;
-  const [grandRaid, handball, volley, voile, golfs, auto, canoe, notices, presse, agendas] = await Promise.all([
+  const [grandRaid, handball, volley, volleyLigue, voile, golfs, auto, canoe, notices, presse, agendas] = await Promise.all([
     want("grand_raid") ? attempt(src.SOURCES.livetrail, () => src.grandRaid(cache, now)) : undefined,
     want("handball") ? attempt(src.SOURCES.ffhb, () => src.championnats(cache, "handball")) : undefined,
     want("volley") ? attempt(src.SOURCES.ffvb, () => src.championnats(cache, "volley")) : undefined,
+    // The results of the week as the league's articles give them: the FFVB's site refuses us since 17/12/2026.
+    want("volley") ? attempt(src.SOURCES.lrvb_resultats, () => src.resultatsLigue(cache)) : undefined,
     want("voile") ? attempt(src.SOURCES.ffvoile, () => src.regates(cache, now)) : undefined,
     want("golf") ? attempt(src.SOURCES.ffgolf, () => src.golf(cache, now)) : undefined,
     want("sport_auto") ? attempt(src.SOURCES.lsar, () => src.sportAuto(cache)) : undefined,
@@ -393,7 +413,7 @@ export async function gather(cache: Cache, sport: Sport | undefined, now: Date, 
   const ofSport = agendas?.clubs?.value.filter((e) => (!sport || sportDuClub(e.organisateur?.sport) === sport) && (adherent || !e.reserve_adherents));
   return {
     grandRaid,
-    championnats: [handball, volley].filter((x): x is Got<src.Championnat[]> => !!x),
+    championnats: [handball, volley, volleyLigue].filter((x): x is Got<src.Championnat[]> => !!x),
     // The matches of the league's calendar, to set beside the FFVB's (dateLigue).
     matchsLigue: league ? (agendas?.tournois?.value ?? []).flatMap((e) => e.matchs ?? []) : [],
     epreuves: [
@@ -537,11 +557,11 @@ function freshness(got: { value?: Cached<unknown>; source: SourceInfo }[]) {
     const champs = Array.isArray(g.value.value) && (g.value.value as { matchs?: src.Match[] }[]).every((c) => Array.isArray(c?.matchs))
       ? (g.value.value as src.Championnat[])
       : undefined;
-    const last = champs?.flatMap((c) => c.matchs.filter((m) => m.score && m.date).map((m) => m.date)).sort().at(-1);
+    const last = champs?.flatMap((c) => c.matchs.filter((m) => m.score && m.date)).sort((x, y) => x.date.localeCompare(y.date)).at(-1);
     return [{
       source: g.source.nom,
       lu: quand(localClock(g.value.fetchedAt)) + (g.value.stale ? g.value.illisible ? " (dernière copie\u00a0: la source répond, mais rundata.re n'arrive pas à la lire)" : " (dernière copie : la source ne répond pas)" : ""),
-      dernier_resultat: last ? quand(last) : undefined,
+      dernier_resultat: last ? (last.semaine ? semaine(last.semaine) : quand(last.date)) : undefined,
     }];
   });
 }
@@ -575,8 +595,11 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
   const { du, au } = sport === "beach_volley" && asked.du < today ? { ...asked, du: today } : asked;
   const press = avis.avisPresse(data.presse?.value.infos, now);
   const calledOff = [...(data.avis?.value?.value ?? []), ...press.avis];
+  // A result of the league's article that the FFVB's pages give too (when they answer again): the FFVB's, once.
+  const ffvbPlayed = new Set(data.championnats.filter((g) => g.source.id === src.SOURCES.ffvb.id).flatMap((g) => (g.value?.value ?? []).flatMap((c) => c.matchs.filter((m) => m.score).map((m) => `${m.poule}|${team(m.domicile)}|${team(m.exterieur)}|${m.score}`))));
+  const twice = (m: src.Match) => !!m.semaine && ffvbPlayed.has(`${m.poule}|${team(m.domicile)}|${team(m.exterieur)}|${m.score}`);
   const rows: Row[] = [
-    ...data.championnats.flatMap((g) => (g.value?.value ?? []).flatMap((c) => c.matchs.filter((m) => m.date).map((m) => matchRow(c, m, calledOff, data.matchsLigue ?? [])))),
+    ...data.championnats.flatMap((g) => (g.value?.value ?? []).flatMap((c) => c.matchs.filter((m) => m.date && !twice(m)).map((m) => matchRow(c, m, calledOff, data.matchsLigue ?? [])))),
     ...data.epreuves.flatMap((g) => (g.value?.value ?? []).map((e) => eventRow(e, calledOff))),
     ...(data.clubs?.value?.value ?? []).flatMap(clubRow),
   ].flatMap((r) => {
@@ -616,7 +639,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
     }));
 
   const standings = sport === "handball" || sport === "volley"
-    ? data.championnats.flatMap((g) => (g.value?.value ?? []).map((c) => ({ competition: `${NAMES[c.sport]}, ${c.nom}`, classement: c.classement.map((r) => `${r.place}. ${r.equipe} ${r.points} pts (${r.joues} j)`), lien: c.lien })))
+    ? data.championnats.filter((g) => g.source.id !== src.SOURCES.lrvb_resultats.id).flatMap((g) => (g.value?.value ?? []).map((c) => ({ competition: `${NAMES[c.sport]}, ${c.nom}`, classement: c.classement.map((r) => `${r.place}. ${r.equipe} ${r.points} pts (${r.joues} j)`), lien: c.lien })))
     : undefined;
 
   // The programmes of the communes asked, or of the whole island; never those of a club, nor past ones.

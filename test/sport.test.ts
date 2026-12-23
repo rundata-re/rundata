@@ -71,6 +71,7 @@ function file(url: string): string | undefined {
   if (url.includes("livetrail")) return url.endsWith("global-event") ? "livetrail_event.json" : url.endsWith("summaries") ? "livetrail_summaries.json" : "livetrail_lives.json";
   if (url.includes("ffhandball")) return `ffhb_d1${url.includes("masculin") ? "sm" : "sf"}${url.includes("journee-5") ? "_j5" : ""}.html`;
   if (url.includes("ffvbbeach")) return `ffvb_${url.split("poule=")[1].toLowerCase()}.html`;
+  if (url.includes("lrvb.re/wp-json")) return "lrvb_resultats.json";
   if (url.includes("lrvb.re")) return "lrvb_home.html";
   if (url.includes("ffvoile")) return "ffvoile.json";
   if (url.includes("ffgolf")) return "ffgolf.json";
@@ -707,7 +708,8 @@ describe("sport", () => {
     expect(b.indisponible).toEqual(["Handball : championnats régionaux de la Ligue de La Réunion (FFHB)"]);
     down = /lrvb/;
     const v = body(await sportTool(cache(), "volley", undefined, "samedi", NOW));
-    expect(v.indisponible).toEqual(["Volley-ball : avis de la Ligue réunionnaise (annulations, reports)"]);
+    // The league's site down: its articles of results and its notices.
+    expect(v.indisponible).toEqual(["Volley-ball : résultats seniors de la Ligue réunionnaise (articles de la semaine)", "Volley-ball : avis de la Ligue réunionnaise (annulations, reports)"]);
     expect(v.a_venir).toHaveLength(10);
     expect(b.a_venir.some((r: { sport: string }) => r.sport === "volley-ball")).toBe(true);
   });

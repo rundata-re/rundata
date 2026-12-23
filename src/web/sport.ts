@@ -30,7 +30,8 @@ const sportOf = (s: string) => (s === "canoë-kayak" ? SPORT_SAID[s] : s);
  * league's note kept after it ; « vendredi 06/11 et samedi 07/11 » → « 06/11 et 07/11 ».
  */
 const shortWhen = (q: string) =>
-  q.startsWith("du ") ? q.replace(/^du \S+ (\S+) au \S+ (\S+)( \(.+\))?$/, "$1 → $2$3")
+  q.startsWith("semaine du ") ? q.replace(/^semaine du \S+ (\S+) au \S+ (\S+)$/, "semaine du $1 au $2")
+  : q.startsWith("du ") ? q.replace(/^du \S+ (\S+) au \S+ (\S+)( \(.+\))?$/, "$1 → $2$3")
   : / et \S+ \d/.test(q) ? q.replace(/^\S+ (\S+) et \S+ (\S+)$/, "$1 et $2")
   : q.replace(/^(\S{3})\S* /, "$1. ").replace(" à ", ", ");
 
@@ -40,8 +41,9 @@ function sportRow(r: SportAnswer["resultats"] extends (infer T)[] | undefined ? 
   const right = withScore
     ? html`<span class="score">${r.score ?? ""}</span>`
     : r.etat === "annulée" || r.etat === "reportée" ? html`<span class="q-mauvaise">${r.etat}</span>` : html`<span class="q-none">${shortWhen(r.quand)}</span>`;
-  // A match links nowhere of its own: its championship's page is linked once, under the standings.
-  const name = r.lien && !r.competition ? html`<a href="${lienSur(r.lien)}" rel="noopener">${r.epreuve}</a>` : r.epreuve;
+  // A match links nowhere of its own: its championship's page is linked once, under the standings. A result of the
+  // volley league's article of the week: that article, the source of its score (23/12/2026).
+  const name = r.article ? html`<a href="${lienSur(r.article)}" rel="noopener">${r.epreuve}</a>` : r.lien && !r.competition ? html`<a href="${lienSur(r.lien)}" rel="noopener">${r.epreuve}</a>` : r.epreuve;
   return html`<li><span>${name} <small>${small}${withScore && r.detail ? html` · ${r.detail}` : ""}</small></span>${right}</li>`;
 }
 

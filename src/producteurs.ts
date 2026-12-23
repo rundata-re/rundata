@@ -237,6 +237,7 @@ export const FICHES: Record<string, Fiche> = {
   ffck: { famille: "information_publique", producteurs: ["Fédération française de canoë kayak et sports de pagaie"] },
   lrvb: { famille: "information_publique", producteurs: ["Ligue réunionnaise de volley-ball"] },
   lrvb_tournois: { famille: "information_publique", producteurs: ["Ligue réunionnaise de volley-ball"] },
+  lrvb_resultats: { famille: "information_publique", producteurs: ["Ligue réunionnaise de volley-ball"] },
   lsar: { famille: "information_publique", producteurs: ["Ligue du sport automobile de La Réunion"] },
   // A platform: the clubs it names, from its last copy, counted live.
   sportsregions: { famille: "information_publique", producteurs: [] },

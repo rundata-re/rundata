@@ -48,8 +48,10 @@ describe("a market on a public holiday", () => {
   it("is said « Marché, jour férié » on /aujourdhui, with the town hall's doubt, never « Marché aujourd'hui »", () => {
     const sl = pageOf("saint-louis")!;
     const html = aujourdhuiPage("https://rundata.re", sl, resume(sl, {} as never, at("2026-12-25")), null);
-    expect(html).toMatch(/<li>Marché, jour férié : <a [^>]*><b>Marché forain de La Rivière<\/b><\/a> <span class="note">jour férié\u00a0: la mairie n&#39;a pas dit si ce marché se tient \(Noël\u00a0; habituellement de 6\u00a0h à 13\u00a0h\)/);
+    expect(html).toMatch(/<li>Marché, jour férié : <a [^>]*><b>Marché forain de La Rivière<\/b><\/a> <span class="note">la mairie n&#39;a pas dit si ce marché se tient \(Noël\u00a0; habituellement de 6\u00a0h à 13\u00a0h\)/);
     expect(html).not.toMatch(/Marché aujourd'hui : <a [^>]*><b>Marché forain de La Rivière/);
+    // The head of its text, « jour férié : », is the label's: not said twice.
+    expect(html).not.toMatch(/Marché, jour férié : <a [^>]*>.*?<\/a> <span class="note">jour férié/);
   });
 
   it("is said by a market open all week on /aujourdhui as in the tool (Saint-Pierre, 25/12)", () => {
@@ -126,7 +128,8 @@ describe("a change of day announced by the town hall", () => {
     expect(r.resume).toContain("pas de marché aujourd'hui : Marché forain du Sud Sauvage, tenu le jeudi 24/12 à la place, aux mêmes heures");
     expect(r.resume).not.toMatch(/(?<!pas de )marché aujourd'hui : Marché forain du Sud Sauvage/);
     const html = aujourdhuiPage("https://rundata.re", sj, r, null);
-    expect(html).toMatch(/<li>Pas de marché aujourd'hui : <a [^>]*><b>Marché forain du Sud Sauvage<\/b>/);
+    // « pas ce jour-là : », the label's, not said twice.
+    expect(html).toMatch(/<li>Pas de marché aujourd'hui : <a [^>]*><b>Marché forain du Sud Sauvage<\/b><\/a> <span class="note">tenu le jeudi 24\/12 à la place, aux mêmes heures/);
     // The count of the day's markets leaves it out; the line stays, saying so.
     const all = marchesDuJour("2026-12-25");
     expect(all.filter((m) => m.pas_tenu).map((m) => m.nom)).toEqual(["Marché forain du Sud Sauvage"]);

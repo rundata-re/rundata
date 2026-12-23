@@ -9,7 +9,7 @@ import { porte } from "./aller.js";
 import { resolvePlace } from "../places/resolve.js";
 import type { Cached } from "../cache.js";
 import { localTime } from "../geo.js";
-import { a, enGrand, fourchette, fr } from "../tools/format.js";
+import { a, fr } from "../tools/format.js";
 import * as candhis from "../providers/candhis.js";
 import type { Alerte, SeaData } from "./data.js";
 import { GAUGES } from "../providers/maregraphes.js";
@@ -18,17 +18,18 @@ import * as cetaces from "../tools/cetaces.js";
 import { CITATION as TIDE_CITATION, LABEL as TIDE_LABEL } from "../maree/calcul.js";
 import { NEAR_KM, shomPort, tidesAt } from "../tools/maree.js";
 import { WEBCAMS_PLAGES } from "../tools/mer.js";
-import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
+import { regleCourte, T as REQUIN } from "../eau/requin.js";
+import { brut, echappe, href as lienSur, html } from "./html.js";
 import { islandMap, type Marker } from "./map.js";
-import { legende } from "./carte-legende.js";
+import { COUNT_COLOR, legende } from "./carte-legende.js";
 import { slugify } from "./places.js";
 
 // Webcams of the whole island, by La Réunion 974 en images: their home page, a link only. Never their volcano page,
 // whose alert levels do not follow the ORSEC plan.
 const WEBCAMS_ILE = "https://lareunion.site/";
-import { bathingBlock, ruleTop } from "./baignade.js";
+import { bathingBody, PATH as BAIGNADE, say } from "./baignade.js";
 import { coupable, loading } from "./domains.js";
-import { adressesCoupables, anchorId, chip, connector, credits, dayMonth, deg, DESCRIPTION_MAX, icon, ISLAND, jourDe, layout, leAt, leJour, lesJours, seaName, SITE, thin } from "./pages.js";
+import { adressesCoupables, anchorId, credits, dayMonth, deg, DESCRIPTION_MAX, ISLAND, jourDe, layout, leAt, leJour, lesJours, seaName, SITE, thin } from "./pages.js";
 
 /** An outside link, opened in a new tab: the IRT's webcams and La Réunion 974 en images. */
 const dehors = (lien: string, texte: string) => html`<a href="${lienSur(lien)}" target="_blank" rel="noopener">${texte}<span aria-hidden="true">\u00a0↗</span></a>`;
@@ -47,16 +48,15 @@ export function webcamsSection(): string {
   <p class="note">${dehors(WEBCAMS_ILE, "D'autres webcams de l'île")}, sur le site de La Réunion 974 en images.</p></section>`.texte;
 }
 
-const CROWDED = new Set(["Plage de la Saline les Bains", "Plage de Saint-Paul"]);
-
 /**
  * The risk of coral bleaching at the three points of NOAA's grid, in the validated words: the level in words with a scale
  * of 0 to 7 in night blue (the level's cell full), never NOAA's yellow, orange and red, and what the level is (the
  * highest of the last 7 days, or of the days the source has). A point without a level had none on any of those days, so it
  * says so of « ces jours », never of one day.
  */
-export function reefSection(c: Cached<coraux.Coraux> | null): string {
-  const head = html`<div class="sec-h"><p class="eyebrow">Indice satellite, selon NOAA</p><h2 id="h-coraux">${coraux.TITRE}</h2>`;
+export function reefSection(c: Cached<coraux.Coraux> | null, plie = false): string {
+  // Folded on /mer, its title is the fold's summary, which carries the id (23/12/2026: the title said twice).
+  const head = html`<div class="sec-h"><p class="eyebrow">Indice satellite, selon NOAA</p>${plie ? "" : html`<h2 id="h-coraux">${coraux.TITRE}</h2>`}`;
   if (!c) return html`<section aria-labelledby="h-coraux">${head}<p>La grille de NOAA Coral Reef Watch n'a pas pu être lue pour le moment.</p></div></section>`.texte;
   const points = c.value.points.map((p) => html`<li><span class="lieu">${p.nom.charAt(0).toUpperCase() + p.nom.slice(1)}</span> ${
     p.niveau != null
@@ -79,11 +79,11 @@ export function reefSection(c: Cached<coraux.Coraux> | null): string {
  * the day's state (the humpback whales' period of rules or not), then the twelve rules with their articles. Computed
  * at each view, nothing read.
  */
-export function whaleSection(now: Date): string {
+export function whaleSection(now: Date, plie = false): string {
   const rows = cetaces.REGLES.map((r) => html`<tr><td data-label="Règle">${r.regle}</td><td data-label="Texte">${r.article.charAt(0).toUpperCase() + r.article.slice(1)}</td></tr>`);
   const links = cetaces.LIENS.map((l, i) => html`${i ? "\u00a0; " : ""}<a href="${lienSur(l.pdf)}">${l.texte}</a> (<a href="${lienSur(l.page)}">sa page<span class="sr"> (${l.texte})</span></a>)`);
   return html`<section aria-labelledby="h-cetaces">
-  <div class="sec-h"><p class="eyebrow">${cetaces.T.surtitre}</p><h2 id="h-cetaces">${cetaces.T.titre}</h2>
+  <div class="sec-h"><p class="eyebrow">${cetaces.T.surtitre}</p>${plie ? "" : html`<h2 id="h-cetaces">${cetaces.T.titre}</h2>`}
   <p>${cetaces.etatDuJour(now)} ${cetaces.T.presence}</p></div>
   <div class="card"><table class="drought niveaux"><caption class="sr">${cetaces.T.titre}</caption><thead><tr><th scope="col">Règle</th><th scope="col">Texte</th></tr></thead><tbody>${rows}</tbody></table>
   <p class="note">${cetaces.T.foi} ${links}.</p>
@@ -114,6 +114,82 @@ export function seaMeasure(seen: { jour?: string; heure?: string }[]): string {
   return `Mesure par satellite (NOAA CoastWatch et NASA), ${parts.join("\u00a0; ")}.`;
 }
 
+
+/** A value measured on the map of /mer (a buoy, a tide gauge, a satellite's pass): the night of the counts, as every measure. */
+export const RELEVE = COUNT_COLOR;
+/** A value forecast or computed (the waves of a model, the next tide): the secondary text's grey, its figure in night. */
+export const ESTIME = "#b4c6d8";
+
+/**
+ * The points of the coast on the map (the user, 23/12/2026: the temperature, the swell and the tide on the map, at a
+ * glance): eight beaches of the 14, around the island, each with its water and its swell on one pill.
+ */
+export const POINTS_CARTE = ["Saint-Denis", "Saint-Benoît", "Plage du Tremblet", "Grande Anse", "Plage de Saint-Pierre", "Plage de L'Étang-Salé", "Saint-Leu", "Plage de Boucan-Canot"];
+
+/** « 26,1° », « 26,1 °C »: a temperature to a tenth. */
+const dixieme = (v: number) => fr(Math.round(v * 10) / 10);
+/** The forecast swell's period, from its words (« période 12 s », « période moyenne 10 s »). */
+const periodeDe = (words: string) => words.match(/période (?:moyenne )?(\d+) s/)?.[1];
+/** « le 23/10 à 14:00 », a satellite's pass, or « moyenne du 23/10 ». */
+const satelliteQuand = (b: { jour?: string; heure?: string }) => (b.heure ? `passage du satellite le ${localTime(new Date(b.heure)).replace(" ", " à ")}` : `moyenne du ${dayMonth(b.jour!)}`);
+
+type Gauge = (typeof GAUGES)[number];
+
+/**
+ * The map at the top of /mer: at eight points of the coast the water seen by the satellite and the swell forecast, on a
+ * pill of two colours; the buoys that measured lately; the tide at the two gauges, measured, and the next high or low
+ * water, computed. Each value's time and source in its bubble; the legend tells a measure from an estimate.
+ */
+export function seaMap(d: SeaData | undefined, buoys: NonNullable<SeaData["bouees"]>, computed: NonNullable<ReturnType<typeof tidesAt>>[], fetchedAt?: Date): string {
+  const beaches: Marker[] = (d?.plages ?? []).filter((b) => POINTS_CARTE.includes(resolvePlace(b.nom)?.lieu.nom ?? b.nom)).flatMap((b) => {
+    const temp = b.valeur != null ? `${dixieme(b.valeur)}°` : "";
+    const per = b.houle ? periodeDe(b.houle.maintenant) : undefined;
+    const swell = b.houle ? `${fr(b.houle.hauteur_m)} m${per ? ` ${per} s` : ""}` : "";
+    if (!temp && !swell) return [];
+    // The bubble's value short, in big type; what each is and its time below (23/12/2026: the whole sentence in big type).
+    const value = [temp && `${dixieme(b.valeur!)} °C`, swell && `houle ${fr(b.houle!.hauteur_m)} m`].filter(Boolean).join(" · ");
+    const detail = [temp && `eau relevée par satellite, ${satelliteQuand(b)}`, swell && `houle prévue ${b.houle!.maintenant}, vers ${b.houle!.heure}${b.houle!.modele ? `, modèle ${b.houle!.modele}` : ""}`].filter(Boolean).join(" ; ");
+    return [{ quiet: true, lon: b.lon, lat: b.lat, name: seaName(b.nom), label: temp, color: RELEVE, ...(swell ? { part: { label: swell, color: ESTIME, ink: RELEVE } } : {}), href: `#${anchorId("p", b.nom)}`, tip: { place: seaName(b.nom), value, detail } }];
+  });
+  const atBuoys: Marker[] = buoys.flatMap((b) => {
+    const at = candhis.BOUEES.find((x) => x.nom === b.bouee);
+    if (at?.lon == null || at.lat == null) return [];
+    const temp = b.temperature_eau ? b.temperature_eau.replace("\u00a0°C", "°") : "";
+    const swell = b.hauteur_significative ? `${b.hauteur_significative}${b.periode ? ` ${b.periode}` : ""}` : "";
+    if (!temp && !swell) return [];
+    const [jour, h] = b.mesuree_a.split(" ");
+    const value = [b.temperature_eau, b.hauteur_significative && `houle ${b.hauteur_significative}`].filter(Boolean).join(" · ");
+    const said = [swell && `houle de ${b.hauteur_significative}${b.venant ? ` ${b.venant}` : ""}${b.periode ? `, période ${b.periode}` : ""}${b.vague_max ? `, vagues jusqu'à ${b.vague_max}` : ""}`, temp && `mer à ${b.temperature_eau}`].filter(Boolean).join(" ; ");
+    return [{ quiet: true, lon: at.lon, lat: at.lat, name: `Bouée de ${b.bouee}`, label: [temp, swell].filter(Boolean).join(" · "), color: RELEVE, href: `#${anchorId("b", b.bouee)}`, tip: { place: `Bouée de ${b.bouee}`, value, detail: `${said}, relevée le ${jour} à ${h}, ${candhis.SOURCE.attribution}` } }];
+  });
+  const tides: Marker[] = computed.flatMap((x) => {
+    const g = (d?.maree ?? []).find((r) => r.maregraphe === x.nom);
+    const lu = g && "hauteur_m" in g && g.hauteur_m != null && !("avertissement" in g && g.avertissement) ? g : undefined;
+    const next = x.next.liste[0];
+    if (!lu && !next) return [];
+    const at = (x.gauge as Gauge);
+    const hm = next?.heure.match(/\d\d:\d\d/)?.[0];
+    const value = [lu && `${fr(lu.hauteur_m!)} m`, next && hm && `${next.type === "pleine mer" ? "PM" : "BM"} ${hm}`].filter(Boolean).join(" · ");
+    const detail = [lu && `${lu.tendance === "étale" ? "mer étale" : `marée ${lu.tendance!}`}, mesurée le ${lu.heure_mesure!.replace(" ", " à ")} au marégraphe du SHOM`, next && `${next.type} ${next.heure} (${fr(next.hauteur_m)} m), calculée par rundata, pas la prédiction du SHOM`].filter(Boolean).join(" ; ");
+    return [{ quiet: true, lon: at.lon, lat: at.lat, name: `Marée à ${x.nom}`, label: lu ? `${fr(lu.hauteur_m!)} m` : "", color: RELEVE, ...(next && hm ? { part: { label: `${next.type === "pleine mer" ? "PM" : "BM"} ${hm}`, color: ESTIME, ink: RELEVE } } : {}), href: "#h-maree", tip: { place: `Marégraphe ${x.nom}`, value, detail } }];
+  });
+  const keys = legende(
+    [{ forme: "pastille", couleur: RELEVE, texte: "26°", dit: "relevé\u00a0: satellite, bouée, marégraphe" }, { forme: "pastille", couleur: ESTIME, encre: RELEVE, texte: "1\u00a0m", dit: "estimation\u00a0: houle prévue, marée calculée" }],
+    echappe(`Touchez un point pour l'heure et la source de chaque valeur. PM, BM\u00a0: prochaine pleine ou basse mer.${fetchedAt ? ` Lu ${leAt(fetchedAt)}.` : ""}`),
+  );
+  // islandMap(), legende(): HTML the site writes itself.
+  return html`<figure class="card mapcard mercarte">${brut(islandMap({ markers: [...beaches, ...atBuoys, ...tides], apart: true, listed: true, label: "Carte de La Réunion (974) : la température de la mer, la houle et la marée autour de l'île" }))}
+${brut(BULLE)}
+  <figcaption class="note">${brut(keys)}</figcaption></figure>`.texte;
+}
+
+
+/** The bubble of the point hovered, tapped or focused, filled and placed by the page's script (as on /meteo); hidden without it. */
+const BULLE = `<a class="mtip" data-mtip hidden aria-hidden="true" tabindex="-1" href="#h-plages"><span class="mt-p"></span><b class="mt-v"></b><span class="mt-d"></span><span class="mt-go">Voir le détail →</span></a>`;
+
+/** A block folded under the map (the user, 23/12/2026: « retire tout le texte superflu »), its title said in its summary. */
+const plie = (id: string, titre: string, contenu: string) => html`<details class="card plus merplus"><summary><h2 id="${id}">${titre}</h2></summary>${brut(contenu)}</details>`.texte;
+
 export function seaPage(origin: string, data: Cached<SeaData> | null, now = new Date(), alerte?: Alerte, reef?: Cached<coraux.Coraux> | null): string {
   const g = porte(alerte);
   const d = data?.value;
@@ -121,57 +197,37 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
   const day = seen.map((b) => b.jour!).sort().pop();
   const warm = seen.length ? seen.reduce((a, b) => (b.valeur! > a.valeur! ? b : a)) : undefined;
   const cool = seen.length ? seen.reduce((a, b) => (b.valeur! < a.valeur! ? b : a)) : undefined;
-  // Not every beach of the west coast: their markers would sit on one another.
-  const markers: Marker[] = seen.filter((b) => !CROWDED.has(b.nom)).map((b) => ({ lon: b.lon, lat: b.lat, label: `${Math.round(b.valeur!)}°`, say: `eau à ${Math.round(b.valeur!)} °C`, name: seaName(b.nom), color: chip(b.valeur!), round: true, href: `#${anchorId("p", b.nom)}` }));
-
-  // The buoys first, while recent at the view: measured on the half hour, where the satellite's pass is of the night or
-  // the day before (the user, 28/11/2026: the first two screens said only the satellite). Each line starts with its time.
-  // The newest first, as the pill says « dernière mesure »: a line at 11:20 under a pill at 11:50 read as a mistake (28/11/2026).
+  // The buoys while recent at the view, the newest first, as the pill says « dernière mesure » (28/11/2026).
   const buoys = (d?.bouees ?? []).filter((b) => now.getTime() - b.t <= candhis.MESURE_MAX_HOURS * 3600_000).sort((a, b) => b.t - a.t);
   const latest = buoys[0];
-  const buoysTop = html`${buoys.map((b) => {
-    const [jour, h] = b.mesuree_a.split(" ");
-    const what = [b.hauteur_significative && html`houle de <b>${thin(b.hauteur_significative)}</b>${b.venant ? ` ${b.venant}` : ""}`, b.vague_max && html`vagues jusqu'à ${thin(b.vague_max)}`, b.periode && html`période ${thin(b.periode)}`, b.temperature_eau && html`mer à <b>${thin(b.temperature_eau)}</b>`].filter((x): x is Html => !!x);
-    return html`<div class="now"><p><b>Mesurée le ${jour} à ${h}</b> à la bouée de ${b.bouee}\u00a0: ${what.length ? what.map((w, i) => html`${i ? ", " : ""}${w}`) : "pas de hauteur mesurée"}.</p></div>`;
-  })}${
-    // A buoy silent for more than 6 hours says so, from its curves: it never goes away without a word.
-    (d?.courbes?.bouees ?? []).filter((c) => !buoys.some((b) => b.bouee === c.nom)).map((c) => {
-      const last = Math.max(...Object.values(c.chiffres).map((x) => (typeof x?.le === "number" ? x.le : 0)));
-      return last ? html`<div class="now"><p>Bouée de ${c.nom}\u00a0: <b>dernière mesure ${leQuand(last)}</b>, plus rien depuis.</p></div>` : "";
-    })}`.texte;
-  const satelliteTop = warm && cool
-    ? html`<div class="now"><p>L'eau au large des plages, vue par satellite\u00a0: <b>${thin(`${fourchette(fr(Math.round(cool.valeur! * 10) / 10), fr(Math.round(warm.valeur! * 10) / 10))} °C`)}</b>, plus chaude à ${seaName(warm.nom)}, plus fraîche à ${seaName(cool.nom)}. ${seaMeasure(seen)}</p></div>`
-    : "";
-  const status = buoysTop
-    // buoysTop: built above with the template; enGrand(): HTML the site writes itself, around the figure escaped.
-    ? html`${brut(buoysTop)}<div class="now"><p>Source\u00a0: ${candhis.SOURCE.attribution} (${candhis.SOURCE.licence}), relevée toutes les 30 minutes.</p></div>`
-    : warm && cool
-    ? html`<div class="now"><span class="big span">${brut(enGrand(echappe(thin(`${fourchette(fr(Math.round(cool.valeur! * 10) / 10), fr(Math.round(warm.valeur! * 10) / 10))} °C`))))}</span><p>Température de surface de la mer autour de l'île, mesurée par satellite <b>${lesJours(seen.map((b) => b.jour!))}</b>. Plus chaude à <b>${seaName(warm.nom)}</b>, plus fraîche à <b>${seaName(cool.nom)}</b>.</p></div>`
-    : brut(loading("Les mesures satellite"));
-
-  const list = d
-    // « Y aller » to a beach, not to the centre of a town listed for its coast (Saint-Denis, Le Port…). g.aller(),
-    // credits(): HTML the site writes itself.
-    ? html`<ul class="seas">${d.plages.map((b) => html`<li class="tgt" id="${anchorId("p", b.nom)}"><span>${seaName(b.nom)}</span>${
-        b.valeur != null
-          ? html`<b>${thin(deg(b.valeur))}</b> <span>le ${dayMonth(b.jour!)}${b.heure ? ` à ${localTime(new Date(b.heure)).split(" ")[1]}` : ""}, à ${fr(b.distance_km!)} km</span>`
-          : html`<b>—</b> <span>pas de mesure (nuages)</span>`}<a href="/meteo/${slugify(b.commune)}">Météo ${b.commune} →</a>${
-        resolvePlace(b.nom)?.lieu.type === "commune" ? "" : brut(g.aller({ nom: seaName(b.nom), lat: b.lat, lon: b.lon }, "baignade"))}</li>`)}</ul><p class="note">Mis à jour ${leAt(data!.fetchedAt)}.</p><p class="sources">Sources : ${brut(credits(d.sources))}.</p>`
-    : brut(loading("Les mesures satellite", "card"));
-
-  const waves = d?.plages.filter((b) => b.houle) ?? [];
-  const top = waves.length ? waves.reduce((a, b) => (b.houle!.hauteur_m > a.houle!.hauteur_m ? b : a)) : undefined;
-  const swell = waves.length
-    ? html`<section aria-labelledby="h-houle">
-  <div class="sec-h"><p class="eyebrow">Prévision, pas une mesure</p><h2 id="h-houle">La houle prévue près de chaque plage</h2>
-  <p>Hauteur, direction et période des vagues au large, pour les 3 heures en cours, puis la plus haute des 4 jours, d'après deux modèles de vagues : celui de Météo-France (MFWAM, maille d'environ 9 km), qui distingue la houle principale du reste de la mer, à l'ouest et au sud\u00a0; celui du Centre européen (ECMWF, maille de 9 km) au nord et à l'est, où le premier n'a pas de point près de la côte. Dans le lagon et derrière le récif, les vagues sont bien plus petites. Pour la sécurité : <a href="/vigilance">la vigilance vagues-submersion</a>, les drapeaux et les maîtres-nageurs.</p></div>
-  <div class="card"><ul class="seas">${waves.map((b) => html`<li><span>${seaName(b.nom)}</span> <b>${thin(`${fr(b.houle!.hauteur_m)} m`)}</b> <span>${b.houle!.maintenant.replace(/^\S+ m /, "")}, vers ${b.houle!.heure}</span> <span>jusqu'à ${thin(b.houle!.max)} ${b.houle!.max_jour}</span>${
-      b.houle!.modele ? html` <span>modèle ${b.houle!.modele}</span>` : ""}</li>`)}</ul></div>
-</section>`
-    : "";
-
   // The next tides: computed at the view, from the constants of the package, whatever the copy's age.
-  const computed = GAUGES.map((g) => tidesAt(g, now, d?.maree ?? [], data?.fetchedAt)).filter((x) => !!x);
+  const computed = GAUGES.map((x) => tidesAt(x, now, d?.maree ?? [], data?.fetchedAt)).filter((x) => !!x);
+
+  // Beach by beach, folded: the water and the swell, each with its time; the buoys, said even when silent.
+  const silent = (d?.courbes?.bouees ?? []).filter((c) => !buoys.some((b) => b.bouee === c.nom)).map((c) => {
+    const last = Math.max(...Object.values(c.chiffres).map((x) => (typeof x?.le === "number" ? x.le : 0)));
+    return last ? html`<li><span>Bouée de ${c.nom}</span> <b>—</b> <span>dernière mesure ${leQuand(last)}, plus rien depuis</span></li>` : "";
+  });
+  const nomsBouees = [...new Set([...buoys.map((b) => b.bouee), ...(d?.courbes?.bouees ?? []).map((b) => b.nom)])];
+  const houleDite = nomsBouees.length
+    ? `La houle est mesurée ${nomsBouees.length > 1 ? "aux bouées" : "à la bouée"} ${nomsBouees.map((n) => `de ${n}`).join(", ").replace(/, (de [^,]+)$/, " et $1")}, et prévue près des plages`
+    : "La houle près des plages est une prévision";
+  const plages = d
+    // « Y aller » to a beach, not to the centre of a town listed for its coast (Saint-Denis, Le Port…). g.aller(): HTML the site writes itself.
+    ? html`<ul class="seas">${buoys.map((b) => {
+        const [jour, h] = b.mesuree_a.split(" ");
+        return html`<li class="tgt" id="${anchorId("b", b.bouee)}"><span>Bouée de ${b.bouee}</span>${b.hauteur_significative ? html` <b>${thin(b.hauteur_significative)}</b>` : ""} <span>${[b.venant, b.periode && `période ${b.periode}`, b.vague_max && `vagues jusqu'à ${b.vague_max}`, b.temperature_eau && `mer à ${b.temperature_eau}`].filter(Boolean).join(", ")}, relevée le ${jour} à ${h}</span></li>`;
+      })}${silent}${d.plages.map((b) => html`<li class="tgt" id="${anchorId("p", b.nom)}"><span>${seaName(b.nom)}</span>${
+        b.valeur != null
+          ? html` <b>${thin(deg(b.valeur))}</b> <span>le ${dayMonth(b.jour!)}${b.heure ? ` à ${localTime(new Date(b.heure)).split(" ")[1]}` : ""}, à ${fr(b.distance_km!)} km, par satellite</span>`
+          : html` <b>—</b> <span>pas de mesure (nuages)</span>`}${
+        b.houle ? html` <span>houle prévue ${thin(`${fr(b.houle.hauteur_m)} m`)} vers ${b.houle.heure}, jusqu'à ${thin(b.houle.max)} ${b.houle.max_jour}</span>${b.houle.modele ? html` <span>modèle ${b.houle.modele}</span>` : ""}` : ""}<a href="/meteo/${slugify(b.commune)}">Météo ${b.commune} →</a>${
+        resolvePlace(b.nom)?.lieu.type === "commune" ? "" : brut(g.aller({ nom: seaName(b.nom), lat: b.lat, lon: b.lon }, "baignade"))}</li>`)}</ul>
+  <p class="note">${seen.length ? `${seaMeasure(seen)} ` : ""}${houleDite}, au large ; dans le lagon et derrière le récif, les vagues sont bien plus petites.</p>`.texte
+    : loading("Les mesures", "card");
+
+  // The tides, folded, in full: each gauge measured with its last high and low waters, then the next ones computed, with
+  // what the computation is worth and where it holds.
   const coming = computed.length
     ? html`<h3>Les prochaines marées : un calcul, pas la prédiction du SHOM</h3>
   <ul class="seas">${computed.map((x) => html`<li><span>${x.nom}</span> ${
@@ -179,36 +235,19 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
   <p class="note">${TIDE_LABEL.replace(/^c/, "C")} : analyse harmonique de plusieurs années de mesures de ces deux marégraphes ; heures à environ ${computed.map((x) => `${x.minutes} min près ${a(x.gauge.commune)}`).join(", ")}, hauteurs à environ 5 cm près ; pas de coefficient. La marée est faible à La Réunion (20 à 80 cm) : utile pour le lagon, la pêche à pied ou la mise à l'eau, pas pour la navigation. ${brut(adressesCoupables(TIDE_CITATION))}</p>
   <p class="note">Ces heures valent près des deux marégraphes, à ${NEAR_KM} km au plus. Plus loin sur la côte, la marée arrive à une autre heure : horaires officiels du SHOM pour ${["Saint-Leu", "Saint-Pierre"].map((c, i) => html`${i ? " et " : ""}<a href="${lienSur(shomPort(c)!)}">${c}</a>`)}.</p>`
     : "";
-  const tide = d?.maree?.length || coming
-    ? html`<section aria-labelledby="h-maree">
-  <div class="sec-h"><p class="eyebrow">Mesurée chaque minute, puis calculée</p><h2 id="h-maree">La marée en ce moment</h2>
-  <p>Hauteur d'eau au-dessus du zéro des cartes marines, aux deux marégraphes du SHOM. Les dernières pleine et basse mer sont mesurées ; les prochaines, plus bas, sont calculées par rundata.</p></div>
-  <ul class="seas">${(d?.maree ?? []).map((g) => html`<li><span>${g.maregraphe}</span> ${
-      "hauteur_m" in g && g.hauteur_m != null
-        ? html`<b>${thin(`${fr(g.hauteur_m)} m`)}</b> <span>${g.tendance === "étale" ? "mer étale" : `marée ${g.tendance!}`}, mesurée ${leJour(g.heure_mesure!)}</span>${
-          g.derniers_extremes!.slice().reverse().map((e) => html` <span>${e.type} vers ${e.heure} (${fr(e.hauteur_m)} m)</span>`)}${
-          "avertissement" in g && g.avertissement ? html` <span>pas de mesure depuis ${g.age_texte!.replace(/^il y a /, "")}</span>` : ""}`
-        : html`<b>—</b> <span>marégraphe muet pour le moment</span>`}</li>`)}</ul>
-  ${coming}
-</section>`
+  const maree = computed.length || d?.maree?.length
+    ? html`<ul class="seas">${(d?.maree ?? []).map((r) => html`<li><span>${r.maregraphe}</span> ${
+        "hauteur_m" in r && r.hauteur_m != null
+          ? html`<b>${thin(`${fr(r.hauteur_m)} m`)}</b> <span>${r.tendance === "étale" ? "mer étale" : `marée ${r.tendance!}`}, mesurée ${leJour(r.heure_mesure!)}</span>${
+            r.derniers_extremes!.slice().reverse().map((e) => html` <span>${e.type} vers ${e.heure} (${fr(e.hauteur_m)} m)</span>`)}${
+            "avertissement" in r && r.avertissement ? html` <span>pas de mesure depuis ${r.age_texte!.replace(/^il y a /, "")}</span>` : ""}`
+          : html`<b>—</b> <span>marégraphe muet pour le moment</span>`}</li>`)}</ul>
+  ${coming}`.texte
     : "";
 
-  // The tide at the top, after the buoys (the user, 28/11/2026, had not seen it so low on the page): what it does now at
-  // each gauge, its time first, then the next high and low water, computed, and a link to the block.
-  const tideTop = GAUGES.map((gauge) => {
-    const g = (d?.maree ?? []).find((r) => r.maregraphe === computed.find((x) => x!.gauge === gauge)?.nom);
-    const x = computed.find((c) => c!.gauge === gauge);
-    const lu = g && "hauteur_m" in g && g.hauteur_m != null && !("avertissement" in g && g.avertissement)
-      ? html`<b>Marée mesurée le ${g.heure_mesure!.replace(" ", " à ")}</b> au marégraphe ${g.maregraphe}\u00a0: ${g.tendance === "étale" ? "mer étale" : `marée ${g.tendance!}`}, ${thin(`${fr(g.hauteur_m)} m`)}.`
-      : "";
-    const pm = x?.next.liste.find((e) => e.type === "pleine mer");
-    const bm = x?.next.liste.find((e) => e.type === "basse mer");
-    const prochaines = x && (pm || bm)
-      ? html`${lu ? "" : html`Au marégraphe ${x.nom}, `}${lu ? "Prochaines" : "prochaines"} marées, un calcul, pas la prédiction du SHOM\u00a0: ${x.next.liste.filter((e) => e === pm || e === bm).map((e) => `${e.type} ${e.heure}`).join(", ")}.`
-      : "";
-    return lu || prochaines ? html`<div class="now"><p>${[lu, prochaines].filter(Boolean).map((v, i) => html`${i ? " " : ""}${v}`)}</p></div>`.texte : "";
-  }).join("");
   const title = "Mer : houle, température de l'eau, marée · La Réunion (974)";
+  const waves = d?.plages.filter((b) => b.houle) ?? [];
+  const top = waves.length ? waves.reduce((a, b) => (b.houle!.hauteur_m > a.houle!.hauteur_m ? b : a)) : undefined;
   // The swell forecast from the copy's day: its day counts more than its height, which goes first when the description
   // does not fit; undated, as before, only when even that does not fit.
   const seaSays = (du: string, max = true) => `La mer à La Réunion (974) plage par plage : l'eau ${deg(cool!.valeur!) === deg(warm!.valeur!) ? `à ${deg(warm!.valeur!)}` : `de ${deg(cool!.valeur!)} à ${deg(warm!.valeur!)}`}, mesurée par satellite ${lesJours(seen.map((b) => b.jour!))}${top ? `, et la houle prévue${du}${max ? `, jusqu'à ${top.houle!.max}` : ""}` : ""}.`;
@@ -245,57 +284,33 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
     },
   ];
 
-  // tideTop: built above with the template; ruleTop(), islandMap(), legende(): HTML the site writes itself.
+  // The safety lines, one each (the user, 23/12/2026): the shark rule when in force, the flags, the waves' vigilance.
+  // say(): the rule's text escaped, with its no-break spaces.
+  const rule = regleCourte(now);
+  const securite = html`<ul class="plain mersecu">${rule ? html`<li>${brut(say(rule))} <a href="#h-requin">${REQUIN.lien} →</a></li>` : ""}<li>${brut(say(REQUIN.drapeaux))}</li><li>Vagues-submersion\u00a0: <a href="/vigilance">la vigilance de Météo-France →</a></li></ul>`;
+
+  // seaMap(), webcamsSection(): HTML the site writes itself.
   const band = html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li><li aria-current="page">Mer</li></ol></nav></div>
 <div class="wrap intro solo">
   <div class="pitch">
     <p class="pill">${latest ? `Dernière mesure des bouées · ${latest.mesuree_a.replace(" ", " à ")}` : `Mesure satellite${day ? ` · ${lesJours(seen.map((b) => b.jour!)).replace(/^(le|les|du) /, "")}` : ""}`}</p>
-    <h1>La mer à La Réunion\u00a0: température et houle</h1>
+    <h1>La mer à La Réunion\u00a0: température, houle et marée</h1>
+    ${d ? brut(seaMap(d, buoys, computed, data!.fetchedAt)) : brut(loading("Les mesures de la mer"))}
+    ${securite}
     ${brut(webcamsSection())}
-    ${status}
-    ${tideTop ? html`${brut(tideTop)}<div class="now"><p><a href="#h-maree">La marée en ce moment, et les prochaines →</a></p></div>` : ""}
-    ${brut(ruleTop(now))}
-    ${buoysTop ? satelliteTop : ""}
   </div>
 </div>`;
-  // The beaches' map, once, in their block (the user, 28/11/2026: each subject in one block); it was the band's.
-  const carte = html`<figure class="card mapcard">${brut(islandMap({ markers, apart: true, listed: true, label: "Carte de La Réunion (974) avec la température de la mer au large de chaque plage" }))}
-  ${day ? html`<figcaption class="note">${brut(legende([{ forme: "rond", couleur: chip(26), texte: "26°", dit: "température de l'eau au large de la plage" }], echappe(seaMeasure(seen))))}</figcaption>` : ""}</figure>`;
-
-  // The third card of « Ce que mesure le satellite »: where the swell is measured, from the buoys shown, and forecast.
-  const nomsBouees = [...new Set([...buoys.map((b) => b.bouee), ...(d?.courbes?.bouees ?? []).map((b) => b.nom)])];
-  const houleDite = nomsBouees.length
-    ? html`La houle est mesurée ${nomsBouees.length > 1 ? "aux bouées" : "à la bouée"} ${nomsBouees.map((n) => `de ${n}`).join(", ").replace(/, (de [^,]+)$/, " et $1")}, et prévue près des plages`
-    : "La houle près des plages est une prévision";
-  // courbesSection(), satelliteSection(), bathingBlock(), reefSection(), whaleSection(), icon(), coupable(), connector():
-  // HTML the site writes itself, each escaping what it reads.
-  const body = html`${brut(courbesSection(d?.courbes, now))}
-${tide}
-${swell}
-<section aria-labelledby="h-plages">
-  <div class="sec-h"><p class="eyebrow">Par satellite</p><h2 id="h-plages">La mer au large de chaque plage</h2>
-  <p>Du nord à l'ouest en passant par l'est et le sud : la dernière mesure satellite à moins de 12 km de chaque plage.</p></div>
-  ${carte}
-  <div class="card">${list}</div>
-  ${brut(satelliteSection(d?.courbes))}
-  <p><a href="/mer/historique">Les années d'avant\u00a0: l'histoire de la mer, ses records et le même jour chaque année →</a></p>
-</section>
-${brut(bathingBlock(now, undefined, g) + g.feuille)}
-<p class="lead"><a href="/peche">Pêche de loisir\u00a0: langouste, bichiques, capucin nain, ce qui est fermé aujourd'hui →</a></p>
-${reef !== undefined ? brut(reefSection(reef)) : ""}
-${brut(whaleSection(now))}
-<section aria-labelledby="h-lire-mer">
-  <div class="sec-h"><p class="eyebrow">Bon à savoir</p><h2 id="h-lire-mer">Ce que mesure le satellite</h2></div>
-  <div class="three">
-    <div class="card">${brut(icon("wave"))}<h3>La surface, au large</h3><p>Le satellite mesure la toute première couche d'eau, en moyenne sur des carrés de 2 à 4 km. Le lagon et le bord de plage, peu profonds, sont souvent plus chauds en journée.</p></div>
-    <div class="card">${brut(icon("cloud"))}<h3>Pas à travers les nuages</h3><p>Un ciel couvert cache la mer : la mesure retenue est alors celle d'un jour précédent, ou d'un carré un peu plus loin. La date et la distance sont toujours données.</p></div>
-    <div class="card">${brut(icon("gauge"))}<h3>Un passage, pas la journée</h3><p>Le satellite passe au-dessus de l'île vers 01:40 et vers 14:00, et sa mesure paraît moins de 1 h 30 après : un instant, pas la moyenne de la journée. Les jours de nuages, c'est la moyenne d'un jour précédent, publiée au plus tôt le lendemain. ${houleDite} ; pour la vigilance vagues-submersion, voyez <a href="/vigilance">la vigilance</a>.</p></div>
-  </div>
-</section>
-<section class="card cta" aria-labelledby="h-ia">
-  <h2 id="h-ia">Demandez à votre IA : « la mer est à combien à Saint-Leu ? », « la houle demain à Saint-Pierre ? »</h2>
-  <p>Avec le connecteur, votre assistant va chercher lui-même la mesure la plus proche de la plage, avec sa date, et la houle prévue, étiquetée comme une prévision (outil <code>${brut(coupable("temperature_mer"))}</code>). Gratuit, sans compte. <a href="/mcp#h-brancher">Comment le brancher</a>.</p>
-  ${brut(connector(origin, "mcp-url"))}
-</section>`;
+  // plie(), courbesSection(), satelliteSection(), reefSection(), whaleSection(), credits(), connector(): HTML the site
+  // writes itself, each escaping what it reads.
+  const body = html`${brut(plie("h-plages", "Plage par plage, et les bouées", plages))}
+${maree ? brut(plie("h-maree", "La marée en ce moment", maree)) : ""}
+${brut(plie("h-courbes-mer", "Les courbes des bouées et du satellite", courbesSection(d?.courbes, now) + satelliteSection(d?.courbes)))}
+${brut(plie("h-requin", REQUIN.h2, bathingBody(now, undefined, g)))}
+${reef !== undefined ? brut(plie("h-coraux", coraux.TITRE, reefSection(reef, true))) : ""}
+${brut(plie("h-cetaces", cetaces.T.titre, whaleSection(now, true)))}
+${brut(g.feuille)}
+<p class="lead"><a href="/mer/historique">L'histoire de la mer, ses records →</a> · <a href="/peche">Pêche de loisir →</a> · <a href="${BAIGNADE}">Baignade et requins →</a></p>
+<p class="note" id="h-ia">Votre assistant IA lit ces mesures avec leur heure (outil <code>${brut(coupable("temperature_mer"))}</code>), gratuit, sans compte\u00a0: <a href="/mcp#h-brancher">le brancher →</a></p>
+${d ? html`<p class="sources">Sources\u00a0: ${brut(credits(d.sources))}. Requins\u00a0: ${REQUIN.source.replace(/^Source : /, "")}.</p>` : ""}`;
   return layout(origin, { title, description, path: "/mer", jsonld, alerte }, band.texte, g.ligne + body.texte);
 }

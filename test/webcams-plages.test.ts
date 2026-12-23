@@ -26,9 +26,9 @@ describe("webcams des plages", () => {
     const html = seaPage("https://rundata.re", null, new Date("2026-12-22T06:00:00Z"));
     const top = html.indexOf('<h2 id="h-webcams">Les webcams des plages, presque en direct</h2>');
     expect(top).toBeGreaterThan(html.indexOf("<h1>"));
-    // Under the title, before the measures and the other blocks.
+    // Under the map (the user, 23/12/2026: the map first), before the folded blocks.
     expect(top).toBeLessThan(html.indexOf('id="h-plages"'));
-    expect(top).toBeLessThan(html.indexOf("Les mesures satellite se chargent"));
+    expect(top).toBeGreaterThan(html.indexOf("Les mesures de la mer se chargent"));
     let at = top;
     expect(html).toContain("<p>Mises à jour toutes les 15 minutes par l&#39;IRT (Île de La Réunion Tourisme), elles s&#39;ouvrent sur son site.</p>");
     for (const [plage, commune, lien] of PLAGES) {

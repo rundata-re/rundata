@@ -421,51 +421,73 @@ describe("/mer as a whole: the buoys first, each subject once, every word from w
     sources: [],
   } as unknown as SeaData;
   const page = seaPage("https://rundata.re", { value: sea, fetchedAt: NOW, stale: false } as never, NOW);
-  const band = page.slice(page.indexOf("<h1>"), page.indexOf('id="h-courbes"'));
+  // The top of the page, up to the folded blocks: the map, the safety lines and the webcams (the user, 23/12/2026).
+  const band = page.slice(page.indexOf("<h1>"), page.indexOf('<details class="card plus merplus">'));
+  /** The text as read aloud: no-break spaces as spaces, apostrophes as typed. */
+  const plain = (s: string) => s.replace(/\u00a0|\u202f/g, " ").replace(/&#39;/g, "'");
 
-  it("says each buoy at the top, the time first and the buoy named, then the satellite as a pass", () => {
+  it("says each buoy on the map, its time and source in its bubble, a silent one in its block, then the satellite as a pass", () => {
     expect(page).toContain('<p class="pill">Dernière mesure des bouées · 24/11 à 10:00</p>');
-    expect(band).toMatch(/<b>Mesurée le 24\/11 à 10:00<\/b> à la bouée de Saint-Pierre \(large\)\u00a0: houle de <b>1,1\s?m<\/b>, vagues jusqu'à 1,9\s?m, période 8\s?s, mer à <b>26,8\s?°C<\/b>\./u);
+    expect(plain(band)).toContain(">26,8° · 1,1 m 8 s<");
+    expect(plain(band)).toContain("Bouée de Saint-Pierre (large) : 26,8 °C · houle 1,1 m, houle de 1,1 m, période 8 s, vagues jusqu'à 1,9 m ; mer à 26,8 °C, relevée le 24/11 à 10:00, Cerema / Candhis, voir le détail");
     // No direction measured: none said.
-    expect(band).not.toMatch(/houle de <b>1,1\u202fm<\/b> de l/);
-    // Silent for more than 6 hours: said, never dropped without a word.
-    expect(band).toContain("Bouée de Sainte-Marie\u00a0: <b>dernière mesure le 24/11 à 02:20</b>, plus rien depuis.");
-    expect(band.indexOf("à la bouée de")).toBeLessThan(band.indexOf("vue par satellite"));
-    expect(band).toContain("un instant et pas la moyenne de la journée");
+    expect(plain(band)).not.toMatch(/houle de 1,1 m (de l|du )/);
+    // Silent for more than 6 hours: said in the buoys' block, never dropped without a word.
+    expect(page).toMatch(/<span>Bouée de Sainte-Marie<\/span> <b>—<\/b> <span>dernière mesure [^<]*02:20, plus rien depuis<\/span>/);
+    expect(band).not.toContain("Bouée de Sainte-Marie");
+    // A beach: the satellite's pass, an instant, in its bubble.
+    expect(plain(band)).toContain("26,9 °C · houle 1,2 m, eau relevée par satellite, passage du satellite le 24/11 à 02:04 ; houle prévue 1,2 m de l'ouest, période 10 s, vers 9 h, modèle MFWAM de Météo-France");
+    expect(page).toContain("un instant et pas la moyenne de la journée");
   });
 
-  it("lists the buoys at the top newest first, under a pill that says the last measurement", () => {
+  it("lists the buoys newest first, under a pill that says the last measurement", () => {
     const later = { ...sea, bouees: [{ ...(sea.bouees as { t: number }[])[0], t: NOW.getTime() - 50 * 60_000, bouee: "Sainte-Marie", mesuree_a: "24/11 09:30" }, ...sea.bouees!] } as unknown as SeaData;
     const p = seaPage("https://rundata.re", { value: later, fetchedAt: NOW, stale: false } as never, NOW);
     expect(p).toContain('<p class="pill">Dernière mesure des bouées · 24/11 à 10:00</p>');
-    const top = p.slice(p.indexOf("<h1>"), p.indexOf('id="h-courbes"'));
-    expect(top.indexOf("<b>Mesurée le 24/11 à 10:00</b>")).toBeGreaterThan(0);
-    expect(top.indexOf("<b>Mesurée le 24/11 à 10:00</b>")).toBeLessThan(top.indexOf("<b>Mesurée le 24/11 à 09:30</b>"));
+    expect(p.indexOf('id="b-saint-pierre-large"')).toBeGreaterThan(0);
+    expect(p.indexOf('id="b-saint-pierre-large"')).toBeLessThan(p.indexOf('id="b-sainte-marie"'));
+    expect(plain(p)).toContain("relevée le 24/11 à 09:30, Cerema / Candhis");
   });
 
-  it("says the tide right after the buoys: measured at its gauge, its time first, then the next ones computed, with a link", () => {
-    const line = /<b>Marée mesurée le 24\/11 à 10:10<\/b> au marégraphe Sainte-Marie\u00a0: marée montante, 0,45\s?m\. Prochaines marées, un calcul, pas la prédiction du SHOM\u00a0: (pleine|basse) mer [^,]+, (pleine|basse) mer [^.]+\./u;
-    expect(band).toMatch(line);
-    expect(band).toContain('<a href="#h-maree">La marée en ce moment, et les prochaines →</a>');
-    // The other gauge, without a reading: its computed tides, named.
-    expect(band).toMatch(/Au marégraphe Pointe des Galets \(Le Port\), prochaines marées, un calcul, pas la prédiction du SHOM/);
-    expect(band.indexOf("à la bouée de")).toBeLessThan(band.indexOf("Marée mesurée"));
-    expect(band.indexOf("Marée mesurée")).toBeLessThan(band.indexOf("vue par satellite"));
+  it("puts the tide on the map: measured at its gauge, its time in its bubble, then the next one computed, with a link", () => {
+    const b = plain(band);
+    expect(b).toMatch(/Marégraphe Sainte-Marie : 0,45 m · [PB]M \d\d:\d\d, marée montante, /);
+    expect(b).toMatch(/Marégraphe Sainte-Marie : 0,45 m · [PB]M \d\d:\d\d, marée montante, mesurée le 24\/11 à 10:10 au marégraphe du SHOM ; (pleine|basse) mer [^;]+ \(\d,\d+ m\), calculée par rundata, pas la prédiction du SHOM, voir le détail/);
+    expect(b).toMatch(/>(PM|BM) \d\d:\d\d</);
+    // The other gauge, without a reading: its computed tide, named.
+    expect(b).toMatch(/Marégraphe Pointe des Galets \(Le Port\) : [PB]M \d\d:\d\d, (pleine|basse) mer [^;]+, calculée par rundata, pas la prédiction du SHOM/);
+    expect(band.match(/href="#h-maree"/g)).toHaveLength(2);
   });
 
-  it("puts each subject in one block, in the order of use", () => {
-    // The beaches' map and the question to the assistant: once each, below.
-    expect(page.match(/class="card mapcard"/g)).toHaveLength(1);
-    expect(page.indexOf('class="card mapcard"')).toBeGreaterThan(page.indexOf('id="h-plages"'));
-    // The 300 m rule: one line at the top, after the tide and before the satellite (a safety rule is said first).
+  it("puts the map first, then the safety lines and the webcams, each other subject folded once, in the order of use", () => {
+    // One map, right under the title; the beaches' map of before is gone.
+    expect(page.match(/class="card mapcard/g)).toHaveLength(1);
+    expect(band.indexOf('class="card mapcard mercarte"')).toBeGreaterThan(band.indexOf("</h1>"));
+    // The 300 m rule: one line after the map, linked to its block (a safety rule is said before the rest).
     expect(band.match(/href="#h-requin"/g)).toHaveLength(1);
-    expect(band.indexOf("Marée mesurée")).toBeLessThan(band.indexOf('href="#h-requin"'));
-    expect(band.indexOf('href="#h-requin"')).toBeLessThan(band.indexOf("vue par satellite"));
+    expect(band.indexOf("</figure>")).toBeLessThan(band.indexOf('href="#h-requin"'));
+    expect(band.indexOf('href="#h-requin"')).toBeLessThan(band.indexOf('id="h-webcams"'));
     expect(band).not.toContain("Lis https://rundata.re/mer");
     expect(page).not.toContain("h-houle-mesuree");
-    const order = ["h-courbes", "h-maree", "h-houle", "h-plages", "h-satellite-courbes", "h-requin", "h-lire-mer", "h-ia"].map((id) => page.indexOf(`id="${id}"`));
+    // The satellite's explanation and the big question to the assistant are gone; the assistant in one line at the end.
+    expect(page).not.toContain('id="h-lire-mer"');
+    expect(page).not.toContain('class="card cta"');
+    const order = ["h-plages", "h-maree", "h-courbes-mer", "h-courbes", "h-satellite-courbes", "h-requin", "h-cetaces", "h-ia"].map((id) => page.indexOf(`id="${id}"`));
     for (const i of order) expect(i).toBeGreaterThan(0);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(page.match(/<details class="card plus merplus">/g)).toHaveLength(5);
+    // Each folded title said once, in its summary (23/12/2026: « Baleines et dauphins » twice).
+    expect(page.match(/id="h-cetaces"/g)).toHaveLength(1);
+    expect(page).toMatch(/<summary><h2 id="h-cetaces">/);
+  });
+
+  it("puts the bubble in the map's figure, and the « Y aller » sheet outside every fold", () => {
+    // Without the bubble, the points said neither their time nor their source; inside a closed fold, the sheet opened at 0×0.
+    const figure = page.slice(page.indexOf('<figure class="card mapcard mercarte">'), page.indexOf("</figure>", page.indexOf("mercarte")));
+    expect(figure).toContain('<a class="mtip" data-mtip hidden');
+    expect(page.match(/<a class="mtip" data-mtip/g)).toHaveLength(1);
+    const sheet = page.indexOf('<dialog id="aller"');
+    expect(sheet).toBeGreaterThan(page.lastIndexOf("</details>"));
   });
 
   it("names the model of each beach's forecast, and says where the swell is measured", () => {

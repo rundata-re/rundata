@@ -527,6 +527,7 @@ ${sombre(".hero::after{content:none}")}
 .band .card:not(.mapcard){color:var(--ink)}.band .card:not(.mapcard) a{color:var(--link)}.band .card:not(.mapcard) .note{color:var(--muted)}
 .webcams{gap:.45rem;padding:.85rem 1rem;line-height:1.35}.webcams h2{font-size:1.15rem;line-height:1.2}.webcams>p{font-size:.9rem;max-width:none}.webcams ul.plain{grid-template-columns:repeat(2,minmax(0,max-content));gap:0 1.1rem}.webcams li a{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:.15rem 0;box-sizing:border-box;line-height:1.25;font-size:.95rem;text-decoration:none}.webcams li a>span{text-decoration:underline;text-underline-offset:.15em}.webcams li small{font-size:.78rem;color:var(--muted)}.webcams .note{font-size:.8rem}
 @media (max-width:22.4rem){.webcams ul.plain{grid-template-columns:minmax(0,1fr)}}
+.mapcard.mercarte{position:relative}.merplus{padding:.2rem 1rem}.merplus>summary h2{display:inline;font-size:1.1rem;line-height:1.3;margin:0}.merplus[open]>summary{margin-bottom:.5rem}.merplus section{margin:0}.mersecu{margin:.8rem 0}.mersecu li{margin:.3rem 0}
 .hero-cta{display:flex;flex-wrap:wrap;gap:.6rem;width:100%;max-width:30rem}.hero-cta .btn{flex:1 1 auto;justify-content:center}
 .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.85rem 1.25rem;border-radius:16px;font:800 1rem/1 system-ui,sans-serif;text-decoration:none;transition:transform .15s,box-shadow .15s}
 .btn .ic{width:1.15rem;height:1.15rem}

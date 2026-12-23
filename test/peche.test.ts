@@ -153,6 +153,6 @@ describe("/peche", () => {
   });
 
   it("is linked from /mer", () => {
-    expect(seaPage(O, null, NOW)).toContain(`<a href="/peche">Pêche de loisir : langouste, bichiques, capucin nain, ce qui est fermé aujourd'hui →</a>`);
+    expect(seaPage(O, null, NOW)).toContain(`<a href="/peche">Pêche de loisir →</a>`);
   });
 });

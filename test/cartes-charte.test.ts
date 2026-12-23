@@ -98,8 +98,10 @@ describe("the charter of the maps", () => {
       plages: [{ nom: "Plage de Boucan Canot", commune: "Saint-Paul", lon: 55.22, lat: -21.03, valeur: 25.4, jour: "2026-10-22", distance_km: 3 }],
       sources: [],
     } as unknown as SeaData), NOW));
-    expect(mer).toContain("</svg>température de l&#39;eau au large de la plage<span class=\"sr\">\u00a0</span></span>");
-    expect(mer).toContain('<span class="mls">Mesure par satellite (NOAA CoastWatch et NASA), moyenne du 22/10.</span>');
+    // A measure and an estimate, each its pill as on the map (the user, 23/12/2026), the figure in night on the light one.
+    expect(mer).toContain('fill="#14202b"/><text y="11">26°</text></svg>relevé\u00a0: satellite, bouée, marégraphe<span class="sr">\u00a0</span></span>');
+    expect(mer).toContain('fill="#b4c6d8"/><text y="11" style="fill:#14202b">1\u00a0m</text></svg>estimation\u00a0: houle prévue, marée calculée<span class="sr">\u00a0</span></span>');
+    expect(mer).toContain('<span class="mls">Touchez un point pour l&#39;heure et la source de chaque valeur. PM, BM\u00a0: prochaine pleine ou basse mer. Lu le 24/10 à 10:00.</span>');
   });
 
   it("puts the speed cameras' map in a card of its own, with its legend; the Waze map as wide as the island it draws", () => {

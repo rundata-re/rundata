@@ -25,7 +25,7 @@ const text = (h: string) => main(h).replace(/<[^>]+>/g, " ").replace(/&#39;/g, "
 describe("a page whose source has not answered yet", () => {
   const pages: [string, string, string, RegExp][] = [
         ["/meteo", meteoPage(O, null, NOW), "Les mesures se chargent", /\d+(,\d)? ?°C|pas de mesure/],
-    ["/mer", seaPage(O, null, NOW), "Les mesures satellite se chargent", /eau à \d+/],
+    ["/mer", seaPage(O, null, NOW), "Les mesures de la mer se chargent", /eau à \d+/],
     ["/evenements", agendaPage(O, null, NOW), "L'agenda se charge", /Aucun événement|aucun événement trouvé/],
     ["/bus", busPage(O, null, NOW), "Les horaires se chargent", /Pas de départ|Aucun départ/],
     ["/sentiers", sentiersPage(O, null, NOW), "L'état des sentiers se charge", /\d+ sentiers? fermés?|tous ouverts/],

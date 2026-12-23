@@ -20,7 +20,8 @@ export const LINE = html`${T.h2} : <a href="${PATH}">${T.lien.charAt(0).toLowerC
  */
 const keep = (s: string) => s.replace(/(n°|art\.) (\d)/g, "$1\u00a0$2").replace(/(\d) m(?!\p{L})/gu, "$1\u00a0m");
 // The text escaped, then a break the site adds in each date: HTML.
-const say = (s: string) => echappe(keep(s)).replaceAll(/(\d\d\/\d\d\/)(\d{4})/g, (_, a: string, b: string) => `${a}<wbr class="adr">${b}`);
+/** A text of the rule, escaped, its no-break spaces put in and its dates cut before the year. */
+export const say = (s: string) => echappe(keep(s)).replaceAll(/(\d\d\/\d\d\/)(\d{4})/g, (_, a: string, b: string) => `${a}<wbr class="adr">${b}`);
 
 /** Where the GIP Centre Sécurité Requin announces the day's zones, with the links on « Instagram » and « Facebook ». */
 const STORIES_HTML = echappe(T.stories)
@@ -64,11 +65,17 @@ export function ruleTop(now: Date): string {
 
 /** The block of a page: near a place (its zones, or none), or for the whole island (every zone). */
 export function bathingBlock(now: Date, near?: { nom: string; lon: number; lat: number; commune?: string }, g: Porte = porte()): string {
+  // bathingBody(): HTML the site writes itself.
+  return html`<section aria-labelledby="h-requin"><h2 id="h-requin">${T.h2}</h2><div class="card">${brut(bathingBody(now, near, g))}</div></section>`.texte;
+}
+
+/** The bathing block's content without its title and frame: on /mer, folded under the map (23/12/2026). */
+export function bathingBody(now: Date, near?: { nom: string; lon: number; lat: number; commune?: string }, g: Porte = porte()): string {
   const zones = near ? zonesNear(near.lon, near.lat, near.commune) : ZONES;
   const rule = near && inForce(now) ? `${say(RULE_SHORT)} ${RULE_SHORT_LINK}` : say(ruleText(now));
   // rule, zonesHtml(), say(), SOURCE_HTML, LINK: the text escaped, with the site's breaks and links.
-  return html`<section aria-labelledby="h-requin"><h2 id="h-requin">${T.h2}</h2><div class="card"><p>${brut(rule)}</p>${
-    zones.length ? brut(zonesHtml(zones, now, g)) : html`<p>${brut(say(noneLine(near!.nom, now)))}</p>`}<p>${brut(say(T.drapeaux))}</p><p class="note">${brut(SOURCE_HTML)}. ${brut(LINK)}</p></div></section>`.texte;
+  return html`<p>${brut(rule)}</p>${
+    zones.length ? brut(zonesHtml(zones, now, g)) : html`<p>${brut(say(noneLine(near!.nom, now)))}</p>`}<p>${brut(say(T.drapeaux))}</p><p class="note">${brut(SOURCE_HTML)}. ${brut(LINK)}</p>`.texte;
 }
 
 const fr = (iso: string) => iso.split("-").reverse().join("/");

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HEBERGEUR_INTERDITS, interdit, INTERDITS, refusRobot, ROBOTS_NOMMES, ROBOTS_REFUSES } from "../src/robots.js";
+import { HEBERGEUR_INTERDITS, interdit, INTERDITS, INTERDITS_SANS_ARRETS, refusRobot, ROBOTS_NOMMES, ROBOTS_REFUSES, ROBOTS_SANS_ARRETS } from "../src/robots.js";
+import { HEBERGEURS } from "../src/metrics.js";
 import worker from "../src/worker.js";
 import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
@@ -70,6 +71,8 @@ describe("named robots on what robots.txt forbids them", () => {
     expect(robots).toBe(
       "User-agent: Googlebot\nUser-agent: GoogleOther\nUser-agent: Bingbot\nDisallow: /*?maj=\nDisallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nAllow: /\n\n" +
         "User-agent: *\nDisallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nAllow: /\n\n" +
+        "User-agent: Amazonbot\nUser-agent: SERankingBacklinksBot\nUser-agent: ExaSearchBot\nUser-agent: Epochal-Search\nUser-agent: MirendilBot\n" +
+        "Disallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nDisallow: /bus/arret/\nAllow: /\n\n" +
         "User-agent: DotBot\nUser-agent: ElevenlabsCrawler\nUser-agent: SemrushBot\nUser-agent: RiverBot\nDisallow: /\n\nSitemap: https://rundata.re/sitemap.xml\n",
     );
   });
@@ -93,6 +96,27 @@ describe("browsers of a hosting network on what robots.txt forbids every robot",
     );
     expect(log).toHaveBeenLastCalledWith("navigateur d'hébergeur refusé : AS45102 (/bus/trajet/alterneo/84/0_5105)");
     expect(fetch).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it("are refused the trips and the stops from each hosting network, and a robot that is no known fetcher too", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const stop = "https://rundata.re/bus/arret/saint-benoit/gare-de-saint-benoit";
+    expect(HEBERGEURS).toContain(150436);
+    for (const asn of HEBERGEURS) for (const url of [TRIP, stop]) expect(refusRobot(fromNetwork(url, BROWSER, asn))?.status, `AS${asn} ${url}`).toBe(403);
+    // A robot that names itself but that the figures do not know, from a hosting network: refused, with the same sentence.
+    const inconnu = "Mozilla/5.0 (compatible; SomeIndexBot/1.0; +https://example.com/bot)";
+    const r = refusRobot(fromNetwork(stop, inconnu, 150436))!;
+    expect(r.status).toBe(403);
+    expect(await r.text()).toContain("Cette page n'est pas servie au réseau d'un hébergeur (AS150436)");
+    // From a page of the site, from a remote desktop network people use, or from a home network: served.
+    expect(refusRobot(fromNetwork(stop, inconnu, 150436, "https://rundata.re/bus"))).toBeUndefined();
+    for (const asn of [4229, 2914, 37002]) expect(refusRobot(fromNetwork(stop, BROWSER, asn)), `AS${asn}`).toBeUndefined();
+    // The search engines, the assistants for a person and the link previews keep the stops from any of these networks.
+    const keep = [GOOGLEBOT, "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot", "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"];
+    for (const ua of keep) for (const asn of [43515, 8075, 150436]) expect(refusRobot(fromNetwork(stop, ua, asn)), `${ua} AS${asn}`).toBeUndefined();
+    // The other pages stay open to all.
+    for (const url of ["https://rundata.re/bus", "https://rundata.re/bus/arret", "https://rundata.re/sentiers"]) expect(refusRobot(fromNetwork(url, BROWSER, 150436))).toBeUndefined();
     log.mockRestore();
   });
 
@@ -148,6 +172,56 @@ describe("browsers of a hosting network on what robots.txt forbids every robot",
       expect([r.status, await r.text()]).toEqual([403, "Interdit par https://rundata.re/robots.txt\n"]);
       expect(log).toHaveBeenLastCalledWith("robot refusé : GPTBot (/bus/trajet/alterneo/84/0_5105)");
     }
+    log.mockRestore();
+  });
+});
+
+describe("robots forbidden the stops' pages", () => {
+  const ROBOTS: Record<string, string> = {
+    Amazonbot: UA.Amazonbot,
+    SERankingBacklinksBot: "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0; +https://seranking.com/backlinks-crawler)",
+    ExaSearchBot: "Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)",
+    "Epochal-Search": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 (compatible; Epochal-Search/1.0; +https://epochal.ai/)",
+    MirendilBot: "MirendilBot/1.0 (+https://crawler.mirendil.dev/bot)",
+  };
+  const STOP = "https://rundata.re/bus/arret/saint-benoit/gare-de-saint-benoit";
+
+  async function robotsTxt() {
+    return (await handle(new Request("https://rundata.re/robots.txt"), new Cache(new MemoryStore()))).text();
+  }
+
+  it("are forbidden them by robots.txt in one group that keeps everything every robot is forbidden, /bus left open", async () => {
+    expect(Object.keys(ROBOTS)).toEqual(ROBOTS_SANS_ARRETS);
+    const groups = (await robotsTxt()).split("\n\n");
+    const all = groups.find((b) => b.startsWith("User-agent: *"))!;
+    const group = groups.find((b) => b.startsWith(`User-agent: ${ROBOTS_SANS_ARRETS[0]}`))!;
+    const disallow = (b: string) => b.split("\n").filter((l) => l.startsWith("Disallow: ")).map((l) => l.slice(10));
+    // Each line of « * », now and when one is added: a robot named in its own group no longer reads « * ».
+    for (const p of disallow(all)) expect(disallow(group), p).toContain(p);
+    expect(disallow(group)).toEqual(INTERDITS_SANS_ARRETS);
+    expect(disallow(group)).toContain("/bus/arret/");
+    expect(group.split("\n").filter((l) => l.startsWith("User-agent: ")).map((l) => l.slice(12))).toEqual(ROBOTS_SANS_ARRETS);
+    expect(group.endsWith("Allow: /")).toBe(true);
+    // The bus page, the stops' search page and every other page stay open to them.
+    for (const p of ["/bus", "/bus/arret", "/sentiers"]) expect(disallow(group).some((d) => p.startsWith(d)), p).toBe(false);
+    // The search engines keep the stops.
+    const moteurs = groups.find((b) => b.startsWith("User-agent: Googlebot"))!;
+    expect(disallow(moteurs)).not.toContain("/bus/arret/");
+  });
+
+  it("are refused a stop's page and a trip, from any network, and served the rest", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    for (const [nom, ua] of Object.entries(ROBOTS)) {
+      for (const url of [STOP, TRIP]) {
+        const r = refusRobot(fromNetwork(url, ua, 37002))!;
+        expect([r?.status, await r?.text()], `${nom} ${url}`).toEqual([403, "Interdit par https://rundata.re/robots.txt\n"]);
+      }
+      expect(log).toHaveBeenLastCalledWith(`robot refusé : ${nom} (/bus/trajet/alterneo/84/0_5105)`);
+      for (const p of ["/bus", "/bus/arret", "/sentiers", "/"]) expect(refusRobot(req(`https://rundata.re${p}`, ua)), `${nom} ${p}`).toBeUndefined();
+    }
+    // The other named robots keep the stops, as robots.txt gives them.
+    expect(refusRobot(req(STOP, UA.GPTBot))).toBeUndefined();
+    expect(refusRobot(req(STOP, GOOGLEBOT))).toBeUndefined();
     log.mockRestore();
   });
 });

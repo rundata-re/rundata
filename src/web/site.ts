@@ -620,11 +620,15 @@ function sitemap(origin: string, dates: Registre | undefined): string {
 /** The addresses of the sitemap: those of the list that are open. The others stay online and linked, in noindex (web/pages.ts `layout`). */
 export const adressesSitemap = (): string[] => siteUrls().filter(gardee);
 
-/** Every page of the site, in the list or not (an address written another way leads to them too, `proche`). */
-function siteUrls(): string[] {
+/**
+ * Every page of the site, in the list or not (an address written another way leads to them too, `proche`). Without the
+ * stops' pages when `arrets` is false: finding them all costs 20 to 35 ms of CPU in a new isolate (Node, 23/12/2026),
+ * for `proche` at an address that is not a stop's.
+ */
+export function siteUrls(arrets = true): string[] {
   const urls: string[] = [...["/", ...Object.keys(DOMAINS), "/vigilance", "/ecoles-cyclone", "/alerte-cyclone", "/mer", "/peche", CARTE, "/collecte", ...COLLECTE_COMMUNES.map((c) => `/collecte/${communeSlug(c)}`)], "/communes", "/kit-cyclone", TERRAIN, ECOLES, "/publier", ...COMMUNES.map((p) => `/communes/${p.slug}`), ...COMMUNES.map((p) => electionsPath(p)), ...COMMUNES.map((p) => `/coupures-eau/${p.slug}`), ...COMMUNES.map((p) => `/aujourdhui/${p.slug}`), ...COMMUNES.map((p) => enfantsPath(p)),
     // The busiest stops only (scripts/build-transit.py): the others' pages are not indexed.
-    ...[...transit.stopPages().values()].filter((p) => p.indexe).map((p) => `${STOP_PATH}/${p.slug}`),
+    ...(arrets ? [...transit.stopPages().values()].filter((p) => p.indexe).map((p) => `${STOP_PATH}/${p.slug}`) : []),
     ...PAGES.filter((p) => !PRINCIPAL[p.slug]).map((p) => `/meteo/${p.slug}`), ...STATIONS.map((x) => stationPath(x.id)), ...SECTEURS.map((x) => `/randonnees/${x.slug}`), ...traces.RANDONNEES.map((r) => `/randonnees/${r.slug}`),
     ...Object.values(traces.SENTIERS).map((t) => `/sentiers/${t.slug}`), ...["/presse", "/a-propos", VALEURS, EN, JEUX_TRANSPORT, APPLICATION, GUIDE, "/mcp", "/confidentialite", "/conditions", BAIGNADE, ...PASSES.map((c) => `/cyclones/${c.slug}`)],
     ...(formulaires.enLigne() ? [ASSOCIATIONS_PATH, formulaires.PROPOSER_PATH] : []),
@@ -638,13 +642,22 @@ function siteUrls(): string[] {
   return urls;
 }
 
-// The sitemap's pages as a set, made at the first address not found, again only when a page comes in or goes out.
+// The sitemap's pages as a set, made at the first address not found, again only when a page comes in or goes out; the
+// stops' pages are not in it, asked of transit only for an address under STOP_PATH (`proche`).
 let known: { cle: string; chemins: Set<string> } | undefined;
 const pagesConnues = () => {
   const cle = `${feux.enabled()} ${formulaires.enLigne()} ${alertesEnLigne()}`;
-  if (known?.cle !== cle) known = { cle, chemins: new Set(siteUrls()) };
+  if (known?.cle !== cle) known = { cle, chemins: new Set(siteUrls(false)) };
   return known.chemins;
 };
+
+/**
+ * An address no page of the site has, nor any written another way: a file (« /config.json », « /index.php »), a part
+ * starting with a dot (« /.env », « /.git/config ») or WordPress's (« /wp-login.php »), asked by robots looking for a
+ * flaw. Answered 404 without reading the list of the pages (`proche`): no page's address has a dot or starts with
+ * « /wp- » (test/proche-404.test.ts).
+ */
+export const sansPage = (path: string): boolean => /\/\.|\.[a-z0-9]{1,8}\/?$|^\/wp-/i.test(path);
 
 /**
  * The page meant by an address not found, written another way: in capitals, with accents, « _ » for « - », « st- » and
@@ -653,7 +666,7 @@ const pagesConnues = () => {
  * connector's address, answered in place (app.ts).
  */
 export function proche(path: string): string | undefined {
-  if (path === "/" || /^\/mcp(\/|$)/i.test(path)) return undefined;
+  if (path === "/" || /^\/mcp(\/|$)/i.test(path) || sansPage(path)) return undefined;
   let decoded: string;
   try {
     decoded = decodeURIComponent(path);
@@ -662,13 +675,13 @@ export function proche(path: string): string | undefined {
   }
   const n = decoded.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/['’]/g, "").replace(/_/g, "-")
     .split("/").map((x) => x.replace(/(^|-)st(e?)-/g, (_, a: string, e: string) => `${a}saint${e}-`)).join("/").replace(/\/+$/, "") || "/";
-  // A trip's address is never one of the sitemap (robots.txt forbids them): its 404, the most frequent of the site (3 952
-  // of 8 372 trips asked in a day, 23/12/2026, robots nearly all), would otherwise make the list of every page, the 4 900
-  // stops' with it, in a new isolate nearly each time.
+  // A trip's address is never one of the sitemap (robots.txt forbids them): its 404 is the most frequent of the site (3 952
+  // of 8 372 trips asked in a day, 23/12/2026, robots nearly all), answered without the list of the pages.
   if (n.startsWith(`${TRIP_PATH}/`)) return undefined;
   const pages = pagesConnues();
   const [, first, ...rest] = n.split("/");
-  return [n, `/${[`${first}s`, ...rest].join("/")}`].find((c) => c !== path && pages.has(c));
+  const page = (c: string) => pages.has(c) || (c.startsWith(`${STOP_PATH}/`) && transit.stopPages().get(c.slice(STOP_PATH.length + 1))?.indexe === true);
+  return [n, `/${[`${first}s`, ...rest].join("/")}`].find((c) => c !== path && page(c));
 }
 
 /** The site's pages, each with the volcano's banner while the volcano is in alert (web/volcan-alerte.ts), in French typography (web/typo.ts). */

@@ -61,7 +61,7 @@ export function webcamsSection(): string {
   <p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button> <small><a href="/confidentialite#webcams">${WEBCAM_COOKIES}</a></small></p>
   <div id="vs-box" class="vs-box" hidden></div>
   <p class="note">${w.texte} ${w.credit}\u00a0: <a id="vs-open" href="${lienSur(first.lien)}" target="_blank" rel="noopener"><span id="vs-nom">${first.plage}</span> sur le site de l'IRT<span aria-hidden="true">\u00a0↗</span></a></p>
-  <p class="note">Autres webcams\u00a0: ${dehors(w.toutes.lien, "IRT")} · ${dehors(WEBCAMS_ILE, "de l'île")}</p></section>
+  <p class="note">Autres webcams\u00a0: ${dehors(w.toutes.lien, "IRT")} · ${dehors(WEBCAMS_ILE, "974 en images")}</p></section>
 ${brut(script(WEBCAM_SCRIPT))}`.texte;
 }
 

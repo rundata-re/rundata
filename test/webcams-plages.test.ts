@@ -43,7 +43,7 @@ describe("webcams des plages", () => {
     expect(html).toContain('<div id="vs-box" class="vs-box" hidden></div>');
     // The IRT's sentence and credit, with the chosen camera's page; then the other webcams on one line.
     expect(html).toContain(`<p class="note">Mises à jour toutes les 15 minutes par l&#39;IRT (Île de La Réunion Tourisme), sur son site et ici. Webcam IRT, technologie Viewsurf\u00a0: <a id="vs-open" href="${PLAGES[0][2]}" target="_blank" rel="noopener"><span id="vs-nom">Boucan Canot</span> sur le site de l'IRT<span aria-hidden="true">\u00a0↗</span></a></p>`);
-    expect(html).toContain(`<p class="note">Autres webcams\u00a0: ${dehors(LISTE, "IRT")} · ${dehors("https://lareunion.site/", "de l'île")}</p>`);
+    expect(html).toContain(`<p class="note">Autres webcams\u00a0: ${dehors(LISTE, "IRT")} · ${dehors("https://lareunion.site/", "974 en images")}</p>`);
     // Once only: the old line lower on the page is gone.
     expect(html.split(`href="${LISTE}"`).length).toBe(2);
     expect(html).not.toMatch(/hermitage|roches-noires|pv\.viewsurf\.com\/882\b/);
@@ -74,7 +74,7 @@ describe("webcams des plages", () => {
 
   it("links /mer to the webcams of La Réunion 974 en images, their home page only: never their volcano page", () => {
     const html = seaPage("https://rundata.re", null, new Date("2026-12-06T06:00:00Z"));
-    expect(html).toContain(dehors("https://lareunion.site/", "de l'île"));
+    expect(html).toContain(dehors("https://lareunion.site/", "974 en images"));
     expect(html).not.toMatch(/volkan\.site|lareunion\.site\/volcan/);
     expect(html).not.toMatch(/<(iframe|img|video)[^>]*lareunion\.site/i);
   });

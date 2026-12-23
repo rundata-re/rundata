@@ -561,6 +561,9 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
   // where its hours were looked for, and the town hall's site.
   const markets = held.filter((m) => m.horaires_aujourd_hui !== marches.NOT_FOUND);
   const hoursMissing = held.filter((m) => m.horaires_aujourd_hui === marches.NOT_FOUND);
+  const marketsHeld = markets.filter((m) => !m.pas_tenu && !m.ferie);
+  const marketsNot = markets.filter((m) => m.pas_tenu);
+  const marketsHoliday = markets.filter((m) => m.ferie);
   const allWeek = marches.apart(nom, now);
   const daysMissing = marches.sansJours(nom);
   // The town hall's page of its markets, else its site when a market's days or hours are missing.
@@ -570,8 +573,10 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
   const noHours = hoursMissing.filter((m) => !marches.sansNom(m));
   const noDays = daysMissing.filter((m) => !marches.sansNom(m));
   // A town hall's market says where it comes from, and the date of its page when it gives one.
-  const by = (m: marches.Lieu) =>
-    m.source === marches.OSM ? undefined : `site de la mairie ${de(m.commune)}${m.source.date ? ` (page du ${marches.dayMonthYear(m.source.date)})` : ""}`;
+  // An announced change: the town hall's site and the day of its announcement (« site de la mairie de Saint-Joseph
+  // (annonce du 07/12/2026) »), said after « d'après le » as the others.
+  const by = (m: marches.Lieu & marches.Exception) =>
+    m.annonce ? `site de la mairie ${de(m.commune)} (annonce du ${m.annonce.du})` : m.source === marches.OSM ? undefined : `site de la mairie ${de(m.commune)}${m.source.date ? ` (page du ${marches.dayMonthYear(m.source.date)})` : ""}`;
   const marketSources = [...new Set([...markets, ...noHours, ...allWeek, ...noDays].map((m) => m.source))];
   // The prices of another month are not this month's; an order read before its 1st is not in force yet.
   const fuel = l.trafic?.value.carburants;
@@ -623,7 +628,12 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     roads.length ? `${roads.length} info${roads.length > 1 ? "s" : ""} sur les routes ou des blocages` : "",
     // Every notice of today or later the mairie relays, each with every range of its day (tools/courant.ts, shortOf).
     power.map((x) => shortOf(x, now)).join("\u00a0; "),
-    markets.length ? `marché aujourd'hui : ${markets.map((m) => `${m.nom} ${m.horaires_aujourd_hui}`).join(", ")}` : "",
+    // Held today; not held, by an announcement of the town hall; a public holiday, the town hall not having said: never
+    // « marché aujourd'hui » for the last two.
+    // One level of brackets: « Marché forain du Sud Sauvage de 6 h à 12 h (au lieu du vendredi 25/12) ».
+    marketsHeld.length ? `marché aujourd'hui : ${marketsHeld.map((m) => `${m.nom} ${m.horaires_aujourd_hui}`).join(", ")}` : "",
+    marketsNot.length ? `pas de marché aujourd'hui : ${marketsNot.map((m) => `${m.nom}, ${m.horaires_aujourd_hui.replace(marches.PAS_CE_JOUR, "")}`).join(", ")}` : "",
+    marketsHoliday.length ? `marché, jour férié : ${marketsHoliday.map((m) => `${m.nom}, ${m.horaires_aujourd_hui.replace(marches.JOUR_FERIE, "")}`).join(", ")}` : "",
     prices && fuelShort(prices) ? `carburants (prix maximum) : ${fuelShort(prices)}` : "",
     // « sur 3 à jour » when a site is left out of the count: each site says its own time in `decheteries` (27/11/2026).
     fresh.length ? `déchets verts acceptés dans ${green} déchèterie${green > 1 ? "s" : ""} sur ${fresh.length}${fresh.length < sites!.length ? " à jour" : ""}` : "",
@@ -741,7 +751,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     coupures_electricite: power.length || powerSilent ? { avis: power.length ? power : undefined, injoignable: powerSilent && { texte: powerSilent.texte, site: powerSilent.site } } : undefined,
     marches_du_jour: markets.length || noHours.length || allWeek.length || noDays.length || townHall
       ? {
-          liste: markets.map((m) => ({ nom: m.nom, horaires_aujourd_hui: m.horaires_aujourd_hui, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm, source: m.source.nom, d_apres: by(m) })),
+          liste: markets.map((m) => ({ nom: m.nom, horaires_aujourd_hui: m.horaires_aujourd_hui, pas_tenu: m.pas_tenu, ferie: m.ferie, adresse: m.adresse ?? undefined, lien: m.annonce?.lien ?? m.lien, carte: m.osm, source: m.source.nom, d_apres: by(m) })),
           permanents: allWeek.length ? allWeek.map((m) => ({ nom: m.nom, horaires: m.horaires, horaires_aujourd_hui: m.horaires_aujourd_hui, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm, source: m.source.nom, d_apres: by(m) })) : undefined,
           heures_non_trouvees: noHours.length ? noHours.map((m) => ({ nom: m.nom, manque: `heures non données ${marches.cherchesDans(m)}`, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm })) : undefined,
           jours_non_trouves: noDays.length ? noDays.map((m) => ({ nom: m.nom, manque: `jours et heures non donnés ${marches.cherchesDans(m)}`, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm })) : undefined,

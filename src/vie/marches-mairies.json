@@ -262,5 +262,29 @@
   "liens": {
     "Cilaos": "https://ville-cilaos.fr/",
     "Saint-André": "https://www.saint-andre.re/"
-  }
+  },
+  "changements": [
+    {
+      "nom": "Marché forain du Sud Sauvage",
+      "commune": "Saint-Joseph",
+      "au_lieu_de": "2026-12-25",
+      "le": "2026-12-24",
+      "organisme": "Ville de Saint-Joseph",
+      "annonce": "2026-12-07",
+      "url": "https://saintjoseph.re/Modification-exceptionnelle-des",
+      "lu": "2026-12-23",
+      "jusqu_au": "2027-01-01"
+    },
+    {
+      "nom": "Marché forain du Sud Sauvage",
+      "commune": "Saint-Joseph",
+      "au_lieu_de": "2027-01-01",
+      "le": "2026-12-31",
+      "organisme": "Ville de Saint-Joseph",
+      "annonce": "2026-12-07",
+      "url": "https://saintjoseph.re/Modification-exceptionnelle-des",
+      "lu": "2026-12-23",
+      "jusqu_au": "2027-01-01"
+    }
+  ]
 }

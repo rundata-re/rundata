@@ -9,7 +9,11 @@
  * - A commune's public information is taken from its own site (decision of 20/11/2026): its markets' days, hours and
  *   place only, with its name and its page's link, read slowly (a page a minute), removed on request. A commune whose page gives a day without hours, or only a
  *   cancellation, is linked instead (`liens`). Nothing from the tourist offices'.
+ * - A change a town hall announces for a market's day (`changements`: held on another day, as Saint-Joseph's on the
+ *   Thursdays before Christmas and New Year's Day) is said with that announcement and its date, until its end date.
+ * - On a public holiday a market keeps its line, said neither held nor cancelled: its town hall did not say.
  */
+import { holidays } from "../feries.js";
 import { distanceKm } from "../geo.js";
 import { communeAt } from "../places/resolve.js";
 import { minutees, paire } from "../tools/format.js";
@@ -223,19 +227,97 @@ export const permanent = (m: Pick<Marche, "horaires_osm">) => daysOf(m).size >= 
  * The commune's markets held on the day of `now`, with their hours that day, or the part of the day their name gives;
  * those open all week are not among them (apart()).
  */
-export const heldOn = (commune: string, now: Date) =>
-  inCommune(commune).flatMap((m) => {
+export const heldOn = (commune: string, now: Date, changements: readonly Changement[] = CHANGEMENTS): (Lieu & { horaires_aujourd_hui: string } & Exception)[] => {
+  const day = dayAt(now);
+  const usual = inCommune(commune).flatMap((m) => {
     if (permanent(m)) return [];
     const h = m.horaires_osm ? hoursOn(m, now) : undefined;
     const d = m.horaires_osm ? undefined : dayOfName(m);
     const today = new Date(now.getTime() + 4 * 3600_000).getUTCDay();
     const said = h ?? (d?.jour === today ? (d.quand ?? NOT_FOUND) : undefined);
-    return said ? [{ ...m, horaires_aujourd_hui: said }] : [];
+    return said ? [{ ...m, ...exception(m, day, said, changements) }] : [];
   });
+  // Held that day instead of another, by an announcement in force: the hours of the day it replaces.
+  const moved = changements.filter((c) => c.commune === commune && c.le === day && day <= c.jusqu_au).flatMap((c) => {
+    const m = inCommune(commune).find((x) => x.nom === c.nom);
+    const h = m && hoursOn(m, new Date(`${c.au_lieu_de}T08:00:00Z`));
+    return m && h && h !== NOT_FOUND ? [{ ...m, horaires_aujourd_hui: `${h} (au lieu du ${jourCourt(c.au_lieu_de)})`, annonce: annonceDe(c) }] : [];
+  });
+  return [...usual, ...moved];
+};
+
+/**
+ * A change of a market's day announced by its town hall (src/vie/marches-mairies.json, `changements`), read by hand on
+ * its page: held on `le` instead of `au_lieu_de`, at the same hours. Not said after `jusqu_au`.
+ */
+export interface Changement {
+  nom: string;
+  commune: string;
+  au_lieu_de: string;
+  le: string;
+  organisme: string;
+  /** The day of the announcement. */
+  annonce: string;
+  url: string;
+  lu: string;
+  jusqu_au: string;
+}
+
+export const CHANGEMENTS: readonly Changement[] = mairies.changements;
+
+/** What a market of a public holiday says, without an announcement of its town hall: neither held nor cancelled. */
+export const FERIE = "jour férié\u00a0: la mairie n'a pas dit si ce marché se tient" as const;
+/** The heads of what a market says on a holiday, and on a day it is not held: the summary says them in its own words. */
+export const JOUR_FERIE = "jour férié\u00a0: ";
+export const PAS_CE_JOUR = "pas ce jour-là\u00a0: ";
+
+/** The day of La Réunion at `now`: « 2026-12-24 ». */
+const dayAt = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
+
+/** The public holiday of a day of La Réunion (« Noël »), or undefined. */
+export const ferieDu = (day: string) => holidays(Number(day.slice(0, 4))).get(day);
+
+/** « jeudi 24/12 ». */
+const jourCourt = (day: string) => `${JOURS[new Date(`${day}T12:00:00Z`).getUTCDay()]} ${day.slice(8, 10)}/${day.slice(5, 7)}`;
+
+/** Where a change comes from: « Ville de Saint-Joseph, annonce du 07/12/2026 », and its page. */
+export interface Annonce {
+  d_apres: string;
+  lien: string;
+  /** The day of the announcement: « 07/12/2026 ». */
+  du: string;
+}
+const annonceDe = (c: Changement): Annonce => ({ d_apres: `${c.organisme}, annonce du ${dayMonthYear(c.annonce)}`, lien: c.url, du: dayMonthYear(c.annonce) });
+
+/** What a market says on a day when it is not held at its usual hours: a change announced, or a public holiday. */
+export interface Exception {
+  annonce?: Annonce;
+  /** The public holiday of that day, when no announcement says otherwise. */
+  ferie?: string;
+  /** Not held that day: its town hall announced another day. */
+  pas_tenu?: true;
+}
+
+/**
+ * What a market held on `day` by its usual days says that day, with the hours `said`: moved to another day by an
+ * announcement in force, or a public holiday (FERIE, with its usual hours); else its hours.
+ */
+function exception(m: Pick<Lieu, "nom" | "commune">, day: string, said: string, changements: readonly Changement[]): { horaires_aujourd_hui: string } & Exception {
+  const moved = changements.find((c) => c.commune === m.commune && c.nom === m.nom && c.au_lieu_de === day && day <= c.jusqu_au);
+  if (moved) return { horaires_aujourd_hui: `${PAS_CE_JOUR}tenu le ${jourCourt(moved.le)} à la place, aux mêmes heures`, annonce: annonceDe(moved), pas_tenu: true };
+  const ferie = ferieDu(day);
+  if (ferie && said !== NOT_FOUND) return { horaires_aujourd_hui: `${FERIE} (${ferie}\u00a0; habituellement ${said})`, ferie };
+  return { horaires_aujourd_hui: said };
+}
 
 /** The commune's markets open all week, apart: their week, and their hours on the day of `now` or « fermé aujourd'hui ». */
 export const apart = (commune: string, now: Date) =>
-  inCommune(commune).filter(permanent).map((m) => ({ ...m, horaires_aujourd_hui: hoursOn(m, now) ?? "fermé aujourd'hui" }));
+  inCommune(commune).filter(permanent).map((m) => {
+    const h = hoursOn(m, now);
+    const ferie = h && h !== NOT_FOUND ? ferieDu(dayAt(now)) : undefined;
+    // A public holiday: its usual hours, never said open nor closed.
+    return { ...m, horaires_aujourd_hui: ferie ? `${FERIE} (${ferie}\u00a0; habituellement ${h})` : (h ?? "fermé aujourd'hui") };
+  });
 
 /**
  * Whether a market has no name of its own (« Marché », OpenStreetMap's node 5482625028 at Saint-André): without its
@@ -261,6 +343,8 @@ export interface DuJour {
   nom: string;
   /** Already over at the time asked, that day (fini()). */
   termine?: typeof TERMINE;
+  /** Not held that day: its town hall announced another day. Not counted among the day's markets. */
+  pas_tenu?: true;
   commune: string;
   horaires: string;
   adresse?: string;
@@ -275,24 +359,26 @@ export interface DuJour {
  * hours no source gives, never one open all week, and never « open »: the day a source gives, with that source and the
  * day it was read; one already over on the day of `now` says so (`termine`).
  */
-export function marchesDuJour(day: string, commune?: string, now?: Date): DuJour[] {
+export function marchesDuJour(day: string, commune?: string, now?: Date, changements: readonly Changement[] = CHANGEMENTS): DuJour[] {
   // Noon at La Réunion that day: heldOn() takes the weekday of its time there.
   const at = new Date(`${day}T08:00:00Z`);
   const communes = commune ? [commune] : [...new Set(MARCHES().map((m) => m.commune))];
   // `now` on that day: a market already over says so (fini()), never given as still to come.
   const today = now && new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10) === day;
-  return communes.flatMap((c) => heldOn(c, at))
+  return communes.flatMap((c) => heldOn(c, at, changements))
     .filter((m) => m.horaires_aujourd_hui !== "heures non trouvées")
     .map((m) => ({
       nom: m.nom,
       commune: m.commune,
       horaires: m.horaires_aujourd_hui,
-      ...(today && fini(m, now!) && { termine: TERMINE }),
+      // Over at its usual hours only when it is held at them: not on a holiday, nor on another day than its usual one.
+      ...(today && !m.ferie && !m.annonce && fini(m, now!) && { termine: TERMINE }),
       ...(m.adresse && { adresse: m.adresse }),
-      d_apres: m.source === OSM
+      ...(m.pas_tenu && { pas_tenu: true as const }),
+      d_apres: m.annonce ? m.annonce.d_apres : m.source === OSM
         ? `OpenStreetMap, relevé le ${dayMonthYear(OSM_LU)}`
         : `${m.source.organisme}, site lu le ${dayMonthYear(m.source.lu ?? mairies.lu)}${m.source.date ? ` (page du ${dayMonthYear(m.source.date)})` : ""}`,
-      lien: m.lien,
+      lien: m.annonce?.lien ?? m.lien,
     }))
     .sort((x, y) => x.commune.localeCompare(y.commune, "fr") || x.nom.localeCompare(y.nom, "fr"));
 }

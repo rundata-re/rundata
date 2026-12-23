@@ -107,7 +107,7 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
     <h1>Circulation à La Réunion</h1>
     ${compte}
     <p class="hero-cta"><a class="btn sun" href="${INFOTRAFIC}">${icon("car")}Carte officielle ↗</a></p>
-    <p class="lead">Les bouchons et les accidents en direct sont sur la carte officielle d'${lienNom(INFOTRAFIC, "infotrafic.re")}, le site de la Région : rundata.re n'en a pas la mesure.</p>
+    <p class="lead">Les bouchons et les accidents en direct sont sur la carte officielle d'${lienNom(INFOTRAFIC, "infotrafic.re")}, le site de la Région : rundata.re n'a pas la mesure des bouchons.</p>
     ${ask(`Néna in rout koupé oubien travo zordi\u00a0? Gèt si ${url} é di amwin.`, `Y a-t-il des routes coupées ou des travaux à La Réunion d'après les médias\u00a0? Lis ${url} et résume-moi.`)}
   </div>
 </div>`;

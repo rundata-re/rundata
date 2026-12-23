@@ -53,7 +53,7 @@ describe("circulation", () => {
     // The title shared on the networks is the tab's.
     expect(page).toContain('<meta property="og:title" content="Circulation, trafic : routes, bus, médias · La Réunion (974)">');
     expect(page).toContain('<meta name="twitter:title" content="Circulation, trafic : routes, bus, médias · La Réunion (974)">');
-    expect(page).toContain("le site de la Région\u00a0: <span class=\"ident\">rundata.re</span> n'en a pas la mesure.</p>");
+    expect(page).toContain("le site de la Région\u00a0: <span class=\"ident\">rundata.re</span> n'a pas la mesure des bouchons.</p>");
     expect(page).toContain("<span class=\"ident\">rundata.re</span> n'a pas la mesure des bouchons\u00a0: la Région ne la rend pas réutilisable pour l'instant, et aucune autre source ouverte");
     expect(page).toContain(`href="https://www.infotrafic.re/"`);
     // The month's maximum fuel prices, beside the roads.

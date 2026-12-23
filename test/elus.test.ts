@@ -7,6 +7,7 @@ import data from "../src/vie/elus.json" with { type: "json" };
 import { communePage } from "../src/web/commune.js";
 import type { CommuneData } from "../src/web/data.js";
 import { pageOf } from "../src/web/places.js";
+import { CSS } from "../src/web/style.js";
 
 const NOW = new Date("2026-11-24T06:00:00Z");
 const p = pageOf("saint-paul")!;
@@ -53,6 +54,8 @@ describe("the commune's page and its summary", () => {
     const page = flat(communePage("https://rundata.re", p, commune as never, NOW));
     expect(page).toContain(`Maire : ${elus.nomDe(e.maire)}`);
     expect(page).toContain(`<summary>Adjoints au maire <span class="note">${e.adjoints.length}</span></summary>`);
+    // Their count kept whole in the narrow tile of the town hall (« 16 » was cut into « 1 » and « 6 » at 390 px).
+    expect(CSS).toContain(".tile details.plus>summary .note{flex:none;white-space:nowrap}");
     expect(page).toContain(`1er adjoint : ${elus.nomDe(e.adjoints[0])}`);
     expect(page).toContain("Répertoire national des élus (ministère de l&#39;Intérieur), données du 20/11/2026");
     // And among the page's sources, at its foot.

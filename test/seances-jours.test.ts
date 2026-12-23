@@ -74,6 +74,7 @@ describe("an event of more than five dates, on each of its days", () => {
     const j31 = outil.par_jour.jours.find((j: { jour: string }) => j.jour.includes("31/12"));
     expect(j31.nombre).toBe(1);
     const page = agendaPage("https://rundata.re", { value: await buildAgenda(c, NOW), fetchedAt: NOW }, NOW);
-    expect(page).toContain("et 12 autres");
+    // The day pages say, under its first session of a day, the dates after that day: 15 after the 23rd.
+    expect(page).toContain("et 11 autres");
   });
 });

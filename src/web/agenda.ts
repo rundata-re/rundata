@@ -5,7 +5,7 @@
  */
 import { BILLETTERIES } from "../http.js";
 import { adresseTexte } from "./adresse.js";
-import { AHEAD_DAYS, CINEMAS, nombreDuJour, occurrences, parJour, weekend } from "../tools/agenda.js";
+import { AHEAD_DAYS, CINEMAS, type Jour, NEXT_MAX, nombreDuJour, occurrences, parJour, weekend } from "../tools/agenda.js";
 import { marchesSection, SPORT_LIEN } from "./marches-agenda.js";
 import { ACCUEILS, AGENDAS } from "../providers/agenda.js";
 import { SOURCE as SALLES_SOURCE } from "../providers/salles.js";
@@ -105,6 +105,29 @@ function ligne(r: AgendaRow, g: Porte): Html {
 }
 
 /** Under a day's title: its events, and those of more than a week going on that day (parJour). */
+/**
+ * A day's rows as the day pages show them: each session at its hour, and the event's dates after that day, said once,
+ * under its first session of the day; not those before, already listed above or past on the 31st. The whole list stays
+ * on the event's page.
+ */
+export function lignesDuJour<R extends AgendaRow>(j: Jour<R>): R[] {
+  const seen = new Set<R>();
+  return j.evenements.map((x) => {
+    const first = !seen.has(x.r);
+    seen.add(x.r);
+    return { ...x.r, quand: x.o.quand, autres_dates: first ? apres(x.r, j.jour) : undefined };
+  });
+}
+
+/** Its dates after `jour`: four, then « et N autres », as a row lists them. */
+function apres(r: AgendaRow, jour: string): string[] | undefined {
+  const os = occurrences(r);
+  // A row whose dates are not read (an old copy): its list as it is.
+  if (!os.length) return r.autres_dates;
+  const others = [...new Set(os.filter((o) => o.du > jour).map((o) => o.quand))];
+  return others.length ? others.slice(0, NEXT_MAX).concat(others.length > NEXT_MAX ? [`et ${others.length - NEXT_MAX} autres`] : []) : undefined;
+}
+
 export function jourCompte(j: { evenements: { r: unknown }[]; aussi: unknown[] }): string {
   const n = nombreDuJour(j);
   return `${n}\u00a0événement${n > 1 ? "s" : ""}${j.aussi.length ? `, et ${j.aussi.length} sur plusieurs semaines` : ""}`;
@@ -303,7 +326,7 @@ export function agendaPage(origin: string, data: Cached<AgendaAnswer> | null, no
       ? html`${filter}<div id="jours"><ul class="zones">${[...days].map(([day, j]) =>
           html`<li class="card">${brut(folded(foldDays,
             html`<h3>${jour(day)}${foldDays ? "\u00a0" : " "}<span class="note">${foldDays ? "· " : ""}${jourCompte(j)}</span></h3>`.texte,
-            html`<ul class="rows eau" data-sortie>${j.evenements.map((x) => ligne({ ...x.r, quand: x.o.quand }, g))}</ul>`.texte, day <= tomorrow))}</li>`)}${brut(longsCard(longs, g, LONGS_DEUX_SEMAINES))}</ul></div>${d.autres ? html`<p class="note">${d.autres} Demandez-les à votre IA.</p>` : ""}${brut(script(GENRE_SCRIPT))}`
+            html`<ul class="rows eau" data-sortie>${lignesDuJour(j).map((r) => ligne(r, g))}</ul>`.texte, day <= tomorrow))}</li>`)}${brut(longsCard(longs, g, LONGS_DEUX_SEMAINES))}</ul></div>${d.autres ? html`<p class="note">${d.autres} Demandez-les à votre IA.</p>` : ""}${brut(script(GENRE_SCRIPT))}`
       : html`<p class="card">Aucun événement trouvé dans les agendas lus pour les deux semaines qui viennent.</p>`;
 
   const title = "Que faire à La Réunion (974) ? Concerts, fêtes, sorties";

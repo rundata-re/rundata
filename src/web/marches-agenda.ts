@@ -20,7 +20,7 @@ export function marchesSection(days: string[], heading: (day: string) => string,
   if (!held.length) return "";
   // `heading` gives HTML the site writes itself.
   const cards = held.map(({ day, ms }) =>
-    html`<li class="card"><h3>${brut(heading(day))} <span class="note">${ms.length} marché${ms.length > 1 ? "s" : ""}</span></h3><ul class="rows eau">${ms.map((m) =>
+    html`<li class="card"><h3>${brut(heading(day))} ${tenus(ms) ? html`<span class="note">${tenus(ms)} marché${tenus(ms) > 1 ? "s" : ""}</span>` : ""}</h3><ul class="rows eau">${ms.map((m) =>
       html`<li><span><a href="${href(m.lien)}" rel="noopener">${m.nom}</a> <small>${[m.commune, m.adresse, `d'après ${m.d_apres}`].filter(Boolean).join(" · ")}</small></span> <span class="q-none">${m.horaires}</span></li>`)}</ul></li>`);
   return html`<section aria-labelledby="${id}">
   <div class="sec-h"><h2 id="${id}">Marchés forains</h2><p>${MARCHES_NOTE}</p></div>
@@ -28,8 +28,11 @@ export function marchesSection(days: string[], heading: (day: string) => string,
 </section>`.texte;
 }
 
+/** How many of a day's markets are held: not one its town hall moved to another day (`pas_tenu`). */
+const tenus = (ms: { pas_tenu?: true }[]) => ms.filter((m) => !m.pas_tenu).length;
+
 /** How many markets are held on `days`, for the weekend's summary. */
-export const marchesCount = (days: string[]) => days.reduce((n, day) => n + marchesDuJour(day).length, 0);
+export const marchesCount = (days: string[]) => days.reduce((n, day) => n + tenus(marchesDuJour(day)), 0);
 
 /** The weekend's sport: a link to /sport, where the clubs' matches and the communes' sports programmes are. */
 export const SPORT_LIEN = `<p class="card">Sport ce week-end : les matchs des clubs et leurs résultats sont sur <a href="/sport">la page Sport →</a></p>`;

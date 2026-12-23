@@ -59,6 +59,8 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-23T10:37:00+04:00", texte: "Marchés forains\u00a0: un jour férié, le marché n'est plus donné comme tenu tant que la mairie ne l'a pas dit." },
+  { date: "2026-12-23T10:37:00+04:00", texte: "À Saint-Joseph, le marché forain du Sud Sauvage se tient les jeudis 24/12 et 31/12." },
   { date: "2026-12-23T00:52:00+04:00", texte: "Marchés publics\u00a0: les appels à projets et avis du TCO encore ouverts, avec leur date de fin." },
   { date: "2026-12-23T00:32:00+04:00", texte: "Passeport, carte d'identité, carte grise\u00a0: votre IA donne la marche à suivre, les liens de l'ANTS et la mairie de votre commune." },
   { date: "2026-12-23T00:07:00+04:00", texte: "Cyclones\u00a0: la saison passée liste à nouveau ses systèmes sur la page et dans l'outil, au lieu de «\u00a0aucun système pour le moment\u00a0»." },

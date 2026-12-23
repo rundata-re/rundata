@@ -6,6 +6,8 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 23 décembre 2026
 
+- Marchés forains : un jour férié, le marché n'est plus donné comme tenu tant que la mairie ne l'a pas dit.
+- À Saint-Joseph, le marché forain du Sud Sauvage se tient les jeudis 24/12 et 31/12.
 - Marchés publics : les appels à projets et avis du TCO encore ouverts, avec leur date de fin.
 - Passeport, carte d'identité, carte grise : votre IA donne la marche à suivre, les liens de l'ANTS et la mairie de votre commune.
 - Cyclones : la saison passée liste à nouveau ses systèmes sur la page et dans l'outil, au lieu de « aucun système pour le moment ».

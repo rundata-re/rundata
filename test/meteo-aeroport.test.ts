@@ -60,7 +60,18 @@ describe("le temps présent de l'aéroport, à côté de la station Météo-Fran
     const html = placePage(O, pageOf("sainte-marie")!, { value: { meteo: d }, fetchedAt: NOW, stale: false } as never, NOW);
     expect(html).toContain("Temps : pluie forte");
     expect(html).toContain("Ciel : très nuageux");
-    expect(html).toContain("Observés à l&#39;aéroport (METAR) le 22/10 à 09:00.");
+    expect(html).toContain("Relevé à l&#39;aéroport (METAR) le 22/10 à 09:00.");
+  });
+
+  it("dit la note sans accord à faire, même quand seul le ciel est relevé", async () => {
+    const d = body(await meteoActuelle(await cache([metar("2026-10-22T05:00:00Z", null)]), "Sainte-Marie", NOW, "jour"));
+    const gillot = (d.stations as Station[]).find((s) => s.aeroport);
+    expect(gillot!.aeroport!.mesures).toEqual({ ciel: "très nuageux" });
+    const html = placePage(O, pageOf("sainte-marie")!, { value: { meteo: d }, fetchedAt: NOW, stale: false } as never, NOW);
+    expect(html).toContain("Ciel : très nuageux");
+    expect(html).not.toContain("Temps :");
+    expect(html).toContain("Relevé à l&#39;aéroport (METAR) le 22/10 à 09:00.");
+    expect(html).not.toMatch(/Observés/);
   });
 
   it("n'est pas répété par l'outil quand l'aéroport est déjà dans sa liste, et y est sinon", async () => {

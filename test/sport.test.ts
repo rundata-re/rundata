@@ -736,6 +736,14 @@ describe("the count of /sport", () => {
     expect(few).toContain(`<span class="big">3</span><p>rendez-vous officiels dans les quinze prochains jours : handball, volley et triathlon.</p>`);
   });
 
+  it("says one meeting in the singular, on the page and on the home page tile", () => {
+    const one = { ...answer, a_venir: [answer.a_venir![2]], a_venir_en_tout: undefined } as SportAnswer;
+    expect(sportPage("https://rundata.re", { value: one, fetchedAt: NOW, stale: false }, NOW)).toContain(`<span class="big">1</span><p>rendez-vous officiel dans les quinze prochains jours\u00a0: triathlon.</p>`);
+    expect(sportLive({ value: one, fetchedAt: NOW, stale: false })!.detail).toBe("officiel d'ici quinze jours ; prochain : Triathlon de Saint-Paul (triathlon), samedi 31/10 à 18:00");
+    const firstOnly = { ...answer, a_venir: [answer.a_venir![0]], a_venir_en_tout: 5 } as SportAnswer;
+    expect(sportPage("https://rundata.re", { value: firstOnly, fetchedAt: NOW, stale: false }, NOW)).toContain("\u00a0; le premier ci-dessous.</p>");
+  });
+
   it("is the home page tile's too, the same word for the same number", () => {
     // 06/11/2026: « 40 rendez-vous » on the home page, 68 on /sport.
     expect(sportLive({ value: answer, fetchedAt: NOW, stale: false })).toEqual({

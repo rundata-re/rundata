@@ -30,7 +30,7 @@ const sportOf = (s: string) => (s === "canoë-kayak" ? SPORT_SAID[s] : s);
  * league's note kept after it ; « vendredi 06/11 et samedi 07/11 » → « 06/11 et 07/11 ».
  */
 const shortWhen = (q: string) =>
-  q.startsWith("semaine du ") ? q.replace(/^semaine du \S+ (\S+) au \S+ (\S+)$/, "semaine du $1 au $2")
+  q.startsWith("semaine du ") ? q.replace(/^semaine du \S+ (\S+) au \S+ (\S+)$/, "semaine du\u00a0$1 au\u00a0$2")
   : q.startsWith("du ") ? q.replace(/^du \S+ (\S+) au \S+ (\S+)( \(.+\))?$/, "$1 → $2$3")
   : / et \S+ \d/.test(q) ? q.replace(/^\S+ (\S+) et \S+ (\S+)$/, "$1 et $2")
   : q.replace(/^(\S{3})\S* /, "$1. ").replace(" à ", ", ");
@@ -44,7 +44,7 @@ function sportRow(r: SportAnswer["resultats"] extends (infer T)[] | undefined ? 
   // A match links nowhere of its own: its championship's page is linked once, under the standings. A result of the
   // volley league's article of the week: that article, the source of its score (23/12/2026).
   const name = r.article ? html`<a href="${lienSur(r.article)}" rel="noopener">${r.epreuve}</a>` : r.lien && !r.competition ? html`<a href="${lienSur(r.lien)}" rel="noopener">${r.epreuve}</a>` : r.epreuve;
-  return html`<li><span>${name} <small>${small}${withScore && r.detail ? html` · ${r.detail}` : ""}</small></span>${right}</li>`;
+  return html`<li><span>${name} <small>${small}${withScore && r.detail ? html`\u00a0· ${r.detail}` : ""}</small></span>${right}</li>`;
 }
 
 /** The link to a championship's page, inside it when it is folded (validated words). */
@@ -75,8 +75,8 @@ export function sportPage(origin: string, data: Cached<SportAnswer> | null, now 
     ? brut(loading("Le calendrier du sport"))
     // As sport counts them: all of them, cancelled ones included, with the sports there are (26/10/2026: 39 here for 77,
     // the triathlon left out and the motor sport said without any).
-    // `said`: our words as they are, a sport the source names escaped.
-    : html`<div class="now"><span class="big">${total}</span><p>rendez-vous officiels dans les quinze prochains jours${said.length ? html`\u00a0: ${brut(enumeration(said))}` : ""}${listedRows < total ? html`\u00a0; les ${listedRows} premiers ci-dessous` : ""}.</p></div>`;
+    // `said`: our words as they are, a sport the source names escaped. One meeting said in the singular (23/12/2026).
+    : html`<div class="now"><span class="big">${total}</span><p>${total < 2 ? "rendez-vous officiel" : "rendez-vous officiels"} dans les quinze prochains jours${said.length ? html`\u00a0: ${brut(enumeration(said))}` : ""}${listedRows < total ? html`\u00a0; ${listedRows < 2 ? "le premier" : `les ${listedRows} premiers`} ci-dessous` : ""}.</p></div>`;
 
   const next = soon.length
     ? html`<figure class="card mapcard"><h2 style="color:var(--on-night)">Les prochains rendez-vous</h2><ul class="plain">${soon.map((r) =>
@@ -179,5 +179,6 @@ export function sportLive(data: Cached<SportAnswer> | null): Live | undefined {
   // The whole detail shown (entier), the next event's sport and day included (06/11/2026).
   const total = d.a_venir_en_tout ?? d.a_venir?.length ?? 0;
   const first = (d.a_venir ?? []).find((r) => r.etat !== "annulée");
-  return { valeur: `${total} rendez-vous`, detail: first ? `officiels d'ici quinze jours ; prochain : ${echappe(libelleProchain(first.epreuve, first.quand))}${first.sport ? ` (${echappe(first.sport)})` : ""}, ${echappe(first.quand)}` : "officiels d'ici quinze jours", entier: true };
+  const officiels = total < 2 ? "officiel" : "officiels";
+  return { valeur: `${total} rendez-vous`, detail: first ? `${officiels} d'ici quinze jours ; prochain : ${echappe(libelleProchain(first.epreuve, first.quand))}${first.sport ? ` (${echappe(first.sport)})` : ""}, ${echappe(first.quand)}` : `${officiels} d'ici quinze jours`, entier: true };
 }

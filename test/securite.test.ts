@@ -21,7 +21,7 @@ describe("the pages' security headers", () => {
     expect(h["content-security-policy-report-only"]).toBeUndefined();
     expect(h["permissions-policy"]).toBe("camera=(), microphone=(), payment=(), usb=(), geolocation=(self)");
     for (const s of [`const a="é";`, "b()", "c()"]) expect(h["content-security-policy"]).toContain(`'sha256-${sha(s)}'`);
-    expect(politique([])).toMatch(/frame-src https:\/\/challenges\.cloudflare\.com https:\/\/embed\.waze\.com; .*form-action 'self'; frame-ancestors 'none'; report-uri \/csp-rapport$/);
+    expect(politique([])).toMatch(/frame-src https:\/\/challenges\.cloudflare\.com https:\/\/embed\.waze\.com https:\/\/pv\.viewsurf\.com; .*form-action 'self'; frame-ancestors 'none'; report-uri \/csp-rapport$/);
     // Cloudflare's Web Analytics beacon, part of the site's figures: allowed; it sends them to /cdn-cgi/rum, on this site.
     expect(politique([])).toMatch(/^default-src 'self'; script-src 'self' https:\/\/challenges\.cloudflare\.com https:\/\/static\.cloudflareinsights\.com; .*connect-src 'self';/);
   });

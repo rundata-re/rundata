@@ -3,14 +3,14 @@
  *
  * - No page of rundata.re is ever shown in another site's frame (`frame-ancestors 'none'`, and X-Frame-Options for
  *   the older browsers): applied at once. None of our own pages is framed by another of ours; the only frames are
- *   Cloudflare's check on the forms and Waze's map on /trafic, which are theirs.
+ *   Cloudflare's check on the forms, Waze's map on /trafic and Viewsurf's webcam player on /mer, which are theirs.
  * - A Content-Security-Policy, blocking since a day of reports (26-27/10) named none of the site's own scripts: the
  *   browsers block what it does not allow and report it to POST /csp-rapport. Its scripts are this site's, Cloudflare's
  *   Turnstile, Cloudflare's Web Analytics beacon, and the inline ones of the page that the code declared (`script`,
  *   scripts-declares.ts), each allowed by its SHA-256 (a `<script>` slipped into a text read elsewhere is not). The beacon is inserted by Cloudflare into the pages
  *   and is part of the site's figures, beside its own (Analytics Engine); it sends them to /cdn-cgi/rum, on this site
- *   (`connect-src 'self'`). Styles stay inline (the pages have `style` attributes); the frames are Turnstile's and
- *   Waze's. Not allowed, so blocked: what extensions or in-app browsers add to the page.
+ *   (`connect-src 'self'`). Styles stay inline (the pages have `style` attributes); the frames are Turnstile's,
+ *   Waze's and Viewsurf's (the IRT's beach webcams on /mer). Not allowed, so blocked: what extensions or in-app browsers add to the page.
  * - A Permissions-Policy, applied at once: no page and no frame may use the camera, the microphone, payment or USB
  *   devices, which the site never asks for. The position stays allowed for the site's own pages (the button « Autour
  *   de moi » of /defibrillateurs), and for no frame. The other features keep the browser's default: the clipboard of
@@ -45,6 +45,8 @@ export const CADRE: Record<string, string> = { "content-security-policy": "frame
 
 const TURNSTILE = "https://challenges.cloudflare.com";
 const WAZE = "https://embed.waze.com";
+/** The Viewsurf player of the IRT's beach webcams on /mer, loaded on a click (WEBCAMS_PLAGES). */
+const VIEWSURF = "https://pv.viewsurf.com";
 /** Cloudflare's Web Analytics beacon, which Cloudflare inserts into the pages. */
 const WEB_ANALYTICS = "https://static.cloudflareinsights.com";
 
@@ -58,7 +60,7 @@ export function politique(hashes: readonly string[]): string {
     `img-src 'self' ${IGN_TUILES}`,
     "font-src 'self'",
     "connect-src 'self'",
-    `frame-src ${TURNSTILE} ${WAZE}`,
+    `frame-src ${TURNSTILE} ${WAZE} ${VIEWSURF}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

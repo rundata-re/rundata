@@ -140,23 +140,26 @@ export function releveSaid(b: ReturnType<typeof releveBlock>): string {
 }
 
 /**
- * The beaches' webcams of Île de la Réunion Tourisme, one link per beach (north to south of the west coast), then its
- * whole list (l'Hermitage, Roches Noires, the volcano, Sainte-Rose): linked only, never shown here, the legal notices of
- * the IRT and of Viewsurf forbidding any picture, frame or thumbnail without a written agreement (26/11/2026). No link
- * of their own for l'Hermitage, whose page has no video, nor Roches Noires, whose camera sends no picture since
- * 21/12/2026 17:40 (22/12/2026). In the answer and at the top of /mer, the same.
+ * The beaches' webcams of Île de la Réunion Tourisme, north to south of the west coast: each one's page at the IRT and
+ * the Viewsurf player the IRT embeds in it (pv.viewsurf.com, which lets other sites frame it: neither X-Frame-Options
+ * nor frame-ancestors, 22/12/2026), shown on /mer as it is, logo and brand kept, never a picture copied here; then the
+ * IRT's whole list (l'Hermitage, Roches Noires, the volcano, Sainte-Rose). The user decided on 22/12/2026 to show the
+ * players before the IRT's written agreement, the IRT being told once they are live. No player of their own for
+ * l'Hermitage, whose page has no video, nor Roches Noires, whose camera sends no picture since 21/12/2026 17:40. In the
+ * answer and at the top of /mer, the same.
  */
 export const WEBCAMS_PLAGES = {
   titre: "Les webcams des plages, presque en direct",
-  texte: "Mises à jour toutes les 15 minutes par l'IRT (Île de La Réunion Tourisme), elles s'ouvrent sur son site.",
+  texte: "Mises à jour toutes les 15 minutes par l'IRT (Île de La Réunion Tourisme), sur son site et ici.",
   webcams: [
-    { plage: "Boucan Canot", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-boucan-canot/" },
-    { plage: "La Saline-les-Bains", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-la-saline-les-bains/" },
-    { plage: "Trou d'Eau", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-trou-d-eau/" },
-    { plage: "Les Colimaçons", commune: "Saint-Leu", lien: "https://www.reunion.fr/organisez/webcams/webcam-colimacons-a-saint-leu/" },
+    { plage: "Boucan Canot", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-boucan-canot/", lecteur: "https://pv.viewsurf.com/1592/La-Reunion-Boucan-Canot-Saint-Paul" },
+    { plage: "La Saline-les-Bains", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-la-saline-les-bains/", lecteur: "https://pv.viewsurf.com/1590/La-Reunion-poste-MNS-de-la-Saline" },
+    { plage: "Trou d'Eau", commune: "Saint-Paul", lien: "https://www.reunion.fr/organisez/webcams/webcam-plage-de-trou-d-eau/", lecteur: "https://pv.viewsurf.com/1582/La-Reunion-Trou-d-eau" },
+    { plage: "Les Colimaçons", commune: "Saint-Leu", lien: "https://www.reunion.fr/organisez/webcams/webcam-colimacons-a-saint-leu/", lecteur: "https://pv.viewsurf.com/1584/La-Reunion-Colimacons-800" },
   ],
   toutes: { texte: "Toutes les webcams de l'IRT, dont le volcan et Sainte-Rose", lien: "https://www.reunion.fr/organisez/webcams/" },
   mise_a_jour: "toutes les 15 minutes",
+  credit: "Webcam IRT, technologie Viewsurf",
   site: "Île de la Réunion Tourisme (IRT)",
 };
 

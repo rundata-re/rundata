@@ -162,6 +162,11 @@ export interface HomeData {
   stations: StationNow[];
   /** Every station that measured, for the map of /meteo; missing on a copy made before it. */
   toutes?: StationNow[];
+  /**
+   * /meteo's map of the stations, drawn from `toutes` at the copy's build rather than at each view (most of the page's
+   * work); missing on a copy made before it, or without a station: the page then draws it.
+   */
+  carte?: string;
   mer: SeaNow[];
   sources: Credit[];
   indisponibles: string[];

@@ -348,6 +348,10 @@ function ties(list: StationNow[], placed: [number, number][]): string {
   }).join("");
 }
 
+/**
+ * /meteo's map of the stations. Drawn at the copy's build and kept in it (`carte`, meteo-page.ts buildMeteo): a change of
+ * what it draws raises RENDU_REVISION's `meteo` (revisions.ts), or the copies drawn before stay up to 6 hours.
+ */
 export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   // The rain of the last hour; of the last 6 minutes where no station has the hour yet (a copy just after a restart).
   const hour = every.some((s) => s.pluie_1h != null);

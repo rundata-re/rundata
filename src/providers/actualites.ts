@@ -326,7 +326,8 @@ function places(found: ReturnType<typeof hits>, only?: Set<string>): { communes:
 }
 
 // The weather's own words; « vigilance » apart, as the volcano has its phase of vigilance too (ORSEC Volcan).
-const WEATHER = String.raw`meteo\w*|pluies?(?! de (?:medailles?|buts|critiques|records|cadeaux)\b)|orages?|cyclon\w*|tempete|depression tropicale|houle|vents? forts?|inondation\w*|crues?`;
+// Not EDF's « Météo de l'électricité », the state of its network (Freedom, 23/12/2026).
+const WEATHER = String.raw`meteo\w*(?! de l electricite\b)|pluies?(?! de (?:medailles?|buts|critiques|records|cadeaux)\b)|orages?|cyclon\w*|tempete|depression tropicale|houle|vents? forts?|inondation\w*|crues?`;
 const WEATHER_WORD = new RegExp(`\\b(?:${WEATHER})\\b`);
 
 // « Mobilisation » in the sense of a strike or a blockade, not money, firms or means set to work: « une mobilisation
@@ -416,14 +417,15 @@ export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
   // « Vigilance » with its colour or a word of the weather only: « le CROS prône la vigilance » is no weather (24/10/2026).
   { id: "meteo", nom: "météo et cyclones", re: new RegExp(`\\b(?:${WEATHER}|vigilance (?:jaune|orange|rouge|violette|meteo\\w*|cyclon\\w*|fortes?)|alerte cyclonique)\\b`) },
   { id: "volcan", nom: "volcan et séismes", re: /\b(?:volcan\w*|eruption\w*(?! (?:de joie|cutanee)\b)|fournaise|dolomieu|seisme\w*|sismi\w*|enclos)\b/ },
-  { id: "eau", nom: "eau et électricité", re: /\b(?:eau potable|coupures?(?! de presse\b)|robinet|citernes?|secheresse|ne buvez pas|ne pas boire|edf|electricite|delestage\w*|panne\w*)\b/ },
+  { id: "eau", nom: "eau et électricité", re: /\b(?:eau potable|coupures?(?! de presse\b)|robinet|citernes?|secheresse|ne buvez pas|ne pas boire|edf|electricite|delestage\w*|pannes?)\b/ },
   // Not « une enquête publique » nor « le tribunal administratif », procedures of a project, not crimes (19/11/2026).
   { id: "securite", nom: "faits divers et sécurité", re: /\b(?:incendi\w*|feux(?! d artifices?\b)|police\w*|gendarm\w*|interpell\w*|tribunal(?! administratif)|proces|agression\w*|vols?(?! (?:vers|pour|directs?|reguliers?|d air)\b)|meurtre\w*|enquete(?! publique)|secours|pompiers|braconnage)\b/ },
   { id: "sante", nom: "santé", re: /\b(?:sante|chu|hopita\w*|ars|epidemie|dengue|chikungunya|leptospirose|vaccin\w*|cancer|avc)\b/ },
   { id: "politique", nom: "politique et collectivités", re: /\b(?:prefet\w*|prefecture|maires?|municipal\w*|elus?|region|departement\w*|gouvernement|ministre\w*|deputes?|senat\w*|conseil (?:municipal|departemental|regional|d etat|constitutionnel|communautaire|des ministres|general)|conseillers? (?:municipa\w*|departementa\w*|regiona\w*))\b/ },
   // Its own words only: « annulé » or « reporté » alone say nothing of culture (an election cancelled, matches put off,
-  // 24/10/2026), and « fête » the noun, not « … fête sa victoire ».
-  { id: "culture", nom: "sorties et culture", re: /\b(?:concerts?|festival\w*|spectacles?|exposition\w*|(?:la|une|les|des) fetes?|fetes? (?:de|du|des|foraine)\b)\b/ },
+  // 24/10/2026), and « fête » the noun, not « … fête sa victoire ». Not « les fêtes de fin d'année » either, a time of
+  // the year: services closed, buses, prudence on the roads « pendant les fêtes » (23/12/2026).
+  { id: "culture", nom: "sorties et culture", re: /\b(?:concerts?|festival\w*|spectacles?|exposition\w*|(?:la|une) fete|fetes? (?:foraines?|(?:de|du|des)(?! (?:fin d(?:e l)? annees?|noel|nouvel an|(?:la )?saint sylvestre)\b)))\b/ },
   { id: "sport", nom: "sport", re: /\b(?:sport\w*|match\w*|football|handball|volley|basket|rugby|surf|trail|grand raid|championn\w*|competition\w*)\b/ },
 ];
 

@@ -32,7 +32,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A medium whose site answers but whose read failed said apart from one that does not answer (`illisibles`, 01/12/2026).
   // No floor: an older copy without it reads as before, « n'a pas répondu ».
   // Its subjects narrowed: what a court judged and who is at work (« 80 pompiers mobilisés ») no « mobilisation » (17/12/2026).
-  actualites: 31,
+  // Its subjects narrowed: « panneaux » no power cut, « les fêtes » of the year no culture, « Météo de l'électricité » no weather (23/12/2026).
+  actualites: 32,
   // La veille demandée aux agendas WordPress : un spectacle de ce soir revient (#795).
   // L'agenda de L'Étang-Salé repris avec l'accord écrit de la mairie du 06/11/2026.
   // Le week-end du connecteur compté comme sa page (vendredi dès 17:00, lundi férié), ce qui y commence d'abord.
@@ -381,7 +382,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // An article that opens on a quote told local from the sentence after it (chapeau, 25/11/2026).
   // « Rassemblement » no gathering of all ages, party or game (« intergénérationnel », « festif », « sportif »), 26/11/2026.
   // What a court judged and who is at work (« 80 pompiers mobilisés ») no « mobilisation » (sujetsOf, 17/12/2026).
-  "actualites:fil": 14,
+  // Subjects by whole words: « panneaux » no power cut, « les fêtes » of the year no culture, EDF's « Météo de l'électricité » no weather (23/12/2026).
+  "actualites:fil": 15,
   // Every agenda's first sentence whole or none, never cut with « … » (lead()): the agendas without a key of their own
   // (CIREST, the halls' agenda:<hall> included), and the seven below raised with it.
   // An event's start time alone (« à partir de 8h », datesIn), the whole text's hour for a cut excerpt (parseRss) and

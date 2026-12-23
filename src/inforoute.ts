@@ -187,8 +187,44 @@ export async function enVigueur(cache: Cache, now = new Date()): Promise<Communi
   }
 }
 
-/** Not ended at `now`: a copy read minutes ago may hold one that ended since. */
-export const enCours = (list: Communique[], now: Date) => list.filter((c) => c.fin >= local(now));
+/**
+ * Not ended at `now`: a copy read minutes ago may hold one that ended since. Nor one a later communiqué says is over
+ * (`finiPar`), also when that one was sent without `remplace`.
+ */
+export const enCours = (list: Communique[], now: Date) => list.filter((c) => c.fin >= local(now) && !list.some((f) => finiPar(c, f)));
+
+/**
+ * The places where a closure is that a communiqué names, as the Région writes them: « l’échangeur de Franche Terre »,
+ * « le giratoire de la Caserne Lambert », « les échangeurs La Balance … »; normalized, without its article (« balance »). A road, a
+ * street or a « secteur » is not one: too wide to say two communiqués speak of the same closure.
+ */
+const LIEU = /(?<!\p{L})(?:[ÉéEe]changeur|[Gg]iratoire|[Rr]ond-point|[Cc]arrefour|[Pp]ont|[Tt]unnel|[Rr]adier|[Vv]iaduc)s?\s+(?:(?:de la|de l['’]|du|des|de|d['’])\s*)?(\p{Lu}[\p{L}'’-]*(?:\s+(?:(?:de la|de l['’]|du|des|de|d['’]|la|le|les)\s*)?\p{Lu}[\p{L}'’-]*)*)/gu;
+export const lieux = (texte: string): string[] => [...new Set([...texte.matchAll(LIEU)].map((m) => normalize(m[1]).replace(/^(?:la|le|les|l) /, "")))];
+
+/** Words of a heading that say the end, not what ended: « Accident terminé », « Fin de travaux », « RECTIFICATIF ». */
+const PAS_L_EVENEMENT = new Set(["fin", "de", "des", "du", "d", "l", "la", "le", "les", "termine", "terminee", "termines", "terminees", "rectificatif"]);
+/** What a communiqué that says a closure is over says ended, from its heading: « accident », « travaux »; none without it. */
+const evenement = (titre: string) => {
+  const apres = titre.split(/\s[-–—]\s/).pop() ?? "";
+  return normalize(apres).split(" ").find((w) => w && !PAS_L_EVENEMENT.has(w));
+};
+const heure = (quand: string) => Date.parse(`${quand}Z`);
+
+/**
+ * `f` says that the closure `c` announced is over: a communiqué that says the end (`ditLaFin`), issued after `c` and
+ * within 24 hours, on one of its roads, at one of the places it names (`lieux`), of what `c` says happened (its
+ * heading's « Accident »). On 23/12/2026 « RN2 Sainte Suzanne – Accident terminé » (13:55) did not end « RN2 Sainte
+ * Marie – Accident » (12:30) nor its « RECTIFICATIF » (12:35), sent without `remplace` as their headings differ: the
+ * slip road of Franche Terre read « fermée » on /trafic and in the tools until 26/12.
+ */
+export function finiPar(c: Communique, f: Communique): boolean {
+  if (genre(c) !== "communique" || genre(f) !== "communique" || f.emis <= c.emis || heure(f.emis) - heure(c.emis) > 24 * 3600_000) return false;
+  if (ditLaFin(c) || !ditLaFin(f) || !f.routes.some((r) => c.routes.includes(r))) return false;
+  const quoi = evenement(f.titre);
+  if (!quoi || !` ${normalize(`${c.titre} ${c.texte}`)} `.includes(` ${quoi} `)) return false;
+  const ici = lieux(f.texte);
+  return lieux(c.texte).some((l) => ici.includes(l));
+}
 
 /** Those that name the commune. */
 export const deLaCommune = (list: Communique[], commune: string) => list.filter((c) => c.communes.includes(commune));
@@ -253,7 +289,7 @@ export function ordre(list: Communique[], now: Date): { c: Communique; groupe?: 
 /**
  * The first ones of `ordre` (in progress or within 48 hours) but those that say a closure is over: the count /trafic
  * gives first, and the tools with it. Never called « routes fermées »: a speed change or works by alternate lanes is one,
- * and a closure the Région ended in another communiqué still reads here until its day (23/12/2026, RN2 Franche Terre).
+ * and a closure the Région ended in another communiqué may still read here until its day, when `finiPar` cannot tell.
  */
 export const enCoursOuProches = (list: Communique[], now: Date) =>
   ordre(list, now).filter((x) => x.groupe === undefined && !ditLaFin(x.c)).map((x) => x.c);

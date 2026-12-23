@@ -458,3 +458,46 @@ describe("the communiqué that says a closure is over", () => {
     expect(rows(`SELECT fin FROM inforoute WHERE cle = '${ACCIDENT.cle}'`)).toEqual([{ fin: "2026-12-05T10:30" }]);
   });
 });
+
+// « RN2 Sainte Marie – Accident » (23/12 12:30), its « RECTIFICATIF » (12:35, its heading in its first line) and « RN2
+// Sainte Suzanne – Accident terminé » (13:55), as /trafic showed them: the end was sent without `remplace`, as the
+// headings differ, and the slip road read « fermée » until 26/12, on the page and in the tools.
+const FRANCHE_TERRE: inforoute.Communique[] = JSON.parse(readFileSync(new URL("./fixtures/inforoute/franche-terre.json", import.meta.url), "utf8"));
+const [SAINTE_MARIE, RECTIFICATIF, TERMINE] = FRANCHE_TERRE;
+const APRES_MIDI = new Date("2026-12-23T11:00:00Z");
+
+describe("the end of a closure said under another heading", () => {
+  it("ends the announcements of the same road and place, on /trafic and in the tools", () => {
+    expect(inforoute.lieux(SAINTE_MARIE.texte)).toEqual(["franche terre"]);
+    expect(inforoute.enCours(FRANCHE_TERRE, APRES_MIDI)).toEqual([TERMINE]);
+    // Before the end was issued: both closures are in force.
+    expect(inforoute.enCours(FRANCHE_TERRE.slice(0, 2), APRES_MIDI)).toEqual([SAINTE_MARIE, RECTIFICATIF]);
+    const page = traficPage("https://rundata.re", null, APRES_MIDI, undefined, FRANCHE_TERRE);
+    expect(page).toContain("RN2 Sainte Suzanne – Accident terminé");
+    expect(page).not.toContain("RN2 Sainte Marie – Accident");
+    expect(page).not.toContain("RECTIFICATIF");
+    expect(page).not.toContain('<div class="now">');
+    const outil = inforoute.pourOutils(inforoute.enCours(FRANCHE_TERRE, APRES_MIDI), APRES_MIDI);
+    expect(outil.communiques_region?.map((x) => [x.titre, x.termine])).toEqual([["RN2 Sainte Suzanne – Accident terminé", true]]);
+    expect(outil.communiques_region_en_cours).toBeUndefined();
+  });
+
+  it("never ends one of another place, road or kind, issued after the end or more than 24 hours before it", () => {
+    const fin = (o: Partial<inforoute.Communique>) => inforoute.finiPar(SAINTE_MARIE, { ...TERMINE, ...o });
+    expect(fin({})).toBe(true);
+    expect(fin({ texte: TERMINE.texte.replace("Franche Terre", "Sainte Marie") })).toBe(false);
+    expect(fin({ texte: TERMINE.texte.replace("de l’échangeur de Franche Terre", "du secteur de Franche Terre") })).toBe(false);
+    expect(fin({ routes: ["RN6"] })).toBe(false);
+    expect(fin({ titre: "RN2 Sainte Suzanne – Fin de travaux" })).toBe(false);
+    expect(fin({ emis: "2026-12-23T12:30" })).toBe(false);
+    expect(fin({ emis: "2026-12-24T12:31" })).toBe(false);
+    expect(fin({ emis: "2026-12-24T12:30" })).toBe(true);
+    // Nor by a communiqué that does not say the end, nor one of the bulletin.
+    expect(fin({ titre: "RN2 Sainte Suzanne – Accident", texte: RECTIFICATIF.texte })).toBe(false);
+    expect(fin({ cle: "bulletin|0|RN2 - Sainte Suzanne - Accident terminé" })).toBe(false);
+    // The places as the Région writes them, without their article.
+    expect(inforoute.lieux("entre le giratoire de la Caserne Lambert et le carrefour Labourdonnais")).toEqual(["caserne lambert", "labourdonnais"]);
+    expect(inforoute.lieux("entre les échangeurs La Balance et Petit Bazar, par l'échangeur de la Balance")).toEqual(["balance"]);
+    expect(inforoute.lieux("dans le secteur de Petit Bazar, la Route de Bois de Nèfles")).toEqual([]);
+  });
+});

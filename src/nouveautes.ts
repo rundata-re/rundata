@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-24T02:17:00+04:00", texte: "Page trafic et outil actualites\u00a0: la fin d'un accident sous un autre titre retire l'annonce de la même route et du même échangeur." },
   { date: "2026-12-24T02:12:00+04:00", texte: "Fiche de chaque commune\u00a0: «\u00a0en ce moment\u00a0» d'abord (météo, vigilance, eau), la présentation ensuite, les écoles repliées." },
   { date: "2026-12-24T01:53:00+04:00", texte: "Le bas des pages tient sur un écran de téléphone\u00a0: votre IA, l'avis, les sources et les liens du pied se déplient d'un geste." },
   { date: "2026-12-24T01:47:00+04:00", texte: "Carburants\u00a0: sans plomb, gazole et gaz en gros chiffres avec leur écart, un tableau lisible sur téléphone, le contrôle technique replié." },

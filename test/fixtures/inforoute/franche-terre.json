@@ -1,0 +1,41 @@
+[
+ {
+  "cle": "2026-12-23T12:30|rn2 sainte marie accident",
+  "emis": "2026-12-23T12:30",
+  "titre": "RN2 Sainte Marie – Accident",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Sainte-Marie"
+  ],
+  "texte": "Sur la RN2 à Sainte Marie, suite à un accident, la bretelle de sortie de l’échangeur de Franche Terre dans le sens Nord/Est est fermée à la circulation.\nNous vous tiendrons informés de l’évolution de la situation.",
+  "fin": "2026-12-26T12:30"
+ },
+ {
+  "cle": "2026-12-23T12:35|rectificatif",
+  "emis": "2026-12-23T12:35",
+  "titre": "RECTIFICATIF",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Sainte-Suzanne"
+  ],
+  "texte": "RN2 Sainte Suzanne – Accident\nSur la RN2 à Sainte Suzanne, suite à un accident, la bretelle de sortie de l’échangeur de Franche Terre dans le sens Nord/Est est fermée à la circulation jusqu'à nouvel ordre.\nNous vous tiendrons informés de l’évolution de la situation.",
+  "fin": "2026-12-26T12:35"
+ },
+ {
+  "cle": "2026-12-23T13:55|rn2 sainte suzanne accident termine",
+  "emis": "2026-12-23T13:55",
+  "titre": "RN2 Sainte Suzanne – Accident terminé",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Sainte-Suzanne"
+  ],
+  "texte": "Sur la RN2 à Sainte Suzanne, l'accident qui s'était produit au niveau de la bretelle de sortie de l’échangeur de Franche Terre sens Nord/Est est terminé.\nLa circulation est rétablie dans le secteur.",
+  "fin": "2026-12-26T13:55"
+ }
+]

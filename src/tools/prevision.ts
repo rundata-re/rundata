@@ -759,3 +759,19 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
     sources: [...sourcesOf(f, uvShown, ensShown), ...(uvMesure_ ? credits([uvMesure.SOURCE, uvMesure.SOURCE_OZONE]) : [])],
   });
 }
+
+/**
+ * The tool prevision_meteo (server.ts): previsionMeteo, its measured UV block without what the answer already says once,
+ * as meteo_actuelle's: its summary is in `resume`, CAMS's forecast for the place in `resume` and `pas_de_3h`, ENERGY-Lab's
+ * citation and its link in `sources`. The place's copy (web/data.ts) calls previsionMeteo and keeps the whole block, which
+ * the page and resume_du_jour read (23/12/2026: the answer for Saint-Denis at 14,3 KB for the daily check's 14 KB, the
+ * block 1,5 KB of it).
+ */
+export async function previsionMeteoOutil(cache: Cache, lieu: string | undefined, quand: string | undefined, now = new Date(), aromeWaitMs = Infinity) {
+  const r = await previsionMeteo(cache, lieu, quand, now, aromeWaitMs);
+  if ("isError" in r && r.isError) return r;
+  const payload = JSON.parse(r.content[0].text) as { indice_uv_mesure?: Record<string, unknown> };
+  if (!payload.indice_uv_mesure) return r;
+  const { resume: _r, prevision_lieu: _p, citation: _c, lien: _l, ...block } = payload.indice_uv_mesure;
+  return { ...r, content: [{ type: "text" as const, text: JSON.stringify({ ...payload, indice_uv_mesure: block }) }] };
+}

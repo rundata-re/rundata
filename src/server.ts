@@ -70,7 +70,7 @@ import { credits, text } from "./tools/format.js";
 import { localTime } from "./geo.js";
 import { INFOTRAFIC } from "./tools/littoral.js";
 import { temperatureMer, coverage as seaCoverage } from "./tools/mer.js";
-import { AROME_WAIT_MS, previsionMeteo, coverage as forecastCoverage } from "./tools/prevision.js";
+import { AROME_WAIT_MS, previsionMeteoOutil, coverage as forecastCoverage } from "./tools/prevision.js";
 import { coverage as weatherCoverage, meteoActuelleOutil, providers as weatherProviders } from "./tools/meteo.js";
 import * as vigilance from "./providers/vigilance.js";
 import { vigilanceMeteo, vigilanceWarnings } from "./tools/vigilance.js";
@@ -151,7 +151,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1287";
+export const VERSION = "1.0.1288";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -499,7 +499,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
       },
       annotations: { ...READ_ONLY },
     },
-    track("prevision_meteo", (args) => withVigilance(cache, previsionMeteo(cache, args.lieu, args.quand, undefined, AROME_WAIT_MS))),
+    track("prevision_meteo", (args) => withVigilance(cache, previsionMeteoOutil(cache, args.lieu, args.quand, undefined, AROME_WAIT_MS))),
   );
 
   server.registerTool(

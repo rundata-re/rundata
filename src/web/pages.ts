@@ -1148,7 +1148,7 @@ export function stationsList(every: StationNow[], now: Date): string {
       `<ul class="stations">${l.map(row).join("")}</ul></details>`;
   };
   const communes = [...new Set(all.map((s) => communeOf(s, all)).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "fr"));
-  const tools = `<div class="sttools" data-js hidden><p class="stp"><button type="button" id="stp">La station la plus proche de moi</button> <span id="stpm" role="status"></span></p>` +
+  const tools = `<div class="sttools" data-js hidden><p class="stp"><button type="button" id="stp">La station la plus proche de moi</button> <span id="stpm" role="status"></span></p><p class="note stpn">Votre position ne quitte pas votre appareil.</p>` +
     `<label>Commune <select id="stc"><option value="">Toutes</option>${communes.map((c) => html`<option>${c}</option>`.texte).join("")}</select></label>` +
     `<div class="sttri"><span id="sttri">Trier par</span> <span class="tabs" role="group" aria-labelledby="sttri"><button type="button" data-s="z" aria-pressed="true">Altitude</button><button type="button" data-s="t" aria-pressed="false">Température</button><button type="button" data-s="n" aria-pressed="false">Nom</button></span></div></div>`;
   const net = [...new Set(am.map((s) => reseauAmateur(s.source)))].join(", ");

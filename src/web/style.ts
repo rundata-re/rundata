@@ -82,7 +82,7 @@ const ZOOM_PAGE_CSS =
   "@media (max-width:12.5rem){.status{grid-template-columns:minmax(0,1fr)}.status .big{font-size:1.5rem}" +
   "body{overflow-wrap:break-word}.table-wrap>table:not(.niveaux){min-width:min-content}.plain,.corps,.ech-g,.vis-grid.phones{grid-template-columns:minmax(0,1fr)}" +
   ".fonds label,.legend span,.aller{white-space:normal}.aller,.btn{min-width:0;max-width:100%}.btn{padding-inline:.8rem}.cs .btn{flex-shrink:1}" +
-  ".pill{flex-wrap:wrap;padding:.3rem .5rem;gap:.1rem .3rem;letter-spacing:0}.pitch>*,.badge{max-width:100%}.badge{letter-spacing:.02em}.ech-rj input{min-width:0}" +
+  ".pill{padding:.3rem .5rem;letter-spacing:0}.pitch>*,.badge{max-width:100%}.badge{letter-spacing:.02em}.ech-rj input{min-width:0}" +
   ".big.span{font-size:1.5rem}table.niveaux{width:100%;table-layout:fixed}" +
   ".wrap{padding-left:max(.5rem,env(safe-area-inset-left,0px));padding-right:max(.5rem,env(safe-area-inset-right,0px))}" +
   ".card{padding:.7rem}details.pli{padding:.7rem}details.pli .card{padding:.5rem}:where(ul,ol){padding-left:1.2rem}.kchips{margin-inline:-.5rem;padding-inline:.5rem}}" +
@@ -124,7 +124,7 @@ p,ul,ol,table,figure{margin:0}
    « 0,5 kmouvert », TalkBack 24/11/2026). Empty on screen, a no-break space for the reader, on each box but those that
    are themselves a flex or a grid (the generated box would take a gap there: .kb, .l2, .tabs, .rj-plus, .echelle, and the
    containers of the list), a link (read on its own) or what is hidden from the reader. Zero specificity: a box's own ::before or ::after wins. */
-:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs,.pill)>:not(:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs,.pill,.kb,.l2,.tabs,.rj-plus,.echelle,a,[aria-hidden="true"]))::before,:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs,.pill)>:not(:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs,.pill,.kb,.l2,.tabs,.rj-plus,.echelle,a,[aria-hidden="true"]))::after{content:""/"\\a0"}
+:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs)>:not(:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs,.pill,.kb,.l2,.tabs,.rj-plus,.echelle,a,[aria-hidden="true"]))::before,:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs)>:not(:where(.rows li,.st,.th,.pls,.pl,.seas li,.iprw,.records ul li,.reefs li,.bars li,.minuit li,.minuit .v,.legend,.facts,.figs li,.qdays .axis,.wxmap .lgs,.pill,.kb,.l2,.tabs,.rj-plus,.echelle,a,[aria-hidden="true"]))::after{content:""/"\\a0"}
 /* A day's number with its month (« 10 novembre »), on one line, or « Saint-Paul » in /presse's release, never
    « Saint- / Paul » at 390 px; under 19.9 em, below, the line may break there. */
 .jm{white-space:nowrap}
@@ -273,9 +273,13 @@ background:repeating-conic-gradient(from -90deg at 78% 115%,rgb(255 207 31/.09) 
 .intro.solo{grid-template-columns:minmax(0,1fr)}.intro.solo h1{max-width:52rem}.intro.solo .pitch>p{max-width:40rem}
 .intro.solo .now p{max-width:40rem}
 .pitch{display:grid;gap:1.1rem;justify-items:start;min-width:0}
-.pill{display:inline-flex;align-items:center;gap:.45rem;font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+.pill{display:inline-block;max-width:100%;font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
 padding:.3rem .8rem;border-radius:999px;background:rgb(255 255 255/.1);border:1px solid rgb(255 255 255/.18);color:var(--on-night)}
 .dot{width:.5rem;height:.5rem;border-radius:50%;background:#3ee08f;box-shadow:0 0 0 0 rgb(62 224 143/.6);flex:none}
+/* A pill is one run of text: as an inline-flex, each piece of it (text, an <abbr>, an address's <wbr>) was a box of its
+   own, and at 390 px they stood side by side as columns (« ANALYSES DE L' | ARS · DU 06/10 AU 03/12 », /eau, 23/12/2026).
+   The dot sits on the first line, before the text. */
+.pill>.dot{display:inline-block;vertical-align:.08em;margin-right:.45rem}
 @media (prefers-reduced-motion:no-preference){.dot{animation:pulse 2s infinite}}
 @keyframes pulse{70%{box-shadow:0 0 0 .5rem rgb(62 224 143/0)}100%{box-shadow:0 0 0 0 rgb(62 224 143/0)}}
 .n974{color:var(--sun)}

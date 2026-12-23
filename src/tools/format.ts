@@ -305,3 +305,31 @@ export function fourchette(bas: string, haut: string, entre = " à "): string {
 
 /** A sentence's first letter in capital: « aujourd'hui à 18:00 » after a full stop. */
 export const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * An answer said once where it repeats, for a tool only (the pages read the rows): each list of at least two flat rows
+ * (no object inside) becomes `{ colonnes, lignes }`, null where a row lacks a field, and a text the same on every row
+ * is said once, in `pour_toutes_les_lignes`, when that is shorter. Nothing is dropped. The keys in `garder` are left as they are, whole.
+ */
+export function enTableaux(v: unknown, garder: ReadonlySet<string> = new Set()): unknown {
+  if (Array.isArray(v)) {
+    const items = v.map((x) => enTableaux(x, garder));
+    const flat = (x: unknown): x is Record<string, unknown> =>
+      !!x && typeof x === "object" && !Array.isArray(x) && Object.values(x).every((y) => !y || typeof y !== "object" || Array.isArray(y));
+    if (items.length < 2 || !items.every(flat)) return items;
+    const rows = items as Record<string, unknown>[];
+    const cles = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    const premier = rows[0];
+    const communs = cles.filter((k) => typeof premier[k] === "string" && rows.every((r) => r[k] === premier[k]));
+    const colonnes = cles.filter((k) => !communs.includes(k));
+    const tableau = {
+      colonnes,
+      lignes: rows.map((r) => colonnes.map((k) => r[k] ?? null)),
+      ...(communs.length ? { pour_toutes_les_lignes: Object.fromEntries(communs.map((k) => [k, premier[k]])) } : {}),
+    };
+    // Few rows with sparse fields: the rows may be shorter.
+    return JSON.stringify(tableau).length < JSON.stringify(rows).length ? tableau : rows;
+  }
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, garder.has(k) ? x : enTableaux(x, garder)]));
+}

@@ -9,7 +9,7 @@ import * as openmeteo from "../providers/openmeteo.js";
 import * as uv from "../providers/uv.js";
 import * as uvMesure from "../providers/uv-mesure.js";
 import { type Forecast, type ForecastDay, type ForecastHour, why } from "../types.js";
-import { credits, de, fourchette, le, fr, heure, nombre, notFound, paire, placeBlock, placeWarning, text, tranche } from "./format.js";
+import { credits, de, enTableaux, fourchette, le, fr, heure, nombre, notFound, paire, placeBlock, placeWarning, text, tranche } from "./format.js";
 import * as nuages from "./nuages.js";
 
 const TOUR = ["Saint-Denis", "Saint-Pierre", "Saint-Gilles-les-Bains", "Saint-Benoît", "Cilaos", "Plaine des Cafres"];
@@ -765,13 +765,19 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
  * as meteo_actuelle's: its summary is in `resume`, CAMS's forecast for the place in `resume` and `pas_de_3h`, ENERGY-Lab's
  * citation and its link in `sources`. The place's copy (web/data.ts) calls previsionMeteo and keeps the whole block, which
  * the page and resume_du_jour read (23/12/2026: the answer for Saint-Denis at 14,3 KB for the daily check's 14 KB, the
- * block 1,5 KB of it).
+ * block 1,5 KB of it). Its rows are said in tables, the page unchanged.
  */
 export async function previsionMeteoOutil(cache: Cache, lieu: string | undefined, quand: string | undefined, now = new Date(), aromeWaitMs = Infinity) {
   const r = await previsionMeteo(cache, lieu, quand, now, aromeWaitMs);
-  if ("isError" in r && r.isError) return r;
+  if ("isError" in r && r.isError) return r as { content: { type: "text"; text: string }[]; isError?: boolean };
   const payload = JSON.parse(r.content[0].text) as { indice_uv_mesure?: Record<string, unknown> };
-  if (!payload.indice_uv_mesure) return r;
-  const { resume: _r, prevision_lieu: _p, citation: _c, lien: _l, ...block } = payload.indice_uv_mesure;
-  return { ...r, content: [{ type: "text" as const, text: JSON.stringify({ ...payload, indice_uv_mesure: block }) }] };
+  let out: Record<string, unknown> = payload;
+  if (payload.indice_uv_mesure) {
+    const { resume: _r, prevision_lieu: _p, citation: _c, lien: _l, ...block } = payload.indice_uv_mesure;
+    out = { ...payload, indice_uv_mesure: block };
+  }
+  // Said once where it repeats (format.ts enTableaux): the days, the 3-hour steps, the places of the island as tables.
+  return { content: [{ type: "text" as const, text: JSON.stringify(enTableaux(out, GARDES_OUTIL)) }] };
 }
+/** Left whole: the credits, each beside its source. */
+const GARDES_OUTIL = new Set(["sources"]);

@@ -8,6 +8,7 @@ import * as ecoles from "../src/vie/ecoles.js";
 import * as ips from "../src/vie/ips.js";
 import { communePage } from "../src/web/commune.js";
 import { pageOf } from "../src/web/places.js";
+import { CSS } from "../src/web/style.js";
 import { fichiers } from "./contexte.js";
 
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
@@ -177,6 +178,10 @@ describe("a commune's page", () => {
     expect(html).toContain('<a href="tel:0262317075">02 62 31 70 75</a>');
     expect(html).toContain("l&#39;établissement le plus proche n&#39;est pas forcément celui du secteur");
     expect(html).toContain("Annuaire de l&#39;éducation du ministère de l&#39;Éducation nationale (Licence Ouverte Etalab 2.0)");
+  })
+  it("folds them under a heading whose second line goes on under its words, not under its triangle (390 px)", () => {
+    expect(CSS).toContain(".cplie>summary{list-style:none;display:grid;grid-template-columns:auto 1fr;");
+    expect(CSS).toContain(".cplie>summary::-webkit-details-marker{display:none}.cplie>summary::before{content:counter(pli,disclosure-closed)}.cplie[open]>summary::before{content:counter(pli,disclosure-open)}");
   });
 });
 

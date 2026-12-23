@@ -430,9 +430,13 @@ background:none;color:var(--muted);cursor:pointer}
 .rows.lieux small{font-size:.88rem;margin-top:.1rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tile details.plus>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.35rem;font-weight:600;color:var(--link);list-style:none}
 .tile details.plus>summary::-webkit-details-marker{display:none}
+/* A count beside a folded list of a tile (« Adjoints au maire 16 »): never cut digit by digit in a narrow tile (390 px). */
+.tile details.plus>summary .note{flex:none;white-space:nowrap}
 .tile details.plus>summary::after{content:"▾"}
 .tile details.plus[open]>summary::after{content:"▴"}
-.cplie{padding:.2rem 1rem}.cplie>summary h2{display:inline;font-size:1.1rem;line-height:1.3;margin:0}.cplie[open]>summary{margin-bottom:.5rem}
+/* A folded card's heading on two lines goes on under its words, not under its triangle: the triangle in a column of its own,
+   drawn as the browser draws it (disclosure-closed, disclosure-open). */
+.cplie{padding:.2rem 1rem}.cplie>summary{list-style:none;display:grid;grid-template-columns:auto 1fr;column-gap:.35em;align-items:baseline}.cplie>summary::-webkit-details-marker{display:none}.cplie>summary::before{content:counter(pli,disclosure-closed)}.cplie[open]>summary::before{content:counter(pli,disclosure-open)}.cplie>summary h2{display:inline;font-size:1.1rem;line-height:1.3;margin:0}.cplie[open]>summary{margin-bottom:.5rem}
 @media (max-width:46rem){.tile.odd{grid-column:span 2}}
 /* Text made larger (150 % on a 320 or 390 px phone): one tile per row, so that a title is never cut by the tile's edge.
    In rem, which follows the root's size where a media query and the body's 17px do not: 280 px at 100 %, under the

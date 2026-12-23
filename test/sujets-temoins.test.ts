@@ -105,6 +105,8 @@ describe("witness headlines of /actualites's other subjects (its filter by subje
     hasNot("meteo", ["Week-end sous tension : Le CROS de La Réunion prône la vigilance et salue le report des rassemblements sportifs du 24 octobre"]);
     // Written for this test.
     hasNot("meteo", ["Une pluie de médailles pour les nageurs réunionnais"]);
+    // Freedom, 23/12/2026: EDF's « Météo de l'électricité », the state of its network.
+    hasNot("meteo", ["Météo de l’électricité : EDF Réunion annonce un réseau au vert jusqu’à samedi Bonne nouvelle à l’approche des fêtes de Noël."]);
   });
 
   it("« volcan »: the volcano; not « une éruption de joie »", () => {
@@ -117,6 +119,10 @@ describe("witness headlines of /actualites's other subjects (its filter by subje
     has("eau", ["Plaine des Palmistes : la Cise alerte sur la qualité de l'eau, plusieurs citernes installées"]);
     // Written for this test.
     hasNot("eau", ["Coupures de presse : l'exposition des archives départementales"]);
+    // Parallèle Sud, 23/12/2026, its headline and lead: « panneaux » is no power cut.
+    hasNot("eau", ["De l’alcool à foison sur les affiches publicitaires à l’approche des fêtes : qu’en pensent les réunionnais ? Alors que les fêtes de fin d’année approchent, les panneaux publicitaires, eux, nous vendent des bons plans alcool."]);
+    // Written for this test.
+    has("eau", ["Panne d'électricité à Saint-Pierre : 3 000 foyers privés de courant", "Pannes en série sur le réseau de Saint-Louis"]);
   });
 
   it("« sécurité »: crimes, fires, the police; not fireworks, flights, a public inquiry nor the administrative court", () => {
@@ -147,6 +153,15 @@ describe("witness headlines of /actualites's other subjects (its filter by subje
       "Week-end sous tension : Le CROS de La Réunion prône la vigilance et salue le report des rassemblements sportifs du 24 octobre",
       "[…] fête sa victoire...et prépare les prochaines échéances",
     ]);
+    // 23/12/2026, « les fêtes » the time of the year (Imaz Press, Freedom, Parallèle Sud).
+    hasNot("culture", [
+      "CCIR : les services fermés pendant les fêtes",
+      "Réseau Estival : quels bus circuleront pendant les fêtes de Noël et du Nouvel An ? À l’approche des fêtes de fin d’année, les usagers des transports en commun de l’Est de La Réunion devront prendre leurs dispositions.",
+      "Fêtes de fin d’année : être prudents sur les routes est aussi un beau cadeau pour ses proches",
+      "Météo de l’électricité : EDF Réunion annonce un réseau au vert jusqu’à samedi Bonne nouvelle à l’approche des fêtes de Noël.",
+    ]);
+    // Written for this test: a fête that one goes to.
+    has("culture", ["Saint-Pierre : la fête de la musique sur le front de mer", "Une fête foraine au Port jusqu'à dimanche", "Les fêtes de la Saint-Louis commencent samedi", "Saint-André : la fête des letchis ce week-end"]);
   });
 
   it("« sport »", () => {

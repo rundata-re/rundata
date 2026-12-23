@@ -224,6 +224,14 @@ describe("actualités", () => {
     expect(sujetsOf("Les agriculteurs mobilisés face à la préfecture", "Les agriculteurs mobilisés face à la préfecture")).toContain("mobilisation");
   });
 
+  it("files a headline under its subjects by whole words, not « panneaux » for a power cut nor « les fêtes » for culture (23/12/2026)", () => {
+    // On the site on 23/12/2026 at 15:00, their headline and lead as the feed keeps them.
+    const alcool = "De l’alcool à foison sur les affiches publicitaires à l’approche des fêtes : qu’en pensent les réunionnais ?";
+    expect(sujetsOf(`${alcool} Alors que les fêtes de fin d’année approchent, les panneaux publicitaires, eux, nous vendent des bons plans alcool.`, alcool)).toEqual([]);
+    const edf = "Météo de l’électricité : EDF Réunion annonce un réseau au vert jusqu’à samedi";
+    expect(sujetsOf(`${edf} Bonne nouvelle à l’approche des fêtes de Noël.`, edf)).toEqual(["eau"]);
+  });
+
   it("says no « mobilisation » for what a court judged, but for what is happening in the streets (17/12/2026)", () => {
     // Imaz Press, 17/12/2026 at 17:04, its headline alone: the home's tile said « mobilisation en cours » above it.
     const ecope = "Aéroport Roland-Garros : la manifestante interpellée écope de 10 mois d'emprisonnement avec sursis probatoire de deux ans";
@@ -769,13 +777,16 @@ describe("actualités", () => {
   // A change that keeps something else (a link, a field, a medium, a filter) changes it: add its fingerprint here and
   // raise SOURCE_REVISION["actualites:fil"] (and RENDU_REVISION.actualites), so that the entry read by the old code is
   // read again after the deploy. A fixture changed alone: add its fingerprint and raise the number all the same.
-  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d"];
+  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c"];
 
   it("keeps, from the same pages, what its revision says: one fingerprint per revision of actualites:fil", async () => {
     const { value } = await fil(cache(), NOW);
     // Since revision 14, with the subjects of a headline the pages of October do not have: what a court judged (Imaz Press, 17/12/2026).
     const juge = "Aéroport Roland-Garros : la manifestante interpellée écope de 10 mois d'emprisonnement avec sursis probatoire de deux ans";
-    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge)])).digest("hex").slice(0, 16);
+    // Since revision 15, with two headlines filed by a part of a word (« panneaux », « les fêtes », 23/12/2026).
+    const alcool = "De l’alcool à foison sur les affiches publicitaires à l’approche des fêtes : qu’en pensent les réunionnais ? Alors que les fêtes de fin d’année approchent, les panneaux publicitaires, eux, nous vendent des bons plans alcool.";
+    const edf = "Météo de l’électricité : EDF Réunion annonce un réseau au vert jusqu’à samedi Bonne nouvelle à l’approche des fêtes de Noël.";
+    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf)])).digest("hex").slice(0, 16);
     expect(FIL).toHaveLength(SOURCE_REVISION["actualites:fil"]);
     expect(new Set(FIL).size).toBe(FIL.length);
     expect(now, "ce que garde actualites:fil a changé : ajoute son empreinte à FIL et monte SOURCE_REVISION").toBe(FIL.at(-1));

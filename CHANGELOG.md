@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 23 décembre 2026
 
+- Actualités : un sujet fait seulement de petits mots (« le », « des infos ») est dit non compris, au lieu d'un tri au hasard.
 - Agenda : sur chaque jour, les autres dates d'un événement sont dites une fois, et seulement celles qui suivent ce jour.
 - Agenda : un événement donné plus de cinq fois, comme une visite chaque jour des fêtes, figure à chacune de ses dates.
 - Marchés forains : à Saint-Paul et au Port, les marchés du vendredi se tiennent les jeudis 24/12 et 31/12, comme les mairies l'ont annoncé.

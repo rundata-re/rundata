@@ -163,14 +163,23 @@ export function arretesBlock(c: raa.Copie, actes: raa.Acte[], where: string) {
   };
 }
 
+/**
+ * Words that say no subject: articles, prepositions, « actualités » itself. « le » was found inside « électricité » and
+ * « collectivités », « des » inside nearly every headline (23/12/2026).
+ */
+const MOTS_VIDES = new Set([
+  "les", "des", "une", "aux", "pour", "par", "sur", "dans", "avec", "sans", "chez", "entre", "vers", "sont", "qui", "que", "quoi",
+  "actu", "actus", "actualite", "actualites", "info", "infos", "information", "informations", "nouvelles", "news",
+]);
+
 /** How `sujet` is understood: one of the subjects, or else words that must all be in the headline or its first lines. */
 export function sujetMatcher(sujet: string | undefined): { nom: string; test: (i: src.Info) => boolean } | null {
-  const q = normalize(sujet ?? "");
-  if (!q) return null;
+  // Words of 1 or 2 letters and empty words dropped: what is left is the subject, or nothing (said not understood).
+  const words = normalize(sujet ?? "").split(" ").filter((w) => w.length >= 3 && !MOTS_VIDES.has(w));
+  if (!words.length) return null;
+  const q = words.join(" ");
   const known = src.SUJETS.filter((s) => s.id === q || s.re.test(q) || normalize(s.nom).includes(q));
   if (known.length) return { nom: known.map((s) => s.nom).join(", "), test: (i) => known.some((s) => i.sujets.includes(s.id)) };
-  const words = q.split(" ").filter((w) => w.length >= 3);
-  if (!words.length) return null;
   return { nom: `« ${sujet!.trim()} »`, test: (i) => words.every((w) => normalize(`${i.titre} ${i.resume ?? ""}`).includes(w)) };
 }
 

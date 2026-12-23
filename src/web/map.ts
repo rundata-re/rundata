@@ -94,6 +94,11 @@ export interface Marker {
   quiet?: boolean;
   /** Where a tap on it leads: the row of the page that details it, or the place's page. */
   href?: string;
+  /**
+   * A second part of the pill (not round), on the right of `label`, in its own colour: on /mer, a value measured
+   * beside a value forecast or computed, each said by its colour (23/12/2026). `label` may then be empty.
+   */
+  part?: { label: string; color: string; ink?: string };
   /** The value as said aloud, when `label` is a short form (« 24 °C » for « 24° »). */
   say?: string;
   /** The place as said aloud, when `name` already holds the value (« Saint-Pierre » for « Saint-Pierre : 3 libres »). */
@@ -156,7 +161,8 @@ const PEAKS = [
 ];
 
 /** A pill's width for its label, and its height. */
-const pillW = (m: Marker) => Math.max(64, m.label.length * 19 + 24);
+const partW = (label: string) => (label ? Math.max(64, label.length * 19 + 24) : 0);
+const pillW = (m: Marker) => (m.part ? partW(m.label) + partW(m.part.label) : partW(m.label) || 64);
 const PILL_H = 48;
 // Between two pills moved apart (their white edges never touch), and from a pill to the map's edge.
 const GAP = 16;
@@ -594,9 +600,14 @@ function marker(m: Marker, hit = HIT, at?: [number, number], listed = false, oth
       : m.big
       ? `<circle class="sh" cx="${x}" cy="${y}" r="48" fill="${fill}" style="stroke:#fff;stroke-width:9"/>`
       : `<circle class="sh" cx="${x}" cy="${y}" r="34" fill="${fill}"/>`
+    : m.part
+    ? twoParts(m, x, y, w)
     : `<rect class="sh" x="${x - w / 2}" y="${y - 24}" width="${w}" height="48" rx="24" fill="${fill}"/>`;
+  const lw = m.part ? partW(m.label) : w;
+  const tx = m.part ? x - w / 2 + lw / 2 : x;
   const inner = `<title>${esc(m.name)}</title>${shape}` +
-    (m.big ? `<text x="${x}" y="${y + 15}" class="mv" style="font-size:42px">${esc(m.label)}</text>` : `<text x="${x}" y="${y + 11}" class="mv"${m.ink ? ` style="fill:${m.ink}"` : ""}>${esc(m.label)}</text>`) +
+    (m.big ? `<text x="${x}" y="${y + 15}" class="mv" style="font-size:42px">${esc(m.label)}</text>` : m.label ? `<text x="${tx}" y="${y + 11}" class="mv"${m.ink ? ` style="fill:${m.ink}"` : ""}>${esc(m.label)}</text>` : "") +
+    (m.part ? `<text x="${x - w / 2 + lw + (w - lw) / 2}" y="${y + 11}" class="mv"${m.part.ink ? ` style="fill:${m.part.ink}"` : ""}>${esc(m.part.label)}</text>` : "") +
     (m.quiet ? "" : `<text ${nameAt(m.name, x, y, others)} class="mn">${esc(m.name)}</text>`);
   if (!m.href) return `<g class="mk">${inner}</g>`;
   // Its name starts with what it shows when it does not hold it already: « 26° » over « 25,7 °C » (nameWithShown()).
@@ -607,6 +618,18 @@ function marker(m: Marker, hit = HIT, at?: [number, number], listed = false, oth
   // The hit area under the marker, painted but invisible, so that a tap a little beside it still counts.
   return `<a class="mk" href="${esc(m.href)}" aria-label="${esc(said)}"${m.subject ? ` data-h="${esc(m.subject)}"` : ""}${tip}${pointData(lines)}${listed ? ' tabindex="-1"' : ""}>` +
     `<circle class="hit" cx="${x}" cy="${y}" r="${hit}" style="fill:transparent;stroke:none"/>${inner}</a>`;
+}
+
+/**
+ * A pill of two parts (Marker's `part`): the whole pill in the second part's colour, edged as any pill, then the first
+ * part over its left, rounded on its left only and without an edge of its own.
+ */
+function twoParts(m: Marker, x: number, y: number, w: number): string {
+  const x0 = x - w / 2;
+  const whole = `<rect class="sh" x="${x0}" y="${y - 24}" width="${w}" height="48" rx="24" fill="${m.part!.color}"/>`;
+  if (!m.label) return whole;
+  const xm = x0 + partW(m.label);
+  return whole + `<path d="M${xm} ${y - 24}V${y + 24}H${x0 + 24}A24 24 0 0 1 ${x0 + 24} ${y - 24}Z" fill="${m.color ?? "var(--ink)"}" style="stroke:none"/>`;
 }
 
 /** A point's lines for carte-points.ts: its name, then its kind or value, then its address or time. */

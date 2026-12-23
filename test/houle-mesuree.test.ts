@@ -65,7 +65,7 @@ describe("the waves measured by the Candhis buoys", () => {
     expect(sea.bouees).toBeUndefined();
     const page = seaPage("https://rundata.re", { value: sea, fetchedAt: NOW }, NOW);
     expect(page).not.toContain("h-houle-mesuree");
-    expect(page).toContain("La houle prévue près de chaque plage");
+    expect(page).toContain("La houle près des plages est une prévision");
     expect(fetched.some((u) => u.includes("candhis"))).toBe(false);
   });
 
@@ -140,8 +140,10 @@ describe("the waves measured by the Candhis buoys", () => {
     expect(tool.houle_mesuree[0]).toMatchObject({ mesuree_a: "22/10 09:50", hauteur_significative: "0,9 m" });
     expect(seen.fetchedAt).toBe(copy.fetchedAt);
     const page = seaPage("https://rundata.re", seen, NOW);
-    expect(page).toContain("Mesurée le 22/10 à 09:50</b> à la bouée de Saint-Pierre (large)");
-    expect(page).not.toContain("à 09:20</b>");
+    const said = page.replace(/\u00a0|\u202f/g, " ");
+    expect(said).toMatch(/Bouée de Saint-Pierre \(large\) : .*?houle 0,9 m, houle de 0,9 m/);
+    expect(said).toContain("relevée le 22/10 à 09:50, Cerema / Candhis");
+    expect(page).not.toContain("à 09:20");
     // A state older than the copy's buoys (a data center that read it before): the copy as it is.
     dansLeWorker({ [candhis.KEY]: async () => KEPT }, { candhis: KEY });
     const newer = { ...copy, value: { ...copy.value, bouees: seen.value.bouees } };
@@ -170,16 +172,17 @@ describe("the waves measured by the Candhis buoys", () => {
     expect(sea.sources.map((s) => s.source)).toContain(candhis.SOURCE.nom);
     const copy = { value: sea, fetchedAt: NOW };
     const page = seaPage("https://rundata.re", copy, NOW);
-    const band = page.slice(page.indexOf("<h1>"), page.indexOf('class="wrap intro solo"') > 0 ? page.indexOf("</div>\n</div>", page.indexOf("<h1>")) : undefined);
+    // On the map at the top (the user, 23/12/2026), its time and source in its bubble, before the folded blocks.
+    const band = page.slice(page.indexOf("<h1>"), page.indexOf('<details class="card plus merplus">')).replace(/\u00a0|\u202f/g, " ");
     expect(page).toContain('<p class="pill">Dernière mesure des bouées · 22/10 à 09:20</p>');
-    expect(band).toContain("<b>Mesurée le 22/10 à 09:20</b> à la bouée de Saint-Pierre (large)\u00a0: houle de <b>1,1\u202fm</b>");
-    expect(band).toMatch(/Source\u00a0: Cerema \/ Candhis \(Licence Ouverte Etalab 2\.0\), relevée toutes les 30 minutes\./);
-    // The buoy before the satellite, and the old block of the measured swell gone: one subject, one block.
-    if (band.includes("vue par satellite")) expect(band.indexOf("à la bouée de")).toBeLessThan(band.indexOf("vue par satellite"));
+    expect(band).toMatch(/Bouée de Saint-Pierre \(large\) : .*?houle 1,1 m, houle de 1,1 m/);
+    expect(band).toContain("relevée le 22/10 à 09:20, Cerema / Candhis");
+    // Its source and licence in the page's Sources line.
+    expect(page.slice(page.indexOf('<p class="sources">Sources'))).toMatch(new RegExp(`${candhis.SOURCE.nom}[^.]*Licence Ouverte Etalab 2\\.0`));
     expect(page).not.toContain("h-houle-mesuree");
     // The same copy viewed 6 hours later: the measurement is no longer the sea of now.
-    const later = seaPage("https://rundata.re", copy, new Date(AT + 6 * 3600_000 + 60_000));
-    expect(later).not.toContain("Mesurée le 22/10 à 09:20");
-    expect(later).not.toContain("Mesure des bouées ·");
+    const later = seaPage("https://rundata.re", copy, new Date(AT + 6 * 3600_000 + 60_000)).replace(/\u00a0|\u202f/g, " ");
+    expect(later).not.toContain("relevée le 22/10 à 09:20");
+    expect(later).not.toContain("Dernière mesure des bouées ·");
   });
 });

@@ -131,9 +131,10 @@ describe("the maps of the pages read from a bundle or a database", () => {
       sources: [],
     } as SeaData;
     const page = seaPage("https://rundata.re", cached(value), NOW);
-    expect(mapLinks(page).map((l) => l.href)).toEqual(["#p-plage-de-boucan-canot", "#p-plage-de-grande-anse"]);
+    // The two beaches, then the tide at the two gauges, computed at the view (to the tides' block).
+    expect(mapLinks(page).map((l) => l.href)).toEqual(["#p-plage-de-boucan-canot", "#p-plage-de-grande-anse", "#h-maree", "#h-maree"]);
     expect(tabStops(page)).toBe(0);
-    expect(mapLinks(page)[0].label).toMatch(/ : eau à 25 °C, voir le détail$/);
+    expect(mapLinks(page)[0].label).toMatch(/ : 25,4 °C, eau relevée par satellite, moyenne du 22\/10, voir le détail$/);
     expect(deadAnchors(page)).toEqual([]);
     expect(doubleIds(page)).toEqual([]);
   });
@@ -141,9 +142,10 @@ describe("the maps of the pages read from a bundle or a database", () => {
   it("keep two close markers' hit areas apart, so that a tap between them goes to the nearer", () => {
     const value = cached({
       plages: [
-        { nom: "Plage A", commune: "Saint-Paul", lon: 55.22, lat: -21.03, valeur: 25, jour: "2026-10-22", distance_km: 3 },
-        { nom: "Plage B", commune: "Saint-Paul", lon: 55.287, lat: -21.03, valeur: 25, jour: "2026-10-22", distance_km: 3 },
-        { nom: "Plage C", commune: "Saint-Joseph", lon: 55.6, lat: -21.37, valeur: 24, jour: "2026-10-22", distance_km: 3 },
+        // Three points of the map, two of them drawn close on purpose.
+        { nom: "Plage de Boucan-Canot", commune: "Saint-Paul", lon: 55.22, lat: -21.03, valeur: 25, jour: "2026-10-22", distance_km: 3 },
+        { nom: "Saint-Leu", commune: "Saint-Paul", lon: 55.287, lat: -21.03, valeur: 25, jour: "2026-10-22", distance_km: 3 },
+        { nom: "Grande Anse", commune: "Saint-Joseph", lon: 55.6, lat: -21.37, valeur: 24, jour: "2026-10-22", distance_km: 3 },
       ],
       sources: [],
     } as SeaData);
@@ -155,17 +157,19 @@ describe("the maps of the pages read from a bundle or a database", () => {
     expect(c[2]).toBe(66);
   });
 
-  it("draw two close beaches' discs apart, never one over the other (Boucan-Canot and L'Hermitage, both 26°, the review of 31/10)", () => {
+  it("draw two close beaches' pills apart, never one over the other (two points 5 km apart, both 26°, the review of 31/10)", () => {
     const value = cached({
       plages: [
-        { nom: "Plage de Boucan Canot", commune: "Saint-Paul", lon: 55.224, lat: -21.028, valeur: 25.6, jour: "2026-10-29", distance_km: 3 },
-        { nom: "Plage de l'Hermitage", commune: "Saint-Paul", lon: 55.222, lat: -21.077, valeur: 25.7, jour: "2026-10-29", distance_km: 3 },
+        { nom: "Plage de Boucan-Canot", commune: "Saint-Paul", lon: 55.224, lat: -21.028, valeur: 25.6, jour: "2026-10-29", distance_km: 3 },
+        { nom: "Saint-Leu", commune: "Saint-Leu", lon: 55.222, lat: -21.077, valeur: 25.7, jour: "2026-10-29", distance_km: 3 },
       ],
       sources: [],
     } as SeaData);
-    const discs = [...seaPage("https://rundata.re", value, NOW).matchAll(/<circle class="sh" cx="([\d.]+)" cy="([\d.]+)" r="(\d+)"/g)].map((m) => m.slice(1).map(Number));
-    expect(discs).toHaveLength(2);
-    const [a, b] = discs;
-    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(a[2] + b[2]);
+    const map = seaPage("https://rundata.re", value, NOW);
+    const pills = [...map.matchAll(/<rect class="sh" x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*fill="#14202b"/g)].map((m) => m.slice(1).map(Number));
+    expect(pills).toHaveLength(2);
+    const [a, b] = pills;
+    const apart = a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1];
+    expect(apart).toBe(true);
   });
 });

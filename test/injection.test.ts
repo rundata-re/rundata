@@ -837,7 +837,7 @@ describe("on the pages of the sea, a text read from the buoys, the gauges, the s
     };
     const reef = c({ jour: "2026-11-27", jours: ["2026-11-27"], points: [{ nom: t, niveau: 1, dhw: 1.5, sst: 27.1 }] });
     const page = seaPage(O, c(value), now, undefined, reef);
-    for (const block of ["Les bouées en courbes", "plus rien depuis", "La houle prévue près de chaque plage", "La marée en ce moment", 'id="h-coraux"', 'id="h-satellite-courbes"']) expect(page).toContain(block);
+    for (const block of ["Les bouées en courbes", "plus rien depuis", "modèle ", "La marée en ce moment", 'id="h-coraux"', 'id="h-satellite-courbes"']) expect(page).toContain(block);
     sansInjection(page);
   });
 

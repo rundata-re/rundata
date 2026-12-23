@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-23T23:47:00+04:00", texte: "Mer\u00a0: la carte d'abord, avec l'eau, la houle et la marée autour de l'île, en deux couleurs\u00a0: ce qui est relevé, ce qui est estimé." },
   { date: "2026-12-23T23:23:00+04:00", texte: "Page Météo\u00a0: les stations rangées par région (Nord, Est, Sud, Ouest, les Hauts), et un bouton pour trouver la plus proche de vous." },
   { date: "2026-12-23T22:52:00+04:00", texte: "Événements\u00a0: chaque source dite une fois sous la liste\u00a0; la méthode, les marchés forains et les événements de plusieurs semaines repliés." },
   { date: "2026-12-23T22:02:00+04:00", texte: "Sur téléphone, l'étiquette en tête des pages Eau, Déchèteries ou Trafic se lit d'une traite au lieu de se couper en colonnes." },

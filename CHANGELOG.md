@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 23 décembre 2026
 
+- Mer : la carte d'abord, avec l'eau, la houle et la marée autour de l'île, en deux couleurs : ce qui est relevé, ce qui est estimé.
 - Page Météo : les stations rangées par région (Nord, Est, Sud, Ouest, les Hauts), et un bouton pour trouver la plus proche de vous.
 - Événements : chaque source dite une fois sous la liste ; la méthode, les marchés forains et les événements de plusieurs semaines repliés.
 - Sur téléphone, l'étiquette en tête des pages Eau, Déchèteries ou Trafic se lit d'une traite au lieu de se couper en colonnes.

@@ -949,7 +949,6 @@ describe("vigilance and sea pages", () => {
 
   it("never says « 2 jours de retard »: a measure appears the next day at the earliest, later on cloudy days", async () => {
     const sea = (await serve(isolate(), "/mer")).text;
-    expect(sea).toContain("<h3>Un passage, pas la journée</h3>");
     expect(sea).toContain("publiée au plus tôt le lendemain");
     const place = (await serve(isolate(), "/meteo/saint-leu")).text;
     expect(place).toContain("du jour indiqué (une mesure paraît au plus tôt le lendemain)");
@@ -962,16 +961,15 @@ describe("vigilance and sea pages", () => {
     await edge.put(SATELLITES, { value: (await counted(PAGE_BUDGET, () => buildSatellites(isolate(), NOW))).value, fetchedAt: NOW.getTime() });
     const cache = isolate(edge);
     const { text, used, refused } = await serve(cache, "/mer");
-    expect(text).toContain("La mer à La Réunion\u00a0: température et houle");
+    expect(text).toContain("La mer à La Réunion\u00a0: température, houle et marée");
     expect(text).toMatch(/<title>Mer\u00a0: houle, température de l(&#39;|')eau, marée · La Réunion \(974\)<\/title>/);
     expect(text).toContain("Boucan-Canot");
     expect(text).toContain('href="/meteo/saint-paul"');
     expect(text).toMatch(/\d+,\d °C/);
-    // The swell: its own section, labelled a forecast, one line per beach.
-    const swell = text.match(/<section aria-labelledby="h-houle">[^]*?<\/section>/)![0];
-    expect(swell).toContain("Prévision, pas une mesure");
-    expect(swell.match(/<li>/g)).toHaveLength(14);
-    expect(swell).toMatch(/<b>\d+(,\d)?\u202fm<\/b> <span>(du |de l')[a-z-]+, période \d+ s, vers \d+\u00a0h<\/span> <span>jusqu'à\u00a0\d+(,\d)?\u202fm /);
+    // The swell: labelled a forecast, on each beach's line, and on the map in the estimates' colour.
+    const plages = text.slice(text.indexOf('id="h-plages"'), text.indexOf("</details>", text.indexOf('id="h-plages"')));
+    expect(plages.match(/houle prévue /g)).toHaveLength(14);
+    expect(plages).toMatch(/houle prévue \d+(,\d)?\u202fm vers \d+\u00a0h, jusqu'à\u00a0\d+(,\d)?\u202fm /);
     expect(used).toBeLessThanOrEqual(PAGE_BUDGET);
     expect(refused).toBe(0);
     // A coastal commune's tile says it too, from the same copy.

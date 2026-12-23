@@ -113,7 +113,7 @@ describe("the weekend's events", () => {
     expect(day("Dimanche 1er novembre")).toContain("Réunion Graffiti");
     expect(html).toContain(`Dimanche 1er novembre (Toussaint, férié) <span class="note">3\u00a0événements, et 1 sur plusieurs semaines</span>`);
     expect(html.match(/Exposition Gauguin<\/a>/g)).toHaveLength(1);
-    expect(html).toMatch(/<li class="card" id="longs"><h3>Sur plusieurs semaines <span class="note">1\u00a0événement<\/span><\/h3><p class="note">Expositions, saisons et autres événements de plus d&#39;une semaine, en cours ce week-end\.<\/p>.*Exposition Gauguin/s);
+    expect(html).toMatch(/<li class="card" id="longs"><details><summary><h3>Sur plusieurs semaines\u00a0<span class="note">· 1\u00a0événement<\/span><\/h3><\/summary><p class="note">Expositions, saisons et autres événements de plus d&#39;une semaine, en cours ce week-end\.<\/p>.*Exposition Gauguin/s);
     // Each event once for search engines.
     expect(html.match(/"@type":"Event"/g)).toHaveLength(6);
   });
@@ -167,24 +167,53 @@ describe("the concerts", () => {
     expect(html).toContain(`href="https://kabardock.com/"`);
   });
 
-  it("says, under an event from a commune's site, that site and when it was read; a link to its own page", () => {
+  it("names its source under each event without the hour of the read, said once per source under the list; a link to its own page", () => {
+    const PORT = "site de la commune du Port (©\u00a0www.ville-port.re)";
+    const port = (titre: string, date: string, quand: string) =>
+      row(titre, date, quand, { commune: "Le Port", publie_par: "Ville du Port", lu_le: "mardi 27/10 à 08:00", source: `${PORT}, lu le mardi 27/10 à 08:00`, source_due: `${PORT}, lu le mardi 27/10 à 08:00` });
     const html = agendaPage("https://rundata.re", data([
       row("Fête des lettres", "2026-10-30T18:00", "vendredi 30/10 à 18:00", { commune: "Le Tampon", publie_par: "Ville du Tampon", lu_le: "mardi 27/10 à 08:00", source: "site de la commune du Tampon, lu le mardi 27/10 à 08:00", lien: "https://letampon.fr/" }),
       row("Semaine créole", "2026-10-30", "vendredi 30/10", { commune: "Petite-Île", publie_par: "Ville de Petite-Île", lu_le: "mardi 27/10 à 08:00", source: "site de la commune de Petite-Île, lu le mardi 27/10 à 08:00", lien: "https://www.petite-ile.re/actualites/agenda/semaine-creole" }),
       row("Kabar", "2026-10-30T20:00", "vendredi 30/10 à 20:00", { publie_par: "Kabardock", lu_le: "mardi 27/10 à 08:00" }),
+      port("Fanfare", "2026-10-28T18:00", "mercredi 28/10 à 18:00"),
+      port("Bal", "2026-10-31T20:00", "samedi 31/10 à 20:00"),
     ]), TUESDAY);
-    expect(html).toContain("Source\u00a0: site de la commune du Tampon, lu le mardi 27/10 à 08:00");
-    expect(html).not.toContain("Ville du Tampon, lu");
-    expect(html).toContain("Kabardock, lu le mardi 27/10 à 08:00");
+    const list = html.slice(html.indexOf('<div id="jours">'), html.indexOf("D'où viennent ces événements"));
+    const lues = html.slice(html.indexOf("D'où viennent ces événements"), html.indexOf("</details>", html.indexOf("D'où viennent ces événements")));
+    const texte = (h: string) => h.split(/<[^>]*>/).join("").replaceAll("\u00a0", " ");
+    // At each row: what the terms ask beside each event, with its hour (Le Port's « © »), else who publishes it, without it.
+    expect(texte(list).match(/lu le/g)).toHaveLength(2);
+    expect(texte(list).match(/Source : site de la commune du Port \(© www\.ville-port\.re\), lu le mardi 27\/10 à 08:00/g)).toHaveLength(2);
+    expect(texte(list)).toContain("Le Tampon · Ville du Tampon");
+    expect(texte(list)).not.toContain("site de la commune du Tampon");
+    // Under the list, folded: each of the others once, with its hour.
+    expect(texte(lues)).toContain("3 sources");
+    expect(texte(lues)).toContain("Kabardock, lu le mardi 27/10 à 08:00 ; Ville de Petite-Île, lu le mardi 27/10 à 08:00 ; Ville du Tampon, lu le mardi 27/10 à 08:00.");
     // Petite-Île's site read as the commune's public information since 20/11/2026: its event's own page, as any other
     // (its home page, in a new window, before).
     expect(html).toContain(`<a href="https://www.petite-ile.re/actualites/agenda/semaine-creole" rel="noopener">Semaine créole</a>`);
     expect(html).not.toContain(`Kabar")}" rel="noopener" target`);
-    // In the weekend's tile too, and on the map's point when the source places it.
+    // In the weekend's tile, only what an agreement asks; the map's point keeps its source when the source places it.
     const tampon = row("Fête des lettres", "2026-10-30T18:00", "vendredi 30/10 à 18:00", { commune: "Le Tampon", lieu: "Théâtre Luc Donat", position: { lat: -21.27, lon: 55.52 }, publie_par: "Ville du Tampon", source: "site de la commune du Tampon, lu le mardi 27/10 à 08:00" });
-    const tile = agendaPage("https://rundata.re", { value: { ...data([tampon]).value, ce_week_end: [tampon] }, fetchedAt: TUESDAY }, TUESDAY);
-    expect(tile).toContain("Fête des lettres <span class=\"note\" style=\"color:var(--on-night-muted)\">(Le Tampon) · Source\u00a0: site de la commune du Tampon, lu le mardi 27/10 à 08:00</span>");
+    const bal = port("Bal", "2026-10-31T20:00", "samedi 31/10 à 20:00");
+    const tile = agendaPage("https://rundata.re", { value: { ...data([tampon, bal]).value, ce_week_end: [tampon, bal] }, fetchedAt: TUESDAY }, TUESDAY);
+    expect(tile).toContain("Fête des lettres <span class=\"note\" style=\"color:var(--on-night-muted)\">(Le Tampon)</span>");
+    expect(texte(tile)).toContain("Bal (Le Port) · Source : site de la commune du Port (© www.ville-port.re), lu le mardi 27/10 à 08:00");
     expect(tile).toContain(`data-pn="Théâtre Luc Donat" data-p2="Fête des lettres" data-p3="Source\u00a0: site de la commune du Tampon, lu le mardi 27/10 à 08:00"`);
+    // The weekend's and the concerts' pages list their rows the same way.
+    const we = weekendPage("https://rundata.re", data([bal, row("Kabar", "2026-10-30T20:00", "vendredi 30/10 à 20:00", { publie_par: "Kabardock", lu_le: "mardi 27/10 à 08:00" })]), TUESDAY);
+    expect(texte(we)).toContain("D'où viennent ces événements, et quand ils ont été lus · 1 source");
+  });
+
+  it("fold the method and the markets under their titles, a link to them opening them", () => {
+    for (const html of [agendaPage("https://rundata.re", data(ROWS), TUESDAY), weekendPage("https://rundata.re", data(ROWS), TUESDAY), concertsPage("https://rundata.re", data(ROWS), TUESDAY)]) {
+      expect(html).toContain('<details class="pli"><summary><h2 id="h-couv">Ce qui est couvert</h2></summary>');
+    }
+    const we = weekendPage("https://rundata.re", data(ROWS), TUESDAY);
+    expect(we).toMatch(/<details class="pli"><summary><h2 id="h-marches">Marchés forains <small>· \d+\u00a0marchés sur \d\u00a0jours<\/small><\/h2><\/summary>/);
+    // The weekend's summary links to them: UNFOLD_SCRIPT opens the fold that holds the title.
+    expect(we).toContain('href="#h-marches"');
+    expect(we).toContain('t.closest("details")');
   });
 
   it("say, in one card, the agendas that did not answer and those not read lately", () => {

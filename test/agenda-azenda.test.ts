@@ -141,7 +141,9 @@ describe("Azenda.re's outings, with its written agreement of 03/12/2026", () => 
       // The text a visitor reads: the tags left out, never fed back into a page.
       const texte = page.split(/<[^>]*>/).join("").replaceAll("\u00a0", " ");
       expect(texte).toContain("Tiroule Karaoké");
-      expect(texte).toContain("Source : Azenda.re (site lu le jeudi 03/12 à 10:19)");
+      // At its row « Source : Azenda.re » with the hour of the read, as its agreement of 03/12/2026 asks.
+      expect(texte).toContain("Tiroule Karaoké Chez Tiroule (Ouest) · Source : Azenda.re, lu à 10:19");
+      expect(texte).not.toContain("Azenda.re, lu le");
       expect(texte).not.toMatch(/Source : Source/);
     } finally {
       vi.unstubAllGlobals();

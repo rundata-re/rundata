@@ -22,9 +22,14 @@ export function marchesSection(days: string[], heading: (day: string) => string,
   const cards = held.map(({ day, ms }) =>
     html`<li class="card"><h3>${brut(heading(day))} ${tenus(ms) ? html`<span class="note">${tenus(ms)} marché${tenus(ms) > 1 ? "s" : ""}</span>` : ""}</h3><ul class="rows eau">${ms.map((m) =>
       html`<li><span><a href="${href(m.lien)}" rel="noopener">${m.nom}</a> <small>${[m.commune, m.adresse, `d'après ${m.d_apres}`].filter(Boolean).join(" · ")}</small></span> <span class="q-none">${m.horaires}</span></li>`)}</ul></li>`);
+  // Folded: the markets come back each week, the events are what the page is for. A link to #h-marches (the weekend's
+  // summary gives one) opens it (UNFOLD_SCRIPT, in every page).
+  const n = held.reduce((k, { ms }) => k + tenus(ms), 0);
   return html`<section aria-labelledby="${id}">
-  <div class="sec-h"><h2 id="${id}">Marchés forains</h2><p>${MARCHES_NOTE}</p></div>
+  <details class="pli"><summary><h2 id="${id}">Marchés forains <small>· ${n}\u00a0marché${n > 1 ? "s" : ""} sur ${held.length}\u00a0jour${held.length > 1 ? "s" : ""}</small></h2></summary>
+  <div class="sec-h"><p>${MARCHES_NOTE}</p></div>
   <ul class="zones">${cards}</ul>
+  </details>
 </section>`.texte;
 }
 

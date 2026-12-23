@@ -8,6 +8,7 @@ import { INSEE } from "../places/insee.js";
 import { normalize, resolvePlace } from "../places/resolve.js";
 import type { Fil } from "../providers/actualites.js";
 import * as src from "../providers/agenda.js";
+import { CREDIT as AZENDA_CREDIT } from "../providers/agenda-azenda.js";
 import { names, THEMES, W } from "../providers/agenda-mots.js";
 import { withNews } from "../providers/agenda-presse.js";
 import { evenements as relies, ID as CONNECTEURS_ID } from "../providers/agenda-connecteurs.js";
@@ -656,6 +657,9 @@ export function annonceManque(date: string, lieu: string | undefined, qui: strin
 
 export function eventRow(e: src.Evenement, seances: src.Seance[], place = false, outil = false) {
   const { toutes_dates, ...quand } = dates(seances);
+  const vu = e.via
+    ? `l'association ${e.publie_par}, via ${e.via.plateforme}, ${luVia(e.via)}`
+    : !e.lu_le ? undefined : e.site_commune ? `${e.site_commune}, lu le ${dayText(e.lu_le)}` : e.credit ? `${e.credit} (site lu le ${dayText(e.lu_le)})` : undefined;
   return {
     /** All in capitals in its agenda, in the case of a sentence (casse.ts). */
     titre: casse(e.titre),
@@ -692,11 +696,14 @@ export function eventRow(e: src.Evenement, seances: src.Seance[], place = false,
      * Donat (site lu le mardi 27/10 à 10:30) », when its agreement asks to name it; « l'association X, via
      * HelloAsso, lu le … », when read on the platform an association linked.
      */
-    source: outil && !mentionDue(e)
-      ? undefined
-      : e.via
-        ? `l'association ${e.publie_par}, via ${e.via.plateforme}, ${luVia(e.via)}`
-        : !e.lu_le ? undefined : e.site_commune ? `${e.site_commune}, lu le ${dayText(e.lu_le)}` : e.credit ? `${e.credit} (site lu le ${dayText(e.lu_le)})` : undefined,
+    source: outil && !mentionDue(e) ? undefined : vu,
+    /**
+     * What the pages' rows say of their source when its terms or agreement ask it beside each event (mentionDue), with
+     * the hour of the read they promise; Azenda.re's as its agreement of 03/12/2026 asks, « Azenda.re, lu à 10:19 ».
+     * The other rows name who publishes them, and the hour once per source under the list. Not in the tool's answer,
+     * which keeps `source`.
+     */
+    source_due: outil || e.via || !e.lu_le || !mentionDue(e) ? undefined : e.credit === AZENDA_CREDIT ? `${e.credit}, lu à ${e.lu_le.slice(11, 16)}` : vu,
     /** The platform an association linked, and its last reading: for the page's « via HelloAsso » and its logo. */
     via: e.via ? { plateforme: e.via.plateforme, lu: luVia(e.via) } : undefined,
     /** Proposed by its organiser on rundata.re: said so, with the day, never « checked ». */

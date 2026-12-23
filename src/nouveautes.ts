@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-23T22:52:00+04:00", texte: "Événements\u00a0: chaque source dite une fois sous la liste\u00a0; la méthode, les marchés forains et les événements de plusieurs semaines repliés." },
   { date: "2026-12-23T22:02:00+04:00", texte: "Sur téléphone, l'étiquette en tête des pages Eau, Déchèteries ou Trafic se lit d'une traite au lieu de se couper en colonnes." },
   { date: "2026-12-23T21:57:00+04:00", texte: "Circulation\u00a0: le nombre d'annonces de la Région en cours vient en tête, la carte officielle juste dessous, le bilan 2025 est replié." },
   { date: "2026-12-23T21:17:00+04:00", texte: "Vigilance\u00a0: les fortes chaleurs sont nommées sur la page et dans l'outil, et un phénomène nouveau n'apparaît plus comme un numéro." },

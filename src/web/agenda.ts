@@ -71,16 +71,17 @@ function agendaRow(r: AgendaRow, g: Porte = porte()): string {
 
 function ligne(r: AgendaRow, g: Porte): Html {
   const lieu = r.lieu && r.lieu.length > 80 ? `${r.lieu.slice(0, 79)}…` : r.lieu;
-  // Its source may give a site's address (« © www.departement974.fr »): adresseTexte(), as in the foot, which escapes it.
-  const source = r.source ? brut(adresseTexte(`Source\u00a0: ${r.source}`)) : undefined;
+  // Its source when its agenda's terms ask it beside each event, with the hour they promise; the others' hour is said once
+  // per source under the list (luesNote). It may give a site's address (« © www.departement974.fr »): adresseTexte(), which escapes it.
+  const source = r.source_due ? brut(adresseTexte(`Source\u00a0: ${r.source_due}`)) : undefined;
   const blank = r.lien && ACCUEILS.has(r.lien) ? brut(' target="_blank"') : "";
   // Who publishes it, its name the link to the event's page there (the list's title opens its page on rundata.re): the
   // source cited, and the visits the halls and associations that agreed expect. Its words as before.
   const lienSource = (nom: Valeur) => (r.fiche && r.lien ? html`<a href="${href(r.lien)}" rel="noopener"${blank}>${nom}</a>` : html`${nom}`);
   const qui = r.propose ? html`${lienSource(r.publie_par)} · ${r.propose}`
-    : r.via ? html`${lienSource(r.publie_par)} · via ${`${r.via.plateforme}, ${r.via.lu}`}`
+    // A platform that no longer answers stays said at the row: what is shown may be old.
+    : r.via ? html`${lienSource(r.publie_par)} · via ${VIA_MUET.test(r.via.lu) ? `${r.via.plateforme}, ${r.via.lu}` : r.via.plateforme}`
     : source ? lienSource(source)
-    : r.publie_par && r.lu_le ? html`${lienSource(r.publie_par)}, lu le ${r.lu_le}`
     : r.publie_par ? lienSource(r.publie_par) : undefined;
   const textes = [r.commune, lieu, r.prix && r.prix.length < 80 ? r.prix : undefined, r.autres_dates ? `aussi ${r.autres_dates.join(", ")}` : undefined];
   const small = entre(" · ", [...textes, qui, r.contact ? `contact\u00a0: ${r.contact}` : undefined].filter(Boolean));
@@ -138,7 +139,35 @@ export const LONGS_DEUX_SEMAINES = "Expositions, saisons et autres événements 
 /** The events of more than a week, once each, after the days (parJour's `aussi`): an exhibition of a month does not drown each day. */
 export function longsCard(rows: AgendaRow[], g: Porte, intro: string): string {
   if (!rows.length) return "";
-  return html`<li class="card" id="longs"><h3>Sur plusieurs semaines <span class="note">${rows.length}\u00a0événement${rows.length > 1 ? "s" : ""}</span></h3><p class="note">${intro}</p><ul class="rows eau" data-sortie>${rows.map((r) => ligne(r, g))}</ul></li>`.texte;
+  // Folded: they last weeks, the days above are what changes; the genre filter opens it when it keeps one (GENRE_SCRIPT).
+  return html`<li class="card" id="longs"><details><summary><h3>Sur plusieurs semaines\u00a0<span class="note">· ${rows.length}\u00a0événement${rows.length > 1 ? "s" : ""}</span></h3></summary><p class="note">${intro}</p><ul class="rows eau" data-sortie>${rows.map((r) => ligne(r, g))}</ul></details></li>`.texte;
+}
+
+/**
+ * « Ce qui est couvert » of the agenda's pages, folded: the method is read by who looks for it, the list comes first.
+ * A link to #h-couv (the tool's answer gives one) opens it (UNFOLD_SCRIPT, in every page).
+ */
+export const couvertPli = (body: string) =>
+  `<details class="pli"><summary><h2 id="h-couv">Ce qui est couvert</h2></summary>\n  ${body}\n  </details>`;
+
+/** A platform's reading that says it no longer answers (tools/agenda.ts luVia): kept at the row. */
+const VIA_MUET = /pas de réponse depuis/;
+
+/**
+ * Each source of the rows listed once, with the hour rundata.re read it, folded under the list: the rows name who
+ * publishes them without it. Not those whose row says it already (its terms ask it beside each event, `source_due`),
+ * nor an event its organiser proposed, never read elsewhere.
+ */
+export function luesNote(rows: AgendaRow[]): string {
+  const lues = new Map<string, string>();
+  for (const r of rows) {
+    if (r.propose || r.source_due || (r.via && VIA_MUET.test(r.via.lu))) continue;
+    const [nom, lu] = r.via ? [`${r.publie_par}, via ${r.via.plateforme}`, r.via.lu] : [r.publie_par, r.lu_le && `lu le ${r.lu_le}`];
+    if (nom && lu && !lues.has(nom)) lues.set(nom, lu);
+  }
+  if (!lues.size) return "";
+  const list = [...lues].sort(([x], [y]) => x.localeCompare(y, "fr")).map(([nom, lu]) => adresseTexte(`${nom}, ${lu}`));
+  return html`<details class="pli lues"><summary>D'où viennent ces événements, et quand ils ont été lus <small>· ${lues.size}\u00a0source${lues.size > 1 ? "s" : ""}</small></summary><p class="note">${brut(list.join("\u00a0; "))}.</p></details>`.texte;
 }
 
 /** A row's end, local, from its hours: « samedi 24/10 de 09:00 à 16:00 », « du vendredi 23/10 au dimanche 01/11 ». */
@@ -304,7 +333,7 @@ export function agendaPage(origin: string, data: Cached<AgendaAnswer> | null, no
 
   const weekend = d?.ce_week_end.length
     ? html`<figure class="card mapcard"><h2 style="color:var(--on-night)">Ce week-end</h2><ul class="plain">${d.ce_week_end.slice(0, AGENDA_WEEKEND).map((r) =>
-        html`<li><b>${r.quand}</b> : ${r.statut && r.statut !== "complet" ? html`<b>${r.statut}</b> ` : ""}${r.titre}${r.commune || r.source ? html` <span class="note" style="color:var(--on-night-muted)">${entre(" · ", [r.commune && `(${r.commune})`, r.source && brut(adresseTexte(`Source\u00a0: ${r.source}`))].filter(Boolean))}</span>` : ""}</li>`)}</ul><p class="note"><a href="/evenements/ce-week-end" style="color:var(--on-night)">${d.ce_week_end.length > AGENDA_WEEKEND ? `Et ${d.ce_week_end.length - AGENDA_WEEKEND} autres : tout` : "Tout"} le week-end →</a></p></figure>`
+        html`<li><b>${r.quand}</b> : ${r.statut && r.statut !== "complet" ? html`<b>${r.statut}</b> ` : ""}${r.titre}${r.commune || r.source_due ? html` <span class="note" style="color:var(--on-night-muted)">${entre(" · ", [r.commune && `(${r.commune})`, r.source_due && brut(adresseTexte(`Source\u00a0: ${r.source_due}`))].filter(Boolean))}</span>` : ""}</li>`)}</ul><p class="note"><a href="/evenements/ce-week-end" style="color:var(--on-night)">${d.ce_week_end.length > AGENDA_WEEKEND ? `Et ${d.ce_week_end.length - AGENDA_WEEKEND} autres : tout` : "Tout"} le week-end →</a></p></figure>`
     : "";
   // The map of tonight, tomorrow and the weekend (evenements-carte.ts): it filters, so it is in the content, under the band.
   const carte = d && data
@@ -326,7 +355,7 @@ export function agendaPage(origin: string, data: Cached<AgendaAnswer> | null, no
       ? html`${filter}<div id="jours"><ul class="zones">${[...days].map(([day, j]) =>
           html`<li class="card">${brut(folded(foldDays,
             html`<h3>${jour(day)}${foldDays ? "\u00a0" : " "}<span class="note">${foldDays ? "· " : ""}${jourCompte(j)}</span></h3>`.texte,
-            html`<ul class="rows eau" data-sortie>${lignesDuJour(j).map((r) => ligne(r, g))}</ul>`.texte, day <= tomorrow))}</li>`)}${brut(longsCard(longs, g, LONGS_DEUX_SEMAINES))}</ul></div>${d.autres ? html`<p class="note">${d.autres} Demandez-les à votre IA.</p>` : ""}${brut(script(GENRE_SCRIPT))}`
+            html`<ul class="rows eau" data-sortie>${lignesDuJour(j).map((r) => ligne(r, g))}</ul>`.texte, day <= tomorrow))}</li>`)}${brut(longsCard(longs, g, LONGS_DEUX_SEMAINES))}</ul></div>${brut(luesNote([...[...days.values()].flatMap((j) => j.evenements.map((x) => x.r)), ...longs]))}${d.autres ? html`<p class="note">${d.autres} Demandez-les à votre IA.</p>` : ""}${brut(script(GENRE_SCRIPT))}`
       : html`<p class="card">Aucun événement trouvé dans les agendas lus pour les deux semaines qui viennent.</p>`;
 
   const title = "Que faire à La Réunion (974) ? Concerts, fêtes, sorties";
@@ -358,10 +387,10 @@ export function agendaPage(origin: string, data: Cached<AgendaAnswer> | null, no
 ${brut(marchesSection(agendaMarketDays(now), (day) => jourMois(longDay(day).replace(/^\p{L}/u, (c) => c.toUpperCase()))))}
 ${brut(SPORT_LIEN)}
 <section aria-labelledby="h-couv">
-  <div class="sec-h"><h2 id="h-couv">Ce qui est couvert</h2><p>${d ? brut(adressesCoupables(d.couverture, true)) : ""}</p><p>${d ? d.a_savoir : ""}</p>
+  ${brut(couvertPli(html`<div class="sec-h"><p>${d ? brut(adressesCoupables(d.couverture, true)) : ""}</p><p>${d ? d.a_savoir : ""}</p>
   <p>Les séances de cinéma sont sur les sites des salles : ${entre(", ", CINEMAS.map((c) => html`<a href="${href(c.lien)}" rel="noopener">${c.nom}</a>`))}.</p></div>
   ${d && data ? brut(sourcesNote(d.sources, data)) : ""}
-  <p class="note np">${brut(noteReunionFr() + reprise(noteReunionFr()))}</p>
+  <p class="note np">${brut(noteReunionFr() + reprise(noteReunionFr()))}</p>`.texte))}
 </section>
 ${brut(connectorCta("evenements", "les événements de l'île"))}`.texte;
 

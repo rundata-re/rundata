@@ -84,16 +84,30 @@ const WX: Record<string, string> = {
   MIFG: "brouillard mince", VCSH: "averses à proximité", VCTS: "orage à proximité", VCFG: "brouillard à proximité",
 };
 
+/** The gender and number of each phenomenon's noun, for its intensity: « averses faibles », « pluie forte », « orage fort ». */
+const ACCORD: Record<string, "f" | "fp" | "mp"> = {
+  pluie: "f", bruine: "f", averses: "fp", brume: "f", fumée: "f", cendres: "fp", grains: "mp", grêle: "f", poussière: "f",
+};
+
+/** « faible » or « fort » agreed with the noun it follows: the last noun of « orage avec pluie », else the first word. */
+function intense(text: string, plus: boolean): string {
+  const [head, tail] = text.includes(" (") ? [text.slice(0, text.indexOf(" (")), text.slice(text.indexOf(" ("))] : [text, ""];
+  const words = head.split(" ");
+  const noun = words.includes("avec") ? words[words.length - 1] : words[0];
+  const g = ACCORD[noun] ?? "m";
+  const adj = plus ? { m: "fort", f: "forte", mp: "forts", fp: "fortes" }[g] : g.endsWith("p") ? "faibles" : "faible";
+  return `${head} ${adj}${tail}`;
+}
+
 /** "-SHRA BR" → "averses faibles, brume". Unknown groups are passed through. */
 export function presentWeather(wx: string): string {
   return wx
     .trim()
     .split(/\s+/)
     .map((g) => {
-      const intensity = g.startsWith("-") ? " faible" : g.startsWith("+") ? " fort" : "";
       const code = g.replace(/^[-+]/, "");
       const text = WX[code] ?? (code.startsWith("SH") && WX[code.slice(2)] ? `averses (${WX[code.slice(2)]})` : code);
-      return text + intensity;
+      return g.startsWith("-") || g.startsWith("+") ? intense(text, g.startsWith("+")) : text;
     })
     .join(", ");
 }

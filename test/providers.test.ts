@@ -38,8 +38,20 @@ describe("metar", () => {
   });
 
   it("decodes present weather", () => {
-    expect(presentWeather("-SHRA BR")).toBe("averses faible, brume");
-    expect(presentWeather("+TSRA")).toBe("orage avec pluie fort");
+    expect(presentWeather("-SHRA BR")).toBe("averses faibles, brume");
+    expect(presentWeather("+TSRA")).toBe("orage avec pluie forte");
+  });
+
+  it("agrees the intensity with the phenomenon, in gender and number", () => {
+    expect(presentWeather("-SHRA")).toBe("averses faibles");
+    expect(presentWeather("+SHRA")).toBe("averses fortes");
+    expect(presentWeather("-RA")).toBe("pluie faible");
+    expect(presentWeather("+RA")).toBe("pluie forte");
+    expect(presentWeather("-DZ")).toBe("bruine faible");
+    expect(presentWeather("+TS")).toBe("orage fort");
+    expect(presentWeather("+SQ")).toBe("grains forts");
+    expect(presentWeather("+SHGR")).toBe("averses fortes (grêle)");
+    expect(presentWeather("RA BR")).toBe("pluie, brume");
   });
 });
 

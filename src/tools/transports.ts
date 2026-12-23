@@ -1,4 +1,5 @@
 import type { Cache } from "../cache.js";
+import { contexte } from "../contexte.js";
 import { distanceKm, localTime } from "../geo.js";
 import { INSEE } from "../places/insee.js";
 import { normalize, placesNear, resolvePlace } from "../places/resolve.js";
@@ -261,16 +262,32 @@ export async function departures(groups: transit.StopGroup[], now: Date, horizon
 }
 
 /**
+ * The passes (by their stops, joined) and the patterns stationDepartures has read, for each database: one in the Worker's
+ * isolate, which keeps the same from one request to the next (worker.ts), another in each test.
+ */
+const KEPT = new WeakMap<transit.TransitDb, { passes: Map<string, Pass[]>; patterns: Map<number, transit.Pattern> }>();
+
+/**
  * At each of these stations, its departures in the next 3 hours, or in the next 20 when there are fewer than 3 (at
  * night), as `departures` gives them, read for all the stations at once: one read of the passes, one of the
  * patterns, and one more for the stations that look further. The bus stations of /bus and /trafic: 2 or 3
  * subrequests instead of 2 or 4 each. With each list, how far it looked (`horizon`, seconds).
+ *
+ * What it reads is kept for the isolate's database (`KEPT`): the passes and the patterns of the same stations do not
+ * change before the next build of the timetables, which comes with a new deployment, so a new isolate. The copy of /bus,
+ * made every 5 minutes, then reads them once, and only works out the departures of the moment.
  */
 export async function stationDepartures(stations: transit.StopGroup[][], now: Date): Promise<{ departs: Departure[]; horizon: number }[]> {
   const c = moment(now);
   const stops = stations.map(byStop);
-  const all = await transit.passes([...new Set(stops.flatMap((m) => [...m.keys()]))]);
-  const pats = new Map<number, transit.Pattern>();
+  const ids = [...new Set(stops.flatMap((m) => [...m.keys()]))];
+  const db = contexte().bases?.transit;
+  let kept = db && KEPT.get(db);
+  if (db && !kept) KEPT.set(db, (kept = { passes: new Map(), patterns: new Map() }));
+  const key = ids.join(",");
+  const all = kept?.passes.get(key) ?? (await transit.passes(ids));
+  kept?.passes.set(key, all);
+  const pats = kept?.patterns ?? new Map<number, transit.Pattern>();
   const read = async (pass: Pass[]) => {
     const ids = [...new Set(pass.map((p) => p.pattern))].filter((id) => !pats.has(id));
     if (ids.length) for (const [id, pat] of await transit.patterns(ids)) pats.set(id, pat);

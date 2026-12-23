@@ -1935,6 +1935,13 @@ const feedTimes = (feeds: Map<string, rt.Realtime>) =>
   [...feeds].map(([n, f]) => ({ reseau: transit.NETWORKS[n].nom, heure: localTime(new Date(f.at * 1000)) }));
 
 /**
+ * The stop groups of the bus stations (GARES), found once: the stops are bundled, so a search gives the same until the
+ * next deployment. It took about 11 ms of the 20 of each copy of /bus, every 5 minutes (Node, 23/12/2026).
+ */
+let gares: transit.StopGroup[][] | undefined;
+const garesTrouvees = () => (gares ??= GARES.map((q) => findStops(q).groups).filter((groups) => groups.length));
+
+/**
  * The networks, always; the next departures at the main bus stations where the timetables are at hand (the Worker),
  * with the real-time feeds when `cache` is given.
  */
@@ -1945,7 +1952,7 @@ export async function buildBus(now = new Date(), cache?: Cache): Promise<BusData
   const gares: GareNow[] = [];
   const feeds = cache && transit.enabled() ? await realtimeFeeds(rt.withRealtime(), cache, now) : new Map<string, rt.Realtime>();
   if (transit.enabled()) {
-    const stations = GARES.map((q) => findStops(q).groups).filter((groups) => groups.length);
+    const stations = garesTrouvees();
     const lists = await stationDepartures(stations, now);
     stations.forEach((groups, i) => {
       const all = applyRealtime(lists[i].departs, feeds, now);

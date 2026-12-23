@@ -662,6 +662,10 @@ export function proche(path: string): string | undefined {
   }
   const n = decoded.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/['’]/g, "").replace(/_/g, "-")
     .split("/").map((x) => x.replace(/(^|-)st(e?)-/g, (_, a: string, e: string) => `${a}saint${e}-`)).join("/").replace(/\/+$/, "") || "/";
+  // A trip's address is never one of the sitemap (robots.txt forbids them): its 404, the most frequent of the site (3 952
+  // of 8 372 trips asked in a day, 23/12/2026, robots nearly all), would otherwise make the list of every page, the 4 900
+  // stops' with it, in a new isolate nearly each time.
+  if (n.startsWith(`${TRIP_PATH}/`)) return undefined;
   const pages = pagesConnues();
   const [, first, ...rest] = n.split("/");
   return [n, `/${[`${first}s`, ...rest].join("/")}`].find((c) => c !== path && pages.has(c));

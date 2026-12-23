@@ -170,8 +170,11 @@ describe("MétéoR-OI's stations", () => {
     dansLeWorker({ [meteorOi.KV_KEY]: async () => ({ lu: AT.toISOString(), mesures: [{ ...meteorOi.parse(st("MDM1570"), DAILY.MDM1570)! }] }) });
     const answer = JSON.parse((await meteoActuelle(new Cache(new MemoryStore(), () => AT.getTime(), false), "Marla", AT)).content[0].text);
     expect(answer.stations).toEqual([expect.objectContaining({
-      station: "Marla", commune: "Saint-Paul", source: "meteor_oi", credit: "Données : MétéoR-OI, licence CC BY-NC 4.0", lien: "https://www.meteor-oi.re", heure_mesure: "09/11 18:40",
+      station: "Marla", source: "meteor_oi", credit: "Données : MétéoR-OI, licence CC BY-NC 4.0", lien: "https://www.meteor-oi.re", heure_mesure: "09/11 18:40",
     })]);
+    // Its commune is the place's, said once in `lieu`.
+    expect(answer.lieu.commune).toBe("Saint-Paul");
+    expect(answer.stations[0]).not.toHaveProperty("commune");
     expect(answer.sources).toContainEqual({ source: meteorOi.SOURCE.nom, licence: "CC BY-NC 4.0", attribution: "Données : MétéoR-OI, licence CC BY-NC 4.0" });
   });
 

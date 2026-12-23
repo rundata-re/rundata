@@ -1932,7 +1932,7 @@ const pr=document.getElementById("stp"),msg=document.getElementById("stpm");if(p
 if(!navigator.geolocation)return non();msg.textContent="Recherche de votre position…";navigator.geolocation.getCurrentPosition((p)=>{const la=p.coords.latitude,lo=p.coords.longitude,k=Math.cos(la*Math.PI/180);let best=null,bd=1/0;
 stl.querySelectorAll("li").forEach((li)=>{const d=Math.hypot(li.dataset.la-la,(li.dataset.lo-lo)*k);if(d<bd){bd=d;best=li}});
 if(!best||bd>1){msg.textContent="Vous semblez loin de l'île : choisissez une région ci-dessous.";return}sel.value="";f();const d=best.closest("details");best.parentElement.prepend(best);stl.prepend(d);d.open=true;
-msg.textContent="La plus proche : "+best.dataset.n+", à "+Math.max(1,Math.round(bd*111))+" km.";best.scrollIntoView({block:"start"})},non,{timeout:10000,maximumAge:600000})})}`;
+msg.textContent="La plus proche : "+best.dataset.n+", à "+Math.max(1,Math.round(bd*111))+" km.";stl.querySelectorAll(".stv").forEach((x)=>x.classList.remove("stv"));void best.offsetWidth;best.classList.add("stv");best.scrollIntoView({block:"start"})},non,{timeout:10000,maximumAge:600000})})}`;
 
 /** /meteo's own script: the stations' list (filter, sort, unfold, unfolded for the station a link aims at), then the veil, the wind and the radar's rain, and their replay. */
 export const METEO_SCRIPT = `${LISTE_STATIONS_JS}

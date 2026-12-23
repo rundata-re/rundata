@@ -547,6 +547,11 @@ describe("the page /meteo with every station", () => {
     expect(html).toContain(`<details class="pli stz" data-r="Les Hauts"><summary><h3>Les Hauts, à 1\u202f000\u202fm et plus</h3> <span class="stzn">4\u00a0stations, de 18,5\u202f°C à 20\u202f°C</span></summary>`);
     expect(html).not.toMatch(/Voir les \d+ stations/);
     expect(html).toContain(`<button type="button" id="stp">La station la plus proche de moi</button>`);
+    // Next to the button, the promise already made on the other pages that use the position.
+    expect(html).toContain(`<span id="stpm" role="status"></span></p><p class="note stpn">Votre position ne quitte pas votre appareil.</p>`);
+    // The station found marked like a link's target, still with no motion when the reader asks for none.
+    expect(CSS).toContain(".stations li.stv{scroll-margin-top:5.5rem;animation:tgt 2.4s ease-out}");
+    expect(CSS).toContain("@media (prefers-reduced-motion:reduce){.tgt:target,.stations li.stv{animation:none;box-shadow:0 0 0 3px var(--accent)}}");
     expect(html).toContain(`<span id="sttri">Trier par</span>`);
     expect(html.split(METEO_SCRIPT)).toHaveLength(2);
     // « Comment lire cette page » and the questions folded, their words still in the page.

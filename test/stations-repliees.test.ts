@@ -5,7 +5,7 @@ import { regionOf } from "../src/web/pages.js";
 
 // The stations of /meteo folded by micro-region (pages.ts stationsList), the page's script run on a small page of
 // three folds: what is opened, shown and brought into view, for a link, a commune, a sort or the nearest station.
-type Li = { id: string; hidden: boolean; dataset: Record<string, string>; parentElement?: Ul; closest(s: string): Fold | null; scrollIntoView(): void };
+type Li = { id: string; hidden: boolean; dataset: Record<string, string>; classList: { add(c: string): void; remove(c: string): void; contains(c: string): boolean }; offsetWidth: number; parentElement?: Ul; closest(s: string): Fold | null; scrollIntoView(): void };
 type Ul = { children: Li[]; append(li: Li): void; prepend(li: Li): void };
 type Fold = { id?: string; open: boolean; hidden: boolean; ul: Ul; querySelectorAll(s: string): Li[]; closest(s: string): Fold | null };
 
@@ -13,7 +13,8 @@ function page(hash: string, opts: { loading?: boolean; position?: { latitude: nu
   const on: Record<string, (() => void)[]> = {};
   const seen: string[] = [];
   const station = (id: string, c: string, z: number, t: string, la: number, lo: number): Li => ({
-    id, hidden: false, dataset: { c, z: String(z), t, n: id, la: String(la), lo: String(lo) },
+    id, hidden: false, dataset: { c, z: String(z), t, n: id, la: String(la), lo: String(lo) }, offsetWidth: 300,
+    classList: (() => { const k = new Set<string>(); return { add: (c: string) => void k.add(c), remove: (c: string) => void k.delete(c), contains: (c: string) => k.has(c) }; })(),
     closest: () => null, scrollIntoView() { seen.push(this.id); },
   });
   const fold = (r: string, rows: Li[]): Fold => {
@@ -132,15 +133,24 @@ describe("stations of /meteo folded by micro-region: the page's script", () => {
     expect(p.nord.ul.children[0].id).toBe("st-le-brule");
     expect(p.seen).toEqual(["st-le-brule"]);
     expect(p.msg.textContent).toBe("La plus proche : st-le-brule, à 1 km.");
+    // The station found marked as a link's target, as the message stays at the top while the page goes down.
+    expect(p.lis().filter((li) => li.classList.contains("stv")).map((li) => li.id)).toEqual(["st-le-brule"]);
     const q = page("", { position: { latitude: -21.13, longitude: 55.471 } });
     q.nearest();
     expect([q.folds()[0].id, q.hauts.open]).toEqual(["Les Hauts", true]);
+    expect(q.lis().filter((li) => li.classList.contains("stv")).map((li) => li.id)).toEqual(["st-cilaos"]);
+    // Pressed again: a single station marked, the mark of an earlier search taken away.
+    const w = page("", { position: { latitude: -20.925, longitude: 55.465 } });
+    w.lis().find((li) => li.id === "st-gillot")!.classList.add("stv");
+    w.nearest();
+    expect(w.lis().filter((li) => li.classList.contains("stv")).map((li) => li.id)).toEqual(["st-le-brule"]);
   });
 
   it("says when the position is refused, or far from the island, and opens nothing", () => {
     const p = page("", { position: "refus" });
     p.nearest();
     expect(p.msg.textContent).toMatch(/^Position non disponible/);
+    expect(p.lis().some((li) => li.classList.contains("stv"))).toBe(false);
     const q = page("", { position: { latitude: 48.85, longitude: 2.35 } });
     q.nearest();
     expect(q.msg.textContent).toMatch(/loin de l'île/);

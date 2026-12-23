@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as meteorOi from "../src/providers/meteor-oi.js";
 import { enTete } from "../src/tools/representativeness.js";
-import { amateur, islandTour, meteoActuelle } from "../src/tools/meteo.js";
+import { NETWORKS, amateur, islandTour, meteoActuelle } from "../src/tools/meteo.js";
 import type { StationAnswer, StationNow } from "../src/web/data.js";
 import { stationsMap, VALEURS_JS, windArrow, windColor } from "../src/web/meteo-carte.js";
 import { chip } from "../src/web/pages.js";
@@ -58,15 +58,47 @@ describe("an amateur network's stations (the user, 10/11/2026: « telles quelles
     expect(stations[0].source).not.toBe("meteor_oi");
     expect(stations.findIndex((s) => s.amateur)).toBe(stations.length - 1);
     expect(stations.at(-1)).toMatchObject({
-      station: "Cambaie", source: "meteor_oi", amateur: true, nature: "mesure de station amateur MétéoR-OI, fiabilité non vérifiée", credit: "Données : MétéoR-OI, licence CC BY-NC 4.0", lien: "https://www.meteor-oi.re", pertinence: "bonne",
+      station: "Cambaie", source: "meteor_oi", amateur: true, credit: "Données : MétéoR-OI, licence CC BY-NC 4.0", lien: "https://www.meteor-oi.re", pertinence: "bonne",
     });
     expect(r.resume).not.toContain("Cambaie");
-    // The official ones say what they are too, in the field and the summary.
-    expect(stations.filter((s) => !s.amateur).map((s) => s.nature)).toEqual(["mesure de balise de vent de la FFVL", "mesure de station d'aéroport (observation METAR)"]);
+    // What each network's stations are, said once beside the list, the amateur one's with its reliability not checked;
+    // the official ones say it in the summary too.
+    expect(r.natures).toEqual({
+      ffvl: "mesure de balise de vent de la FFVL", metar: "mesure de station d'aéroport (observation METAR)", meteor_oi: "mesure de station amateur MétéoR-OI, fiabilité non vérifiée",
+    });
+    expect(stations.every((s) => r.natures[s.source] && !("nature" in s))).toBe(true);
     expect(r.resume).toContain("Balise du Trou d'Eau, balise de vent de la FFVL (19,1 km");
     expect(r.resume).toContain("Saint-Denis Gillot (aéroport Roland-Garros), station d'aéroport (25,1 km");
     // The station a page or a summary names first is never the amateur one.
     expect(enTete(stations)?.station).not.toBe("Cambaie");
+  });
+
+  it("tells the connector what is the same for several stations once, and the place pages the full blocks, as before", async () => {
+    const outil = body(await meteoActuelle(await cache(), "Le Port", NOW));
+    const page = body(await meteoActuelle(await cache(), "Le Port", NOW, "jour"));
+    // The same stations, with their measure, hour, age in minutes, network and distance on each.
+    expect(outil.stations.map((s: StationAnswer) => [s.station, s.source, s.heure_mesure, s.age_min, s.mesures, s.distance_km]))
+      .toEqual(page.stations.map((s: StationAnswer) => [s.station, s.source, s.heure_mesure, s.age_min, s.mesures, s.distance_km]));
+    // For the connector, what each network's stations are once, beside the list, and the age in words in `fraicheur`;
+    // the association's credit stays beside each of its measures.
+    for (const s of outil.stations) {
+      expect(s).not.toHaveProperty("nature");
+      expect(s).not.toHaveProperty("age_texte");
+      expect(outil.natures[s.source]).toBe(page.stations.find((p: StationAnswer) => p.station === s.station).nature);
+    }
+    expect(outil.stations.find((s: StationAnswer) => s.amateur).credit).toBe(meteorOi.CREDIT);
+    // Credited: the networks whose measures it says, never one it does not show (rule 3).
+    const noms = (r: { sources: { source: string }[] }) => r.sources.map((s) => s.source);
+    expect(noms(outil)).toEqual(NETWORKS.filter((n) => outil.stations.some((s: StationAnswer) => s.source === n.id)).map((n) => n.nom));
+    // The place pages: each block whole, every network credited, as they always were.
+    for (const s of page.stations) expect(s.nature && s.age_texte).toBeTruthy();
+    expect(page).not.toHaveProperty("natures");
+    expect(noms(page)).toEqual(expect.arrayContaining(noms(outil)));
+    // At Saint-Pierre no amateur station speaks for the place: the association is credited on the page, not by the connector.
+    const sp = body(await meteoActuelle(await cache(), "Saint-Pierre", NOW));
+    expect(sp.stations.some((s: StationAnswer) => s.amateur)).toBe(false);
+    expect(noms(sp)).not.toContain(meteorOi.SOURCE.nom);
+    expect(noms(body(await meteoActuelle(await cache(), "Saint-Pierre", NOW, "jour")))).toContain(meteorOi.SOURCE.nom);
   });
 
   it("leaves the amateur stations out of the island's tour", async () => {

@@ -1,3 +1,4 @@
+import { ageText } from "../src/geo.js";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../src/app.js";
@@ -361,7 +362,9 @@ describe("fraicheur", () => {
     const p = body(cite("meteo_actuelle", value, { lectures, now: FIX }));
     const f = p.fraicheur;
     expect(f.donnee_du).toBe(p.stations[0].heure_mesure);
-    expect(f.age).toBe(p.stations[0].age_texte);
+    // The age in words once, here; each station keeps its age in minutes.
+    expect(f.age).toBe(ageText(p.stations[0].age_min));
+    expect(p.stations[0]).not.toHaveProperty("age_texte");
     expect(f.lue_a).toBe("18/10 23:19");
     expect(f.copies_de_secours).toBeUndefined();
     expect(fetched).toEqual([]);

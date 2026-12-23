@@ -58,10 +58,10 @@ export function webcamsSection(): string {
   const [first] = w.webcams;
   return html`<section class="card webcams" aria-labelledby="h-webcams"><h2 id="h-webcams">${w.titre}</h2>
   <div class="vs-plages" role="group" aria-label="Choisir la plage">${w.webcams.map((c, i) => html`<button type="button" aria-pressed="${i ? "false" : "true"}" data-plage="${c.plage}" data-lien="${lienSur(c.lien)}" data-lecteur="${lienSur(c.lecteur)}">${c.plage} <small>${c.commune}</small></button>`)}</div>
-  <p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button> <small>${WEBCAM_COOKIES} <a href="/confidentialite#webcams">En savoir plus</a></small></p>
+  <p id="vs-row" class="vs-row"><button type="button" id="vs-go" class="btn sun">${WEBCAM_BOUTON}</button> <small><a href="/confidentialite#webcams">${WEBCAM_COOKIES}</a></small></p>
   <div id="vs-box" class="vs-box" hidden></div>
   <p class="note">${w.texte} ${w.credit}\u00a0: <a id="vs-open" href="${lienSur(first.lien)}" target="_blank" rel="noopener"><span id="vs-nom">${first.plage}</span> sur le site de l'IRT<span aria-hidden="true">\u00a0↗</span></a></p>
-  <p class="note">Autres webcams\u00a0: ${dehors(w.toutes.lien, "IRT")} · ${dehors(WEBCAMS_ILE, "La Réunion 974 en images")}</p></section>
+  <p class="note">Autres webcams\u00a0: ${dehors(w.toutes.lien, "IRT")} · ${dehors(WEBCAMS_ILE, "de l'île")}</p></section>
 ${brut(script(WEBCAM_SCRIPT))}`.texte;
 }
 

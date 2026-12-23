@@ -78,7 +78,7 @@ import { grandRaidRow, quand as sportDay, sportTool, type SportRow } from "../to
 import { cyclones, type activeRow, type carteOfficielle, type seasonRow, type suiviRow } from "../tools/cyclones.js";
 import * as cmrs from "../providers/cmrs-carte.js";
 import * as cmrsTrace from "../providers/cmrs-trace.js";
-import { historiqueMeteo, recordsReference, reperesMois, type RecordsReference, type ReperesMois } from "../tools/historique.js";
+import { HEURES_NON_LUES, historiqueMeteo, recordsReference, reperesMois, type RecordsReference, type ReperesMois } from "../tools/historique.js";
 import { agenda, type EventRow } from "../tools/agenda.js";
 import { mentionSalles, RESUME_REUNION_FR } from "../tools/non-repris.js";
 import * as actuSource from "../providers/actualites.js";
@@ -1544,6 +1544,10 @@ export interface HistoriqueAnswer {
   resume: string;
   /** The records of its stations of reference, for /meteo's block « Records » (tools/historique.ts). */
   records_reference?: RecordsReference[];
+  /** The records of the stations of reference not read (the archive did not answer): /meteo says so. */
+  records_non_lus?: true;
+  /** Yesterday's hours at Saint-Denis not read (the hourly archive did not answer): /historique says so. */
+  heures_non_lues?: true;
   periode: { du: string; au: string; jours: number };
   stations: {
     zone: string;
@@ -1567,6 +1571,7 @@ export interface HistoriqueAnswer {
 
 export interface HourlyAnswer {
   resume: string;
+  avertissements?: string[];
   heure_par_heure: {
     stations: { station: string; mesure: string }[];
     heures: { heure: string; pluie_mm?: number; temperature?: number; vent_kmh?: number; vent_de?: string; rafale_kmh?: number; soleil_min?: number }[];
@@ -1582,14 +1587,17 @@ export async function buildHistorique(cache: Cache, now = new Date()): Promise<H
     // The page shows no UV index: the one measured at Moufia, in KV, is not read for it.
     const h = answer<HourlyAnswer>(await historiqueMeteo(cache, HOURLY_PLACE, { du: day(now.getTime() - 86_400_000), au: day(now.getTime()), detail: "heure", uvMesure: false }, now));
     if (h?.heure_par_heure?.heures.length) d.heures = h;
+    else if (!h || h.avertissements?.includes(HEURES_NON_LUES)) d.heures_non_lues = true;
   } catch (err) {
     console.error("page historique : heures indisponibles", why(err));
+    d.heures_non_lues = true;
   }
   try {
     const r = await recordsReference(cache, now);
     if (r.length) d.records_reference = r;
   } catch (err) {
     console.error("page historique : records indisponibles", why(err));
+    d.records_non_lus = true;
   }
   return d;
 }

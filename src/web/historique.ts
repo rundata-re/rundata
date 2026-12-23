@@ -3,6 +3,7 @@
  * of domains.ts as it was; the helpers common to every domain's page stay there.
  */
 import type { Cached } from "../cache.js";
+import { SOURCE_HORAIRE } from "../providers/climat.js";
 import { a, fr, nombre } from "../tools/format.js";
 import { TODAY } from "../tools/historique.js";
 import { type Alerte, type HistoriqueAnswer, type HourlyAnswer } from "./data.js";
@@ -10,7 +11,7 @@ import { GRAPHES_SCRIPT, graphes } from "./historique-graphes.js";
 import { brut, echappe, html } from "./html.js";
 import { islandMap } from "./map.js";
 import { COUNT_COLOR, legende } from "./carte-legende.js";
-import { anchorId, ask, empty, layout, type Live, readAt } from "./pages.js";
+import { anchorId, ask, empty, layout, lienAdresse, type Live, readAt } from "./pages.js";
 import { script } from "./scripts-declares.js";
 import { connectorCta, crumbBar, crumbs, describe, loading, soulignesCoupables, sourcesNote, webPage } from "./domains.js";
 // ---------------------------------------------------------------- historique météo
@@ -108,7 +109,7 @@ export function historiquePage(origin: string, data: Cached<HistoriqueAnswer> | 
   ${table}
 </section>
 ${charts ? html`${brut(charts)}${brut(script(GRAPHES_SCRIPT))}` : ""}
-${d?.heures ? brut(hourlySection(d.heures)) : ""}
+${d?.heures ? brut(hourlySection(d.heures)) : d?.heures_non_lues ? brut(hourlyUnread()) : ""}
 <section aria-labelledby="h-archive">
   <div class="sec-h"><p class="eyebrow">Toute l'archive</p><h2 id="h-archive">N'importe quel jour depuis 1900</h2>
   <p>Avec le connecteur, votre IA lit les mesures quotidiennes de chacune des 249 stations Météo-France que l'île a connues, de la première année de chacune jusqu'à hier : « il a plu combien en janvier 2018 à Cilaos ? », « il faisait combien le jour de mes 20 ans au Tampon ? », « record de chaleur à Saint-Denis ? », « il fait plus chaud qu'avant ? ». Les normales sont les moyennes 1991-2020 de chaque station.</p></div>
@@ -144,6 +145,14 @@ export function hourlyLead(resume: string): string {
   const today = text.includes(TODAY);
   return soulignesCoupables(echappe(text.replace(` ${TODAY}`, "").replace(TODAY, "").trim())) +
     (today ? ` Aujourd'hui n'est pas encore dans cette archive\u00a0: la température la plus haute et la plus basse, et la pluie depuis minuit, sont sur <a href="/meteo">la page Météo</a>.` : "");
+}
+
+/** Yesterday's hours not read, our copy of the hourly archive unreadable: said where they would be, never the section left out quietly. */
+function hourlyUnread(): string {
+  return html`<section aria-labelledby="h-heures">
+  <div class="sec-h"><p class="eyebrow">Heure par heure</p><h2 id="h-heures">Hier et cette nuit à Saint-Denis</h2>
+  <p>rundata.re n'a pas pu relire sa copie de l'archive horaire de Météo-France\u00a0: les heures de Saint-Denis ne sont pas affichées pour le moment. Météo-France les publie sur ${brut(lienAdresse(SOURCE_HORAIRE.url, "meteo.data.gouv.fr", ' rel="noopener"'))}.</p></div>
+</section>`.texte;
 }
 
 /** Yesterday and last night at Saint-Denis, hour by hour: one row per hour, newest first. */

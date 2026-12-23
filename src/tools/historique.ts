@@ -508,6 +508,11 @@ export async function stationHistory(cache: Cache, id: string, now: Date): Promi
   };
 }
 
+/** The hourly archive or the records not read: said, with where to look, never the days given as if nothing were missing. */
+export const HEURES_NON_LUES = `rundata.re n'a pas pu relire sa copie de l'archive horaire de Météo-France\u00a0: les mesures heure par heure ne sont pas données pour le moment. Météo-France les publie sur ${climat.SOURCE_HORAIRE.url}.`;
+export const RECORDS_NON_LUS = `rundata.re n'a pas pu relire sa copie de l'archive des mesures de Météo-France\u00a0: les records de la station ne sont pas donnés pour le moment. Météo-France publie les mesures quotidiennes sur ${climat.SOURCE.url}.`;
+export const JOURS_NON_LUS = "rundata.re n'a pas pu relire sa copie de l'archive des mesures de Météo-France\u00a0: les jours demandés ne sont pas donnés pour le moment.";
+
 /**
  * When a day's measurements reach rundata.re: Météo-France publishes them the next morning (its files seen at 09:56 for
  * the days, 10:52 for the hours, 24 and 25 October 2026), and .github/workflows/climat.yml loads them at 11:45.
@@ -987,7 +992,7 @@ export async function historiqueMeteo(
     all = (await climat.postes(cache)).value;
   } catch (err) {
     console.error(`source ${climat.SOURCE.id} indisponible:`, why(err));
-    return { ...text({ erreur: "L'archive des mesures ne répond pas pour le moment.", consulter: climat.SOURCE.url }), isError: true };
+    return { ...text({ erreur: JOURS_NON_LUS, consulter: climat.SOURCE.url }), isError: true };
   }
   const covers = (x: Poste) => x.debut <= y1 && x.fin >= y0;
   const common = { ...COMMON, periode: { du: frDate(p.du), au: frDate(p.au), jours: n }, sources: credits([climat.SOURCE]) };
@@ -1056,7 +1061,7 @@ export async function historiqueMeteo(
     read = await climat.years(wanted.map((x) => x.poste), y0, y1);
   } catch (err) {
     console.error(`source ${climat.SOURCE.id} indisponible:`, why(err));
-    return { ...text({ erreur: "L'archive des mesures ne répond pas pour le moment.", consulter: climat.SOURCE.url }), isError: true };
+    return { ...text({ erreur: JOURS_NON_LUS, consulter: climat.SOURCE.url }), isError: true };
   }
   const series = (x: Poste): Series => ({ poste: x, ys: read.get(x.poste) ?? new Map() });
   const best = (f: Field) => pick(f).map(series).find((s) => share(s, f, p) >= COVERAGE);
@@ -1069,10 +1074,12 @@ export async function historiqueMeteo(
   const s = summary(p, rain, temp, sun);
   const names = { rain: rain?.poste.nom, temp: temp?.poste.nom, sun: sun?.poste.nom };
   let recs;
+  const nonLu: string[] = [];
   try {
     recs = temp ? await recordsOf(temp, months, now) : undefined;
   } catch (err) {
     console.error("records indisponibles", why(err));
+    nonLu.push(RECORDS_NON_LUS);
   }
   const warn = [rain, temp, sun].filter((x): x is Series => !!x).map((x) => ({ x, f: fit(place, asStation(x.poste)) }))
     .filter(({ f }) => f.pertinence === "faible").map(({ x, f }) => `${x.poste.nom} : ${f.avertissements[0] ?? "station éloignée"}`);
@@ -1082,6 +1089,7 @@ export async function historiqueMeteo(
       hh = await hourly(cache, place, p, now);
     } catch (err) {
       console.error(`source ${climat.SOURCE_HORAIRE.id} indisponible:`, why(err));
+      nonLu.unshift(HEURES_NON_LUES);
     }
   }
   const daily = rain || temp ? sentence(`${place.nom}`, p, s, names) : "";
@@ -1114,6 +1122,7 @@ export async function historiqueMeteo(
   const pageMeteo = yesterdayOnly || (veille && !rain && !temp && !hh) ? pageOf(slugify(place.nom)) ?? pageOf(slugify(place.commune)) : undefined;
   const out = {
     lieu: placeBlock(lieu, res),
+    ...(nonLu.length ? { avertissements: nonLu } : {}),
     ...(pageMeteo ? { page: `${SITE_URL}${meteoPath(pageMeteo.slug)}` } : {}),
     resume: ([daily, autre ? autreAltitude(place, p, rain!, autre) : "", hh ? `Heure par heure (station ${hh.ou}) — ${hh.texte}.` : ""].filter(Boolean).join(" ") +
       (warn.length ? ` Attention : ${[...new Set(warn)].join(" ")}` : "") +

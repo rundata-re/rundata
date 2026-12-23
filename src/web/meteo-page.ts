@@ -10,6 +10,7 @@ import { STATIONS_974 } from "../providers/meteofrance-stations.js";
 import { RELECTURE_MIN as METEOFRANCE_RELECTURE_MIN } from "../providers/meteofrance.js";
 import { CUMULS_LOADER, cumulsSection } from "./pluie-cumuls.js";
 import type { Cached } from "../cache.js";
+import { SOURCE as CLIMAT } from "../providers/climat.js";
 import { localTime } from "../geo.js";
 import { a, enGrand, fr } from "../tools/format.js";
 import type { Alerte, HistoriqueAnswer, HomeData } from "./data.js";
@@ -20,7 +21,7 @@ import { pleinEcran } from "./plein-ecran.js";
 import { ALTITUDES_CREDIT, METEO_SCRIPT, RADAR_CREDIT, stationsMap } from "./meteo-carte.js";
 import { coupable } from "./domains.js";
 import { script } from "./scripts-declares.js";
-import { ask, chip, coldest, connector, credits, deg, fit, icon, ISLAND, layout, leAt, lesJours, meteoLive, metres, placeLinks, seaName, shortName, SITE, stationId, stationItem, stationsList, thin, warmest, withTempAll } from "./pages.js";
+import { ask, chip, coldest, connector, credits, deg, fit, icon, ISLAND, layout, leAt, lesJours, lienAdresse, meteoLive, metres, placeLinks, seaName, shortName, SITE, stationId, stationItem, stationsList, thin, warmest, withTempAll } from "./pages.js";
 
 /** The map and every station, from the coast to the summits. */
 function weatherLive(data: Cached<HomeData> | null, now: Date): string {
@@ -72,6 +73,13 @@ export function recordsSection(h: HistoriqueAnswer | undefined): string {
     const zone = `${r.zone.charAt(0).toUpperCase()}${r.zone.slice(1)}`;
     return [html`<li class="card"><h3>${r.station}</h3><p>${zone} · <span>mesures depuis ${r.depuis}</span></p><ul>${boxes}</ul></li>`];
   });
+  // The archive silent at the copy's build: said in the block's place, never the block left out quietly.
+  if (!items.length && h?.records_non_lus) {
+    return html`<section id="records" aria-labelledby="h-records">
+  <div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-records">Les records des stations de référence</h2>
+  <p>rundata.re n'a pas pu relire sa copie de l'archive des mesures de Météo-France\u00a0: les records ne sont pas affichés pour le moment. Météo-France publie les mesures quotidiennes sur ${brut(lienAdresse(CLIMAT.url, "meteo.data.gouv.fr", ' rel="noopener"'))}.</p></div>
+</section>`.texte;
+  }
   if (!items.length || !h) return "";
   return html`<section id="records" aria-labelledby="h-records">
   <div class="sec-h"><p class="eyebrow">Historique</p><h2 id="h-records">Les records des stations de référence</h2>

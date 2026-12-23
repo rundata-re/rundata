@@ -78,7 +78,7 @@ describe("historique_meteo", () => {
     bases({ climat: archive("jours") });
     const r = await historiqueMeteo(new Cache(), "Petite-Île", { jours: 14 }, NOW);
     expect(r.isError).toBe(true);
-    expect(body(r)).toEqual({ erreur: "L'archive des mesures ne répond pas pour le moment.", consulter: "https://meteo.data.gouv.fr/datasets/6569b51ae64326786e4e8e1a" });
+    expect(body(r)).toEqual({ erreur: "rundata.re n'a pas pu relire sa copie de l'archive des mesures de Météo-France\u00a0: les jours demandés ne sont pas donnés pour le moment.", consulter: "https://meteo.data.gouv.fr/datasets/6569b51ae64326786e4e8e1a" });
   });
 
   it("still gives the days measured when the records do not come, with no record made up", async () => {

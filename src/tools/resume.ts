@@ -302,7 +302,7 @@ function vigilance(p: PlacePage, v: mf.Vigilance, now: Date) {
   const alert = cycloneOn(cyc, now);
   return {
     zone: name || undefined,
-    // « Vigilance météo : verte pour l'Ouest (Météo-France), la zone de Saint-Paul. », « la zone du Tampon »: the zone named, never the commune coloured.
+    // « Vigilance météo : pas de vigilance pour l'Ouest (Météo-France), la zone de Saint-Paul. », « la zone du Tampon »: the zone named, never the commune coloured.
     maintenant: `Vigilance météo : ${zoneText(v, zone, now)} ${forZone(name)} (Météo-France), la zone ${de(p.nom)}.`,
     au_dessus_du_vert: zoneLevels(v, zone, now).above.length > 0,
     vagues_submersion: coastal(p) ? coastText(v) : undefined,

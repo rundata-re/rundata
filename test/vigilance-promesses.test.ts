@@ -95,7 +95,7 @@ describe("waves-submersion on several coasts", () => {
     const b = body(await vigilanceMeteo(new Cache(store, () => NOW.getTime()), "Saint-Joseph", NOW));
     expect(b.zone_vigilance).toBe(mf.ZONES["VIGI974-13"]);
     expect(b.resume).toContain(
-      "Vagues-submersion sur le littoral : orange (Zone côtière de la Pointe au Sel au Cap Chevron (Saint-Joseph)), jaune (Zone côtière du Cap Chevron (Saint-Joseph) à la Pointe de la Table), jaune (Zone côtière de la Pointe des Aigrettes à la Pointe au Sel).",
+      "Vagues-submersion sur le littoral — côte de la Pointe au Sel au Cap Chevron (Saint-Joseph)\u00a0: orange du 22/10 16:02 au 23/10 10:00\u00a0; côte du Cap Chevron (Saint-Joseph) à la Pointe de la Table et côte de la Pointe des Aigrettes à la Pointe au Sel\u00a0: jaune du 22/10 16:02 au 23/10 10:00.",
     );
     // The land zone's levels never carry the sea's colour.
     expect(b.niveaux.map((n: { phenomene: string }) => n.phenomene)).not.toContain(mf.PHENOMENA[9]);

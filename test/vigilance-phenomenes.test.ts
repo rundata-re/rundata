@@ -45,7 +45,7 @@ describe("vigilance : le nom de chaque phénomène, jamais son code", () => {
       const texte = r.content[0].text;
       expect(texte, lieu).not.toMatch(CODE);
       // The heat is the West's, the unknown code the South's: each said where Météo-France issued it.
-      expect(texte, lieu).toContain(lieu === "Saint-Pierre" ? "autre phénomène" : "ortes chaleurs");
+      expect(texte, lieu).toMatch(lieu === "Saint-Pierre" ? /autre phénomène/i : /fortes chaleurs/i);
     }
     const lue = { value: v, fetchedAt: NOW };
     const a = alerteLue(lue, NOW);
@@ -62,11 +62,11 @@ describe("vigilance : le nom de chaque phénomène, jamais son code", () => {
     void store.put("vigilance", { value: v, fetchedAt: NOW.getTime() });
     const cache = new Cache(store, () => NOW.getTime());
     const sud = JSON.parse((await vigilanceMeteo(cache, "Saint-Pierre", NOW)).content[0].text);
-    expect(sud.resume).toContain("zone Sud (où se trouve Saint-Pierre) : jaune autre phénomène");
+    expect(sud.resume).toContain("zone Sud (où se trouve Saint-Pierre) : vigilance jaune. Autre phénomène — Sud");
     expect(sud.resume).not.toContain("Saint-Pierre) : vert");
     expect(sud.niveaux).toContainEqual(expect.objectContaining({ phenomene: "Autre phénomène", maintenant: "jaune" }));
     const ouest = JSON.parse((await vigilanceMeteo(cache, "Saint-Paul", NOW)).content[0].text);
-    expect(ouest.resume).toContain("zone Ouest (où se trouve Saint-Paul) : jaune fortes chaleurs");
+    expect(ouest.resume).toContain("zone Ouest (où se trouve Saint-Paul) : vigilance jaune. Fortes chaleurs — Ouest");
     // A zone where Météo-France issued no heat: not listed there.
     const nord = JSON.parse((await vigilanceMeteo(cache, "Saint-Denis", NOW)).content[0].text);
     expect(nord.niveaux.map((n: { phenomene: string }) => n.phenomene)).toEqual(["Fortes pluies / orages", "Vents forts"]);
@@ -75,12 +75,12 @@ describe("vigilance : le nom de chaque phénomène, jamais son code", () => {
     expect(zoneText(v, "VIGI974-15", NOW)).toContain("jaune fortes chaleurs");
   });
 
-  it("sur la page, chaque zone montre après la pluie et le vent tout autre phénomène émis", async () => {
+  it("sur la page, chaque zone dit tout phénomène émis chez elle", async () => {
     const v = await chaud();
     const page = vigilancePage("https://rundata.re", { value: v, fetchedAt: NOW }, NOW);
-    const card = (id: string) => page.slice(page.indexOf(`id="${id}"`), page.indexOf("</li></ul></li>", page.indexOf(`id="${id}"`)));
-    expect(card("z-ouest")).toMatch(/<b>Fortes pluies \/ orages<\/b>[\s\S]*<b>Vents forts<\/b>[\s\S]*<b>Fortes chaleurs<\/b> : <span class="vg vg2"/);
-    expect(card("z-sud")).toContain("<b>Autre phénomène</b>");
-    expect(card("z-nord")).not.toContain("Fortes chaleurs");
+    const card = (id: string) => page.slice(page.indexOf(`id="${id}"`), page.indexOf("</li>", page.indexOf(`id="${id}"`)));
+    expect(card("z-ouest")).toContain("<b>Ouest</b> : jaune fortes chaleurs");
+    expect(card("z-sud")).toContain("<b>Sud</b> : jaune autre phénomène");
+    expect(card("z-nord")).not.toContain("chaleurs");
   });
 });

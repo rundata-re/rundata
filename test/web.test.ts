@@ -915,7 +915,7 @@ describe("vigilance and sea pages", () => {
     const { r, text, used, refused } = await serve(isolate(), "/vigilance");
     expect(r.headers.get("cache-control")).toBe("public, max-age=60");
     expect(text).toContain("Pas d'alerte cyclonique");
-    expect(text).toContain("Vigilance dans les 5 zones de l'île");
+    expect(text).toContain("Votre commune est dans quelle zone");
     expect(text).toContain("Sud-Est");
     expect(text).toContain("Ce que dit Météo-France");
     // A title of two phenomena goes to the next line after its « / » at 200 %, not inside « Orages ».

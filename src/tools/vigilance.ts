@@ -191,14 +191,85 @@ export function islandGreen(v: mf.Vigilance, now: Date): boolean {
 /** « Pas de vigilance émise », to begin a sentence. */
 export const NONE_ISSUED_SAID = NONE_ISSUED.charAt(0).toUpperCase() + NONE_ISSUED.slice(1);
 
+/** The 8 coastal zones of Météo-France, in its order. */
+const COAST_ZONES = Object.keys(mf.ZONES).filter((z) => z !== mf.ISLAND && !LAND_ZONES.includes(z));
+/** The phenomena in the order a reader looks for them: rain first, then wind, waves, heat; one not known last. */
+const ORDER = [12, 1, 9, 6];
+const rank = (id: number) => (ORDER.includes(id) ? ORDER.indexOf(id) : ORDER.length);
+
+/** A phenomenon's name in a sentence: « Vagues-submersion », never « Vagues - submersion ». */
+const nomDit = (id: number | string) => mf.nomPhenomene(id).replace(" - ", "-");
+
+/** A period at a glance: « le 23/12 de 18:34 à 22:00 », « du 23/12 18:34 au 24/12 06:00 », « à partir du 23/12 18:34 ». */
+export function heures(p: mf.Period): string {
+  const [d1, h1] = day(p.debut).split(" ");
+  if (!p.fin) return `à partir du ${d1} ${h1}`;
+  const [d2, h2] = day(p.fin).split(" ");
+  return d1 === d2 ? `le ${d1} de ${h1} à ${h2}` : `du ${d1} ${h1} au ${d2} ${h2}`;
+}
+
+/** Zones said once: « toute l'île » for the 5 land zones, « tout le littoral » for the 8 coastal ones, else their short names. */
+function zonesDites(ids: string[]): string {
+  const all = (set: string[]) => set.length === ids.length && set.every((z) => ids.includes(z));
+  if (all(LAND_ZONES)) return "toute l'île";
+  if (all(COAST_ZONES)) return "tout le littoral";
+  const noms = ids.map((z) => (mf.ZONES[z] ?? z).split(" :")[0].replace(/^Zone côtière /, "côte "));
+  return noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}` : noms[0];
+}
+
+/** Zones of one phenomenon with the same colours at the same hours: one line, each period with its colour. */
+export type LigneVigilance = { zones: string; couleur: string; max: number; heures: string[] };
+export type PhenomeneVigilance = { phenomene: string; couleur: string; max: number; lignes: LigneVigilance[] };
+
+/**
+ * The vigilance as a reader looks for it (user, 23/12/2026: « des titres et les infos similaires groupées »): each
+ * phenomenon above green once, worst first, its zones grouped by the same colour and the same hours; then, in
+ * `sans_vigilance`, the phenomena Météo-France issued with nothing above green. A phenomenon it issued nowhere is in
+ * neither: never a green it did not issue. The page /vigilance and the tool vigilance_meteo both say it this way.
+ */
+export function parPhenomene(v: mf.Vigilance): { phenomenes: PhenomeneVigilance[]; sans_vigilance: string[] } {
+  const order = Object.keys(mf.ZONES).filter((z) => z !== mf.ISLAND);
+  const ids = [...new Set(order.flatMap((z) => Object.keys(v.zones[z] ?? {}).map(Number)))].filter((id) => id !== mf.CYCLONE).sort((a, b) => rank(a) - rank(b) || a - b);
+  const phenomenes: PhenomeneVigilance[] = [];
+  const sans: string[] = [];
+  for (const id of ids) {
+    const lignes = new Map<string, { zones: string[]; max: number; heures: string[] }>();
+    let issued = false;
+    for (const zone of order) {
+      const periods = v.zones[zone]?.[id] ?? [];
+      if (periods.some((p) => p.couleur >= 1)) issued = true;
+      const max = highest(periods);
+      if (max < 2) continue;
+      const up = periods.filter((p) => p.couleur >= 2);
+      const h = up.map((p) => `${mf.colour(p.couleur)} ${heures(p)}`);
+      const key = `${max}|${h.join("|")}`;
+      const line = lignes.get(key) ?? { zones: [], max, heures: h };
+      line.zones.push(zone);
+      lignes.set(key, line);
+    }
+    if (lignes.size) {
+      const ls = [...lignes.values()].sort((a, b) => b.max - a.max).map((l) => ({ zones: zonesDites(l.zones), couleur: mf.colour(l.max), max: l.max, heures: l.heures }));
+      phenomenes.push({ phenomene: nomDit(id), couleur: ls[0].couleur, max: ls[0].max, lignes: ls });
+    } else if (issued) sans.push(nomDit(id));
+  }
+  return { phenomenes: phenomenes.sort((a, b) => b.max - a.max), sans_vigilance: sans };
+}
+
+/** « Fortes chaleurs — toute l'île : jaune le 24/12 de 07:00 à 18:00. », one sentence per phenomenon. */
+export const phrasePhenomene = (p: PhenomeneVigilance) =>
+  `${p.phenomene} — ${p.lignes.map((l) => `${l.zones}\u00a0: ${l.heures.join(", ")}`).join("\u00a0; ")}.`;
+/** « Vents forts, vagues-submersion : pas de vigilance. » */
+export const phraseSansVigilance = (noms: string[]) =>
+  noms.length ? `${noms.map((n, i) => (i ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(", ")} : pas de vigilance.` : "";
+
 const FEMININE: Record<string, string> = { vert: "verte", violet: "violette", gris: "grise" };
 /** « vigilance verte »: the colours as Météo-France names them, agreed with the word. */
 export const feminine = (colour: string) => FEMININE[colour] ?? colour;
 
-/** « jaune fortes pluies / orages, orange vents forts », « verte », or « pas de vigilance émise ». */
+/** « jaune fortes pluies / orages, orange vents forts », « pas de vigilance » (green: the island's level alone is said « verte »), or « pas de vigilance émise ». */
 export function zoneText(v: mf.Vigilance, zone: string | undefined, now: Date): string {
   const { above, issued } = zoneLevels(v, zone, now);
-  return above.length ? above.map((x) => `${feminine(mf.colour(x.couleur))} ${x.phenomene.toLowerCase()}`).join(", ") : issued ? feminine(mf.colour(1)) : NONE_ISSUED;
+  return above.length ? above.map((x) => `${feminine(mf.colour(x.couleur))} ${x.phenomene.toLowerCase()}`).join(", ") : issued ? "pas de vigilance" : NONE_ISSUED;
 }
 
 /** « pour le Sud », « pour l'Est »: the land zone of Météo-France a vigilance is for. */
@@ -283,13 +354,29 @@ export async function vigilanceMeteo(cache: Cache, lieu: string | undefined, now
         ? `«\u00a0${lieu.trim()}\u00a0» n'est pas à La Réunion\u00a0: voici la vigilance de toute l'île.`
         : `Lieu «\u00a0${lieu.trim()}\u00a0» non reconnu\u00a0: voici la vigilance de toute l'île. Pour celle de sa zone, redemander avec sa commune.`
       : undefined;
-    const resume = r.length
-      ? `${common.alerte_cyclonique} Vigilances au-dessus du vert : ` +
-        r.map((x) => `${x.couleur_max} ${x.phenomene.toLowerCase()} pour ${x.zone}`).join("\u00a0; ") + "."
-      : islandGreen(v, now)
-        ? `${common.alerte_cyclonique} Aucune vigilance particulière à La Réunion (tout est vert) dans les 24 h du bulletin.`
-        : `${common.alerte_cyclonique} ${NONE_ISSUED_SAID}.`;
-    return text({ lieu_non_reconnu: unknown, resume: `${unknown ? `${unknown} ` : ""}${resume} ${link}`, ...common, vigilances: r.map(({ max: _, ...x }) => x) });
+    // As the page says it: the level of the island, each phenomenon once with its zones and hours, the others on one
+    // line, the cyclone, the bulletin (user, 23/12/2026). Never a commune list repeated phenomenon after phenomenon.
+    const g = parPhenomene(v);
+    const top = r.length ? Math.max(...r.map((x) => x.max)) : 0;
+    const green = !top && islandGreen(v, now);
+    const tete = top
+      ? `Vigilance ${feminine(mf.colour(top))}.`
+      : green
+        ? "Aucune vigilance particulière à La Réunion (tout est vert) dans les 24 h du bulletin."
+        : `${NONE_ISSUED_SAID}.`;
+    // In a cyclone alert, the alert first, as on the page.
+    const alerte = cycloneOn(v.zones[mf.ISLAND]?.[mf.CYCLONE], now);
+    const resume = [unknown, alerte ? common.alerte_cyclonique : "", tete, ...g.phenomenes.map(phrasePhenomene), green ? "" : phraseSansVigilance(g.sans_vigilance), alerte ? "" : common.alerte_cyclonique, `Bulletin du ${common.emise}.`, link]
+      .filter(Boolean)
+      .join(" ");
+    return text({
+      lieu_non_reconnu: unknown,
+      niveau_global: top ? mf.colour(top) : green ? "vert" : NONE_ISSUED,
+      resume,
+      phenomenes: g.phenomenes.map(({ max: _, lignes, ...p }) => ({ ...p, lignes: lignes.map(({ max: __, ...l }) => l) })),
+      pas_de_vigilance: g.sans_vigilance.length && !green ? g.sans_vigilance : undefined,
+      ...common,
+    });
   }
 
   // The zone of Météo-France the place is in, said as its own: never a colour given to the commune (Météo-France).
@@ -308,18 +395,26 @@ export async function vigilanceMeteo(cache: Cache, lieu: string | undefined, now
   const coast = r.filter((x) => x.phenomene === mf.PHENOMENA[9]);
   const zoneName = mf.ZONES[zone];
   const short = zoneName.split(" :")[0];
-  const up = land.flatMap(([id, nom]) =>
-    (own[Number(id)] ?? []).filter((p) => p.couleur >= 2).map((p) => `${mf.colour(p.couleur)} ${nom.toLowerCase()} ${p.fin ? `du ${day(p.debut)} au ${day(p.fin)}` : `à partir du ${day(p.debut)}`}`),
-  );
   const issued = land.some(([id]) => (own[Number(id)] ?? []).some((p) => p.couleur >= 1));
-  const said = up.length ? up.join(", ") : issued ? "vert" : NONE_ISSUED;
+  // Grouped as for the island: the zone's level, each phenomenon above green with its hours, the others on one line.
+  const gz = parPhenomene({ ...v, zones: { [zone]: own } });
+  // A green zone said « pas de vigilance », as on the page; « vigilance verte » only for the island's level.
+  const said = gz.phenomenes.length ? `vigilance ${feminine(gz.phenomenes[0].couleur)}` : issued ? "pas de vigilance" : NONE_ISSUED;
   return text({
     lieu: placeBlock(lieu!, res),
     zone_vigilance: zoneName,
-    resume:
-      `${common.alerte_cyclonique} Vigilance Météo-France, zone ${short} (où se trouve ${res.lieu.commune}) : ${said}.` +
-      (coast.length ? ` Vagues-submersion sur le littoral : ${coast.map((c) => `${c.couleur_max} (${c.zone})`).join(", ")}.` : "") +
-      ` ${link}`,
+    resume: [
+      cycloneOn(v.zones[mf.ISLAND]?.[mf.CYCLONE], now) ? common.alerte_cyclonique : "",
+      `Vigilance Météo-France, zone ${short} (où se trouve ${res.lieu.commune}) : ${said}.`,
+      ...gz.phenomenes.map(phrasePhenomene),
+      gz.phenomenes.length ? phraseSansVigilance(gz.sans_vigilance) : "",
+      // The coasts grouped too: « tout le littoral » rather than its 8 zones one after the other.
+      ...parPhenomene(v).phenomenes.filter((p) => p.phenomene === nomDit(9)).map((p) => phrasePhenomene(p).replace(" — ", " sur le littoral — ")),
+      cycloneOn(v.zones[mf.ISLAND]?.[mf.CYCLONE], now) ? "" : common.alerte_cyclonique,
+      link,
+    ]
+      .filter(Boolean)
+      .join(" "),
     niveaux,
     vagues_submersion: coast.length ? coast.map(({ max: _, ...x }) => x) : "pas de vigilance particulière sur le littoral",
     ...common,

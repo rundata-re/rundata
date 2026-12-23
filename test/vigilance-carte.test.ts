@@ -232,7 +232,8 @@ describe("the map on /vigilance", () => {
     // A cyclone alert in force: first, in its colour; then the vigilance above green, each in its badge.
     const storm = vigilancePage("https://rundata.re", { value: v({ ...green, VIGI974: { 10: [{ couleur: 4, debut: "2026-10-22T00:00:00Z" }] }, "VIGI974-12": { 12: [{ couleur: 3, debut: "2026-10-22T00:00:00Z" }], 1: [{ couleur: 1, debut: "2026-10-22T00:00:00Z" }] } }), fetchedAt: now, stale: false }, now);
     expect(storm).toContain('<p class="big vh vab vg4">Alerte cyclonique rouge</p>');
-    expect(storm).toContain('<p class="vstate">Vigilances au-dessus du vert : <span class="vi"><span class="vg vg3">Vigilance orange</span> fortes pluies / orages (Est)</span></p>');
+    // Each phenomenon above green under its own title, its zones and hours under it; the others on one line.
+    expect(storm).toContain('<div class="vp"><h2><span class="vg vg3">Vigilance orange</span> Fortes pluies / orages</h2><ul><li><b>Est</b> : orange à partir du 22/10 04:00</li></ul></div>');
     expect(storm.indexOf("Alerte cyclonique rouge")).toBeLessThan(storm.indexOf("Vigilance orange"));
     expect(storm).toContain('<p class="cyc"><a href="/cyclones">Cyclones dans le bassin, alerte du préfet →</a></p>');
     expect(storm).toContain('<ul class="chips"><li><a href="/ecoles-cyclone">');

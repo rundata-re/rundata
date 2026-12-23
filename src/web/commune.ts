@@ -194,11 +194,12 @@ function vigilance(p: PlacePage, data: Cached<mf.Vigilance> | null | undefined, 
   const name = zoneShort(zone);
   const { above, issued } = zoneLevels(v, zone, now);
   const colour = (c: number) => vg(c, feminine(mf.colour(c)));
-  const said = above.length ? above.map((x, i) => html`${i ? ", " : ""}${brut(colour(x.couleur))} ${x.phenomene.toLowerCase()}`) : issued ? brut(colour(1)) : NONE_ISSUED;
+  const said = above.length ? above.map((x, i) => html`${i ? ", " : ""}${brut(colour(x.couleur))} ${x.phenomene.toLowerCase()}`) : issued ? brut(vg(1, "pas de vigilance")) : NONE_ISSUED;
   const coast = coastal(p) ? coastText(v) : undefined;
   return officielLive(lue({
     // The zone named, under the tile's title « Vigilance », never said twice (UX review of 04/11/2026, 06/11):
-    // « Zone Ouest : verte » / « Saint-Paul est dans cette zone de Météo-France ».
+    // « Zone Ouest : pas de vigilance » / « Saint-Paul est dans cette zone de Météo-France ». A green zone is said « pas de
+    // vigilance », as on /vigilance and in the tool; « vigilance verte » only for the island's level (23/12/2026).
     valeur: html`Zone ${name} : ${said}`.texte,
     detail: html`${`${p.nom} est dans cette zone de Météo-France`}${coast ? html` · ${coast}` : ""}`.texte,
   }, data!, now), mf.OFFICIEL_VIGILANCE);

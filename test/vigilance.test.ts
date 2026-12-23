@@ -81,12 +81,14 @@ describe("vigilance Météo-France", () => {
     expect(est.zone_vigilance).toMatch(/^Est/);
     expect(est.resume).toContain("ALERTE CYCLONIQUE orange, « je me prépare »");
     // The zone of Météo-France, its colour first, the commune only said to be in it.
-    expect(est.resume).toContain("Vigilance Météo-France, zone Est (où se trouve Saint-Benoît) : orange fortes pluies / orages du 22/10 22:00 au 23/10 10:00, jaune fortes pluies / orages à partir du 23/10 10:00.");
+    expect(est.resume).toContain("Vigilance Météo-France, zone Est (où se trouve Saint-Benoît) : vigilance orange. Fortes pluies / orages — Est\u00a0: orange du 22/10 22:00 au 23/10 10:00, jaune à partir du 23/10 10:00. Vents forts : pas de vigilance.");
+    // In a cyclone alert, the alert comes first.
+    expect(est.resume.startsWith("ALERTE CYCLONIQUE orange")).toBe(true);
     expect(est.resume).not.toMatch(/à Saint-Benoît|pour Saint-Benoît/);
     expect(est.resume.endsWith("Consulter le site officiel de Météo-France : https://vigilance.meteofrance.fr/fr/la-reunion")).toBe(true);
     const sud = body(await vigilanceMeteo(cache, "Cilaos", NOW));
     expect(sud.zone_vigilance).toMatch(/^Sud/);
-    expect(sud.resume).toContain("Vigilance Météo-France, zone Sud (où se trouve Cilaos) : vert.");
+    expect(sud.resume).toContain("Vigilance Météo-France, zone Sud (où se trouve Cilaos) : pas de vigilance.");
     const warnings = await vigilanceWarnings(cache, NOW);
     expect(warnings.lignes[0]).toContain("ALERTE CYCLONIQUE orange");
     expect(warnings.lignes[1]).toBe("Vigilance Météo-France en cours : orange fortes pluies / orages (Est). Détails avec vigilance_meteo.");
@@ -99,7 +101,7 @@ describe("vigilance Météo-France", () => {
     const sb = gazetteer.places.find((p) => p.type === "commune" && p.nom === "Saint-Benoît")!;
     const est = body(await vigilanceMeteo(cache, `${sb.lat}, ${sb.lon}`, NOW));
     expect(est.zone_vigilance).toMatch(/^Est/);
-    expect(est.resume).toContain("Vigilance Météo-France, zone Est (où se trouve Saint-Benoît) : orange fortes pluies / orages");
+    expect(est.resume).toContain("Vigilance Météo-France, zone Est (où se trouve Saint-Benoît) : vigilance orange.");
     expect(est.lieu.commune).toBe("Saint-Benoît");
     expect(est.lieu.commune_d_apres).toMatch(/^Commune du lieu connu le plus proche, .+, à [\d,]+\u00a0km du point\u00a0: près d'une limite de commune, le point peut être dans la voisine\.$/);
     // The point of the audit, in the West: never « zone inconnue » nor « où se trouve ) ».
@@ -116,8 +118,9 @@ describe("vigilance Météo-France", () => {
     expect(b.lieu_non_reconnu).toBe("Lieu «\u00a0zzzzqqq\u00a0» non reconnu\u00a0: voici la vigilance de toute l'île. Pour celle de sa zone, redemander avec sa commune.");
     expect(b.resume.startsWith(b.lieu_non_reconnu)).toBe(true);
     expect(b.resume).toContain("ALERTE CYCLONIQUE orange");
-    expect(b.resume).toContain("orange fortes pluies / orages pour Est");
-    expect(b.vigilances.length).toBeGreaterThan(0);
+    expect(b.resume).toContain("Fortes pluies / orages — Est\u00a0: orange");
+    expect(b.niveau_global).toBe("orange");
+    expect(b.phenomenes[0]).toMatchObject({ phenomene: "Fortes pluies / orages", couleur: "orange", lignes: [{ zones: "Est" }] });
     expect(body(await vigilanceMeteo(cache, "Paris", NOW)).lieu_non_reconnu).toBe("«\u00a0Paris\u00a0» n'est pas à La Réunion\u00a0: voici la vigilance de toute l'île.");
     // Without a place, as before: nothing about one.
     expect(body(await vigilanceMeteo(cache, undefined, NOW))).not.toHaveProperty("lieu_non_reconnu");
@@ -135,7 +138,7 @@ describe("vigilance Météo-France", () => {
     const v = structuredClone(await sample());
     for (const z of ["VIGI974-11", "VIGI974-12", "VIGI974-13", "VIGI974-14", "VIGI974-15"]) delete v.zones[z];
     const r = body(await vigilanceMeteo(cacheWith(v), undefined, NOW));
-    expect(r.resume).toContain("Pas d'alerte cyclonique en cours. Pas de vigilance émise.");
+    expect(r.resume.startsWith("Pas de vigilance émise. Pas d'alerte cyclonique en cours.")).toBe(true);
     expect(r.resume).not.toMatch(/vert|particulière/);
   });
 });

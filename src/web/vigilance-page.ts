@@ -8,7 +8,7 @@ import type { Cached } from "../cache.js";
 import { localTime } from "../geo.js";
 import * as mf from "../providers/vigilance.js";
 import { carteHero, carteHtml } from "./vigilance-carte.js";
-import { current, cyclone, cycloneHead, cycloneOn, feminine, islandGreen, NONE_ISSUED, NONE_ISSUED_SAID, raised, spans, zonePhenomena } from "../tools/vigilance.js";
+import { current, cyclone, cycloneHead, cycloneOn, feminine, islandGreen, NONE_ISSUED, NONE_ISSUED_SAID, parPhenomene, phrasePhenomene, phraseSansVigilance, raised } from "../tools/vigilance.js";
 import type { Alerte } from "./data.js";
 import { brut, echappe, html, type Html } from "./html.js";
 import { slugify } from "./places.js";
@@ -23,7 +23,6 @@ export const vigilanceNonLue = (): Html =>
 const zoneShort = (zone: string) => (mf.ZONES[zone] ?? zone).split(" :")[0];
 /** The card of a land zone on /vigilance: « z-sud-est ». */
 const zoneId = (zone: string) => `z-${slugify(zoneShort(zone))}`;
-const COAST = 9;
 
 // The colours of the vigilance and the phases of the cyclone alert, by their names only: what each one means is
 // Météo-France's to say, on its own site.
@@ -54,32 +53,27 @@ export function vigilancePage(origin: string, data: Cached<mf.Vigilance> | null,
     const green = islandGreen(v, now);
     const top = r.length ? Math.max(...r.map((x) => x.max)) : green ? 1 : 0;
     const state = html`<p class="big vh${alert ? " vh2" : ""}${top ? html` vab vg${top}` : ""}">${top ? html`Vigilance ${feminine(mf.colour(top))}` : NONE_ISSUED_SAID}</p>`;
-    const rest = r.length
-      ? html`<p class="vstate">Vigilances au-dessus du vert : ${r.map((x, i) => html`${i ? " " : ""}<span class="vi">${badge(x.max)} ${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})</span>`)}</p>`
+    // Then each phenomenon above green once, under its own title, its zones grouped by the same colour and hours; the
+    // others on one line (user, 23/12/2026: « des titres et les infos similaires groupées »). The tool says the same.
+    const g = parPhenomene(v);
+    const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+    const rest = g.phenomenes.length
+      ? html`${g.phenomenes.map((p) => html`<div class="vp"><h2>${badge(p.max)} ${p.phenomene}</h2><ul>${p.lignes.map((l) => html`<li><b>${cap(l.zones)}</b> : ${l.heures.join(", ")}</li>`)}</ul></div>`)}${g.sans_vigilance.length ? html`<p class="vstate">${phraseSansVigilance(g.sans_vigilance)}</p>` : ""}`
       : green
         ? html`<p class="vstate">Aucune vigilance particulière à La Réunion dans les 24 heures du bulletin.</p>`
         : "";
     status = html`<div class="status vig">${head}${state}${rest}${alert ? "" : html`<p class="cyc">Pas d'alerte cyclonique · ${cyclones}</p>`}<p class="note when">Bulletin de Météo-France émis le ${emise!.replace(" ", " à ")} (heure de La Réunion), lu ${brut(leAt(data!.fetchedAt))}${data!.stale ? (data!.illisible ? html`. Depuis, Météo-France répond, mais rundata.re n'arrive pas à lire son bulletin\u00a0: c'est le dernier bulletin lu, un plus récent est peut-être paru` : html`. Météo-France n'a pas répondu à notre dernière lecture\u00a0: c'est le dernier bulletin que rundata.re a pu lire, un plus récent est peut-être paru`) : ""}.</p><p class="off"><b>${brut(officielHtml(mf.OFFICIEL_VIGILANCE))}</b></p>${alert ? html`<ul class="chips"><li><a href="/ecoles-cyclone">Cyclone : les écoles sont-elles fermées ? →</a></li><li><a href="/alerte-cyclone">Alerte cyclonique : ce qui ferme, ce qui continue →</a></li></ul>` : ""}</div>`;
   }
 
+  // Which zone a commune is in, and its state in a few words: the titles above say the zones, this says where one is.
   const zones = v
-    ? html`<ul class="zones">${LAND.map((zone) => {
-        // Rain and wind, then any other phenomenon issued in the zone (heat, a code not known yet).
-        const items = zonePhenomena(v.zones[zone] ?? {}).map((id) => {
-          const periods = v.zones[zone]?.[id] ?? [];
-          const c = current(periods, now);
-          const later = spans(periods);
-          return html`<li><b>${mf.nomPhenomene(id)}</b> : ${c >= 1 ? brut(vg(c)) : NONE_ISSUED}${later.length ? html`<p>${later.join(", ")}</p>` : ""}</li>`;
-        });
-        return html`<li class="card tgt" id="${zoneId(zone)}"><h3>${zoneShort(zone)}</h3><p class="note">${(mf.ZONES[zone] ?? "").split(" : ")[1] ?? ""}</p><ul>${items}</ul></li>`;
+    ? html`<ul class="vzl">${LAND.map((zone) => {
+        const gz = parPhenomene({ ...v, zones: { [zone]: v.zones[zone] ?? {} } });
+        const issued = Object.values(v.zones[zone] ?? {}).some((ps) => current(ps, now) >= 1);
+        const state = gz.phenomenes.length ? gz.phenomenes.map((p) => `${p.couleur} ${p.phenomene.toLowerCase()}`).join(", ") : issued ? "pas de vigilance" : NONE_ISSUED;
+        // The zone and its state in one paragraph: a .card is a grid, where a <b>, a text and a <span> would be three cells.
+        return html`<li class="card tgt" id="${zoneId(zone)}"><p class="vz"><b>${zoneShort(zone)}</b> : ${state}</p><p class="note">${(mf.ZONES[zone] ?? "").split(" : ")[1] ?? ""}</p></li>`;
       })}</ul>`
-    : "";
-
-  const coast = v ? r.filter((x) => x.phenomene === mf.PHENOMENA[COAST]) : [];
-  const littoral = v
-    ? html`<div class="card"><h3>Littoral : vagues-submersion</h3>${coast.length
-        ? html`<ul>${coast.map((c) => html`<li>${brut(vg(c.max))} ${c.zone}${c.periodes.length ? html` : ${c.periodes.join(", ")}` : ""}</li>`)}</ul>`
-        : html`<p>Pas de vigilance vagues-submersion sur les côtes de l'île.</p>`}<p class="note">Houle et marée : la température de l'eau plage par plage est sur <a href="/mer">la page mer</a>.</p></div>`
     : "";
 
   const suivi = v?.suivi.length
@@ -90,7 +84,7 @@ export function vigilancePage(origin: string, data: Cached<mf.Vigilance> | null,
 
   const title = "Vigilance météo à La Réunion (974) en direct";
   const description = v
-    ? `Vigilance Météo-France à La Réunion (974) : ${cyclone(v, now)} ${r.length ? `Au-dessus du vert : ${r.map((x) => `${x.couleur_max} ${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})`).join(", ")}.` : "Tout est vert."} Bulletin du ${emise}.`
+    ? `Vigilance Météo-France à La Réunion (974) : ${r.length ? parPhenomene(v).phenomenes.map(phrasePhenomene).join(" ") : "Tout est vert."} ${cyclone(v, now)} Bulletin du ${emise}.`
     : "Vigilance Météo-France à La Réunion (974) en direct : fortes pluies, orages, vents forts, vagues-submersion, zone par zone.";
 
   const jsonld = [
@@ -129,10 +123,8 @@ export function vigilancePage(origin: string, data: Cached<mf.Vigilance> | null,
 </div>`;
 
   const body = html`<section aria-labelledby="h-zones">
-  <div class="sec-h"><p class="eyebrow">Zone par zone</p><h2 id="h-zones">Vigilance dans les 5 zones de l'île</h2>
-  <p>La vigilance telle que Météo-France la publie, zone par zone et phénomène par phénomène : 5 zones terrestres et 8 zones côtières. Pour chacune, la couleur en cours, puis ce qui est prévu dans les 24 heures du bulletin.</p></div>
+  <div class="sec-h"><p class="eyebrow">Zone par zone</p><h2 id="h-zones">Votre commune est dans quelle zone\u00a0?</h2></div>
   ${zones || html`<p class="card">Pas de bulletin à afficher pour le moment : voir ${brut(lienNom(mf.SOURCE.url, "vigilance.meteofrance.fr"))}.</p>`}
-  ${littoral}
   ${brut(carteHtml(v?.carte, now))}
   <p><a href="/crues">La vigilance crues, rivière par rivière →</a></p>
 </section>

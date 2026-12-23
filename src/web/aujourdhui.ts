@@ -68,7 +68,7 @@ export const HOOK = (p: PlacePage) => `Aujourd'hui ${aCommune(p.nom)} : la mesur
 type Markets = NonNullable<Resume["marches_du_jour"]>;
 type Aller = ReturnType<typeof porte>["aller"];
 
-/** « verte pour l'Est », « jaune fortes pluies pour l'Est »: the zone's level as the summary words it, without the commune. */
+/** « pas de vigilance pour l'Est », « jaune fortes pluies pour l'Est »: the zone's level as the summary words it, without the commune. */
 function vigilanceLevel(maintenant: string): string {
   const head = "Vigilance météo : ";
   const end = maintenant.indexOf(" (Météo-France)");

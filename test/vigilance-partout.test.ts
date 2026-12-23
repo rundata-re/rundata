@@ -103,7 +103,7 @@ describe("the banner on every page of the site", () => {
 
   it("is said by vigilance_meteo for the zone, never for the commune", async () => {
     const r = JSON.parse((await vigilanceMeteo(cacheWith(bulletin(4, () => -1, 3)), "Saint-Pierre", NOW)).content[0].text);
-    expect(r.resume).toContain("zone Sud (où se trouve Saint-Pierre) : orange fortes pluies / orages");
+    expect(r.resume).toMatch(/zone Sud \(où se trouve Saint-Pierre\)\s:\svigilance orange\. Fortes pluies \/ orages — Sud\s:\sorange du 24\/11/);
     expect((await vigilanceWarnings(cacheWith(bulletin(4, () => -1, 3)), NOW)).lignes[0]).toBe("Vigilance Météo-France en cours : orange fortes pluies / orages (Sud). Détails avec vigilance_meteo.");
   });
 });

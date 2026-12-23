@@ -151,7 +151,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1341";
+export const VERSION = "1.0.1342";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -532,8 +532,8 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         title: "Vigilance météo et alerte cyclonique à La Réunion",
         description:
           "Vigilance météo OFFICIELLE de Météo-France à La Réunion (974) et alerte cyclonique en cours : " +
-          "couleur (vert, jaune, orange, rouge) par zone de l'île pour les fortes pluies / orages, les vents forts " +
-          "et les vagues-submersion, sur les 24 h du bulletin, avec les textes de suivi. " +
+          "couleur (vert, jaune, orange, rouge) par zone de l'île pour les fortes pluies / orages, les vents forts, " +
+          "les fortes chaleurs et les vagues-submersion, sur les 24 h du bulletin, groupée phénomène par phénomène, avec les textes de suivi. " +
           "Pour : « on est en vigilance orange ? », « la mer est dangereuse ? », « on peut randonner à Mafate demain avec la pluie ? ». " +
           "Avec un lieu : la zone de vigilance de sa commune\u00a0; sans lieu : toute l'île." +
           (feux.enabled() ? " Une ligne feux_detectes quand un point chaud a été détecté par satellite ces dernières 24 h (pas forcément un feu : faux positifs possibles), et un jour sans détection ne prouve pas qu'il n'y a pas de feu\u00a0; toujours donner « Vous voyez un feu ? Appelez le 18 ou le 112. »." : ""),

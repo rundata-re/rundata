@@ -254,7 +254,7 @@ describe("the top of the page of a commune's day", () => {
   const p = pageOf("salazie")!;
   const vigil = (maintenant: string, above: boolean, alerte_cyclonique?: string) => ({ maintenant, au_dessus_du_vert: above, alerte_cyclonique });
   const day = (x: object) => ({ pharmacie_de_garde: { site: "https://www.3237.fr/" }, ...x }) as unknown as Resume;
-  const green = vigil("Vigilance météo : verte pour l'Est (Météo-France), la zone de Salazie.", false);
+  const green = vigil("Vigilance météo : pas de vigilance pour l'Est (Météo-France), la zone de Salazie.", false);
 
   it("says first what asks to act, with the zone of Météo-France and never the commune, red only for orange or red", () => {
     const water = { avis: [{ titre: "Avis", ne_pas_boire: true }, { titre: "Coupure" }] };
@@ -285,7 +285,7 @@ describe("the top of the page of a commune's day", () => {
     const lines = dayLines(p, day({ meteo, vigilance: green, evenements_du_jour: { liste: [] }, carburants: { prix_maximum: "sans plomb 2,11 €/L, gazole 1,69 €/L" } })).replace(/\u202f/g, " ");
     expect(lines).toBe('<ul class="jour">' +
       "<li><b>Météo\u00a0:</b> 24,8 °C mesurés le 04/11 à 14:00 à la station Bellevue Bras-Panon (Bras-Panon, à 8,5\u00a0km). Prévision du jour\u00a0: 19,1 °C à 24,8 °C, pluie.</li>" +
-      "<li><b>Vigilance\u00a0:</b> verte pour l&#39;Est (Météo-France).</li>" +
+      "<li><b>Vigilance\u00a0:</b> pas de vigilance pour l&#39;Est (Météo-France).</li>" +
       "<li><b>Sorties\u00a0:</b> aucun événement trouvé aujourd'hui dans les agendas lus.</li>" +
       "<li><b>Carburants\u00a0:</b> prix maximum du mois\u00a0: sans plomb 2,11 €/L, gazole 1,69 €/L.</li>" +
       '<li><b>Pharmacie de garde\u00a0:</b> <a href="https://www.3237.fr/" rel="noopener" aria-label="3237.fr"><span class="adrweb">3237.<wbr>fr</span></a></li></ul>');

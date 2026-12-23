@@ -935,6 +935,8 @@ overflow-x:auto;scroll-snap-type:x mandatory}
 .vig{gap:.75rem}.vig .vh{font-size:clamp(1.75rem,4.8vw,2.5rem);line-height:1.05}.vig .vh2{font-size:clamp(1.3rem,3.6vw,1.7rem)}.vig .cyc{font-size:1rem;color:var(--on-night)}.vig .vab{padding:.25rem .7rem;border-radius:12px}
 .vig .vstate{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .6rem;color:var(--on-night);font-size:1.05rem;max-width:36rem}
 .vig .vstate .vg{font-size:.95rem;padding:.25rem .75rem;border-radius:999px}.vig .vi{display:inline-flex;align-items:center;gap:.4rem}
+.vig .vp h2{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.25rem 0 .2rem;font-size:1.2rem;color:var(--on-night)}.vig .vp h2 .vg{font-size:.9rem;padding:.2rem .65rem;border-radius:999px}.vig .vp ul{margin:0;padding-left:1.1rem;color:var(--on-night)}.vig .vp li{margin:.15rem 0}
+.vzl{list-style:none;padding:0;display:grid;gap:.6rem}.vzl .card{display:block;padding:.7rem .9rem}.vzl .card>p{margin:0}.vzl .card>.note{margin-top:.2rem}
 .vig .when{font-size:.86rem;color:var(--on-night-muted);margin-top:-.3rem}.vig .off{font-size:1.02rem}
 .vig .chips{margin:.1rem 0 0}.vig .chips a{background:rgb(255 255 255/.08);border-color:rgb(255 255 255/.22);color:#fff;font-size:.9rem;padding:.38rem .85rem}
 /* Météo-France's map: in the hero on a wide screen, in the page on a phone; one only, never both. Scaled down whole, never cut. */

@@ -129,13 +129,14 @@ describe("the order of the pages", () => {
     expect(tile).not.toContain("rechargez la page");
   });
 
-  it("links rundata.re's accounts from the bar, the menu and the footer, counted as visits from the site", () => {
+  it("links rundata.re's accounts from the bar, the menu and the foot of the page, counted as visits from the site", () => {
     const page = meteoPage(O, null, NOW);
     const header = page.match(/<header class="top">(.*?)<\/header>/s)![1];
     const top = header.match(/<nav class="follow-top"[^>]*>(.*?)<\/nav>/s)![1];
     const sheet = header.match(/<nav class="sheet"[^>]*>(.*?)<\/nav>/s)![1];
-    // Out of the home page's top since it was made lighter (04/11/2026): in the footer of every page.
-    const foot = homePage(O, null, NOW).split('<footer class="foot')[1];
+    // Out of the home page's top since it was made lighter (04/11/2026): at the foot of every page, in the footer of a page
+    // without the sentence « Suivez rundata.re » above the form (manifeste.test.ts).
+    const foot = layout(O, { title: "Alertes", description: "Les alertes", path: "/alertes", jsonld: [], sansPartage: true }, "", "<p>Corps.</p>").split('<footer class="foot')[1];
     for (const s of SOCIAL) {
       const link = `<a href="${s.nom === "GitHub" || s.nom === "Facebook" ? s.url : `${s.url}?ref=site`}" rel="noopener" aria-label="rundata.re sur ${s.nom}">`;
       // Each logo is drawn from its <symbol>, written once per page.

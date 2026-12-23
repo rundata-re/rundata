@@ -339,7 +339,7 @@ describe("« Toutes les sources » on /chiffres (chiffres.ts, inventaire)", () =
       // Its count may go to the next line under 19.9 rem: glued to the domain, Chrome cut « (17 » then « ) ».
       expect(html).toContain(`<a href="#sources-${d.categorie}">${esc(d.domaine)}</a>\u00a0<wbr class="adr">(${d.sources.length})`);
     }
-    const tables = html.slice(html.indexOf('<h2 id="sources">'));
+    const tables = html.slice(html.indexOf('<h2 id="sources">'), html.indexOf("</main>"));
     expect(tables.match(/<details class="pli">/g)!.length).toBe(inventaire(sources).length);
     expect(tables).not.toMatch(/<details class="pli" open/);
     expect(html).toContain('t.closest("details")');

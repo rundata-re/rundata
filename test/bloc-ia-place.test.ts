@@ -3,7 +3,7 @@ import { communePage } from "../src/web/commune.js";
 import { volcanPage } from "../src/web/volcan.js";
 import { airPage } from "../src/web/air.js";
 import { feuxPage } from "../src/web/feux.js";
-import { ask, askAfterData } from "../src/web/pages.js";
+import { ask, askAfterData, iaAside } from "../src/web/pages.js";
 import { vigilancePage } from "../src/web/vigilance-page.js";
 import { seaPage } from "../src/web/mer-page.js";
 import { meteoPage } from "../src/web/meteo-page.js";
@@ -65,6 +65,22 @@ describe("the question to an assistant", () => {
     }
     // The Creole question as written, in French typography.
     expect(meteo).toContain("Gèt bann mézir an dirèk si <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>meteo</span> é di amwin lèr la mézir.");
+  });
+
+  it("folds the aside to the title of « Votre IA », the question and the rest of that section inside, or unfolds a card without that title", () => {
+    const band0 = `<div class="pitch">\n    <h1>Titre</h1>\n    ${box}\n  </div>`;
+    const cta = '<section class="wrap" aria-labelledby="h-ia"><div class="card cta"><h2 id="h-ia">Votre IA, branchée</h2><p>Le reste.</p></div></section>';
+    const aside = iaAside(band0, `<section id="un">un</section>\n${cta}`)[2];
+    // One fold, the aside's own child (so that #ia opens it), its line the section's title, said once.
+    expect(aside).toMatch(/^<aside class="wrap ia" id="ia" aria-label="Votre IA"><details class="pli ia-pli"><summary><h2 id="h-ia">Votre IA, branchée<\/h2><\/summary>\n<div class="askbox">/);
+    expect(aside.match(/id="h-ia"/g)).toHaveLength(1);
+    expect(aside).toContain('<section class="wrap" aria-labelledby="h-ia"><div><p>Le reste.</p></div></section>\n</details></aside>');
+    expect(aside).not.toContain("card cta");
+    // Without that title: the question and the section in one card, unfolded, nothing left out.
+    const sans = iaAside(band0, '<section class="wrap" aria-labelledby="h-ia"><div class="card cta"><p>Sans titre.</p></div></section>')[2];
+    expect(sans).not.toContain("<details");
+    expect(sans).toMatch(/^<aside class="wrap ia" id="ia" aria-label="Votre IA"><div class="card">\n<div class="askbox">/);
+    expect(sans).toContain('<div class="card cta"><p>Sans titre.</p></div>');
   });
 
   it("is after <main> on /volcan without an alert, in the aside, as on the head pages", () => {

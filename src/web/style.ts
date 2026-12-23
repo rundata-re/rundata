@@ -288,7 +288,7 @@ padding:.3rem .8rem;border-radius:999px;background:rgb(255 255 255/.1);border:1p
 .urgence{list-style:none;margin:0;padding:0;display:grid;gap:.45rem;max-width:40rem}.urgence li{border-radius:8px;border-left:4px solid var(--lave);padding:.55rem .75rem;background:var(--warn-bg);color:var(--lave);font-weight:600}.urgence li.orange{background:#ff8c1a;border-color:#0b1f36;color:#0b1f36}.urgence li.rouge{background:var(--vg4);border-color:#fff;color:#fff}.urgence a{color:inherit;font-weight:800}
 .jour{list-style:none;margin:0;padding:0;display:grid;gap:.3rem;color:var(--on-night-muted);max-width:40rem}.jour b{color:var(--on-night)}.jour a{color:inherit}
 .lead b{color:var(--on-night)}
-.share{padding-bottom:1.2rem}.share .card{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:center;max-width:44rem}.share p{margin:0}
+.share{padding-bottom:1.2rem}.share .card{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:center;max-width:44rem}.share p{margin:0;font-size:.92rem}
 /* A button to share (« Partager sur WhatsApp »): never wider than its line, its words on several lines rather than the page
    364 px wide on a 320 px phone with the text at 200 %. There its text at most 7.2 % of the screen's width and its sides at
    most 5 %, so that « WhatsApp » and the arrow stay inside its round shape; the same as before at 100 %, and from 400 px. */
@@ -382,7 +382,7 @@ text-decoration:none;background:var(--sun);color:var(--sun-ink);box-shadow:var(-
 .askbox>[data-l]{display:grid;gap:.6rem;justify-items:start;grid-template-columns:minmax(0,1fr)}
 .askbox>[hidden]{display:none}
 .askq{font-size:.85rem;font-style:italic;color:var(--muted);max-width:34rem}
-.ia{display:grid;gap:1rem;padding-block:1.5rem 2rem;min-width:0}.ia>.cta{margin:0}
+.ia{display:grid;gap:1rem;padding-block:1.5rem 1rem;min-width:0}.ia>.cta{margin:0}
 .ia-ligne{margin-top:1.4rem;font-weight:600}
 .lire,.faq{display:grid;gap:.6rem;max-width:46rem}.faq h3{margin-top:.6rem}.faq h3:first-child{margin-top:0}
 .askn{font-size:.85rem;color:var(--muted);max-width:34rem}
@@ -1189,7 +1189,7 @@ th,td,:is(th,td) .note{overflow-wrap:normal}
    enlarged, the padding goes to 0 once the text is tall enough by itself. */
 .hike>h3>a,.st>h3>a,.hike .shut li>a,footer.foot p:not(.social) a{padding-block:max(0px,calc(12.5px - .55em))}
 .hike .shut ul,footer.foot p:not(.social):has(a){line-height:max(26px,1.5em)}
-footer.foot{background:var(--night);color:var(--on-night-muted);font-size:.86rem;line-height:1.55;padding-block:2.5rem 3rem;border-top:1px solid rgb(255 255 255/.06)}
+footer.foot{background:var(--night);color:var(--on-night-muted);font-size:.86rem;line-height:1.55;padding-block:1.75rem 2rem;border-top:1px solid rgb(255 255 255/.06)}
 /* The footer: one column the width of the screen below 58rem, its words cut there rather than widening the page; the
    name (« rundata.re », a word with its logo, 308 px with the text at 200 %) at most 9 % of the screen's width a letter,
    the same as before from 214 px at 100 %. */
@@ -1200,6 +1200,10 @@ footer.foot .brand{color:var(--on-night);margin-bottom:.8rem;font-size:min(1.2re
 footer.foot p+p{margin-top:.6rem}
 footer.foot h3{color:var(--on-night);font-size:1rem;margin-bottom:.4rem}
 footer.foot .slogan{font-size:1rem;padding-left:calc(1.55rem + .6rem)}
+footer.foot .pied-plus>summary{cursor:pointer;min-height:44px;display:block;padding:.6rem 0;box-sizing:border-box;color:var(--on-night);font-weight:600;list-style:none}
+footer.foot .pied-plus>summary::-webkit-details-marker{display:none}footer.foot .pied-plus>summary::after{content:"\\a0▸"}footer.foot .pied-plus[open]>summary::after{content:"\\a0▾"}
+footer.foot .pied-plus>p,footer.foot .pied-plus>h3{margin-top:.6rem}
+.ia-pli>summary+*{margin-top:.6rem}
 `.replace(/\n/g, "") + AVIS_CSS + AIDE_CSS + FORMS_CSS + PWA_CSS + FOND_CSS + MOTIF_CSS + POINTS_CSS + LEGENDE_CSS + ELECTRICITE_CSS + CARTE_CSS + PLEIN_ECRAN_CSS + ZOOM_PAGE_CSS);
 /**
  * The stylesheet, a file of its own (web/site.ts) rather than copied into every page: its address changes with its

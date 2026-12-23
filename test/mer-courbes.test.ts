@@ -487,7 +487,10 @@ describe("/mer as a whole: the buoys first, each subject once, every word from w
     expect(figure).toContain('<a class="mtip" data-mtip hidden');
     expect(page.match(/<a class="mtip" data-mtip/g)).toHaveLength(1);
     const sheet = page.indexOf('<dialog id="aller"');
-    expect(sheet).toBeGreaterThan(page.lastIndexOf("</details>"));
+    // Outside every fold: as many folds closed as opened before it (the page's foot has folds of its own after it).
+    expect(sheet).toBeGreaterThan(0);
+    const avant = page.slice(0, sheet);
+    expect((avant.match(/<details[\s>]/g) ?? []).length - (avant.match(/<\/details>/g) ?? []).length).toBe(0);
   });
 
   it("names the model of each beach's forecast, and says where the swell is measured", () => {

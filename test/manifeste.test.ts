@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { BAR_LEFT_OUT, follow, hook, SOCIAL, type Social } from "../src/web/pages.js";
+import { BAR_LEFT_OUT, follow, hook, layout, SOCIAL, type Social } from "../src/web/pages.js";
 import { placePage } from "../src/web/lieu-page.js";
 import { CSS } from "../src/web/style.js";
 import { homePage } from "../src/web/home.js";
@@ -163,8 +163,14 @@ describe("rundata.re's accounts", () => {
     expect(CSS).toContain(".social>.suivre{display:block}");
   });
 
-  it("are in every footer, with their logo, their name and ?ref=site, but for Facebook and GitHub", () => {
-    const html = placePage(O, pageOf("cilaos")!, null, NOW);
+  it("are once at the foot of a page: in the sentence above the form, else in the footer with their logo, their name and ?ref=site, but for Facebook and GitHub", () => {
+    // A page with the sentence « Suivez rundata.re » (share()): the footer does not name them again.
+    const place = placePage(O, pageOf("cilaos")!, null, NOW);
+    const shared = place.slice(place.indexOf('<aside class="share'), place.indexOf("</aside>", place.indexOf('<aside class="share')));
+    expect(shared).toContain('<a href="https://www.instagram.com/rundata.re/?ref=site" rel="noopener">Instagram</a>');
+    expect(place.slice(place.indexOf('<footer class="foot'))).not.toContain('<p class="social">');
+    // A page without that sentence: the row of the footer.
+    const html = layout(O, { title: "Alertes", description: "Les alertes", path: "/alertes", jsonld: [], sansPartage: true }, "", "<p>Corps.</p>");
     const foot = html.slice(html.indexOf('<footer class="foot'));
     expect(foot).toContain(`<p class="social"><span class="suivre">Suivre rundata.re :</span> <span><span class="pair"><a href="https://www.facebook.com/rundata.re" rel="noopener" aria-label="rundata.re sur Facebook"><svg`);
     expect(foot).toContain(`<a href="https://www.instagram.com/rundata.re/?ref=site" rel="noopener" aria-label="rundata.re sur Instagram"><svg`);
@@ -181,12 +187,12 @@ describe("rundata.re's accounts", () => {
     expect(foot).toMatch(/<\/svg>Facebook<\/a><a [^>]+><svg[^]*?<\/svg>Instagram<\/a><\/span><span class="pair"><a [^>]+><svg[^]*?<\/svg>Threads<\/a><a [^>]+><svg[^]*?<\/svg>TikTok<\/a><\/span><span class="pair"><a [^>]+><svg[^]*?<\/svg>YouTube<\/a><a [^>]+><svg[^]*?<\/svg>X<\/a><\/span><span class="pair"><a [^>]+><svg[^]*?<\/svg>WhatsApp<\/a><a [^>]+><svg[^]*?<\/svg>GitHub<\/a><\/span><\/span><\/p>/);
   });
 
-  it("draw each logo from one <symbol> per page, in the bar, the menu and the footer (the bar's six networks)", () => {
+  it("draw each logo from one <symbol> per page, in the bar and the menu (the bar's six networks)", () => {
     const html = placePage(O, pageOf("cilaos")!, null, NOW);
     for (const s of SOCIAL) {
       const id = `c-${s.nom.toLowerCase()}`;
       expect(html.match(new RegExp(`<symbol id="${id}" viewBox="0 0 24 24"`, "g")), s.nom).toHaveLength(1);
-      expect(html.match(new RegExp(`aria-label="rundata.re sur ${s.nom}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`, "g")), s.nom).toHaveLength(BAR_LEFT_OUT.includes(s.nom) ? 2 : 3);
+      expect(html.match(new RegExp(`aria-label="rundata.re sur ${s.nom}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`, "g")), s.nom).toHaveLength(BAR_LEFT_OUT.includes(s.nom) ? 1 : 2);
     }
     // Before the bar, out of the page's flow; each logo keeps its own fill or stroke, in the colour of its link.
     expect(html.indexOf('<svg hidden aria-hidden="true"><symbol id="c-facebook"')).toBeLessThan(html.indexOf('<header class="top">'));

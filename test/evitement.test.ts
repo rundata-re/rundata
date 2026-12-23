@@ -61,7 +61,8 @@ describe("the skip link and the main landmark", () => {
     // A body with its « Sources : » paragraph, which the layout moves to the end of the page.
     const head = { title: "Chiffres", description: "Les chiffres", path: "/chiffres", jsonld: [] };
     const html = layout(ORIGIN, head, "", '<p>Corps.</p><p class="sources">Source : Météo-France.</p>');
-    expect(html).toContain('<div class="wrap fin-sources" role="region" aria-label="Sources"><p class="sources">Source : Météo-France.</p></div>');
+    // Folded to its title, like the form above it: the footer on about one screen of a phone.
+    expect(html).toContain('<div class="wrap fin-sources" role="region" aria-label="Sources"><details class="pli"><summary><h2>Sources et licences</h2></summary>\n<p class="sources">Source : Météo-France.</p>\n</details></div>');
   });
 });
 

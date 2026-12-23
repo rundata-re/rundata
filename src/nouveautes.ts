@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-24T01:53:00+04:00", texte: "Le bas des pages tient sur un écran de téléphone\u00a0: votre IA, l'avis, les sources et les liens du pied se déplient d'un geste." },
   { date: "2026-12-24T01:47:00+04:00", texte: "Carburants\u00a0: sans plomb, gazole et gaz en gros chiffres avec leur écart, un tableau lisible sur téléphone, le contrôle technique replié." },
   { date: "2026-12-24T00:58:00+04:00", texte: "Vigilance\u00a0: le niveau d'abord, puis chaque phénomène avec ses zones et ses heures, et ce qui reste vert sur une ligne\u00a0; l'outil IA aussi." },
   { date: "2026-12-24T00:32:00+04:00", texte: "Page Volcan\u00a0: l'état en trois cases en haut (éruption, Enclos, niveau ORSEC), avec source et date, et les alertes passées repliées." },

@@ -74,7 +74,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
   // Atmo Réunion's site without « www. », which answers by a redirection (24/11/2026).
   // A sensor's commune, from its outline, no longer the nearest place's (24/11/2026).
-  air: 17,
+  // The sensors' unit and sensors.social's credit said once, no longer at each value (23/12/2026).
+  air: 18,
   // The list of 07/12/2026: the stations' roaming ids renumbered by their operator, which the map joins on (07/12/2026).
   // The list of 21/12/2026: stations no longer published removed, an operator's head office address and its
   // garbled tariffs left out, a station published twice kept once (21/12/2026).

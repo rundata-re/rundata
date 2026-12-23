@@ -51,7 +51,8 @@ describe("air quality", () => {
     expect(r).not.toHaveProperty("communes");
     expect(r.communes_par_niveau).toHaveLength(1);
     expect(r.communes_par_niveau[0]).toMatchObject({ niveau: 2, qualite: "moyen", polluants: ["ozone"] });
-    expect(r.communes_par_niveau[0].communes).toHaveLength(24);
+    // The whole island at one level: said in a few words, as the summary, not the 24 names again.
+    expect(r.communes_par_niveau[0].communes).toBe("toutes les 24 communes");
     expect(r.nature).toBe("PRÉVISION du jour par commune, calculée par Atmo Réunion : pas une mesure.");
     // /air keeps a commune each.
     expect(body(await qualiteAir(cache(), undefined, NOW, true)).communes).toHaveLength(24);

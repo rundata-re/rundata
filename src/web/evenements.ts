@@ -6,7 +6,7 @@ import type { Cached } from "../cache.js";
 import type { AgendaAnswer, Alerte } from "./data.js";
 import { porte } from "./aller.js";
 import { agendaNotes, connectorCta, jourMois, loading, sourcesNote, warnings, webPage } from "./domains.js";
-import { agendaEvents, agendaRow, agendaTabs, GENRE_SCRIPT, GENRES, jourCompte, longDay, longsCard } from "./agenda.js";
+import { agendaEvents, agendaRow, agendaTabs, GENRE_SCRIPT, GENRES, jourCompte, lignesDuJour, longDay, longsCard } from "./agenda.js";
 import { AHEAD_DAYS, type Jour, longRun, occurrences, parJour, weekend, type Weekend } from "../tools/agenda.js";
 import { forecastLinks } from "./liens.js";
 import { brut, html, type Html } from "./html.js";
@@ -92,7 +92,7 @@ function dayList(jours: Jour<Row>[], rows: Row[], heading: (day: string) => stri
     : "";
   // jourCompte, agendaRow, `after`, `longs` and script() are HTML the site writes itself.
   return html`${filter}<div id="jours"><ul class="zones">${jours.filter((j) => j.evenements.length).map((j) =>
-    html`<li class="card"><h3>${heading(j.jour)} <span class="note">${brut(jourCompte(j))}</span></h3><ul class="rows eau" data-sortie>${brut(j.evenements.map((x) => agendaRow({ ...x.r, quand: x.o.quand }, g)).join(""))}</ul>${brut(after(j.jour))}</li>`)}${brut(longs)}</ul></div>${brut(script(GENRE_SCRIPT))}`;
+    html`<li class="card"><h3>${heading(j.jour)} <span class="note">${brut(jourCompte(j))}</span></h3><ul class="rows eau" data-sortie>${brut(lignesDuJour(j).map((r) => agendaRow(r, g)).join(""))}</ul>${brut(after(j.jour))}</li>`)}${brut(longs)}</ul></div>${brut(script(GENRE_SCRIPT))}`;
 }
 
 /** The events of a page as schema.org `Event`s (agenda.ts `agendaEvents`), when there are any. */

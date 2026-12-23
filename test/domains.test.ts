@@ -50,7 +50,7 @@ describe("domain pages", () => {
   };
 
   it("show what the tool answers right now", () => {
-    expect(pages.volcan).toContain("L&#39;OVPF et la préfecture n&#39;ont pas annoncé d&#39;éruption dans les textes lus par rundata.re jusqu&#39;au 23/10 à 18:39.");
+    expect(pages.volcan).toContain("<b>aucune annoncée</b> <span class=\"vcs\">par l&#39;OVPF et la préfecture, dans les textes lus par rundata.re jusqu&#39;au 23/10 à 18:39</span>");
     expect(pages.volcan).toContain(`Enclos : <b>« réouverture partielle »</b> selon le <a href="https://www.reunion.gouv.fr/x">communiqué de la préfecture du 07/05</a>.`);
     expect(pages.air).toMatch(/<p class="big">moyen<\/p>/);
     expect(pages.air).toContain("var(--aq2)"); // the map without a measure: the forecast, a dot in each commune

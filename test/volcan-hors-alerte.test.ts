@@ -6,7 +6,8 @@ import { parse } from "../src/providers/seismes.js";
 import { activityPosts, enclosWords, phaseOf } from "../src/providers/volcan.js";
 import { enGrand } from "../src/tools/format.js";
 import { buildVolcan, type TraficAnswer, type VolcanAnswer } from "../src/web/data.js";
-import { volcanLive, volcanPage } from "../src/web/volcan.js";
+import { etatCases, volcanLive, volcanPage } from "../src/web/volcan.js";
+import { CSS } from "../src/web/style.js";
 import { traficPage } from "../src/web/trafic.js";
 import { demos, homePage, type HomeLive } from "../src/web/home.js";
 
@@ -88,7 +89,15 @@ describe("out of an alert, whether it erupts only with the official texts", () =
     // The state with the day it was read (05/11/2026: a title shared keeps it).
     expect(page).toContain("<title>Piton de la Fournaise au 23/10 : vigilance · 974</title>");
     expect(page).toContain("<h1>Piton de la Fournaise : vigilance, pas d&#39;éruption annoncée</h1>");
-    expect(page).toContain("Niveau du dispositif <abbr title=\"Organisation de la réponse de sécurité civile\">ORSEC</abbr> volcan : <b>Vigilance</b>.");
+    // Three boxes at the top: the eruption as no text read announces it, the Enclos, the level, each with whose and when.
+    const cases = page.slice(page.indexOf('<ul class="vcases">'), page.indexOf("</ul>", page.indexOf('<ul class="vcases">')));
+    expect(cases).toContain(`<li><span class="vck">Éruption</span> <b>aucune annoncée</b> <span class="vcs">par l&#39;OVPF et la préfecture, dans les textes lus par`);
+    expect(cases).toMatch(/<li><span class="vck">Enclos<\/span> <b>«\u00a0réouverture partielle\u00a0»<\/b> <span class="vcs">préfecture, <a href="[^"]+">communiqué du [0-9\/]+<\/a><\/span><\/li>/);
+    expect(cases).toMatch(/<li><span class="vck">Niveau <abbr title="Organisation de la réponse de sécurité civile">ORSEC<\/abbr><\/span> <b>Vigilance<\/b> <span class="vcs">préfecture, <a href="[^"]+">communiqué du [0-9\/]+<\/a><\/span><\/li>/);
+    // The decree in a note under them, never in the boxes.
+    expect(cases).not.toContain("arrêté");
+    expect(page).toMatch(/<\/ul><p class="note">Vigilance[^<]*activité persistante et continue sous le massif/);
+    expect(page).toContain("arrêté n° 2242 du 08/11/2021, p. 22).</p><p class=\"lead\">Dernière éruption");
     expect(page).not.toContain('<p class="big">');
   });
 
@@ -144,7 +153,7 @@ describe("the Enclos, as the official texts say it", () => {
     const v = await answer(VIGILANCE);
     const link = `<a href="https://www.reunion.gouv.fr/x">communiqué de la préfecture du 20/10</a>`;
     const page = volcanPage(O, copyOf(v), NOW);
-    expect(page).toContain(`<p class="lead">Enclos : <b>« réouverture partielle »</b> selon le ${link}.</p>`);
+    expect(page).toContain(`<li><span class="vck">Enclos</span> <b>«\u00a0réouverture partielle\u00a0»</b> <span class="vcs">préfecture, <a href="https://www.reunion.gouv.fr/x">communiqué du 20/10</a></span></li>`);
     expect(page).toContain(`<h3>Accès à l&#39;Enclos</h3><p>Enclos : <b>« réouverture partielle »</b> selon le ${link}.</p></div>`);
     expect(trafic(v)).toContain("<p><b>« réouverture partielle »</b> (préfecture, 20/10).");
     // The last eruption, the OVPF's dates.
@@ -176,5 +185,23 @@ describe("the Enclos, as the official texts say it", () => {
     expect(v.etat!.acces_enclos).toBeUndefined();
     expect(volcanPage(O, copyOf(v), NOW)).toContain(`<h3>Accès à l&#39;Enclos</h3><p>Accès à l'Enclos : à vérifier sur <a href="https://www.reunion.gouv.fr/Actualites/Communiques-de-presse" aria-label="reunion.gouv.fr"><span class="adrweb">reunion.<wbr>gouv.<wbr>fr</span></a>, avant de partir.</p>`);
     expect(trafic({ ...v, etat: { ...v.etat!, acces_enclos: {} } })).toContain("<p><b>À vérifier</b> (reunion.gouv.fr).");
+  });
+});
+
+describe("the three boxes at the top of /volcan, out of an alert", () => {
+  const etat = { eruption_en_cours: false, niveau_orsec: "Vigilance", source: "" };
+  it("never starts a box's source with a comma, a release without its level nor its words", () => {
+    const out = etatCases({ ...etat, acces_enclos: { communique: { jour: "2026-10-20", lien: "https://www.reunion.gouv.fr/x" } } }, NOW);
+    expect(out).toContain(`<li><span class="vck">Enclos</span> <b>interdit</b> <span class="vcs"><a href="https://www.reunion.gouv.fr/x">communiqué du 20/10</a> (dispositif ORSEC Volcan)</span></li>`);
+    expect(out).not.toMatch(/class="vcs">\s*,/);
+    expect(etatCases({ ...etat, acces_enclos: { communique: { niveau: "Alerte 1", jour: "2026-10-20", lien: "https://www.reunion.gouv.fr/x" } } }, NOW)).toContain(`<span class="vcs">Alerte 1, <a href="https://www.reunion.gouv.fr/x">communiqué du 20/10</a>`);
+  });
+
+  it("gives their links the cards' colour, not the dark band's (white on white in the light theme), in one column on a phone", () => {
+    expect(CSS).toContain(".band .vcases a{color:var(--link)}");
+    expect(CSS).toContain(".vcases{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);");
+    expect(CSS).toContain("@media (min-width:32rem){.vcases{grid-template-columns:repeat(3,minmax(0,1fr))}}");
+    // A link to the folded past alerts lands under the sticky header.
+    expect(CSS).toContain("#alertes-precedentes{scroll-margin-top:5.5rem}");
   });
 });

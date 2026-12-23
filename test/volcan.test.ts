@@ -272,7 +272,7 @@ describe("volcano", () => {
     expect(html).toContain(`<p class="note">${esc(said)} <a href="/sites-sans-reponse">Voir les sites sans réponse</a>.</p>`);
     // Under the state line, above what follows it.
     // « ORSEC » in its <abbr>: the line as the page writes it, found before it is compared.
-    const level = html.search(/Niveau du dispositif <abbr[^>]*>ORSEC<\/abbr> volcan/);
+    const level = html.search(/<span class="vck">Niveau <abbr[^>]*>ORSEC<\/abbr><\/span>/);
     expect(level).toBeGreaterThan(0);
     expect(level).toBeLessThan(html.indexOf("Le site de l&#39;OVPF-IPGP"));
 

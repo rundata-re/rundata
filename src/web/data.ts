@@ -197,6 +197,8 @@ export interface StationAnswer {
   nature?: string;
   credit?: string;
   lien?: string;
+  /** The present weather and the sky of the airport at the same spot (METAR), beside a Météo-France station (tools/meteo.ts). */
+  aeroport?: { station: string; source: string; heure_mesure: string; mesures: Record<string, string> };
 }
 
 export interface MeteoAnswer {

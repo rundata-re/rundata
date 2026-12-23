@@ -104,7 +104,6 @@ function ligne(r: AgendaRow, g: Porte): Html {
   return html`<li data-g="${r.genres.join(" ")}"><span>${badge}${title}${news}${appel} <small>${small}${logo}${book}</small>${allerVers(r, g)}</span> <span class="q-none${hours.startsWith("jusqu'au") ? " fin" : ""}">${hours}</span></li>`;
 }
 
-/** Under a day's title: its events, and those of more than a week going on that day (parJour). */
 /**
  * A day's rows as the day pages show them: each session at its hour, and the event's dates after that day, said once,
  * under its first session of the day; not those before, already listed above or past on the 31st. The whole list stays
@@ -128,6 +127,7 @@ function apres(r: AgendaRow, jour: string): string[] | undefined {
   return others.length ? others.slice(0, NEXT_MAX).concat(others.length > NEXT_MAX ? [`et ${others.length - NEXT_MAX} autres`] : []) : undefined;
 }
 
+/** Under a day's title: its events, and those of more than a week going on that day (parJour). */
 export function jourCompte(j: { evenements: { r: unknown }[]; aussi: unknown[] }): string {
   const n = nombreDuJour(j);
   return `${n}\u00a0événement${n > 1 ? "s" : ""}${j.aussi.length ? `, et ${j.aussi.length} sur plusieurs semaines` : ""}`;

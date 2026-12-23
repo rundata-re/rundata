@@ -286,7 +286,8 @@ describe("the map's addresses", () => {
     const cache = new Cache();
     const background = { waitUntil: () => {} } as never;
     const robots = await (await site(new Request("https://rundata.re/robots.txt"), cache, background))!.text();
-    expect(robots.match(/Disallow: \/vigilance\/bulletin-rendu\n/g)).toHaveLength(2);
+    // In each group that lists what every robot is forbidden: the search engines', « * », the robots kept off the stops.
+    expect(robots.match(/Disallow: \/vigilance\/bulletin-rendu\n/g)).toHaveLength(3);
     const sitemap = await (await site(new Request("https://rundata.re/sitemap.xml"), cache, background))!.text();
     expect(sitemap).not.toContain("bulletin");
   });

@@ -132,10 +132,11 @@ describe("a change of day announced by the town hall", () => {
     expect(html).toMatch(/<li>Pas de marché aujourd'hui : <a [^>]*><b>Marché forain du Sud Sauvage<\/b><\/a> <span class="note">tenu le jeudi 24\/12 à la place, aux mêmes heures/);
     // The count of the day's markets leaves it out; the line stays, saying so.
     const all = marchesDuJour("2026-12-25");
-    expect(all.filter((m) => m.pas_tenu).map((m) => m.nom)).toEqual(["Marché forain du Sud Sauvage"]);
-    expect(marchesCount(["2026-12-25"])).toBe(all.length - 1);
+    const moved = all.filter((m) => m.pas_tenu).map((m) => m.nom);
+    expect(moved).toContain("Marché forain du Sud Sauvage");
+    expect(marchesCount(["2026-12-25"])).toBe(all.length - moved.length);
     const section = marchesSection(["2026-12-25"], (d) => d);
-    expect(section).toContain(`${all.length - 1}\u00a0marché`);
+    expect(section).toContain(`${all.length - moved.length}\u00a0marché`);
     expect(section).toContain("pas ce jour-là");
   });
 
@@ -149,5 +150,42 @@ describe("a change of day announced by the town hall", () => {
     // The file's own changes: nothing after 01/01/2027, the Friday market as usual.
     expect(marchesDuJour("2027-01-08", "Saint-Joseph")[0].horaires).toBe("de 6\u00a0h à 12\u00a0h");
     expect(marchesDuJour("2027-01-07", "Saint-Joseph")).toEqual([]);
+  });
+});
+
+describe("the markets moved for the holidays by Saint-Paul and Le Port", () => {
+  const SAINT_PAUL = "https://www.mairie-saintpaul.re/marches-forains-les-dates-a-retenir-pour-noel-et-le-nouvel-an/";
+  const LE_PORT = "https://www.ville-port.re/marche-forain-de-loasis-avance-pour-les-fetes-2/";
+
+  it("gives each on Thursdays 24/12 and 31/12 at its Friday hours, from its town hall's announcement", () => {
+    expect(marchesDuJour("2026-12-24", "Saint-Paul", at("2026-12-24"))).toContainEqual(expect.objectContaining({
+      nom: "Marché forain de Saint-Paul",
+      horaires: "de 7\u00a0h à 16\u00a0h (au lieu du vendredi 25/12)",
+      d_apres: "Ville de Saint-Paul, annonce du 11/12/2026",
+      lien: SAINT_PAUL,
+    }));
+    expect(marchesDuJour("2026-12-31", "Le Port", at("2026-12-31"))).toContainEqual(expect.objectContaining({
+      nom: "Marché forain de l'Oasis",
+      horaires: "de 5\u00a0h à 12\u00a0h (au lieu du vendredi 01/01)",
+      d_apres: "Ville du Port, annonce du 22/12/2026",
+      lien: LE_PORT,
+    }));
+  });
+
+  it("says each is not held on the Fridays 25/12 and 01/01", () => {
+    for (const [commune, nom, day, le] of [
+      ["Saint-Paul", "Marché forain de Saint-Paul", "2026-12-25", "jeudi 24/12"],
+      ["Saint-Paul", "Marché forain de Saint-Paul", "2027-01-01", "jeudi 31/12"],
+      ["Le Port", "Marché forain de l'Oasis", "2026-12-25", "jeudi 24/12"],
+      ["Le Port", "Marché forain de l'Oasis", "2027-01-01", "jeudi 31/12"],
+    ]) {
+      const m = marchesDuJour(day, commune, at(day)).find((x) => x.nom === nom);
+      expect(m?.horaires).toBe(`pas ce jour-là\u00a0: tenu le ${le} à la place, aux mêmes heures`);
+    }
+  });
+
+  it("leaves the markets of the same communes on their other days as usual", () => {
+    expect(marchesDuJour("2026-12-26", "Saint-Paul", at("2026-12-26")).find((x) => x.nom === "Marché forain de Saint-Paul")?.horaires).toBe("de 7\u00a0h à 12\u00a0h");
+    expect(marchesDuJour("2026-12-30", "Le Port", at("2026-12-30")).find((x) => x.nom === "Marché forain de la place des Cheminots")?.horaires).toBe("de 5\u00a0h à 12\u00a0h");
   });
 });

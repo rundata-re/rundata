@@ -155,8 +155,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A system the RSMC follows said at its advisory's time, no longer its bulletin's issue (08/12/2026).
   // An alert read from the vigilance's last copy said with the time of that read (lecture_alerte, 16/12/2026).
   // The past season from the seasons' copy in the durable store too, never said empty without it; an empty one over said without « pour le moment » (22/12/2026).
-  // The prefecture silent with no decision kept said in the copy (`injoignable`, PREFECTURE_MUETTE, 23/12/2026).
-  cyclones: 19,
+  // The prefecture silent with no decision kept said in the copy (`injoignable`, prefectureMuette, 23/12/2026).
+  // The day and hour of the attempt in the sentence of the prefecture silent, as the cyclone's section says them (23/12/2026).
+  cyclones: 20,
   // A device's name written all in capitals in the base, as people read it (« FEAR - Saint-Paul »), an article starting a
   // part of it after « - » (« Station Service - Les Sables »), each part in capitals of a name with lowercase letters
   // (« Lycée Polyvalent Paul Moreau - Loge »). Its floor as people read it, without « étage » before a text that says it

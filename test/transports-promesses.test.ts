@@ -122,6 +122,29 @@ describe("a stop's page in the evening, the day's buses gone", () => {
   });
 });
 
+describe("a stop's page on a day none of its lines runs, the feed in force", () => {
+  // Tuesday 3/8/2027, 7h30 in La Réunion: the stop's only line, S1, has no service that week in the published
+  // timetables, and runs on the other weeks; the public holidays unread.
+  const aout = new Date("2027-08-03T03:30:00Z");
+  const t = aout.getTime() / 1000;
+  const a: rt.Alert = { titre: "Ligne S1 : arrêt déplacé", texte: "L'arrêt est déplacé de 50 m.", lignes: [gtfsLine("S1")], arrets: [], periodes: [[t - 3600, t + 3600]] };
+
+  it("says no departure today, quotes the network's alert in that sentence and lists it once under « Info trafic »", async () => {
+    const p = transit.pageOfStop(92)!;
+    const d = await stopPageDepartures(p.groups, aout, withFeed({ at: t - 60, trips: {}, cancelled: [], alerts: [a] }, aout));
+    expect(d.departs).toEqual([]);
+    expect(d.aucun).toBe(`Aucun départ aujourd'hui, mardi 3 août, d'après les horaires publiés. Info trafic de Car Jaune (flux de 07:29)\u00a0: «\u00a0Ligne S1 : arrêt déplacé\u00a0».`);
+    // The alert the sentence quotes and the one the stop's lines have are the same: given once.
+    expect(d.alertes).toEqual([{ reseau: "Car Jaune", lignes: ["S1"], titre: a.titre, detail: a.texte }]);
+    expect(d.direct).toEqual([]);
+    expect(d.flux).toBeUndefined();
+    expect(d.sources).toEqual([transit.SOURCE, rt.SOURCE]);
+    const html = stopPage("https://rundata.re", p, d, aout);
+    expect(html).toContain("Info trafic");
+    expect(html.match(/déplacé de 50 m/g)).toHaveLength(1);
+  });
+});
+
 describe("a line's buses that send their position (transports, ligne)", () => {
   // A minute after the feed was read.
   const at = new Date(FEED.at * 1000 + 60_000);

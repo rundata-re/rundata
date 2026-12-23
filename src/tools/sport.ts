@@ -741,7 +741,9 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
       lien: n.lien,
     }));
 
-  const used = [...new Set([...got.filter((g) => g.value).map((g) => g.source), ...programmes.map((p) => p.agenda.source), ...(foot?.length ? [TITRES_FOOT] : [])])];
+  // The league's articles cited only with one of their results in the answer (23/12/2026: cited without any line).
+  const credited = got.filter((g) => g.source.id !== src.SOURCES.lrvb_resultats.id || results.some((i) => i.article));
+  const used = [...new Set([...credited.filter((g) => g.value).map((g) => g.source), ...programmes.map((p) => p.agenda.source), ...(foot?.length ? [TITRES_FOOT] : [])])];
   const matches = !sport || sport === "volley" || sport === "handball";
   const shared = partages ? liensCommuns([upcoming.map(strip), results.map(strip)]) : undefined;
   const [aVenir, resultats] = shared ? shared.lists : [upcoming.map(strip), results.map(strip)];
@@ -773,7 +775,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
     ].filter(Boolean).join(" ") || undefined,
     classements: standings,
     grand_raid: showRaid ? grandRaidRow(gr) : undefined,
-    mise_a_jour: freshness(got),
+    mise_a_jour: freshness(credited),
     injoignable: silent.length ? silent.map(({ competition, texte, site }) => ({ competition, texte, site })) : undefined,
     indisponible: failed.length ? failed : undefined,
     non_lus: data.nonLus.length ? data.nonLus : undefined,

@@ -5,6 +5,7 @@ import * as ffck from "../src/providers/ffck.js";
 import { parseResultatsLigue, type PostLigue } from "../src/providers/sport.js";
 import { jourLigue, semaine, sportTool } from "../src/tools/sport.js";
 import { buildSport } from "../src/web/data.js";
+import { RENDU_REVISION } from "../src/web/revisions.js";
 import { sportPage } from "../src/web/sport.js";
 import { dansLeWorker, horsWorker } from "./contexte.js";
 
@@ -102,7 +103,22 @@ describe("volley in the sport tool: the league's results while the FFVB refuses 
     const now = new Date("2026-12-14T04:00:00Z");
     const cache = new Cache(new MemoryStore(), () => now.getTime());
     const page = sportPage("https://rundata.re", { value: await buildSport(cache, now), fetchedAt: now, stale: false }, now);
-    expect(page).toContain(`<a href="${ARTICLE}" rel="noopener">VBC ST LEU – VBC SD</a> <small>R1 féminine · semaine du 07/12 au 13/12 · 25-16, 22-25, 20-25, 25-17, 15-12</small>`);
+    expect(page).toContain(`<a href="${ARTICLE}" rel="noopener">VBC ST LEU – VBC SD</a> <small>R1 féminine · semaine du\u00a007/12 au\u00a013/12\u00a0· 25-16, 22-25, 20-25, 25-17, 15-12</small>`);
+    expect(page).toContain("articles de la semaine");
+  });
+
+  it("does not cite the league's articles on /sport, nor in the tool, without one of their results shown", async () => {
+    // Every article older than the 30 days of results.
+    const now = new Date("2027-02-01T04:00:00Z");
+    const cache = new Cache(new MemoryStore(), () => now.getTime());
+    const page = sportPage("https://rundata.re", { value: await buildSport(cache, now), fetchedAt: now, stale: false }, now);
+    expect(page).not.toContain("lrvb.re/resultats");
+    expect(page).not.toContain("articles de la semaine");
+    const b = body(await sportTool(cache, "volley", undefined, "resultats", now, false, 20, 1000));
+    expect(JSON.stringify(b.sources)).not.toContain("résultats seniors");
+    expect(JSON.stringify(b.mise_a_jour)).not.toContain("résultats seniors");
+    // The copy of /sport built before still cites them: built again.
+    expect(RENDU_REVISION.sport).toBeGreaterThanOrEqual(38);
   });
 
   it("gives a result the FFVB's pages give too only once, the FFVB's", async () => {
@@ -120,5 +136,7 @@ describe("volley in the sport tool: the league's results while the FFVB refuses 
     const same = b.resultats.filter((r: { epreuve: string }) => r.epreuve === "VBC ST LEU – VBSP");
     expect(same).toHaveLength(1);
     expect(same[0].lien).toContain("ffvbbeach");
+    // Its only result given by the FFVB: the league's articles not cited.
+    expect(JSON.stringify(b.sources)).not.toContain("résultats seniors");
   });
 });

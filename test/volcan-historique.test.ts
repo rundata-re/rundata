@@ -176,7 +176,9 @@ describe("the alerts before this one", () => {
         "11/09/2016 alerte 1, 11/09/2016 alerte 2-2 → 18/09/2016 passage en phase de sauvegarde\u00a0; 26/05/2016 alerte 2-2 → 27/05/2016 passage en phase de sauvegarde.",
     );
     const html = volcanPage("https://rundata.re", { value: { resume: "", sources: [], avertissements: [] } as unknown as VolcanAnswer, fetchedAt: NOW, stale: false }, NOW);
-    expect(html).toContain(`<h2 id="h-alertes">Les alertes précédentes</h2><p>${CHAPEAU.replace(/'/g, "&#39;")}</p>`);
+    // Folded whole, its title and count in view: a link to #alertes-precedentes opens it (UNFOLD_SCRIPT).
+    expect(html).toContain(`<section id="alertes-precedentes" aria-labelledby="h-alertes"><details class="pli"><summary><h2 id="h-alertes">Les alertes précédentes <small>· 17\u00a0alertes depuis 2016</small></h2></summary><p>${CHAPEAU.replace(/'/g, "&#39;")}</p>`);
+    expect(html).not.toContain('<details class="pli" open');
     // Whose the end is: the prefecture's release, often weeks after the stop the OVPF announces.
     expect(CHAPEAU).toContain("Les phrases sont citées telles quelles. Leur fin est celle de la préfecture, qui lève l'alerte par un communiqué, parfois des semaines après l'arrêt de l'éruption annoncé par l'OVPF. Ce n'est pas");
     expect(html).toContain(`<li><b>05/10/2022</b>, éruption arrêtée\u00a0: «\u00a0Éruption arrêtée mais enclos toujours fermé\u00a0» <a href="https://web.archive.org/web/20221005174746/https://www.reunion.gouv.fr/piton-de-la-fournaise-eruption-arretee-mais-enclos-a9951.html">communiqué du 05/10/2022<span class="sr">\u00a0: éruption arrêtée</span> →</a></li>`);

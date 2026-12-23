@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Jeudi 24 décembre 2026
+
+- Page Volcan : l'état en trois cases en haut (éruption, Enclos, niveau ORSEC), avec source et date, et les alertes passées repliées.
+
 ## Mercredi 23 décembre 2026
 
 - Mer : la carte d'abord, avec l'eau, la houle et la marée autour de l'île, en deux couleurs : ce qui est relevé, ce qui est estimé.

@@ -68,6 +68,40 @@ export function virgulesTenues(html: string): string {
     .join("");
 }
 
+/**
+ * Out of an alert, the state in three boxes at the top: the eruption, the Enclos, the level of the ORSEC plan, each with
+ * whose word it is and its day. Never « pas d'éruption » deduced: the box says no text read announced one, until when.
+ */
+type Etat = NonNullable<VolcanAnswer["etat"]>;
+const caseLi = (titre: Html | string, valeur: Html | string, source: Html | string) =>
+  html`<li><span class="vck">${titre}</span> <b>${valeur}</b> <span class="vcs">${source}</span></li>`;
+const releaseDay = (c: { jour: string; lien: string }) => html`<a href="${href(c.lien)}">communiqué du ${dd(c.jour)}</a>`;
+export function etatCases(e: Etat, lu: Date): string {
+  const jusqua = leAt(lu).replace(/^le /, "");
+  const eruption = e.eruption_en_cours
+    ? caseLi("Éruption", "en cours", e.eruption_ovpf?.en_cours
+      ? html`selon l'OVPF, <a href="${href(e.eruption_ovpf.lien)}">${givenAt(e.eruption_ovpf.date)}</a>`
+      : e.communique_prefecture ? html`préfecture, ${releaseDay(e.communique_prefecture)}` : "")
+    : caseLi("Éruption", "aucune annoncée", `par l'OVPF et la préfecture, dans les textes lus par rundata.re jusqu'au ${jusqua}`);
+  const x = e.acces_enclos ?? {};
+  const enclos = x.communique?.mots
+    ? caseLi("Enclos", `«\u00a0${x.communique.mots}\u00a0»`, html`préfecture, ${releaseDay(x.communique)}`)
+    : x.communique
+      ? caseLi("Enclos", "interdit", html`${x.communique.niveau ? `${x.communique.niveau}, ` : ""}${releaseDay(x.communique)} (dispositif ORSEC Volcan)`)
+      : x.ovpf
+        ? caseLi("Enclos", "interdit", html`${x.ovpf.niveau} selon l'OVPF (dispositif ORSEC Volcan)`)
+        : x.vigilance
+          ? caseLi("Enclos", "«\u00a0restreint aux seuls sentiers balisés et ouverts\u00a0»", "dispositif ORSEC Volcan, p.\u00a023")
+          : caseLi("Enclos", "à vérifier", html`sur ${brut(GOUV)}, avant de partir`);
+  const orsec = html`Niveau <abbr title="Organisation de la réponse de sécurité civile">ORSEC</abbr>`;
+  const niveau = e.niveau_inconnu
+    ? caseLi(orsec, "non lu", html`à vérifier sur ${brut(GOUV)}`)
+    : caseLi(orsec, e.niveau_orsec, e.niveau_ovpf
+      ? html`selon l'OVPF, <a href="${href(e.niveau_ovpf.lien)}">${givenAt(e.niveau_ovpf.date)}</a>`
+      : e.communique_prefecture ? html`préfecture, ${releaseDay(e.communique_prefecture)}` : "");
+  return html`<ul class="vcases">${eruption}${enclos}${niveau}</ul>`.texte;
+}
+
 /** `news`: the news copy, read during an alert only, for what the media say of it. */
 export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, now = new Date(), alerte?: Alerte, news?: ActualitesAnswer): string {
   const d = data?.value;
@@ -115,12 +149,12 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
     : html`<div class="status">${e && a
       ? top(a)
       : e
-      ? html`${e.niveau_inconnu
+      ? html`${brut(etatCases(e, data!.fetchedAt))}${e.niveau_definition && !e.niveau_inconnu ? html`<p class="note">${e.niveau_definition}</p>` : ""}${e.niveau_inconnu
           // No official level read nor kept: why, then pitonlive as a last resort.
-          ? html`<p class="lead">${nonAnnoncee} ${brut(echappe(NIVEAU_ILLISIBLE).replace("reunion.gouv.fr", GOUV))}</p>`
-          : html`<p class="lead">${nonAnnoncee} Niveau du dispositif ORSEC volcan : <b>${e.niveau_orsec}</b>.${e.niveau_definition ? html` <span class="note">${e.niveau_definition}</span>` : ""}${!e.eruption_en_cours && e.derniere_eruption ? html` Dernière éruption : <b>${historique.derniereEruptionDates(e.derniere_eruption)}</b>, selon l'<a href="${href(e.derniere_eruption.lien)}" rel="noopener">OVPF</a>.` : ""}</p>`}${
-        // Under the level: the OVPF's Facebook page, high on the page too.
-        FACEBOOK_LINE}${silent}${ovpf}${piton}<p class="lead">${enclosSaid(e.acces_enclos ?? {})}</p>${e.image_ovpf_plus_recente ? html`<p class="lead">${apres}</p>` : ""}`
+          ? html`<p class="lead">${brut(echappe(NIVEAU_ILLISIBLE).replace("reunion.gouv.fr", GOUV))}</p>`
+          : ""}${!e.eruption_en_cours && e.derniere_eruption ? html`<p class="lead">Dernière éruption : <b>${historique.derniereEruptionDates(e.derniere_eruption)}</b>, selon l'<a href="${href(e.derniere_eruption.lien)}" rel="noopener">OVPF</a>.</p>` : ""}${
+        // Under the state: the OVPF's Facebook page, high on the page too.
+        FACEBOOK_LINE}${silent}${ovpf}${piton}${e.image_ovpf_plus_recente ? html`<p class="lead">${apres}</p>` : ""}`
       : html`<p class="lead">${d.resume}</p>`}${q && !a ? html`<p class="lead">Séismes localisés par l'OVPF sous le volcan${jusqua} : <b>${q.sous_le_volcan["7_jours"]}</b> en 7 jours, <b>${q.sous_le_volcan["30_jours"]}</b> en 30 jours.</p>` : ""}</div>`;
 
   // Out of an alert, the Enclos as the texts say it, on its card; during one, in « Puis-je monter au volcan ? », whose
@@ -178,10 +212,12 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
   // A release of the prefecture newer than the list's last day, said under its title.
   const alertes = historique.liste(d?.releve);
   const depuisListe = historique.depuis(e?.communique_prefecture, alertes);
-  const before = html`<section id="alertes-precedentes" aria-labelledby="h-alertes"><div class="sec-h"><h2 id="h-alertes">${historique.TITRE}</h2><p>${historique.CHAPEAU}</p>${depuisListe ? html`<p class="note">${depuisListe}</p>` : ""}</div>
+  // Folded whole, its title and count in view (more than half the page's words): a link to #alertes-precedentes opens
+  // it (UNFOLD_SCRIPT, in every page), a search in the page too.
+  const before = html`<section id="alertes-precedentes" aria-labelledby="h-alertes"><details class="pli"><summary><h2 id="h-alertes">${historique.TITRE} <small>· ${alertes.length}\u00a0${alertes.length > 1 ? "alertes" : "alerte"} depuis ${alertes[alertes.length - 1]?.debut[0]?.jour.slice(0, 4) ?? ""}</small></h2></summary><p>${historique.CHAPEAU}</p>${depuisListe ? html`<p class="note">${depuisListe}</p>` : ""}
   ${episodes(alertes.filter((e) => !historique.avant2021(e)))}
   <details><summary>${historique.avantTitre(alertes.filter(historique.avant2021).length)}</summary><p class="note">${historique.AVANT_2021}</p>${episodes(alertes.filter(historique.avant2021))}</details>
-  <p class="note">${historique.note(alertes)}</p></section>
+  <p class="note">${historique.note(alertes)}</p></details></section>
 `;
 
   // The text read in a post's first image, folded under what it is (draft); open on the first card during an

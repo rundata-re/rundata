@@ -94,7 +94,11 @@ describe("the ORSEC level of a cold copy, the prefecture not read in time", () =
     expect(v.resume).not.toContain("Vigilance");
     const html = await page(cold(new MemoryStore()).cache);
     expect(html).toContain(`<h1>Piton de la Fournaise\u00a0: état du volcan</h1>`);
-    expect(html.replace(/&#39;/g, "'")).toContain(`L'OVPF et la préfecture n'ont pas annoncé d'éruption dans les textes lus par <span class="ident">rundata.re</span> jusqu'au 24/10 à\u00a019:35. Le niveau d'alerte de la préfecture n'a pas pu être lu\u00a0: vérifiez-le sur <a href="https://www.reunion.gouv.fr/Actualites/Communiques-de-presse" aria-label="reunion.gouv.fr"><span class="adrweb">reunion.<wbr>gouv.<wbr>fr</span></a> avant de monter au volcan.`);
+    const g = `<a href="https://www.reunion.gouv.fr/Actualites/Communiques-de-presse" aria-label="reunion.gouv.fr"><span class="adrweb">reunion.<wbr>gouv.<wbr>fr</span></a>`;
+    expect(html.replace(/&#39;/g, "'")).toContain(`<li><span class="vck">Éruption</span> <b>aucune annoncée</b> <span class="vcs">par l'OVPF et la préfecture, dans les textes lus par <span class="ident">rundata.re</span> jusqu'au 24/10 à\u00a019:35</span></li>`);
+    expect(html).toContain(`<li><span class="vck">Enclos</span> <b>à vérifier</b> <span class="vcs">sur ${g}, avant de partir</span></li>`);
+    expect(html).toContain(`<b>non lu</b> <span class="vcs">à vérifier sur ${g}</span></li>`);
+    expect(html.replace(/&#39;/g, "'")).toContain(`<p class="lead">Le niveau d'alerte de la préfecture n'a pas pu être lu\u00a0: vérifiez-le sur ${g} avant de monter au volcan.</p>`);
     expect(html).toContain(`Accès à l'Enclos\u00a0: à vérifier sur <a href="https://www.reunion.gouv.fr/Actualites/Communiques-de-presse" aria-label="reunion.gouv.fr"><span class="adrweb">reunion.<wbr>gouv.<wbr>fr</span></a>, avant de partir.`);
     expect(html).not.toMatch(/ORSEC(?:<\/abbr>)?[^<]*<b>Vigilance/);
     expect(html).not.toContain("partiellement ouvert");

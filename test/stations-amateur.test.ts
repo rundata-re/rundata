@@ -101,6 +101,21 @@ describe("an amateur network's stations (the user, 10/11/2026: « telles quelles
     expect(noms(body(await meteoActuelle(await cache(), "Saint-Pierre", NOW, "jour")))).toContain(meteorOi.SOURCE.nom);
   });
 
+  it("tells the connector a station's commune and side of the island only when they are not the place's, the place pages on each", async () => {
+    const outil = body(await meteoActuelle(await cache(), "Saint-Paul", NOW));
+    const page = body(await meteoActuelle(await cache(), "Saint-Paul", NOW, "jour"));
+    expect(outil.stations.map((s: StationAnswer) => s.station)).toEqual(page.stations.map((s: StationAnswer) => s.station));
+    outil.stations.forEach((s: StationAnswer & { versant?: string }, i: number) => {
+      const p = page.stations[i];
+      expect(p.commune && p.versant).toBeTruthy();
+      expect(s.commune).toBe(p.commune === outil.lieu.commune ? undefined : p.commune);
+      expect(s.versant).toBe(p.versant === outil.lieu.versant ? undefined : p.versant);
+    });
+    // Both cases are in this answer: one station said, one left to `lieu`.
+    expect(outil.stations.some((s: StationAnswer) => s.commune)).toBe(true);
+    expect(outil.stations.some((s: StationAnswer) => !s.commune)).toBe(true);
+  });
+
   it("leaves the amateur stations out of the island's tour", async () => {
     const { tour, all } = await islandTour(await cache(), NOW);
     expect(tour.some(({ o }) => o.station.source === "meteor_oi")).toBe(false);

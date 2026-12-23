@@ -15,9 +15,12 @@ const LISTED = 12;
 // Past this, the newest hour is not late: its copy is stuck (meteofrance.ts serves its last copy when it cannot read it).
 const STUCK_MS = 90 * 60_000;
 
-/** Every hour, how it is written: one hour from the first time to the second, Réunion time. */
+/**
+ * Every hour, how it is written: from the first time to the second, Réunion time, its rain in mm (`unite`), the unit
+ * said once for the hours (23/12/2026: « 0 mm » on each was the most repeated text of meteo_actuelle).
+ */
 export const CONVENTION =
-  "« 14:00–15:00 : 1,4 mm » : la pluie tombée entre 14:00 et 15:00, heure de La Réunion.";
+  "« \"14:00–15:00\": 1.4 » : 1,4 mm de pluie tombée entre 14:00 et 15:00, heure de La Réunion\u00a0; null : heure non mesurée.";
 
 export const day = (ms: number) => Math.floor((ms + LOCAL_MS) / (24 * HOUR_MS));
 /**
@@ -34,7 +37,8 @@ const between = (from: number, to: number) => paire(mins(from), mins(to), true);
 /** « aujourd'hui », « hier », or the date, for the day `ms` falls in. */
 const dayWord = (ms: number, now: number) =>
   day(ms) === day(now) ? "aujourd'hui" : day(ms) === day(now) - 1 ? "hier" : new Date(ms + LOCAL_MS).toISOString().slice(8, 10) + "/" + new Date(ms + LOCAL_MS).toISOString().slice(5, 7);
-const mm = (x: number) => `${fr(Math.round(x * 10) / 10)} mm`;
+const mm1 = (x: number) => Math.round(x * 10) / 10;
+const mm = (x: number) => `${fr(mm1(x))} mm`;
 
 /**
  * When the hours listed, the newest ending at `end`, reach into yesterday without covering all of it: where they start
@@ -138,7 +142,7 @@ export function recentRainBlock(rain: RecentRain, station: StationRain, lieu: st
   const listed = k0 >= LISTED ? hours.length : LISTED;
   // Dry hours in a row in one line (« hier 19:00–07:00 : 0 mm »), each hour of rain or not measured on its own: a dry
   // night was 13 lines of « 0 mm », the most of meteo_actuelle's size.
-  const lines: string[] = [];
+  const lines: [string, number | string | null][] = [];
   const shown = hours.slice(0, listed);
   for (let k = 0; k < shown.length; ) {
     let j = k;
@@ -146,13 +150,15 @@ export function recentRainBlock(rain: RecentRain, station: StationRain, lieu: st
     const e = end - k * HOUR_MS;
     const b = end - (j + 1) * HOUR_MS;
     const prefix = day(b) < day(t) ? `${dayWord(b, t)} ` : "";
-    lines.push(`${prefix}${span(b, e)} : ${shown[k] == null ? "non mesurée" : mm(shown[k]!)}`);
+    lines.push([`${prefix}${span(b, e)}`, shown[k] == null ? null : mm1(shown[k]!)]);
     k = j + 1;
   }
   // Yesterday's hours listed cover part of it only: their sum is not yesterday's rain (« il a plu combien hier ? »).
   const hier = hierPartiel(end, listed, t);
-  if (stuck) lines.unshift(`${day(end) < day(t) ? `${dayWord(end, t)} ` : ""}${span(end, from)} : non lue (la lecture de rundata.re n'a pas abouti)`);
-  if (newest) lines.unshift(`${span(from, newest)} : ${partialWhole ? "" : "au moins "}${mm(partial)} (${stuck ? "dernières mesures lues, toutes les 6 minutes" : "heure en cours"})`);
+  if (stuck) lines.unshift([`${day(end) < day(t) ? `${dayWord(end, t)} ` : ""}${span(end, from)}`, "non lue (la lecture de rundata.re n'a pas abouti)"]);
+  // The hour under way (or, stuck, the last 6-minute measures read) named beside the hours, its sum a floor when a slot is missing.
+  const enCours = newest ? span(from, newest) : undefined;
+  if (enCours) lines.unshift([enCours, partialWhole ? mm1(partial) : `au moins ${fr(mm1(partial))}`]);
 
   const avertissements = [...station.fit.avertissements];
   if (station.fit.pertinence !== "bonne") {
@@ -169,7 +175,9 @@ export function recentRainBlock(rain: RecentRain, station: StationRain, lieu: st
     nature: "mesure (pluviomètre Météo-France)",
     derniere_pluie: derniere,
     cumul_depuis_minuit: cumul,
-    par_heure: lines,
+    unite: "mm",
+    par_heure: Object.fromEntries(lines),
+    ...(enCours ? (stuck ? { dernieres_mesures_lues: `${enCours}, toutes les 6 minutes` } : { heure_en_cours: enCours }) : {}),
     hier_partiel: hier,
     convention: CONVENTION,
     bruine,

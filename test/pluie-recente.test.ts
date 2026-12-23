@@ -70,14 +70,16 @@ describe("the rain of the last hours", () => {
     const rain = { hourly: HOURLY, slots: () => [] };
     const b = recentRainBlock(rain, { id: "97412356", nom: "La Crête", fit: near }, "Saint-Joseph", NOW, false)!;
     // The value dated 08:00Z (12 h in Réunion) is the rain from 11 h to 12 h.
-    expect(b.par_heure.slice(0, 3)).toEqual(["11:00–12:00 : 2,6 mm", "10:00–11:00 : 9,1 mm", "09:00–10:00 : 0,6 mm"]);
+    expect(Object.entries(b.par_heure).slice(0, 3)).toEqual([["11:00–12:00", 2.6], ["10:00–11:00", 9.1], ["09:00–10:00", 0.6]]);
+    // The unit once for the hours.
+    expect(b.unite).toBe("mm");
     expect(b.convention).toBe(CONVENTION);
     expect(b.derniere_pluie).toBe("aujourd'hui entre 11:00 et 12:00");
     // Midnight to noon: 2.6 + 9.1 + 0.6 (the 0.2 of yesterday 20 h–21 h left out).
     expect(b.cumul_depuis_minuit).toBe("12,3 mm de 00:00 à 12:00");
     // Twelve hours, the dry ones in a row in one line: 00:00 to 09:00.
-    expect(b.par_heure).toHaveLength(4);
-    expect(b.par_heure.at(-1)).toBe("00:00–09:00 : 0 mm");
+    expect(Object.keys(b.par_heure)).toHaveLength(4);
+    expect(Object.entries(b.par_heure).at(-1)).toEqual(["00:00–09:00", 0]);
   });
 
   it("says the hours not read when the hourly package is stuck on an old copy, never as the hour under way", () => {
@@ -85,11 +87,14 @@ describe("the rain of the last hours", () => {
     const now = new Date("2026-10-25T13:30:00Z");
     const slots = Array.from({ length: 9 }, (_, k) => ({ time: iso(Date.parse("2026-10-25T13:24:00Z") - k * SLOT), rr: 0 }));
     const b = recentRainBlock({ hourly: HOURLY, slots: () => slots }, { id: "97412356", nom: "La Crête", fit: near }, "Saint-Joseph", now, false)!;
-    expect(b.par_heure.slice(0, 3)).toEqual([
-      "16:30–17:24 : 0 mm (dernières mesures lues, toutes les 6 minutes)",
-      "12:00–16:30 : non lue (la lecture de rundata.re n'a pas abouti)",
-      "11:00–12:00 : 2,6 mm",
+    expect(Object.entries(b.par_heure).slice(0, 3)).toEqual([
+      ["16:30–17:24", 0],
+      ["12:00–16:30", "non lue (la lecture de rundata.re n'a pas abouti)"],
+      ["11:00–12:00", 2.6],
     ]);
+    // The last measures read named, never as the hour under way.
+    expect(b.dernieres_mesures_lues).toBe("16:30–17:24, toutes les 6 minutes");
+    expect(b).not.toHaveProperty("heure_en_cours");
     // The last rain read is before the hours not read: it may have rained since.
     expect(b.derniere_pluie).toBe("aujourd'hui entre 11:00 et 12:00 (de 12:00 à 16:30, non lue : il a pu pleuvoir pendant ce temps)");
     // Rain measured after them is the last rain: said as it is.
@@ -105,13 +110,13 @@ describe("the rain of the last hours", () => {
     // An hour late only (the next one not published yet): still the hour under way.
     const late = new Date("2026-10-25T09:20:00Z");
     const recent = Array.from({ length: 13 }, (_, k) => ({ time: iso(Date.parse("2026-10-25T09:18:00Z") - k * SLOT), rr: 0 }));
-    expect(recentRainBlock({ hourly: HOURLY, slots: () => recent }, { id: "97412356", nom: "La Crête", fit: near }, "Saint-Joseph", late, false)!.par_heure[0]).toBe("12:00–13:18 : 0 mm (heure en cours)");
+    expect(recentRainBlock({ hourly: HOURLY, slots: () => recent }, { id: "97412356", nom: "La Crête", fit: near }, "Saint-Joseph", late, false)!).toMatchObject({ heure_en_cours: "12:00–13:18", par_heure: { "12:00–13:18": 0 } });
   });
 
   it("goes back 24 hours when the last rain is older than 12 hours, yesterday's hours named", () => {
     const b = recentRainBlock({ hourly: HOURLY, slots: () => [] }, { id: "97422440", nom: "Plaine des Cafres", fit: near }, "Plaine des Cafres", NOW, false)!;
     // Twenty-four hours, the hour of rain on its own between the dry ones, each run in one line.
-    expect(b.par_heure).toEqual(["hier 23:00–12:00 : 0 mm", "hier 22:00–23:00 : 0,2 mm", "hier 12:00–22:00 : 0 mm"]);
+    expect(b.par_heure).toEqual({ "hier 23:00–12:00": 0, "hier 22:00–23:00": 0.2, "hier 12:00–22:00": 0 });
     expect(b.derniere_pluie).toBe("hier entre 22:00 et 23:00");
     expect(b.cumul_depuis_minuit).toBe("0 mm de 00:00 à 12:00");
   });
@@ -119,11 +124,11 @@ describe("the rain of the last hours", () => {
   it("says that yesterday's hours listed are part of it only, and where its whole day is, read from those hours", () => {
     // Twenty-four hours back from noon: yesterday from 12:00 to midnight, never its sum given as yesterday's rain.
     const b = recentRainBlock({ hourly: HOURLY, slots: () => [] }, { id: "97422440", nom: "Plaine des Cafres", fit: near }, "Plaine des Cafres", NOW, false)!;
-    expect(b.par_heure.at(-1)).toBe("hier 12:00–22:00 : 0 mm");
+    expect(Object.entries(b.par_heure).at(-1)).toEqual(["hier 12:00–22:00", 0]);
     expect(b.hier_partiel).toBe("Les heures d'hier ci-dessus ne vont que de 12:00 à 24:00 : pour la pluie de toute la journée d'hier, historique_meteo.");
     // Twelve hours back from noon, all of today: no field.
     const today = recentRainBlock({ hourly: HOURLY, slots: () => [] }, { id: "97412356", nom: "La Crête", fit: near }, "Saint-Joseph", NOW, false)!;
-    expect(today.par_heure.some((l) => l.startsWith("hier"))).toBe(false);
+    expect(Object.keys(today.par_heure).some((l) => l.startsWith("hier"))).toBe(false);
     expect(today.hier_partiel).toBeUndefined();
     // Read from the hours, never written in: at 17:29, twelve hours back reach yesterday's 17:00 to midnight.
     const evening = new Date("2026-10-25T13:29:00Z");
@@ -143,8 +148,8 @@ describe("the rain of the last hours", () => {
       derniere_pluie: "aujourd'hui entre 12:24 et 12:30",
       cumul_depuis_minuit: "0,4 mm de 00:00 à 12:54",
     });
-    expect(r.pluie_recente.par_heure[0]).toBe("12:00–12:54 : 0,4 mm (heure en cours)");
-    expect(r.pluie_recente.par_heure[1]).toBe("00:00–12:00 : 0 mm");
+    expect(Object.entries(r.pluie_recente.par_heure).slice(0, 2)).toEqual([["12:00–12:54", 0.4], ["00:00–12:00", 0]]);
+    expect(r.pluie_recente.heure_en_cours).toBe("12:00–12:54");
     expect(r.resume).toContain("Pluie à Saint-Joseph (pluviomètre, ");
     expect(r.resume).toContain("dernière pluie aujourd'hui entre 12:24 et 12:30\u00a0; 0,4 mm de 00:00 à 12:54 (depuis minuit).");
     expect(r.pluie_recente.bruine).toBeUndefined();
@@ -213,10 +218,10 @@ describe("the rain of the last hours", () => {
       const at = async (now: string, hourly = true) =>
         body(await meteoActuelle(await cache({}, undefined, new Date(now), hourly), "Saint-Joseph", new Date(now)));
       // 09:10Z: the 09:00Z hour is not due before 09:15Z, the 08:00Z one in hand is enough.
-      expect((await at("2026-10-25T09:10:00Z")).pluie_recente.par_heure[1]).toBe("00:00–12:00 : 0 mm");
+      expect((await at("2026-10-25T09:10:00Z")).pluie_recente.par_heure["00:00–12:00"]).toBe(0);
       expect(calls).toBe(0);
       // 09:20Z: due, asked again; unreadable here, so the hours in hand.
-      expect((await at("2026-10-25T09:20:00Z")).pluie_recente.par_heure[1]).toBe("00:00–12:00 : 0 mm");
+      expect((await at("2026-10-25T09:20:00Z")).pluie_recente.par_heure["00:00–12:00"]).toBe(0);
       expect(calls).toBe(1);
       // Never read: the answer goes without the block.
       const r = await at("2026-10-25T09:20:00Z", false);

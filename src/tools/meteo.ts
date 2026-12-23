@@ -407,6 +407,7 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     : list.map((p) => p.source);
   const sources = credits([...dits, ...(rain ? [radar.SOURCE] : []), ...(uvPrevu ? [uv.SOURCE] : []), ...(uvMesure_ ? [uvMesure.SOURCE, uvMesure.SOURCE_OZONE] : [])]);
 
+  const lieuVersant = versant(r.lieu.lon, r.lieu.lat);
   const resume = shown.length
     ? `Mesures les plus proches ${de(r.lieu.nom)} — ` +
       shown
@@ -421,10 +422,15 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     lieu: placeBlock(lieu, r),
     resume: resumeAll,
     stations: chosen.map(({ o, stale, f }) => {
-      const { avertissements, score: _score, ...rest } = f;
+      const { avertissements, score: _score, ...fit } = f;
       const block = stationBlock(o, stale, now, recent === true);
       const all = [...avertissements, ...(block.avertissements ?? [])];
-      return { ...block, ...rest, ...(all.length ? { avertissements: all } : {}) };
+      // For the tool, a station's commune and side of the island only when they are not the place's (`lieu` says those
+      // once): 23/12/2026, « centre (cirques, plaines) » four times at Cilaos. The place pages read them on each.
+      const out: Partial<typeof block & typeof fit> = { ...block, ...fit, ...(all.length ? { avertissements: all } : {}) };
+      if (recent === true && out.commune === r.lieu.commune) delete out.commune;
+      if (recent === true && out.versant === lieuVersant) delete out.versant;
+      return out;
     }),
     ...(recent === true && chosen.length ? { natures: natures(chosen.map((x) => x.o.station.source)) } : {}),
     // For the tool, the unit once for the max and the min; the place pages read it on each.

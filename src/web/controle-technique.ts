@@ -5,7 +5,8 @@
  * script); a small script lets the reader pick the vehicle and the energy (only the energies declared for that vehicle:
  * a motorbike's is « toutes énergies ») and sort by price, in one table for the island (a sort, never a ranking: no
  * rank, no colour, the day once on each line). The words were written for this block (22/12/2026); the tool
- * annuaire_services_publics gives the same lines (tools/controle-technique.ts).
+ * annuaire_services_publics gives the same lines (tools/controle-technique.ts). Folded under its title on /carburants, a
+ * page of fuel prices (23/12/2026): a link to #controle-technique opens it (UNFOLD_SCRIPT, its <details> a child of the section).
  */
 import * as ct from "../vie/controle-technique.js";
 import { brut, html } from "./html.js";
@@ -67,10 +68,11 @@ export function controleTechniqueBlock(now = new Date()): string {
   const packed = centres.map((c) => c.tarifs.map((t) => [t[0], t[1], t[2], di.get(t[3]), t[4], t[5], di.get(t[6])]));
   return html`<section id="controle-technique" aria-labelledby="h-ct" data-d="${JSON.stringify(days)}" data-p="${JSON.stringify(packed)}"><div class="sec-h"><h2 id="h-ct">Le prix du contrôle technique, centre par centre</h2></div>
   <p>Le prix de la visite et de la contre-visite de chaque centre de l'île, tel qu'il l'a déclaré, avec la date de ce tarif.</p>
+  <details class="ct-plie"><summary>Voir les ${centres.length} centres, commune par commune</summary>
   <form id="ctf" class="card filter" hidden aria-label="Véhicule et énergie"><label>Véhicule <select name="v">${options(ct.VEHICULES, V)}</select></label><label>Énergie <select name="e">${options(ct.ENERGIES, E)}</select></label>
   <span class="tabs" role="group" aria-label="Ordre"><button type="button" data-t="p" aria-pressed="false">Trier par prix de la visite</button><button type="button" data-t="c" aria-pressed="true">Trier par commune</button></span><p class="note" id="ctf-n" aria-live="polite"></p></form>
   <div class="card kind ct-communes">${groups}</div>
   <div class="card table-wrap" id="ct-tout" hidden><table class="drought"><caption class="sr">Le prix du contrôle technique, centre par centre</caption>${HEAD}<tbody></tbody></table></div>
   <p class="note">${ct.A_SAVOIR}</p>
-  <p class="note">${SOURCE_LIGNE(ct.LU_LE)}</p>${brut(script(SCRIPT))}</section>`.texte;
+  <p class="note">${SOURCE_LIGNE(ct.LU_LE)}</p></details>${brut(script(SCRIPT))}</section>`.texte;
 }

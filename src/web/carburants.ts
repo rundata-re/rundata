@@ -10,7 +10,7 @@ import { connectorCta, crumbBar, crumbs, jourMois, lienNom, webPage } from "./do
 import { controleTechniqueBlock } from "./controle-technique.js";
 import type { Alerte } from "./data.js";
 import { brut, href as lienSur, html } from "./html.js";
-import { credits, DESCRIPTION_MAX, layout } from "./pages.js";
+import { credits, DESCRIPTION_MAX, folded, layout } from "./pages.js";
 import { faqPage, texteStable, type Faq } from "./texte-stable.js";
 
 const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
@@ -65,6 +65,28 @@ export function descriptionOf(p: carburants.Prix | undefined): string {
   return [`${head} Prix maximum du préfet.`].find((x) => x.length <= DESCRIPTION_MAX) ?? head;
 }
 
+/** « le litre », « la bouteille de 12,5 kg ». */
+const par = (x: carburants.Produit) => {
+  const u = carburants.uniteOf(x).replace(/^€\//, "");
+  return u ? `${u === "litre" ? "le" : "la"} ${u}` : "";
+};
+
+/**
+ * The month's three prices people look for (sans plomb, gazole, gas bottle) in big figures under the title, each with
+ * its gap to last month: the page's first look (UX review 23/12/2026). The same prices as the tool's resume.
+ */
+function chiffres(m: carburants.Mois, precedent?: string): string {
+  const main = ["supercarburant", "gazole", "gaz"].map((k) => m.produits.find((x) => x.produit.toLowerCase() === k)).filter((x): x is carburants.Produit => !!x);
+  if (!main.length) return "";
+  const mois = precedent && carburants.monthOf(precedent).replace(/ \d{4}$/, "");
+  const ecart = (x: carburants.Produit) => {
+    const d = signed(x);
+    return d && mois ? `${d} par rapport à ${mois}` : "";
+  };
+  // Spaces between the spans: the li is a grid (no visible gap), and a screen reader reads « Sans plomb 2,00 € », not « Sans plomb2,00 € ».
+  return html`<ul class="cf" aria-label="Les prix du mois">${main.map((x) => html`<li><span class="cf-n">${carburants.label(x.produit)}</span> <span class="cf-v">${brut(keep(eur(x.prix_eur)))}</span> <span class="cf-u">${brut(say(par(x)))}</span>${ecart(x) ? html` <span class="cf-u">${brut(say(ecart(x)))}</span>` : ""}${x.note ? html` <span class="cf-u">${brut(say(x.note))}</span>` : ""}</li>`)}</ul>`.texte;
+}
+
 export function carburantsPage(origin: string, data: Cached<carburants.Prix> | null, now = new Date(), alerte?: Alerte): string {
   const p = data?.value;
   const s = p && fuelSay(p, now);
@@ -80,7 +102,7 @@ export function carburantsPage(origin: string, data: Cached<carburants.Prix> | n
   // lienNom(), crumbBar(): HTML the site writes itself.
   const lead = !s ? html`<p class="lead">${INDISPONIBLE.slice(0, -1)}\u00a0: voir la préfecture (${brut(lienNom(carburants.SOURCE.url, "reunion.gouv.fr", ' rel="noopener"'))}).</p>`
     : s.annonce ? html`<p class="lead">${brut(say(s.annonce))}.</p>${s.jusquau ? html`<p class="lead">${brut(say(s.jusquau))}.</p>` : ""}`
-    : html`<p class="lead">${brut(say(`${s.depuis} : ${s.lignes}`))}.</p>${pending}`;
+    : html`${brut(chiffres(s.vigueur!, p!.precedent_depuis))}<p class="lead">${brut(say(`${s.depuis}, fixés par le préfet`))}\u00a0: les mêmes dans toute l'île.</p>${pending}`;
 
   const band = html`${brut(crumbBar("Prix des carburants"))}
 <div class="wrap intro"><div class="pitch">
@@ -91,11 +113,19 @@ export function carburantsPage(origin: string, data: Cached<carburants.Prix> | n
 
   // Before the 1st, the columns say which prices apply when.
   const head = (day: string, prev: boolean) => (s?.avenir ? (prev ? `Jusqu'au ${firstOf(eve(p!.depuis))}` : `Au ${firstOf(day)}`) : firstOf(day));
+  // Two columns, readable at 390 px (UX review 23/12/2026): last month's price and the gap under each price.
+  const avant = (x: carburants.Produit) =>
+    p?.precedent_depuis && x.precedent_eur != null
+      ? html`<br><span class="note">${brut(say(`${signed(x)} ; ${head(p.precedent_depuis, true).replace(/ \d{4}$/, "").replace(/^J/, "j")} : ${eur(x.precedent_eur)}`))}</span>`
+      : "";
+  // The order's long wordings, said short in the table, given whole under it, folded.
+  const longs = p ? p.produits.flatMap((x) => { const l = carburants.libelleArrete(x.produit); return l ? [html`<li><b>${carburants.label(x.produit)}</b>\u00a0: « ${l} »</li>`] : []; }) : [];
+  const libelles = longs.length ? folded(true, "Les libellés exacts de l'arrêté", html`<ul class="plain">${longs}</ul>`.texte) : "";
   const table = p
     ? html`<section aria-labelledby="h-prix"><div class="sec-h"><h2 id="h-prix">Tous les prix maximum</h2></div>
-  <div class="card table-wrap"><table class="drought"><caption class="sr">Tous les prix maximum</caption><thead><tr><th scope="col">Produit</th><th scope="col">${brut(say(head(p.depuis, false)))}</th>${p.precedent_depuis ? html`<th scope="col">${brut(say(head(p.precedent_depuis, true)))}</th>` : ""}<th scope="col">Écart</th></tr></thead><tbody>
-  ${p.produits.map((x, i) => html`${i ? "\n  " : ""}<tr><th scope="row">${carburants.label(x.produit)}${x.unite ? html` <span class="note">(${x.unite})</span>` : ""}${x.note ? html`<br><span class="note">${x.note}</span>` : ""}</th><td><b>${eur(x.prix_eur)}</b></td>${p.precedent_depuis ? html`<td>${x.precedent_eur != null ? eur(x.precedent_eur) : ""}</td>` : ""}<td>${signed(x)}</td></tr>`)}
-  </tbody></table></div>
+  <div class="card table-wrap"><table class="drought"><caption class="sr">Tous les prix maximum</caption><thead><tr><th scope="col">Produit</th><th scope="col">${brut(say(head(p.depuis, false)))}</th></tr></thead><tbody>
+  ${p.produits.map((x, i) => html`${i ? "\n  " : ""}<tr><th scope="row">${carburants.label(x.produit)}${carburants.uniteOf(x) ? html` <span class="note">(${carburants.uniteOf(x)})</span>` : ""}</th><td><b>${brut(keep(eur(x.prix_eur)))}</b>${x.note ? html`<br><span class="note">${brut(say(x.note))}</span>` : ""}${avant(x)}</td></tr>`)}
+  </tbody></table></div>${brut(libelles)}
   <p class="note">D'après <a href="${lienSur(p.lien)}" rel="noopener">le communiqué de la préfecture</a> : « ${p.titre} ».</p></section>`
     : "";
 

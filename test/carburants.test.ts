@@ -6,6 +6,7 @@ import { annuaireTool } from "../src/tools/annuaire.js";
 import { carburantsAnswer, FUEL, keep } from "../src/tools/carburants.js";
 import { handle } from "../src/app.js";
 import { carburantsPage, descriptionOf, titleOf } from "../src/web/carburants.js";
+import { CSS } from "../src/web/style.js";
 import { dansLeWorker, horsWorker } from "./contexte.js";
 
 const fixture = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
@@ -196,7 +197,25 @@ describe("the prefect's fuel prices", () => {
     for (const depuis of ["2026-09-01", "2026-02-01", "2026-12-01"]) expect(descriptionOf({ ...prix, depuis }).length).toBeLessThanOrEqual(160);
     // A figure the order does not give is left out, not printed empty.
     expect(descriptionOf({ ...prix, produits: prix.produits.filter((x) => x.produit !== "Gazole") })).toBe("Prix de l'essence à La Réunion en octobre 2026 : sans plomb 2,00 €/L, gaz 20,81 € la bouteille. Prix maximum du préfet.");
-    expect(page).toContain("<td><b>1,26 €</b></td>");
+    // The three prices people look for in big figures, each with its gap to last month (UX review 23/12/2026).
+    expect(page).toContain('<ul class="cf" aria-label="Les prix du mois"><li><span class="cf-n">Sans plomb</span> <span class="cf-v">2,00 €</span> <span class="cf-u">le litre</span> <span class="cf-u">+0,17 € par rapport à septembre</span></li>');
+    expect(page).toContain('<span class="cf-n">Gaz</span> <span class="cf-v">20,81 €</span> <span class="cf-u">la bouteille de 12,5 kg</span> <span class="cf-u">+0,21 € par rapport à septembre</span> <span class="cf-u">18 € avec aides locales</span>');
+    expect(page).toContain(`<p class="lead">${jm("Prix maximum depuis le 1er octobre 2026")}, fixés par le préfet : les mêmes dans toute l'île.</p>`);
+    // Two columns, readable at 390 px: last month's price and the gap under each price, no column cut at the edge.
+    expect(page).toContain(`<td><b>2,00 €</b><br><span class="note">+0,17 € ; ${jm("1er septembre")} : 1,83 €</span></td>`);
+    expect(page).toContain("<td><b>1,26 €</b><br>");
+    expect(page).not.toContain("Écart");
+    expect(page).not.toMatch(/<th scope="col">[^<]*<span class="jm">1er septembre/);
+    // The order's long wordings said short, given whole under the table, folded.
+    expect(page).toContain('<th scope="row">Sans plomb, professionnels de la mer <span class="note">(€/litre)</span></th>');
+    expect(page).toContain("<details><summary>Les libellés exacts de l'arrêté</summary><ul class=\"plain\"><li><b>Sans plomb, professionnels de la mer</b> : « Supercarburant destiné aux professionnels de la mer »</li>");
+    // The roadworthiness test folded under its title, on a page of fuel prices.
+    expect(page).toMatch(/<h2 id="h-ct">Le prix du contrôle technique, centre par centre<\/h2><\/div>\s*<p>[^<]*<\/p>\s*<details class="ct-plie"><summary>Voir les \d+ centres, commune par commune<\/summary>\s*<form id="ctf"/);
+    // Its address (/carburants#controle-technique, given by the tools) lands on its title, below the sticky header.
+    expect(page).toContain('<section id="controle-technique"');
+    expect(CSS).toContain("#controle-technique{scroll-margin-top:1rem}");
+    // The three prices on rows they share: a name on two lines leaves its figure level with the others'.
+    expect(CSS).toContain(".cf li{grid-row:span 5;grid-template-rows:subgrid");
     // No green dot: the order's month, not a reading of the day.
     expect(page).toContain('<p class="pill">Arrêté du préfet · Prix depuis le 1er octobre</p>');
     expect(page).toContain('content="https://rundata.re/og/carburants.');
@@ -219,7 +238,7 @@ describe("the prefect's fuel prices", () => {
     const cache = new Cache();
     const r = await handle(new Request("https://rundata.re/carburants", { headers: { accept: "text/html" } }), cache);
     expect(r.status).toBe(200);
-    expect(flat(await r.text())).toContain("sans plomb 2,00 €/litre (+0,17 €)");
+    expect(flat(await r.text())).toContain('<span class="cf-v">2,00 €</span> <span class="cf-u">le litre</span> <span class="cf-u">+0,17 € par rapport à septembre</span>');
   });
 });
 
@@ -246,7 +265,10 @@ describe("a new order read before its 1st", () => {
       expect(page, t).toContain('<h1>Prix des carburants à La Réunion, octobre 2025</h1>');
       // The page is put in French typography as it is sent (web/typo.ts), not here.
       expect(page, t).toContain(jm(`<p class="lead">${ANNONCE.replaceAll("\u00a0;", " ;")}.</p><p class="lead">En vigueur jusqu&#39;au 31 octobre : sans plomb 1,56 €/litre ; gazole 1,24 €/litre ; gaz 19,09 € la bouteille de 12,5 kg.</p>`));
-      expect(page, t).toContain(jm('<th scope="col">Au 1er novembre 2025</th><th scope="col">Jusqu&#39;au 31 octobre 2025</th>'));
+      expect(page, t).toContain(jm('<th scope="col">Au 1er novembre 2025</th></tr>'));
+      expect(page, t).toContain(jm('<td><b>1,54 €</b><br><span class="note">−0,02 € ; jusqu&#39;au 31 octobre : 1,56 €</span></td>'));
+      // Before the 1st, no big figures: neither month would be the one of the day said alone.
+      expect(page, t).not.toContain('<ul class="cf"');
       expect(page, t).not.toMatch(IN_FORCE);
       expect(page, t).not.toContain("pas encore publiés");
     }
@@ -268,9 +290,10 @@ describe("a new order read before its 1st", () => {
   it("is in force from the 1st at 0 h, Réunion time, with no new reading", () => {
     const page = render("https://rundata.re", at(nov()), new Date("2025-10-31T20:00:00Z"));
     expect(page).toContain('<h1>Prix des carburants à La Réunion, novembre 2025</h1>');
-    expect(page).toContain(jm('<p class="lead">Prix maximum depuis le 1er novembre 2025 : sans plomb 1,54 €/litre (−0,02 €) ; gazole 1,23 €/litre (−0,01 €)'));
+    expect(page).toContain(jm("<p class=\"lead\">Prix maximum depuis le 1er novembre 2025, fixés par le préfet : les mêmes dans toute l'île.</p>"));
+    expect(page).toContain('<span class="cf-n">Sans plomb</span> <span class="cf-v">1,54 €</span> <span class="cf-u">le litre</span> <span class="cf-u">−0,02 € par rapport à octobre</span>');
     expect(page).not.toContain(jm("au 1er novembre,"));
-    expect(carburantsPage("https://rundata.re", at(nov()), new Date("2025-10-31T20:00:00Z"))).toContain('depuis le <span class="jm">1er novembre</span> 2025 : sans plomb 1,54\u00a0€/litre (−0,02\u00a0€)');
+    expect(carburantsPage("https://rundata.re", at(nov()), new Date("2025-10-31T20:00:00Z"))).toContain('<span class="cf-v">1,54\u00a0€</span> <span class="cf-u">le litre</span> <span class="cf-u">−0,02\u00a0€ par rapport à octobre</span>');
     expect(page).not.toContain("En vigueur jusqu");
   });
 
@@ -284,7 +307,9 @@ describe("a new order read before its 1st", () => {
     expect(r.en_vigueur_depuis).toBe("1er octobre 2025");
     expect(r.prix_maximums[0]).toMatchObject({ produit: "Sans plomb", prix: "1,56 €/litre" });
     expect(r.a_venir).toMatchObject({ applicables_le: "1er novembre 2025" });
-    expect(r.a_venir.prix_maximums[4].produit).toBe("Supercarburant destiné aux professionnels de la mer");
+    // Said short as on the page, with the order's own wording beside it.
+    expect(r.a_venir.prix_maximums[4]).toMatchObject({ produit: "Sans plomb, professionnels de la mer", libelle_arrete: "Supercarburant destiné aux professionnels de la mer" });
+    expect(r.a_venir.prix_maximums[0].libelle_arrete).toBeUndefined();
     expect(r.a_venir.prix_maximums[0]).toMatchObject({ produit: "Sans plomb", prix: "1,54 €/litre", mois_precedent: "1,56 €", evolution: "−0,02 €" });
     expect(r.avertissements).toEqual([]);
     // At 0 h on the 1st: November's, in force.
@@ -362,5 +387,39 @@ describe("a copy kept because its read failed", () => {
     const r = JSON.parse((await carburantsAnswer(cache, new Date(clock))).content[0].text);
     expect(r.avertissements).toContain("Copie de secours : la source répond, mais rundata.re n'arrive pas à lire ce qu'elle publie.");
     expect(r.avertissements).not.toContain("Copie de secours : la source n'a pas répondu.");
+  });
+});
+
+describe("the products said short", () => {
+  // December 2026's order, its two GNR as written (the unit inside the second).
+  const GNR1 = "GNR relevant des produits pétroliers mentionnés à l'annexe 1 de l'arrêté du 27 octobre 2026";
+  const GNR2 = "GNR (€/litre) relevant d'un autre code CANA non mentionné à l’annexe 1 de l’arrêté du 27 octobre 2026, notamment destiné à la production d'électricité";
+
+  it("in a few words for a table cell, the order's wording beside, its unit even when written inside", () => {
+    expect([GNR1, GNR2, "Supercarburant", "Gazole", "Gaz", "Pétrole lampant", "Supercarburant destiné aux professionnels de la mer"].map(carburants.label))
+      .toEqual(["GNR", "GNR, autres usages", "Sans plomb", "Gazole", "Gaz", "Pétrole lampant", "Sans plomb, professionnels de la mer"]);
+    expect(carburants.libelleArrete(GNR2)).toBe("GNR relevant d'un autre code CANA non mentionné à l’annexe 1 de l’arrêté du 27 octobre 2026, notamment destiné à la production d'électricité");
+    expect([GNR1, "Supercarburant", "Gazole"].map(carburants.libelleArrete)).toEqual([GNR1, undefined, undefined]);
+    expect(carburants.uniteOf({ produit: GNR2, unite: "" })).toBe("€/litre");
+    // A wording none of the rules knows is said as the order writes it.
+    expect(carburants.label("Fioul domestique")).toBe("Fioul domestique");
+  });
+
+  it("on the page, the unit of the second GNR in its cell and both wordings under the table", () => {
+    const NOW = new Date("2026-12-12T08:00:00Z");
+    const prix: carburants.Prix = {
+      depuis: "2026-12-01", precedent_depuis: "2026-11-01", titre: "Prix des carburants", lien: LIEN, lu: NOW.toISOString(),
+      produits: [
+        { produit: "Supercarburant", unite: "€/litre", prix_eur: 1.82, precedent_eur: 2.11 },
+        { produit: "Gazole", unite: "€/litre", prix_eur: 1.62, precedent_eur: 1.69 },
+        { produit: GNR1, unite: "€/litre", prix_eur: 1.09, precedent_eur: 1.15 },
+        { produit: GNR2, unite: "", prix_eur: 1.16 },
+      ],
+    };
+    const page = render("https://rundata.re", { value: prix, fetchedAt: NOW, stale: false }, NOW);
+    expect(page).toMatch(/<th scope="row">(?:<abbr[^>]*>)?GNR(?:<\/abbr>)?, autres usages <span class="note">\(€\/litre\)<\/span><\/th><td><b>1,16 €<\/b><\/td>/);
+    expect(page).toContain("annexe 1 de l&#39;arrêté du 27 octobre 2026 »</li>");
+    expect(page).toContain("notamment destiné à la production d&#39;électricité »</li>");
+    expect(page).not.toContain("GNR relevant des produits pétroliers mentionnés à l&#39;annexe 1 de l&#39;arrêté du 27 octobre 2026 <span");
   });
 });

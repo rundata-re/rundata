@@ -43,7 +43,7 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | queue « veille », sous-requêtes | 2 | 100 |
 | queue « espace club », sous-requêtes | 4 | 100 |
 | pire passage planifié, appels KV et D1 | 221 | 1 000 |
-| pire passage planifié, CPU (ms) | 12 418 | 30 000 |
+| pire passage planifié, CPU (ms) | 12 378 | 30 000 |
 | pire passage planifié, mémoire déclarée (Mo) | 112 | 128 |
 | passage le plus chargé (cadences les plus courtes), sous-requêtes | 229 | 720 |
 | vue la plus chère, sous-requêtes | 100 | 200 |
@@ -63,10 +63,10 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 | | sous-requêtes | lectures KV | écritures KV | appels D1 | lignes D1 lues | lignes D1 écrites | CPU (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| pire passage planifié | 3 567 | 82 | 82 | 57 | 4 006 | 2 294 | 12 418 |
-| tâche planifiée, par jour | 100 758 | 8 451 | 6 219 | 3 321 | 348 457 | 61 861 | 407 805 |
-| tâche planifiée, par jour, cadences les plus courtes | 121 714 | 10 275 | 8 955 | 3 801 | 353 497 | 61 861 | 556 085 |
-| tâche planifiée, par mois (30 jours) | 3 022 737 | 253 530 | 186 570 | 99 643 | 10 453 701 | 1 855 821 | 12 234 147 |
+| pire passage planifié | 3 567 | 82 | 82 | 57 | 4 006 | 2 294 | 12 378 |
+| tâche planifiée, par jour | 100 758 | 8 451 | 6 219 | 3 321 | 348 457 | 61 861 | 396 285 |
+| tâche planifiée, par jour, cadences les plus courtes | 121 714 | 10 275 | 8 955 | 3 801 | 353 497 | 61 861 | 544 565 |
+| tâche planifiée, par mois (30 jours) | 3 022 737 | 253 530 | 186 570 | 99 643 | 10 453 701 | 1 855 821 | 11 888 547 |
 | tâches planifiées à part, par jour | 5 810 | 169 | 169 |  |  |  | 2 933 |
 | tâches planifiées à part, par mois (30 jours) | 174 300 | 5 070 | 5 070 |  |  |  | 87 990 |
 | tâches GitHub, par jour | 0 |  | 5 | 2 |  | 28 700 |  |
@@ -87,7 +87,7 @@ CPU mesuré dans les journaux du Worker du 22/12/2026 07:55 au 23/12/2026 07:55,
 | partagees:liste | copies partagées : la liste des clés KV, une pour les copies et celles d'après | 5 min | 00:00 | 1 |  | 1 |  |  |  |  | code |
 | vigilance | copie partagée (KV) | 5 min | 00:00 | 5 |  | 1 |  |  |  | 70 | estimé |
 | actualites:fil | copie partagée (KV) | 5 min | 00:00 | 12 |  | 1 |  |  |  | 140 | mesuré |
-| web:bus | copie partagée (KV) | 5 min | 00:00 | 21 |  | 1 | 2 | 840 |  | 190 | mesuré |
+| web:bus | copie partagée (KV) | 5 min | 00:00 | 21 |  | 1 | 2 | 840 |  | 150 | mesuré |
 | web:crues | copie partagée (KV) | 15 min (5 au plus court) | 00:10 | 31 | 3 | 4 |  |  |  | 50 | estimé |
 | web:actualites | copie partagée (KV) | 30 min | 00:10 | 11 |  | 1 |  |  |  | 190 | mesuré |
 | web:trafic | copie partagée (KV) | 30 min | 00:05 | 31 |  | 1 | 2 | 840 |  | 160 | mesuré |

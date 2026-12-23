@@ -114,9 +114,12 @@ export const SHARED: Shared[] = [
   // the copy of KV; a view rebuilds it only past BUS_MAX_AGE_MS (web/site.ts), or past what it knows of a station.
   // Before /trafic's copy, which embeds it. 288 KV writes a day. Its cold cost: the three networks' feeds in real time
   // with their copies, 11 in the test (test/couts-froid.test.ts), and the two reads of the timetables in D1, which Node
-  // does not see; 19 at most before the answer in the views' logs, the banner's reads included: 20. Its CPU: the view's
-  // (BUDGET.md, measured).
-  { key: "web:bus", build: (cache, now) => buildBus(now, cache), every: 5, cold: 20, cpu: 190, offset: 0, before: ["web:trafic"] },
+  // does not see; 19 at most before the answer in the views' logs, the banner's reads included: 20. Its CPU, measured in
+  // Node on 23/12/2026 with the timetables of a build and three real-time feeds of Car Jaune: 110 to 150 ms for the first
+  // copy of an isolate, then about 10 ms (25 before the stations and their timetables were kept from one copy to the
+  // next, tools/transports.ts `stationDepartures`, web/data.ts `garesTrouvees`). Declared at its worst, the first: 150.
+  // It was the view's before, 190.
+  { key: "web:bus", build: (cache, now) => buildBus(now, cache), every: 5, cold: 20, cpu: 150, offset: 0, before: ["web:trafic"] },
   { key: "web:crues", build: buildCrues, every: (last) => (floodRaised(last as CruesAnswer | undefined).length ? 5 : 15), cold: 24, cpu: 50, range: { usual: 15, shortest: 5 }, offset: 10, alongside: true },
   { key: "web:actualites", build: buildActualites, every: 30, cold: 10, cpu: 190, offset: 10 },
   { key: "web:trafic", build: buildTrafic, every: 30, cold: 30, cpu: 160, offset: 5 },

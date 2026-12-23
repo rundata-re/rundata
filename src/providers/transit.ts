@@ -171,19 +171,48 @@ export interface StopPage {
 /** The stops of the indexed pages, from the build; none in an older bundle. */
 const INDEXED = new Set<number>((network as { indexes?: number[] }).indexes ?? []);
 
+/**
+ * The stop pages of a commune by their slug, built at the first need of one of them: a page's slug starts with its
+ * commune's, so a page holds groups of one commune only. A stop's page (pageOfStop) no longer builds the 4 900 of the
+ * island: 24 to 31 ms of CPU in a new isolate (Node, 23/12/2026), spent at each address of an old trip (/bus/trajet/…,
+ * a 404 that offers the page of the stop it names), which robots ask from all over the world, a new isolate nearly
+ * each time.
+ */
+const byCommune = new Map<string, Map<string, StopPage>>();
+let groupsOf: Map<string, StopGroup[]> | undefined;
+function communePages(commune: string): Map<string, StopPage> {
+  let m = byCommune.get(commune);
+  if (m) return m;
+  if (!groupsOf) {
+    groupsOf = new Map();
+    for (const g of GROUPS) {
+      const list = groupsOf.get(g.commune);
+      if (list) list.push(g);
+      else groupsOf.set(g.commune, [g]);
+    }
+  }
+  m = new Map();
+  for (const g of groupsOf.get(commune) ?? []) {
+    const key = `${slugCommune(g.commune)}/${slugOf(EXPANDED.get(g)!)}`;
+    const p = m.get(key);
+    if (p) p.groups.push(g);
+    // Its name as people read it when it is read, as its first group's.
+    else m.set(key, { slug: key, get nom() { return g.nom; }, commune: g.commune, groups: [g], indexe: false });
+  }
+  for (const p of m.values()) p.indexe = p.groups.some((g) => g.ids.some((id) => INDEXED.has(id)));
+  byCommune.set(commune, m);
+  return m;
+}
+
 let pages: Map<string, StopPage> | undefined;
-/** The stop pages by their slug, built at their first use: some 4 900 of them. */
+/** The stop pages by their slug, built at their first use: some 4 900 of them, in the order of their first group. */
 export function stopPages(): Map<string, StopPage> {
   if (pages) return pages;
   pages = new Map();
   for (const g of GROUPS) {
     const key = `${slugCommune(g.commune)}/${slugOf(EXPANDED.get(g)!)}`;
-    const p = pages.get(key);
-    if (p) p.groups.push(g);
-    // Its name as people read it when it is read, as its first group's.
-    else pages.set(key, { slug: key, get nom() { return g.nom; }, commune: g.commune, groups: [g], indexe: false });
+    if (!pages.has(key)) pages.set(key, communePages(g.commune).get(key)!);
   }
-  for (const p of pages.values()) p.indexe = p.groups.some((g) => g.ids.some((id) => INDEXED.has(id)));
   return pages;
 }
 /**
@@ -205,7 +234,7 @@ export function pagesNear(p: StopPage, n = 5): { page: StopPage; m: number }[] {
 export function pageOfStop(id: number): StopPage | undefined {
   if (!Number.isInteger(id) || id < 0 || id >= STOPS.length) return undefined;
   const s = stop(id);
-  return stopPages().get(`${slugCommune(s.commune)}/${slug(s.nom)}`);
+  return communePages(s.commune).get(`${slugCommune(s.commune)}/${slug(s.nom)}`);
 }
 
 export function serviceRuns(net: string, service: number, day: number, weekday: number): boolean {

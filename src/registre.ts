@@ -139,6 +139,7 @@ const SHARED_FROM: Record<string, string[]> = {
 // The traffic's copy reads the 8 bus stations' timetables in 2 D1 calls (the patterns, about 811 rows, and the passes,
 // about 23), as the D1 analytics count them.
 // /bus's copy reads the same, every 5 minutes since 22/11/2026; the traffic's keeps them, for a /bus copy it finds old.
+// Since 23/12/2026, once for each isolate (tools/transports.ts `stationDepartures`): declared as the first copy's reads.
 const SHARED_D1: Record<string, Pick<Run, "d1Calls" | "d1RowsRead">> = {
   "web:bus": { d1Calls: 2, d1RowsRead: 840 },
   "web:trafic": { d1Calls: 2, d1RowsRead: 840 },

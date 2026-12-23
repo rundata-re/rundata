@@ -38,16 +38,30 @@ const texte = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** The two sections: `lire`, the HTML of « Comment lire cette page », then the questions, each an <h3> and its answer. */
-export function texteStable(lire: string, faq: Faq[]): string {
+/**
+ * The two sections: `lire`, the HTML of « Comment lire cette page », then the questions, each an <h3> and its answer.
+ * `plie`: each section folded under its title, its words still in the page (a page whose data comes first: /meteo,
+ * the UX review of 23/12/2026); a link to one of its titles or questions opens it (meteo-carte.ts LISTE_STATIONS_JS).
+ */
+export function texteStable(lire: string, faq: Faq[], plie = false): string {
   // `lire`, each answer and each note are HTML the site writes, their texts escaped where they are built.
+  const lireCard = html`<div class="card lire">${brut(lire)}</div>`;
+  const faqCard = html`<div class="card faq">${faq.map((f) => html`<h3${f.id ? html` id="${f.id}"` : ""}>${f.q}</h3><p>${brut(f.a)}</p>${f.note ? html`<p class="note">${brut(f.note)}</p>` : ""}`)}</div>`;
+  if (plie) {
+    return html`<section aria-labelledby="h-lire">
+  <details class="pli"><summary><h2 id="h-lire">Comment lire cette page</h2></summary>${lireCard}</details>
+</section>
+<section aria-labelledby="h-faq">
+  <details class="pli"><summary><h2 id="h-faq">Questions fréquentes</h2></summary>${faqCard}</details>
+</section>`.texte;
+  }
   return html`<section aria-labelledby="h-lire">
   <div class="sec-h"><h2 id="h-lire">Comment lire cette page</h2></div>
-  <div class="card lire">${brut(lire)}</div>
+  ${lireCard}
 </section>
 <section aria-labelledby="h-faq">
   <div class="sec-h"><h2 id="h-faq">Questions fréquentes</h2></div>
-  <div class="card faq">${faq.map((f) => html`<h3${f.id ? html` id="${f.id}"` : ""}>${f.q}</h3><p>${brut(f.a)}</p>${f.note ? html`<p class="note">${brut(f.note)}</p>` : ""}`)}</div>
+  ${faqCard}
 </section>`.texte;
 }
 

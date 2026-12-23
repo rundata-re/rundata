@@ -1,79 +1,163 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { LISTE_STATIONS_JS, METEO_SCRIPT } from "../src/web/meteo-carte.js";
+import { regionOf } from "../src/web/pages.js";
 
-// The stations' list of /meteo, folded to its 12 first rows (style.ts: #stl.plie, nth-child(n+13) not shown), run on
-// a page of 60 stations with a link to `hash`: what is unfolded and brought into view, at the load or on a new link.
-const FOLD = 12;
-function page(hash: string, opts: { commune?: string; loading?: boolean } = {}) {
+// The stations of /meteo folded by micro-region (pages.ts stationsList), the page's script run on a small page of
+// three folds: what is opened, shown and brought into view, for a link, a commune, a sort or the nearest station.
+type Li = { id: string; hidden: boolean; dataset: Record<string, string>; parentElement?: Ul; closest(s: string): Fold | null; scrollIntoView(): void };
+type Ul = { children: Li[]; append(li: Li): void; prepend(li: Li): void };
+type Fold = { id?: string; open: boolean; hidden: boolean; ul: Ul; querySelectorAll(s: string): Li[]; closest(s: string): Fold | null };
+
+function page(hash: string, opts: { loading?: boolean; position?: { latitude: number; longitude: number } | "refus" } = {}) {
   const on: Record<string, (() => void)[]> = {};
   const seen: string[] = [];
-  const cls = new Set(["stations", "plie"]);
-  const stl: Record<string, unknown> = { classList: { remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c) } };
-  const rows = Array.from({ length: 60 }, (_, i) => ({
-    id: i === 30 ? "st-bellevue-bras-panon" : i === 3 ? "st-le-port" : `st-${i}`,
-    hidden: false,
-    dataset: { c: i === 30 ? "Bras-Panon" : "Saint-Denis", z: String(i), t: "20", n: `S${i}` },
-    parentElement: stl,
-    // Shown: not hidden by its commune, and among the first rows or the list unfolded.
-    getClientRects() { return this.hidden || (cls.has("plie") && rows.indexOf(this) >= FOLD) ? [] : [{}]; },
-    scrollIntoView() { seen.push(this.id); },
-  }));
-  Object.assign(stl, { children: rows, querySelectorAll: () => rows });
-  const button = { attrs: { "aria-expanded": "false" } as Record<string, string>, parentElement: { hidden: false }, setAttribute(k: string, v: string) { this.attrs[k] = v; }, addEventListener() {} };
-  const sel = { value: opts.commune ?? "", addEventListener() {} };
-  if (opts.commune) rows.forEach((r) => (r.hidden = r.dataset.c !== opts.commune));
-  const ids: Record<string, unknown> = { stl, stm: button, stc: sel };
+  const station = (id: string, c: string, z: number, t: string, la: number, lo: number): Li => ({
+    id, hidden: false, dataset: { c, z: String(z), t, n: id, la: String(la), lo: String(lo) },
+    closest: () => null, scrollIntoView() { seen.push(this.id); },
+  });
+  const fold = (r: string, rows: Li[]): Fold => {
+    const ul: Ul = {
+      children: rows,
+      append(li) { this.children = [...this.children.filter((x) => x !== li), li]; },
+      prepend(li) { this.children = [li, ...this.children.filter((x) => x !== li)]; },
+    };
+    const d: Fold = { id: r, open: false, hidden: false, ul, querySelectorAll: () => ul.children, closest: () => d };
+    rows.forEach((li) => { li.parentElement = ul; li.closest = () => d; });
+    return d;
+  };
+  // Rows in an order no sort gives, each sort its own, one station without a temperature in each fold sorted.
+  const nord = fold("Nord", [station("st-le-brule", "Saint-Denis", 800, "21", -20.92, 55.46), station("st-gillot", "Sainte-Marie", 8, "27", -20.89, 55.53), station("st-a-ravine", "Sainte-Marie", 140, "", -20.9, 55.5)]);
+  const sud = fold("Sud", [station("st-saint-pierre", "Saint-Pierre", 40, "28", -21.32, 55.48)]);
+  const hauts = fold("Les Hauts", [station("st-plaine", "Le Tampon", 1550, "14", -21.21, 55.57), station("st-cilaos", "Cilaos", 1200, "", -21.13, 55.47), station("st-bebour", "Saint-Benoît", 1340, "16", -21.09, 55.6)]);
+  let folds = [nord, sud, hauts];
+  const lis = () => folds.flatMap((d) => d.ul.children);
+  // « Comment lire cette page », folded at the bottom, outside the stations.
+  const lire: Fold = { id: "lire", open: false, hidden: false, ul: { children: [], append() {}, prepend() {} }, querySelectorAll: () => [], closest: () => lire };
+  const titreLire = { id: "h-lire", hidden: false, closest: () => lire, scrollIntoView() { seen.push("h-lire"); } };
+  const stl = {
+    querySelectorAll: (s: string) => (s === "details" ? folds : s === "ul" ? folds.map((d) => d.ul) : lis()),
+    contains: (el: unknown) => lis().includes(el as Li),
+    prepend(d: Fold) { folds = [d, ...folds.filter((x) => x !== d)]; },
+  };
+  const sel = { value: "", on: [] as (() => void)[], addEventListener(_: string, g: () => void) { this.on.push(g); } };
+  const buttons = ["z", "t", "n"].map((s) => ({ dataset: { s }, attrs: {} as Record<string, unknown>, on: [] as (() => void)[], setAttribute(k: string, v: unknown) { this.attrs[k] = v; }, addEventListener(_: string, g: () => void) { this.on.push(g); } }));
+  const pr = { on: [] as (() => void)[], addEventListener(_: string, g: () => void) { this.on.push(g); } };
+  const msg = { textContent: "" };
+  const ids: Record<string, unknown> = { stl, stc: sel, stp: pr, stpm: msg, "h-lire": titreLire };
   const location = { hash };
+  const geolocation = {
+    getCurrentPosition(ok: (p: { coords: { latitude: number; longitude: number } }) => void, ko: () => void) {
+      if (opts.position === "refus" || !opts.position) ko(); else ok({ coords: opts.position });
+    },
+  };
   runInNewContext(LISTE_STATIONS_JS, {
     location,
-    document: { readyState: opts.loading ? "loading" : "complete", getElementById: (id: string) => ids[id] ?? rows.find((r) => r.id === id) ?? null, querySelectorAll: () => [] },
-    addEventListener: (e: string, f: () => void) => (on[e] ??= []).push(f),
+    navigator: { geolocation },
+    document: {
+      readyState: opts.loading ? "loading" : "complete",
+      getElementById: (id: string) => ids[id] ?? lis().find((r) => r.id === id) ?? null,
+      querySelectorAll: (s: string) => (s === "[data-s]" ? buttons : []),
+    },
+    addEventListener: (e: string, g: () => void) => (on[e] ??= []).push(g),
   });
-  const fire = (e: string) => on[e]?.forEach((f) => f());
-  return { folded: () => cls.has("plie"), seen, button, sel, rows, location, fire };
+  const fire = (e: string) => on[e]?.forEach((g) => g());
+  const choose = (c: string) => { sel.value = c; sel.on.forEach((g) => g()); };
+  const press = (i: number) => buttons[i].on.forEach((g) => g());
+  const nearest = () => pr.on.forEach((g) => g());
+  return { seen, folds: () => folds, nord, sud, hauts, lire, lis, sel, location, fire, choose, press, nearest, msg };
 }
 
-describe("stations' list of /meteo: the station aimed at is shown", () => {
-  it("unfolds the list for a direct link to a folded station, and brings its row into view", () => {
-    const p = page("#st-bellevue-bras-panon");
-    expect(p.folded()).toBe(false);
-    expect(p.seen).toEqual(["st-bellevue-bras-panon"]);
-    // The button « Voir les 60 stations » says it, and goes, as when it is pressed.
-    expect(p.button.attrs["aria-expanded"]).toBe("true");
-    expect(p.button.parentElement.hidden).toBe(true);
-  });
-
-  it("unfolds nothing for a station already shown, nor without a station aimed at", () => {
-    for (const hash of ["#st-le-port", "", "#carte", "#st-inconnue", "#%E0"]) {
+describe("stations of /meteo folded by micro-region: the page's script", () => {
+  it("leaves every fold closed with nothing aimed at", () => {
+    for (const hash of ["", "#carte", "#st-inconnue", "#%E0"]) {
       const p = page(hash);
-      expect(p.folded(), hash).toBe(true);
+      expect(p.folds().map((d) => d.open), hash).toEqual([false, false, false]);
       expect(p.seen, hash).toEqual([]);
-      expect(p.button.attrs["aria-expanded"], hash).toBe("false");
-      expect(p.button.parentElement.hidden, hash).toBe(false);
     }
   });
 
-  it("does it on a new link too (a station's marker of the map), and at the load once the page's scripts have run", () => {
-    const p = page("");
-    p.location.hash = "#st-bellevue-bras-panon";
+  it("opens the fold of a station aimed at, and brings its row into view, at the load once the scripts have run and on a new link", () => {
+    const p = page("#st-cilaos");
+    expect([p.hauts.open, p.nord.open, p.seen]).toEqual([true, false, ["st-cilaos"]]);
+    p.location.hash = "#st-saint-pierre";
     p.fire("hashchange");
-    expect([p.folded(), p.seen]).toEqual([false, ["st-bellevue-bras-panon"]]);
-    // While the page loads, the list is not folded yet ([data-js] still hidden): it waits for DOMContentLoaded.
-    const q = page("#st-bellevue-bras-panon", { loading: true });
+    expect([p.sud.open, p.seen]).toEqual([true, ["st-cilaos", "st-saint-pierre"]]);
+    const q = page("#st-gillot", { loading: true });
     expect(q.seen).toEqual([]);
     q.fire("DOMContentLoaded");
-    expect([q.folded(), q.seen]).toEqual([false, ["st-bellevue-bras-panon"]]);
+    expect([q.nord.open, q.seen]).toEqual([true, ["st-gillot"]]);
   });
 
-  it("shows every commune again when the station aimed at is of another", () => {
-    const p = page("#st-le-port", { commune: "Bras-Panon" });
+  it("opens « Comment lire cette page » for a link to its title", () => {
+    const p = page("#h-lire");
+    expect([p.lire.open, p.seen]).toEqual([true, ["h-lire"]]);
+  });
+
+  it("shows only the commune chosen, its fold opened and the others hidden; every commune again for a station of another", () => {
+    const p = page("");
+    p.choose("Saint-Denis");
+    expect(p.lis().filter((li) => !li.hidden).map((li) => li.id)).toEqual(["st-le-brule"]);
+    expect(p.folds().map((d) => [d.id, d.open, d.hidden])).toEqual([["Nord", true, false], ["Sud", false, true], ["Les Hauts", false, true]]);
+    p.location.hash = "#st-cilaos";
+    p.fire("hashchange");
     expect(p.sel.value).toBe("");
-    expect(p.rows.every((r) => !r.hidden)).toBe(true);
-    expect(p.seen).toEqual(["st-le-port"]);
+    expect(p.lis().every((li) => !li.hidden)).toBe(true);
+    expect(p.folds().every((d) => !d.hidden)).toBe(true);
+    expect(p.seen).toEqual(["st-cilaos"]);
+  });
+
+  it("sorts each fold, by altitude, by temperature (a station without one last) or by name, each order its own", () => {
+    const p = page("");
+    const ids = () => [p.nord, p.hauts].map((d) => d.ul.children.map((li) => li.id));
+    // Before any sort: the order of the page, which no sort below gives back.
+    expect(ids()).toEqual([["st-le-brule", "st-gillot", "st-a-ravine"], ["st-plaine", "st-cilaos", "st-bebour"]]);
+    p.press(0);
+    expect(ids()).toEqual([["st-gillot", "st-a-ravine", "st-le-brule"], ["st-cilaos", "st-bebour", "st-plaine"]]);
+    p.press(1);
+    expect(ids()).toEqual([["st-gillot", "st-le-brule", "st-a-ravine"], ["st-bebour", "st-plaine", "st-cilaos"]]);
+    p.press(2);
+    expect(ids()).toEqual([["st-a-ravine", "st-gillot", "st-le-brule"], ["st-bebour", "st-cilaos", "st-plaine"]]);
+    // Each fold sorted on its own: a fold of one station stays as it was.
+    expect(p.sud.ul.children.map((li) => li.id)).toEqual(["st-saint-pierre"]);
+  });
+
+  it("puts the nearest station first, its fold first and open, once the button is pressed, and says how far", () => {
+    // Le Brûlé, above Saint-Denis.
+    const p = page("", { position: { latitude: -20.925, longitude: 55.465 } });
+    expect(p.seen).toEqual([]);
+    p.nearest();
+    expect(p.folds()[0].id).toBe("Nord");
+    expect(p.nord.open).toBe(true);
+    expect(p.nord.ul.children[0].id).toBe("st-le-brule");
+    expect(p.seen).toEqual(["st-le-brule"]);
+    expect(p.msg.textContent).toBe("La plus proche : st-le-brule, à 1 km.");
+    const q = page("", { position: { latitude: -21.13, longitude: 55.471 } });
+    q.nearest();
+    expect([q.folds()[0].id, q.hauts.open]).toEqual(["Les Hauts", true]);
+  });
+
+  it("says when the position is refused, or far from the island, and opens nothing", () => {
+    const p = page("", { position: "refus" });
+    p.nearest();
+    expect(p.msg.textContent).toMatch(/^Position non disponible/);
+    const q = page("", { position: { latitude: 48.85, longitude: 2.35 } });
+    q.nearest();
+    expect(q.msg.textContent).toMatch(/loin de l'île/);
+    expect(q.folds().every((d) => !d.open)).toBe(true);
   });
 
   it("is the start of the page's script", () => {
     expect(METEO_SCRIPT.startsWith(LISTE_STATIONS_JS)).toBe(true);
+  });
+});
+
+describe("regionOf", () => {
+  it.each([
+    ["Saint-Denis", 30, "Nord"], ["Sainte-Suzanne", 50, "Nord"], ["Salazie", 600, "Est"], ["Sainte-Rose", 10, "Est"],
+    ["Le Port", 5, "Ouest"], ["Saint-Leu", 200, "Ouest"], ["Saint-Pierre", 40, "Sud"], ["Saint-Philippe", 30, "Sud"],
+    ["Cilaos", 1200, "Les Hauts"], ["Saint-Paul", 2200, "Les Hauts"], ["Le Tampon", 1000, "Les Hauts"], ["Le Tampon", 999, "Sud"],
+  ])("%s à %i m : %s", (commune, z, r) => {
+    expect(regionOf(commune, z)).toBe(r);
   });
 });

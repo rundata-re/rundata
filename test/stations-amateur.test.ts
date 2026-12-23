@@ -184,11 +184,12 @@ describe("/meteo with an amateur station", () => {
   it("gives the amateur list the cards of Météo-France's, its wind arrow sized, not filling the screen (10/11/2026)", () => {
     // Its list a child of its section, as the rules aim at it.
     expect(meteoPage(ORIGIN, COPY, NOW)).toMatch(/<details class="pli amdet" id="sta"><summary>.*?<\/summary><ul class="stations"><li class="st tgt" id="st-marla"/);
-    // Every rule of Météo-France's list for the amateur one too, but its folding after twelve.
-    const rules = [...CSS.replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]*#stl[^{}]*)\{/g)].map((m) => m[1].trim());
-    expect(rules.filter((s) => !s.startsWith(":is(#stl,#sta>.stations)"))).toEqual(["html:has([data-js]:not([hidden])) #stl.plie>li:nth-child(n+13)"]);
+    // Every rule of Météo-France's lists (one per micro-region) for the amateur one too.
+    const rules = [...CSS.replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]*\.stz>\.stations[^{}]*)\{/g)].map((m) => m[1].trim());
+    expect(rules.length).toBeGreaterThan(5);
+    expect(rules.filter((s) => !s.startsWith(":is(.stz>.stations,#sta>.stations)"))).toEqual([]);
     for (const part of ["{display:grid", " .st{", " .t{", " .pl{", " .pl svg{width:.85rem;height:.85rem}", " .ar{fill:none"]) {
-      expect(CSS, part).toContain(`:is(#stl,#sta>.stations)${part}`);
+      expect(CSS, part).toContain(`:is(.stz>.stations,#sta>.stations)${part}`);
     }
   });
 });
@@ -211,9 +212,9 @@ describe("/meteo's list script and an amateur station aimed at", () => {
   it("opens the amateur section for a link to one of its stations, and brings its row into view", async () => {
     const { runInNewContext } = await import("node:vm");
     const { LISTE_STATIONS_JS } = await import("../src/web/meteo-carte.js");
-    const row = { id: "st-marla", scrolled: false, scrollIntoView() { this.scrolled = true; } };
     const sta = { open: false, contains: (x: unknown) => x === row };
-    const stl = { classList: { remove() {} }, querySelectorAll: () => [], children: [] };
+    const row = { id: "st-marla", hidden: false, scrolled: false, closest: () => sta, scrollIntoView() { this.scrolled = true; } };
+    const stl = { contains: () => false, querySelectorAll: () => [] };
     const sel = { value: "", addEventListener() {} };
     const ids: Record<string, unknown> = { stl, stc: sel, sta, "st-marla": row };
     runInNewContext(LISTE_STATIONS_JS, {

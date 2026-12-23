@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 23 décembre 2026
 
+- Page Météo : les stations rangées par région (Nord, Est, Sud, Ouest, les Hauts), et un bouton pour trouver la plus proche de vous.
 - Événements : chaque source dite une fois sous la liste ; la méthode, les marchés forains et les événements de plusieurs semaines repliés.
 - Sur téléphone, l'étiquette en tête des pages Eau, Déchèteries ou Trafic se lit d'une traite au lieu de se couper en colonnes.
 - Circulation : le nombre d'annonces de la Région en cours vient en tête, la carte officielle juste dessous, le bilan 2025 est replié.

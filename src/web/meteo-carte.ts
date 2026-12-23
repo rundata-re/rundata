@@ -1913,19 +1913,22 @@ let rejeuPath: string | undefined;
 export const rejeuScriptPath = () => (rejeuPath ??= `/meteo/rejeu-${hash(rejeuScript())}.js`);
 
 /** The stations' list of /meteo (filter, sort, unfold, unfolded for the station a link aims at): the start of METEO_SCRIPT. */
+// The stations of /meteo, folded by micro-region (pages.ts stationsList): the commune chosen shows its stations, its
+// folds opened; a sort orders each fold; « La station la plus proche de moi » asks the position only once pressed, then
+// puts the nearest station first, its fold first and open. Anything aimed at by a link (a station's marker of the map,
+// « Comment lire cette page », a question) in a closed fold or hidden by the commune: shown, and brought into view.
 export const LISTE_STATIONS_JS = `const stl=document.getElementById("stl");if(stl){const sel=document.getElementById("stc"),bs=document.querySelectorAll("[data-s]");
-const m=document.getElementById("stm"),open=()=>{stl.classList.remove("plie");if(m){m.setAttribute("aria-expanded","true");m.parentElement.hidden=true}};if(m)m.addEventListener("click",open);
-const f=()=>{const c=sel.value;open();stl.querySelectorAll("li").forEach((li)=>{li.hidden=!!c&&li.dataset.c!==c})};sel.addEventListener("change",f);
-// A station aimed at (a link to it, a station's marker of the map) whose row the folded list or the commune hides:
-// the list unfolded, every commune shown, and the row brought into view. Nothing aimed at, the list stays folded.
-// An amateur station's row, in its folded section (#sta): the section opened.
-const vise=()=>{let id="";try{id=decodeURIComponent(location.hash.slice(1))}catch{}const li=id&&document.getElementById(id),dt=document.getElementById("sta");
-if(li&&dt&&!dt.open&&dt.contains(li)){dt.open=true;li.scrollIntoView({block:"start"});return}if(!li||li.parentElement!==stl||li.getClientRects().length)return;
-if(li.hidden){sel.value="";f()}else open();li.scrollIntoView({block:"start"})};
-// At load, once the site's script has shown what needs a script ([data-js]): only then is the list folded.
+const f=()=>{const c=sel.value;stl.querySelectorAll("details").forEach((d)=>{let n=0;d.querySelectorAll("li").forEach((li)=>{li.hidden=!!c&&li.dataset.c!==c;if(!li.hidden)n++});d.hidden=!n;if(c&&n)d.open=true})};sel.addEventListener("change",f);
+const vise=()=>{let id="";try{id=decodeURIComponent(location.hash.slice(1))}catch{}const el=id&&document.getElementById(id);if(!el)return;let moved=false;
+if(el.hidden&&stl.contains(el)){sel.value="";f();moved=true}const d=el.closest("details");if(d&&!d.open){d.open=true;moved=true}if(moved)el.scrollIntoView({block:"start"})};
 addEventListener("hashchange",vise);if(document.readyState==="loading")addEventListener("DOMContentLoaded",vise,{once:true});else vise();
-bs.forEach((b)=>b.addEventListener("click",()=>{const k=b.dataset.s;open();bs.forEach((x)=>x.setAttribute("aria-pressed",x===b));
-[...stl.children].sort((a,z)=>k==="n"?a.dataset.n.localeCompare(z.dataset.n,"fr"):k==="t"?(z.dataset.t===""?-99:+z.dataset.t)-(a.dataset.t===""?-99:+a.dataset.t):a.dataset.z-z.dataset.z).forEach((li)=>stl.append(li))}))}`;
+bs.forEach((b)=>b.addEventListener("click",()=>{const k=b.dataset.s;bs.forEach((x)=>x.setAttribute("aria-pressed",x===b));
+stl.querySelectorAll("ul").forEach((ul)=>[...ul.children].sort((a,z)=>k==="n"?a.dataset.n.localeCompare(z.dataset.n,"fr"):k==="t"?(z.dataset.t===""?-99:+z.dataset.t)-(a.dataset.t===""?-99:+a.dataset.t):a.dataset.z-z.dataset.z).forEach((li)=>ul.append(li)))}));
+const pr=document.getElementById("stp"),msg=document.getElementById("stpm");if(pr)pr.addEventListener("click",()=>{const non=()=>{msg.textContent="Position non disponible : choisissez une région ci-dessous."};
+if(!navigator.geolocation)return non();msg.textContent="Recherche de votre position…";navigator.geolocation.getCurrentPosition((p)=>{const la=p.coords.latitude,lo=p.coords.longitude,k=Math.cos(la*Math.PI/180);let best=null,bd=1/0;
+stl.querySelectorAll("li").forEach((li)=>{const d=Math.hypot(li.dataset.la-la,(li.dataset.lo-lo)*k);if(d<bd){bd=d;best=li}});
+if(!best||bd>1){msg.textContent="Vous semblez loin de l'île : choisissez une région ci-dessous.";return}sel.value="";f();const d=best.closest("details");best.parentElement.prepend(best);stl.prepend(d);d.open=true;
+msg.textContent="La plus proche : "+best.dataset.n+", à "+Math.max(1,Math.round(bd*111))+" km.";best.scrollIntoView({block:"start"})},non,{timeout:10000,maximumAge:600000})})}`;
 
 /** /meteo's own script: the stations' list (filter, sort, unfold, unfolded for the station a link aims at), then the veil, the wind and the radar's rain, and their replay. */
 export const METEO_SCRIPT = `${LISTE_STATIONS_JS}

@@ -14,6 +14,7 @@ import { fenetre, islandMap, type Marker } from "./map.js";
 import { COUNT_COLOR, legende } from "./carte-legende.js";
 import { ask, icon, layout, type Live, leJour } from "./pages.js";
 import { script } from "./scripts-declares.js";
+import { vigilanceNonLue } from "./vigilance-page.js";
 import * as littoral from "../tools/littoral.js";
 import * as accidents from "../routes/accidents.js";
 import * as radars from "../routes/radars.js";
@@ -79,7 +80,7 @@ export function inforouteSection(list: inforoute.Communique[], now = new Date())
 </section>`.texte;
 }
 
-export function traficPage(origin: string, data: Cached<TraficAnswer> | null, now = new Date(), alerte?: Alerte, routes: inforoute.Communique[] = []): string {
+export function traficPage(origin: string, data: Cached<TraficAnswer> | null, now = new Date(), alerte?: Alerte, routes: inforoute.Communique[] = [], vigilanceLue = true): string {
   const d = data?.value;
   const url = `${origin}/trafic`;
   const first = WAZE_VIEWS[0];
@@ -130,8 +131,9 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
   <p>Le Centre régional de gestion du trafic (CRGT) de la Région Réunion y publie l'état des routes nationales : vitesses entre les panneaux à messages variables, accidents, travaux, routes fermées, radiers, basculement de la route du Littoral, et ses caméras. C'est la référence ; rundata.re n'en reprend que les communiqués Inforoute, plus haut quand il y en a.</p></a>
 </section>`;
 
+  // vigilanceNonLue(): HTML the site writes itself; a vigilance not read is never said green.
   const vigilance = html`<div class="card">${brut(icon("alert"))}<h3>Vigilance météo</h3>
-  ${alerte ? html`<p><span class="vg ${alerte.neutre ? "vgpre" : `vg${alerte.couleur}`}">${alerte.texte}</span></p><p>Par fortes pluies, des routes et des radiers ferment : la préfecture et la Région l'annoncent.</p>` : html`<p>Pas de vigilance au-dessus du vert signalée en ce moment.</p>`}
+  ${alerte ? html`<p><span class="vg ${alerte.neutre ? "vgpre" : `vg${alerte.couleur}`}">${alerte.texte}</span></p><p>Par fortes pluies, des routes et des radiers ferment : la préfecture et la Région l'annoncent.</p>` : vigilanceLue ? html`<p>Pas de vigilance au-dessus du vert signalée en ce moment.</p>` : html`<p>${vigilanceNonLue()}</p>`}
   <p><a href="/vigilance">La vigilance zone par zone</a> · <a href="/meteo">la météo</a> · <a href="/crues">les rivières</a></p></div>`;
 
   const b = d?.bus;

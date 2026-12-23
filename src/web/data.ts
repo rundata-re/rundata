@@ -2357,13 +2357,21 @@ export function alerteLue(v: Cached<mf.Vigilance> | null | undefined, now: Date)
 
 /** The banner for a page: never throws, never holds a page more than a second and a half. */
 export async function alerte(cache: Cache, background: Background, now = new Date()): Promise<Alerte | undefined> {
+  return (await alerteVue(cache, background, now)).alerte;
+}
+
+/**
+ * The banner, and whether the vigilance was read at all: a page that says « no vigilance above green » says it only
+ * when it was (`lue`), never when Météo-France did not answer in time or its copy could not be read.
+ */
+export async function alerteVue(cache: Cache, background: Background, now = new Date()): Promise<{ alerte?: Alerte; lue: boolean }> {
   const v = await vigilanceNow(cache, background, BANNER_WAIT_MS, now);
   try {
-    return alerteLue(v, now);
+    return { alerte: alerteLue(v, now), lue: !!v };
   } catch (err) {
     // A copy the code can no longer read must not cost every page its answer (web/site.ts).
     console.error("vigilance : bandeau impossible", why(err));
-    return undefined;
+    return { lue: false };
   }
 }
 

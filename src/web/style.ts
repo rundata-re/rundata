@@ -432,6 +432,7 @@ background:none;color:var(--muted);cursor:pointer}
 .tile details.plus>summary::-webkit-details-marker{display:none}
 .tile details.plus>summary::after{content:"▾"}
 .tile details.plus[open]>summary::after{content:"▴"}
+.cplie{padding:.2rem 1rem}.cplie>summary h2{display:inline;font-size:1.1rem;line-height:1.3;margin:0}.cplie[open]>summary{margin-bottom:.5rem}
 @media (max-width:46rem){.tile.odd{grid-column:span 2}}
 /* Text made larger (150 % on a 320 or 390 px phone): one tile per row, so that a title is never cut by the tile's edge.
    In rem, which follows the root's size where a media query and the body's 17px do not: 280 px at 100 %, under the

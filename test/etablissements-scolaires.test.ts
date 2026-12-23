@@ -170,7 +170,8 @@ describe("a commune's page", () => {
   it("lists its schools, collèges and lycées by kind, with the catchment's rule and the source", () => {
     const html = communePage("https://rundata.re", pageOf("cilaos")!, { place: null }, NOW);
     expect(html).toContain('<section id="ecoles" aria-labelledby="h-ecoles">');
-    expect(html).toContain("Écoles, collèges et lycées à Cilaos</h2>");
+    // Folded whole, its title and its count the summary (half of a commune page's words, review of the pages of 23/12/2026).
+    expect(html).toContain('<details class="card plus cplie"><summary><h2 id="h-ecoles">Écoles, collèges et lycées à Cilaos <span class="note">6</span></h2></summary>');
     expect(html).toContain("5 écoles, 1 collège, publics et privés, avec la cantine, l&#39;internat ou l&#39;<abbr title=\"unité localisée pour l&#39;inclusion scolaire\">ULIS</abbr> quand l&#39;établissement les déclare.");
     expect(html).toContain('<h3>Écoles <span class="note">5</span></h3>');
     expect(html).toContain('<a href="tel:0262317075">02 62 31 70 75</a>');

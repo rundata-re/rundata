@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 24 décembre 2026
 
+- Fiche de chaque commune : « en ce moment » d'abord (météo, vigilance, eau), la présentation ensuite, les écoles repliées.
 - Le bas des pages tient sur un écran de téléphone : votre IA, l'avis, les sources et les liens du pied se déplient d'un geste.
 - Carburants : sans plomb, gazole et gaz en gros chiffres avec leur écart, un tableau lisible sur téléphone, le contrôle technique replié.
 - Vigilance : le niveau d'abord, puis chaque phénomène avec ses zones et ses heures, et ce qui reste vert sur une ligne ; l'outil IA aussi.

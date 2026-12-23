@@ -867,7 +867,7 @@ ${sombre(`.cumap{--cu0:#284972;--cu1:#405a9d;--cu2:#6469c3;--cu3:#8c79e0}`)}
 :is(.stz>.stations,#sta>.stations) .ar{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}:is(.stz>.stations,#sta>.stations) .dr{fill:#2456b8}
 :is(.stz>.stations,#sta>.stations) .pl.wet{background:#2456b8;border-color:#2456b8;color:#fff}:is(.stz>.stations,#sta>.stations) .pl.wet .dr{fill:#fff}
 .sttri{display:grid;gap:.3rem}.sttri .tabs{gap:.3rem}.sttri .tabs button{min-height:44px}
-.stgroupes{display:grid;gap:.6rem}details.stz>summary h3{display:inline;font-size:1.05rem;margin:0}.stzn{color:var(--muted);font-size:.9rem}details.stz[open]>.stations{margin-top:.6rem}.sttools :is(.stp,.stpn){flex-basis:100%;margin:0}
+.stgroupes{display:grid;gap:.6rem}details.stz>summary h3{display:inline;font-size:1.05rem;margin:0}.stzn{color:var(--muted);font-size:.9rem}details.stz[open]>.stations{margin-top:.6rem}.sttools :is(.stp,.stpn){flex-basis:100%;margin:0}.sttools .stp{scroll-margin-top:5.5rem}.stations li .stvd{display:block;font-size:.9rem;color:var(--muted)}
 .wxmap .vgrad{display:inline-block;width:4.5rem;height:.6rem;border-radius:.3rem;background:linear-gradient(90deg,#2a6a9a,#248c78,#d6a828,#de7028,#c8301c);vertical-align:middle}
 .wxmap .wgrad{background:linear-gradient(90deg,#4668b0,#2e96ac 17%,#4aaa62 33%,#deb83e 50%,#de702e 75%,#b22c48)}
 /* The square before the sentence of the zones the radars see badly: their light veil over a pale ground, like the

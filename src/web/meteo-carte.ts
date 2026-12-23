@@ -1919,7 +1919,8 @@ export const rejeuScriptPath = () => (rejeuPath ??= `/meteo/rejeu-${hash(rejeuSc
 /** The stations' list of /meteo (filter, sort, unfold, unfolded for the station a link aims at): the start of METEO_SCRIPT. */
 // The stations of /meteo, folded by micro-region (pages.ts stationsList): the commune chosen shows its stations, its
 // folds opened; a sort orders each fold; « La station la plus proche de moi » asks the position only once pressed, then
-// puts the nearest station first, its fold first and open. Anything aimed at by a link (a station's marker of the map,
+// puts the nearest station first, its fold first and open, marked; the message « La plus proche : X, à N km » and the
+// station both on the screen, else the station in view with the message said again in its row. Anything aimed at by a link (a station's marker of the map,
 // « Comment lire cette page », a question) in a closed fold or hidden by the commune: shown, and brought into view.
 export const LISTE_STATIONS_JS = `const stl=document.getElementById("stl");if(stl){const sel=document.getElementById("stc"),bs=document.querySelectorAll("[data-s]");
 const f=()=>{const c=sel.value;stl.querySelectorAll("details").forEach((d)=>{let n=0;d.querySelectorAll("li").forEach((li)=>{li.hidden=!!c&&li.dataset.c!==c;if(!li.hidden)n++});d.hidden=!n;if(c&&n)d.open=true})};sel.addEventListener("change",f);
@@ -1932,7 +1933,7 @@ const pr=document.getElementById("stp"),msg=document.getElementById("stpm");if(p
 if(!navigator.geolocation)return non();msg.textContent="Recherche de votre position…";navigator.geolocation.getCurrentPosition((p)=>{const la=p.coords.latitude,lo=p.coords.longitude,k=Math.cos(la*Math.PI/180);let best=null,bd=1/0;
 stl.querySelectorAll("li").forEach((li)=>{const d=Math.hypot(li.dataset.la-la,(li.dataset.lo-lo)*k);if(d<bd){bd=d;best=li}});
 if(!best||bd>1){msg.textContent="Vous semblez loin de l'île : choisissez une région ci-dessous.";return}sel.value="";f();const d=best.closest("details");best.parentElement.prepend(best);stl.prepend(d);d.open=true;
-msg.textContent="La plus proche : "+best.dataset.n+", à "+Math.max(1,Math.round(bd*111))+" km.";stl.querySelectorAll(".stv").forEach((x)=>x.classList.remove("stv"));void best.offsetWidth;best.classList.add("stv");best.scrollIntoView({block:"start"})},non,{timeout:10000,maximumAge:600000})})}`;
+msg.textContent="La plus proche : "+best.dataset.n+", à "+Math.max(1,Math.round(bd*111))+" km.";stl.querySelectorAll(".stv").forEach((x)=>x.classList.remove("stv"));void best.offsetWidth;best.classList.add("stv");stl.querySelectorAll(".stvd").forEach((x)=>x.remove());const t=pr.parentElement;if(best.getBoundingClientRect().bottom-t.getBoundingClientRect().top<=innerHeight-100)t.scrollIntoView({block:"start"});else{const r=document.createElement("span");r.className="stvd";r.textContent=msg.textContent;best.append(r);best.scrollIntoView({block:"start"})}},non,{timeout:10000,maximumAge:600000})})}`;
 
 /** /meteo's own script: the stations' list (filter, sort, unfold, unfolded for the station a link aims at), then the veil, the wind and the radar's rain, and their replay. */
 export const METEO_SCRIPT = `${LISTE_STATIONS_JS}

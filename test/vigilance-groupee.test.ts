@@ -122,3 +122,49 @@ describe("vigilance groupée : la liste des zones et une zone verte", () => {
     expect(tile.replace(/\u00ad/g, "")).not.toMatch(/\bverte?\b/);
   });
 });
+
+describe("vigilance groupée : les côtes en plusieurs lignes", () => {
+  const COAST = Object.keys(mf.ZONES).filter((z) => z !== mf.ISLAND && !LAND.includes(z));
+  const jaune = [{ couleur: 2, debut: "2026-10-22T14:00:00Z", fin: "2026-10-22T20:00:00Z" }];
+  const orange = [{ couleur: 3, debut: "2026-10-22T16:00:00Z", fin: "2026-10-22T22:00:00Z" }];
+  async function vagues(couleurs: (typeof jaune | undefined)[]): Promise<mf.Vigilance> {
+    const v = await bulletin();
+    COAST.forEach((z, i) => {
+      v.zones[z] = { ...(v.zones[z] ?? {}) };
+      if (couleurs[i]) v.zones[z][9] = couleurs[i]!;
+      else delete v.zones[z][9];
+    });
+    return v;
+  }
+  const lignes = (v: mf.Vigilance) => parPhenomene(v).phenomenes.find((p) => p.phenomene === "Vagues-submersion")!.lignes;
+
+  it("dit « le reste du littoral » pour la plus longue quand les 8 côtes y sont, à la place de sa couleur", async () => {
+    expect(COAST).toHaveLength(8);
+    // 3 coasts orange, the 5 others yellow.
+    const v = await vagues(COAST.map((_, i) => (i < 3 ? orange : jaune)));
+    const l = lignes(v);
+    expect(l.map((x) => [x.zones, x.couleur])).toEqual([[expect.stringMatching(/^côte .+, côte .+ et côte .+$/), "orange"], ["le reste du littoral", "jaune"]]);
+    const page = vigilancePage("https://rundata.re", { value: v, fetchedAt: NOW, stale: false }, NOW);
+    expect(page).toContain("<li><b>Le reste du littoral</b> : jaune du 22/10 18:00 au 23/10 00:00</li>");
+    // The longest orange: the worst first, even « le reste » at the top, the coasts named right after.
+    const w = lignes(await vagues(COAST.map((_, i) => (i < 3 ? jaune : orange))));
+    expect(w.map((x) => [x.zones, x.couleur])).toEqual([["le reste du littoral", "orange"], [expect.stringMatching(/^côte /), "jaune"]]);
+    // A single coast yellow, the 7 others orange: « le reste du littoral » orange first, then the coast named.
+    const seule = await vagues(COAST.map((_, i) => (i === 7 ? jaune : orange)));
+    expect(lignes(seule).map((x) => [x.zones, x.couleur])).toEqual([["le reste du littoral", "orange"], [expect.stringMatching(/^côte [^,]+$/), "jaune"]]);
+    const page2 = vigilancePage("https://rundata.re", { value: seule, fetchedAt: NOW, stale: false }, NOW);
+    expect(page2.indexOf("<li><b>Le reste du littoral</b> : orange")).toBeGreaterThan(0);
+    expect(page2.indexOf("<li><b>Le reste du littoral</b> : orange")).toBeLessThan(page2.indexOf("<li><b>Côte "));
+  });
+
+  it("garde les noms quand une côte n'a rien, et « tout le littoral » pour les 8 sur une ligne", async () => {
+    const l = lignes(await vagues(COAST.map((_, i) => (i < 5 ? jaune : undefined))));
+    expect(l).toHaveLength(1);
+    expect(l[0].zones).toMatch(/^(côte .+, ){4}|^côte .+ et côte /);
+    expect(l[0].zones).not.toContain("reste");
+    expect(lignes(await vagues(COAST.map(() => jaune))).map((x) => x.zones)).toEqual(["tout le littoral"]);
+    // One coast alone on its line and the 7 others: never « le reste » for a single coast.
+    const un = lignes(await vagues(COAST.map((_, i) => (i === 0 ? orange : jaune))));
+    expect(un.map((x) => x.zones)).toEqual([expect.stringMatching(/^côte /), "le reste du littoral"]);
+  });
+});

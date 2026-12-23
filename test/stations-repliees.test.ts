@@ -5,17 +5,26 @@ import { regionOf } from "../src/web/pages.js";
 
 // The stations of /meteo folded by micro-region (pages.ts stationsList), the page's script run on a small page of
 // three folds: what is opened, shown and brought into view, for a link, a commune, a sort or the nearest station.
-type Li = { id: string; hidden: boolean; dataset: Record<string, string>; classList: { add(c: string): void; remove(c: string): void; contains(c: string): boolean }; offsetWidth: number; parentElement?: Ul; closest(s: string): Fold | null; scrollIntoView(): void };
+type Li = { id: string; hidden: boolean; dataset: Record<string, string>; classList: { add(c: string): void; remove(c: string): void; contains(c: string): boolean }; offsetWidth: number; rows: Span[]; append(x: Span): void; getBoundingClientRect(): { top: number; bottom: number }; parentElement?: Ul; closest(s: string): Fold | null; scrollIntoView(): void };
+type Span = { className: string; textContent: string; remove(): void };
 type Ul = { children: Li[]; append(li: Li): void; prepend(li: Li): void };
 type Fold = { id?: string; open: boolean; hidden: boolean; ul: Ul; querySelectorAll(s: string): Li[]; closest(s: string): Fold | null };
 
-function page(hash: string, opts: { loading?: boolean; position?: { latitude: number; longitude: number } | "refus" } = {}) {
+// On the screen, in px from the top of the button's paragraph: tools 300 high, each fold 400 below the one before, its
+// title 40, each row 100. The window `ecran` high (844, a phone).
+function page(hash: string, opts: { loading?: boolean; position?: { latitude: number; longitude: number } | "refus"; ecran?: number } = {}) {
   const on: Record<string, (() => void)[]> = {};
   const seen: string[] = [];
   const station = (id: string, c: string, z: number, t: string, la: number, lo: number): Li => ({
     id, hidden: false, dataset: { c, z: String(z), t, n: id, la: String(la), lo: String(lo) }, offsetWidth: 300,
     classList: (() => { const k = new Set<string>(); return { add: (c: string) => void k.add(c), remove: (c: string) => void k.delete(c), contains: (c: string) => k.has(c) }; })(),
     closest: () => null, scrollIntoView() { seen.push(this.id); },
+    rows: [], append(x: Span) { this.rows.push(x); },
+    getBoundingClientRect() {
+      const d = this.closest("details")!;
+      const bottom = 300 + folds.indexOf(d) * 400 + 40 + (d.ul.children.indexOf(this) + 1) * 100;
+      return { top: bottom - 100, bottom };
+    },
   });
   const fold = (r: string, rows: Li[]): Fold => {
     const ul: Ul = {
@@ -37,13 +46,14 @@ function page(hash: string, opts: { loading?: boolean; position?: { latitude: nu
   const lire: Fold = { id: "lire", open: false, hidden: false, ul: { children: [], append() {}, prepend() {} }, querySelectorAll: () => [], closest: () => lire };
   const titreLire = { id: "h-lire", hidden: false, closest: () => lire, scrollIntoView() { seen.push("h-lire"); } };
   const stl = {
-    querySelectorAll: (s: string) => (s === "details" ? folds : s === "ul" ? folds.map((d) => d.ul) : lis()),
+    querySelectorAll: (s: string) => (s === "details" ? folds : s === "ul" ? folds.map((d) => d.ul) : s === ".stvd" ? lis().flatMap((li) => li.rows) : lis()),
     contains: (el: unknown) => lis().includes(el as Li),
     prepend(d: Fold) { folds = [d, ...folds.filter((x) => x !== d)]; },
   };
   const sel = { value: "", on: [] as (() => void)[], addEventListener(_: string, g: () => void) { this.on.push(g); } };
   const buttons = ["z", "t", "n"].map((s) => ({ dataset: { s }, attrs: {} as Record<string, unknown>, on: [] as (() => void)[], setAttribute(k: string, v: unknown) { this.attrs[k] = v; }, addEventListener(_: string, g: () => void) { this.on.push(g); } }));
-  const pr = { on: [] as (() => void)[], addEventListener(_: string, g: () => void) { this.on.push(g); } };
+  const outils = { getBoundingClientRect: () => ({ top: 0, bottom: 40 }), scrollIntoView() { seen.push("stp"); } };
+  const pr = { parentElement: outils, on: [] as (() => void)[], addEventListener(_: string, g: () => void) { this.on.push(g); } };
   const msg = { textContent: "" };
   const ids: Record<string, unknown> = { stl, stc: sel, stp: pr, stpm: msg, "h-lire": titreLire };
   const location = { hash };
@@ -59,7 +69,12 @@ function page(hash: string, opts: { loading?: boolean; position?: { latitude: nu
       readyState: opts.loading ? "loading" : "complete",
       getElementById: (id: string) => ids[id] ?? lis().find((r) => r.id === id) ?? null,
       querySelectorAll: (s: string) => (s === "[data-s]" ? buttons : []),
+      createElement: () => {
+        const x: Span = { className: "", textContent: "", remove: () => lis().forEach((li) => { li.rows = li.rows.filter((y) => y !== x); }) };
+        return x;
+      },
     },
+    innerHeight: opts.ecran ?? 844,
     addEventListener: (e: string, g: () => void) => (on[e] ??= []).push(g),
   });
   const fire = (e: string) => on[e]?.forEach((g) => g());
@@ -131,7 +146,8 @@ describe("stations of /meteo folded by micro-region: the page's script", () => {
     expect(p.folds()[0].id).toBe("Nord");
     expect(p.nord.open).toBe(true);
     expect(p.nord.ul.children[0].id).toBe("st-le-brule");
-    expect(p.seen).toEqual(["st-le-brule"]);
+    // The message and the station both on the screen: the message brought into view, the station right under it.
+    expect(p.seen).toEqual(["stp"]);
     expect(p.msg.textContent).toBe("La plus proche : st-le-brule, à 1 km.");
     // The station found marked as a link's target, as the message stays at the top while the page goes down.
     expect(p.lis().filter((li) => li.classList.contains("stv")).map((li) => li.id)).toEqual(["st-le-brule"]);
@@ -139,11 +155,25 @@ describe("stations of /meteo folded by micro-region: the page's script", () => {
     q.nearest();
     expect([q.folds()[0].id, q.hauts.open]).toEqual(["Les Hauts", true]);
     expect(q.lis().filter((li) => li.classList.contains("stv")).map((li) => li.id)).toEqual(["st-cilaos"]);
+    // In a fold lower down (Les Hauts, last at the start), brought first: still under the message, nothing repeated.
+    expect([q.seen, q.lis().flatMap((li) => li.rows)]).toEqual([["stp"], []]);
     // Pressed again: a single station marked, the mark of an earlier search taken away.
     const w = page("", { position: { latitude: -20.925, longitude: 55.465 } });
     w.lis().find((li) => li.id === "st-gillot")!.classList.add("stv");
     w.nearest();
     expect(w.lis().filter((li) => li.classList.contains("stv")).map((li) => li.id)).toEqual(["st-le-brule"]);
+  });
+
+  it("on a screen too small for both, brings the station into view with the message said again in its row, once", () => {
+    const p = page("", { position: { latitude: -21.13, longitude: 55.471 }, ecran: 500 });
+    p.nearest();
+    expect(p.seen).toEqual(["st-cilaos"]);
+    const cilaos = p.lis().find((li) => li.id === "st-cilaos")!;
+    expect(cilaos.rows.map((x) => [x.className, x.textContent])).toEqual([["stvd", p.msg.textContent]]);
+    expect(p.msg.textContent).toMatch(/^La plus proche\s:\sst-cilaos, à\s\d+\skm\.$/);
+    // Pressed again: the row said once, never twice.
+    p.nearest();
+    expect(p.lis().flatMap((li) => li.rows)).toHaveLength(1);
   });
 
   it("says when the position is refused, or far from the island, and opens nothing", () => {

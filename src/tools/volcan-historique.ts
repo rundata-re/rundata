@@ -285,9 +285,15 @@ export const FIN_DE_LISTE = finDeListe(EPISODES);
  * phase de vigilance » du 26/10/2026 (lien). »
  */
 export function depuis(c?: { titre?: string; jour?: string; lien?: string }, list: Episode[] = EPISODES): string | undefined {
+  const p = depuisParts(c, list);
+  return p && `${p.debut} du ${date(p.jour)}${p.lien ? ` (${p.lien})` : ""}.`;
+}
+
+/** The same sentence in parts, for the page to link the release (« communiqué du 26/10 ») where the tool gives its address. */
+export function depuisParts(c?: { titre?: string; jour?: string; lien?: string }, list: Episode[] = EPISODES): { debut: string; jour: string; lien?: string } | undefined {
   const fin = finDeListe(list);
   if (!c?.jour || !c.titre || c.jour <= fin) return undefined;
-  return `Cette liste s'arrête au ${date(fin)} : les communiqués publiés depuis n'y sont pas encore, le dernier « ${c.titre} » du ${date(c.jour)}${c.lien ? ` (${c.lien})` : ""}.`;
+  return { debut: `Cette liste s'arrête au ${date(fin)} : les communiqués publiés depuis n'y sont pas encore, le dernier « ${c.titre} »`, jour: c.jour, lien: c.lien };
 }
 
 /** One sentence for the summary: the days and what they were, newest first; the newest `n` only in the short answer. */

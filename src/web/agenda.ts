@@ -298,7 +298,7 @@ export function agendaPage(origin: string, data: Cached<AgendaAnswer> | null, no
   // A day's title: jourMois escapes the day and keeps its month on one line.
   const jour = (day: string) => brut(jourMois(longDay(day).replace(/^\p{L}/u, (c) => c.toUpperCase())));
   const list = !d
-    ? html`<p class="card">L'agenda se charge : rechargez la page dans quelques secondes.</p>`
+    ? brut(loading("L'agenda", "card"))
     : days.size || longs.length
       ? html`${filter}<div id="jours"><ul class="zones">${[...days].map(([day, j]) =>
           html`<li class="card">${brut(folded(foldDays,

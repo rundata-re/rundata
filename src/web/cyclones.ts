@@ -134,7 +134,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
   const body = html`${d && !shown ? "" : html`<section aria-labelledby="h-actifs">
   <div class="sec-h"><p class="eyebrow">En ce moment</p><h2 id="h-actifs">${suivis.length && !active.length ? "Systèmes suivis" : "Systèmes actifs"}</h2>
   <p>${d ? brut(resumeHtml(d.resume)) : ""}</p></div>
-  ${d ? active.map((r) => brut(activeCard(r))) : html`<p class="card">Le suivi se charge : rechargez la page dans quelques secondes.</p>`}
+  ${d ? active.map((r) => brut(activeCard(r))) : brut(loading("Le suivi", "card"))}
   ${shown ? brut(carteHtml(d?.carte, now) + basinFigure(d, shown)) : ""}
 </section>`}
 <section aria-labelledby="h-alerte">

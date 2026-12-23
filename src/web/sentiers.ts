@@ -100,7 +100,7 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
         html`<li class="card">${brut(folded(foldTrails,
           html`<h3>${c.commune}${foldTrails ? "\u00a0" : " "}<span class="note">${foldTrails ? "· " : ""}${c.sentiers_fermes.length}\u00a0fermé${c.sentiers_fermes.length > 1 ? "s" : ""}</span></h3>`.texte,
           html`<ul class="rows eau">${c.sentiers_fermes.map((t) => html`<li${brut(rowId(t.sentier))}><span>${t.page ? html`<a href="${lienSur(t.page.replace(/^https:\/\/rundata\.re/, ""))}">${t.sentier}</a>` : t.sentier} <small>${onf.motifs(t, now).join(" · ") || "fermé"}</small>${t.randonnees?.length ? html`<small class="cuts">Coupe : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : ""}</span> <span class="q-mauvaise">fermé</span></li>`)}</ul>`.texte))}</li>`)}</ul>`
-    : html`<p class="card">L'état des sentiers se charge : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("L'état des sentiers", "card"));
 
   const roads = d?.routes_forestieres_fermees.length
     ? html`<div class="card"><h3>Routes forestières interdites à la circulation</h3><ul class="rows eau">${d.routes_forestieres_fermees.map((r) =>

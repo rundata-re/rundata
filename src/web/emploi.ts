@@ -12,7 +12,7 @@ import { SITE as CPF_SITE } from "../providers/cpf.js";
 import { A_SAVOIR as CPF_A_SAVOIR, themesCpf } from "../tools/cpf.js";
 import { nombre } from "../tools/format.js";
 import { COUVERTURE, emploi, ENTREPRISES, NON_REPRIS, type OffreRow } from "../tools/emploi.js";
-import { connectorCta, crumbBar, crumbs, lienNom, soulignesCoupables, sourcesNote, warnings, webPage } from "./domains.js";
+import { connectorCta, crumbBar, crumbs, lienNom, loading, soulignesCoupables, sourcesNote, warnings, webPage } from "./domains.js";
 import type { Alerte } from "./data.js";
 import { brut, echappe, href, html, type Html } from "./html.js";
 import { folded, hm, layout, type Live, readAt, leAt } from "./pages.js";
@@ -198,7 +198,7 @@ export function emploiPage(origin: string, data: Cached<EmploiAnswer> | null, no
     ? html`<p>${brut(plural(d.nombre, "offre ouverte", "offres ouvertes"))} à la candidature suivie${d.nombre > 1 ? "s" : ""} par rundata.re sur Choisir le service public, dernière lecture ${brut(lecture)}${d.total_site ? html`. Le site en affiche ${brut(String(d.total_site.nombre))} pour La Réunion${d.total_site.lu_a === localTime(lu) ? "" : html` (compte lu le ${d.total_site.lu_a.replace(" ", " à ")})`}.` : "\u00a0; le site peut en compter davantage."}</p>`
     : "";
   const list = !d || !data
-    ? html`<p class="card">Les offres se chargent : rechargez la page dans quelques secondes.</p>`
+    ? brut(loading("Les offres", "card"))
     : d.prochaine
       ? html`<p class="card">Les offres ne sont pas encore lues : prochaine lecture prévue à ${hm(d.prochaine)}.</p>`
       : d.offres.length

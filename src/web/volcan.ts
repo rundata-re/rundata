@@ -248,7 +248,7 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
   // « Puis-je monter au volcan ? » says it.
   const measured = html`<section id="seismes" aria-labelledby="h-volcan">
   <div class="sec-h"><p class="eyebrow">En ce moment</p><h2 id="h-volcan">${a ? "Séismes sous le volcan" : html`L'Enclos et les séismes`}</h2></div>
-  ${d ? html`${a ? quakes : html`<div class="two">${enclos}${quakes}</div>`}${a ? "" : brut(warnings(d.avertissements))}${data ? brut(sourcesNote(d.sources, data)) : ""}` : html`<p class="card">Les données du volcan se chargent : rechargez la page dans quelques secondes.</p>`}
+  ${d ? html`${a ? quakes : html`<div class="two">${enclos}${quakes}</div>`}${a ? "" : brut(warnings(d.avertissements))}${data ? brut(sourcesNote(d.sources, data)) : ""}` : brut(loading("Les données du volcan", "card"))}
 </section>
 `;
   const body = html`${monter}${official}${measured}${brut(bulletinSection(d))}${a ? brut(mediaSection(news)) : ""}${before}${a ? html`<section aria-label="Demandez à votre IA"><div class="card">${question}</div></section>` : ""}

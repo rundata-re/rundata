@@ -274,7 +274,7 @@ describe("the page /marches-publics", () => {
     dansLeWorker({ [boamp.KV_KEY]: () => null });
     const empty = await buildMarches(new Cache(new MemoryStore(), () => now.getTime()), now);
     expect(marchesPage(O, { value: empty, fetchedAt: now, stale: false }, now)).toContain("Les avis ne sont pas encore lus : prochaine lecture prévue à 13:35.");
-    expect(marchesPage(O, null, now)).toContain("Les avis se chargent : rechargez la page dans quelques secondes.");
+    expect(marchesPage(O, null, now)).toContain("Les avis se chargent\u00a0: rechargez la page dans quelques secondes.");
   });
 
   it("shows once a contract published again, its initial notice linked to the first one of the same subject", () => {

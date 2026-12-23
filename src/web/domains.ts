@@ -106,9 +106,12 @@ function webPage(origin: string, path: string, title: string, description: strin
 const crumbBar = (label: string, parent?: { name: string; path: string }) =>
   html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li>${parent ? html`<li><a href="${parent.path}">${parent.name}</a></li>` : ""}<li aria-current="page">${label}</li></ol></nav></div>`.texte;
 
-/** What to say while the data of a page is not there yet; the verb agrees with a plural subject (« Les avis … se chargent »). */
-const loading = (what: string) =>
-  html`<p class="lead">${what} ${/^(Les|Des) /.test(what) ? "se chargent" : "se charge"}\u00a0: rechargez la page dans quelques secondes.</p>`.texte;
+/**
+ * What to say while the data of a page is not there yet; the verb agrees with a plural subject (« Les avis … se chargent »).
+ * `cls`: « lead » under the title, « card » in a card's place; `then`: a sentence said after it.
+ */
+const loading = (what: string, cls: "lead" | "card" = "lead", then = "") =>
+  html`<p class="${cls}">${what} ${/^(Les|Des) /.test(what) ? "se chargent" : "se charge"}\u00a0: rechargez la page dans quelques secondes.${then ? ` ${then}` : ""}</p>`.texte;
 
 const sourcesNote = (list: { source: string; licence: string; attribution: string }[], data: Cached<unknown>) =>
   html`<p class="note">Mis à jour ${leAt(data.fetchedAt)}.</p><p class="sources">Sources : ${brut(credits(list))}.</p>`.texte;
@@ -394,7 +397,7 @@ ${d?.journee ? brut(anneeSection()) : ""}
 <section aria-labelledby="h-reseau">
   <div class="sec-h"><p class="eyebrow">Le réseau</p><h2 id="h-reseau">Une île qui produit toute son électricité</h2>
   <p>La Réunion n'est reliée à aucun autre réseau : chaque kilowatt consommé est produit sur l'île, au moment même. Le soir, quand tout le monde rentre, le réseau est le plus chargé.</p></div>
-  ${d ? html`<div class="two">${tension}${brut(warnings(d.avertissements))}</div>${data ? brut(sourcesNote(d.sources, data)) : ""}` : html`<p class="card">Les données d'EDF se chargent : rechargez la page dans quelques secondes.</p>`}
+  ${d ? html`<div class="two">${tension}${brut(warnings(d.avertissements))}</div>${data ? brut(sourcesNote(d.sources, data)) : ""}` : brut(loading("Les données d'EDF", "card"))}
 </section>
 ${cuts}
 ${brut(connectorCta("electricite", "l'électricité de l'île"))}`;
@@ -733,7 +736,7 @@ export function velosPage(origin: string, data: Cached<VelosAnswer> | null, now 
         const n = d.communes?.find((x) => x.commune === c)?.velos_disponibles ?? 0;
         return html`<li class="card tgt" id="${anchorId("c", c)}"><h3>${c} <span class="note">${n}\u00a0vélo${n > 1 ? "s" : ""}, ${mine.length}\u00a0station${mine.length > 1 ? "s" : ""}</span></h3><ul class="rows bikes">${mine.map((s) => brut(bikeRow(s, g)))}</ul></li>`;
       })}</ul><p class="note">${d.donnees}</p>`
-    : html`<p class="card">L'état des stations se charge : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("L'état des stations", "card"));
 
   const title = "Vélos Altervélo libres en direct · La Réunion (974)";
   const description = d
@@ -830,7 +833,7 @@ export function bornesPage(origin: string, data: Cached<BornesAnswer> | null, no
           html`<h3>${c.commune}${foldBornes ? "\u00a0" : " "}<span class="note">${foldBornes ? "· " : ""}${free}\u00a0libre${free > 1 ? "s" : ""} sur\u00a0${c.points}, ${c.stations}\u00a0station${c.stations > 1 ? "s" : ""}</span></h3>`.texte,
           html`<ul class="rows bornes">${mine.map((s) => brut(borneRow(s, g, true)))}</ul>`.texte))}</li>`;
       })}</ul><p class="note">${d.donnees}${d.avertissement ? html` ${d.avertissement}` : ""}</p>`
-    : html`<p class="card">L'état des bornes se charge : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("L'état des bornes", "card"));
 
   const title = "Bornes de recharge libres en direct · La Réunion (974)";
   const short = "Bornes de recharge pour voiture électrique à La Réunion (974) : points libres, occupés ou hors service, en direct, station par station.";
@@ -981,7 +984,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
         const mine = bains.filter((s) => s.commune === c);
         return html`<li class="card"><h3>${c}</h3><ul class="rows eau">${mine.map((s) => brut(siteLine(s, g)))}</ul></li>`;
       })}</ul>`
-    : html`<p class="card">La qualité de l'eau se charge : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("La qualité de l'eau", "card"));
 
   const title = "Qualité de l'eau : baignade et robinet · La Réunion (974)";
   const short = "Qualité de l'eau à La Réunion (974) : les plages et bassins contrôlés par l'ARS et l'eau du robinet de chaque commune, réseau par réseau.";
@@ -1242,7 +1245,7 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
   ${closures}
   <ul class="zones hikes">${d.randonnees.map((h) => brut(hikeCard(h, now)))}</ul>
 </section>`
-    : html`<p class="card">Les randonnées se chargent : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("Les randonnées", "card"));
 
   const trails = d
     ? html`<section aria-labelledby="h-secteurs">
@@ -1697,7 +1700,7 @@ export function secheressePage(origin: string, data: Cached<SecheresseAnswer> | 
   const body = html`<section aria-labelledby="h-communes-eau">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-communes-eau">Les niveaux de restriction</h2>
 </div>
-  ${table || (d ? "" : html`<p class="card">Les restrictions se chargent : rechargez la page dans quelques secondes.</p>`)}
+  ${table || (d ? "" : brut(loading("Les restrictions", "card")))}
 </section>
 ${rules ? html`<section aria-labelledby="h-interdits">
   <div class="sec-h"><p class="eyebrow">Pour un particulier</p><h2 id="h-interdits">Ce qui est interdit</h2>
@@ -1835,7 +1838,7 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
       ? html`<ul class="zones">${brut([...d.avis].sort((x, y) => Number(!!y.ne_pas_boire) - Number(!!x.ne_pas_boire)).map(noticeCard).join(""))}</ul>`
       // « Pas d'avis », never « aucun avis », which reads as « no cut » (wording validated on 22/11/2026), as the tool says it.
       : html`<p class="card">Pas d'avis de coupure récent ou à venir ${silent.length ? "sur les sites des distributeurs qui ont répondu" : "sur les sites lus"}. Une coupure peut être annoncée ailleurs, par la mairie par exemple.</p>`
-    : html`<p class="card">Les avis se chargent : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("Les avis", "card"));
 
   // Up the page in the cyclone season, at its foot the rest of the year.
   const cyclone = cycloneWater(now);
@@ -2088,7 +2091,7 @@ export function actualitesPage(origin: string, data: Cached<ActualitesAnswer> | 
     ? d.infos.length
       ? html`${newsFilter(communes)}<ul class="rows eau news" id="news">${d.infos.map(newsRow)}</ul>`
       : d.indisponible.length ? "" : html`<p class="card">Aucune information des médias lus depuis 24 h.</p>`
-    : html`<p class="card">L'actualité se charge : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("L'actualité", "card"));
 
   const live = d?.en_direct.length
     ? html`<section aria-labelledby="h-direct">

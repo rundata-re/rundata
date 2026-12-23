@@ -18,7 +18,7 @@ import type { Cached } from "../cache.js";
 import { a } from "../articles.js";
 import { COMMUNES } from "./commune.js";
 import type { AgendaAnswer, Alerte, PlaceData } from "./data.js";
-import { webPage } from "./domains.js";
+import { loading, webPage } from "./domains.js";
 import { agendaEvents } from "./agenda.js";
 import { type Fiche, fichePath } from "./fiches.js";
 import { layout, SITE } from "./pages.js";
@@ -169,7 +169,7 @@ export function ficheAttente(origin: string, path: string, alerte?: Alerte): str
   const band = html`${bar}
 <div class="wrap intro solo"><div class="pitch">
   <h1>Événement</h1>
-  <p class="lead">L'agenda se charge : rechargez la page dans quelques secondes.</p>
+  ${brut(loading("L'agenda"))}
 </div></div>`;
   return layout(origin, { title: "Événement", description: "L'agenda se charge.", path, noindex: true, jsonld: [], alerte }, band.texte, "");
 }

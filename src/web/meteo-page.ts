@@ -19,14 +19,14 @@ import { brut, html } from "./html.js";
 import { islandMap, type Marker } from "./map.js";
 import { pleinEcran } from "./plein-ecran.js";
 import { ALTITUDES_CREDIT, METEO_SCRIPT, RADAR_CREDIT, stationsMap } from "./meteo-carte.js";
-import { coupable } from "./domains.js";
+import { coupable, loading } from "./domains.js";
 import { script } from "./scripts-declares.js";
 import { ask, chip, coldest, connector, credits, deg, fit, icon, ISLAND, layout, leAt, lesJours, lienAdresse, meteoLive, metres, placeLinks, seaName, shortName, SITE, stationId, stationItem, stationsList, thin, warmest, withTempAll } from "./pages.js";
 
 /** The map and every station, from the coast to the summits. */
 function weatherLive(data: Cached<HomeData> | null, now: Date): string {
   if (!data) {
-    return html`<p class="card">Les mesures se chargent : rechargez la page dans quelques secondes. Les stations Météo-France publient toutes les 6 minutes.</p>`.texte;
+    return loading("Les mesures", "card", "Les stations Météo-France publient toutes les 6 minutes.");
   }
   const d = data.value;
   const sorted = [...d.stations].sort((a, b) => a.altitude_m - b.altitude_m);
@@ -142,7 +142,7 @@ export function meteoPage(origin: string, data: Cached<HomeData> | null, now = n
   const status = live
     // enGrand(): HTML the site writes itself, from our measure.
     ? html`<div class="now"><span class="big span">${brut(enGrand(live.valeur))}</span><p>mesurés sous abri par les stations de l'île, de <b>${shortName(coldest(l).nom)}</b> (${metres(coldest(l).altitude_m)}) à <b>${shortName(warmest(l).nom)}</b>. Dernière mesure <b>${leAt(latest!)}</b>.</p></div>`
-    : html`<p class="lead">Les mesures se chargent : rechargez la page dans quelques secondes. Les stations Météo-France publient toutes les 6 minutes.</p>`;
+    : brut(loading("Les mesures", "lead", "Les stations Météo-France publient toutes les 6 minutes."));
 
   // Its own title in the night band only (a copy made before every station was kept): in the section « La mer au
   // large », its h2 says it, and the light of the night band was white on the white card.

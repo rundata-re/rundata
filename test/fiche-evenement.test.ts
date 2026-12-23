@@ -301,7 +301,7 @@ describe("an event's page", () => {
       it("answers 503, to come back, while the copy is not there", async () => {
         const wait = (await serve(path, [toCome]))!;
         expect([wait.status, wait.headers.get("retry-after")]).toEqual([503, "30"]);
-        expect(await wait.text()).toContain("L'agenda se charge");
+        expect(await wait.text()).toContain("L&#39;agenda se charge");
       });
     });
   });

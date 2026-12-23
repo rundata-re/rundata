@@ -332,6 +332,9 @@ ${sombre(".eyebrow{color:var(--lave)}")}
 .sec-h p:not(.eyebrow){color:var(--muted);font-size:1.05rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1.3rem;display:grid;gap:.8rem;min-width:0;box-shadow:var(--shadow)}
 .note{font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
+/* A lead set in a white card (« Les retards des bus se chargent » on /trafic): the page's grey, not the band's, read 1.75:1 there.
+   :where() keeps the weight of .lead alone, so the volcano's red card keeps its white lead. */
+:where(.card:not(.mapcard)) .lead{color:var(--muted)}:where(.card:not(.mapcard)) .lead b{color:var(--ink)}
 /* On the band's night, its own grey: --muted is the grey of a white page. */
 .band .note{color:var(--on-night-muted)}
 .sources{margin:0 0 .3rem;font-size:.75rem;line-height:1.35;color:var(--muted)}
@@ -909,7 +912,7 @@ overflow-x:auto;scroll-snap-type:x mandatory}
 .volcan-une{padding-block:1rem}
 .volcan-une .card{display:block;background:#8c2410;color:#fff;text-decoration:none}
 .volcan-une h2{color:#fff;margin-bottom:.3rem}
-.volcan-une .lead{color:#fff}
+.volcan-une .lead,.volcan-une .lead b{color:#fff}
 .ligne{display:none}
 @media (max-width:599.98px){
 [data-court]>.wrap,[data-court]>.card{display:none}

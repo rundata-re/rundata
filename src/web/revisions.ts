@@ -236,7 +236,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A station's height gap with its thousands, « 1 270 m plus bas » (10/12/2026): only the summits are 1 000 m from their station.
   // The UV index measured at Moufia with its scope and CAMS's forecast for the place beside it (`portee`, `prevision_lieu`, 20/12/2026).
   // The airports' present weather with its intensity agreed, « averses faibles », « pluie forte » (presentWeather, 23/12/2026).
-  lieu: 46,
+  // Mixed precipitations in words, « pluie et bruine faibles », no longer the raw code « RADZ faible » (presentWeather, 23/12/2026).
+  lieu: 47,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   "marches-publics": 7,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.
@@ -259,7 +260,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The commune of a station off Météo-France, from its outline, no longer the nearest place's (24/11/2026).
   // Each station of the island's tour without the time zone (said once) and without an empty list of warnings (30/11/2026).
   // The airports' present weather with its intensity agreed, « averses faibles », « pluie forte » (presentWeather, 23/12/2026).
-  meteo: 16,
+  // Mixed precipitations in words, « pluie et bruine faibles », no longer the raw code « RADZ faible » (presentWeather, 23/12/2026).
+  meteo: 17,
   // The communes of the hikes' trails, from their outlines (24/11/2026).
   // « Le parcours en détail »: the places, communes, trails and reception areas along a trace (`parcours`, 08/12/2026).
   // A hike's figures from its profile's series, none when its pieces are broken (`profil_casse`); places within 300 m and

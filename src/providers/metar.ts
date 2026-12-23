@@ -87,14 +87,39 @@ const WX: Record<string, string> = {
 /** The gender and number of each phenomenon's noun, for its intensity: « averses faibles », « pluie forte », « orage fort ». */
 const ACCORD: Record<string, "f" | "fp" | "mp"> = {
   pluie: "f", bruine: "f", averses: "fp", brume: "f", fumée: "f", cendres: "fp", grains: "mp", grêle: "f", poussière: "f",
+  neige: "f",
 };
 
-/** « faible » or « fort » agreed with the noun it follows: the last noun of « orage avec pluie », else the first word. */
+/** The precipitations a METAR may join in one group, the dominant first: « RADZ » → « pluie et bruine ». */
+const PRECIP: Record<string, string> = { RA: "pluie", DZ: "bruine", GR: "grêle", GS: "grésil", SN: "neige" };
+
+/** « RADZ », « DZRA », « RAGR »: each two letters a precipitation, joined by « et »; anything else undefined. */
+function mixed(code: string): string | undefined {
+  const parts = code.match(/.{2}/g);
+  if (!parts || parts.length < 2 || code.length % 2 || !parts.every((c) => PRECIP[c])) return undefined;
+  const names = parts.map((c) => PRECIP[c]);
+  return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
+}
+
+/** A group's code in words: a known code, precipitations joined, or after « SH » or « TS ». */
+function phenomenon(code: string): string | undefined {
+  const known = WX[code] ?? mixed(code);
+  if (known) return known;
+  const rest = code.slice(2), words = WX[rest] ?? mixed(rest);
+  if (!words) return undefined;
+  return code.startsWith("SH") ? `averses (${words})` : code.startsWith("TS") ? `orage avec ${words}` : undefined;
+}
+
+/**
+ * « faible » or « fort » agreed with the noun it follows: the last noun of « orage avec pluie », else the first word;
+ * nouns joined by « et » in the plural, feminine only when all are (« pluie et bruine faibles »).
+ */
 function intense(text: string, plus: boolean): string {
   const [head, tail] = text.includes(" (") ? [text.slice(0, text.indexOf(" (")), text.slice(text.indexOf(" ("))] : [text, ""];
   const words = head.split(" ");
-  const noun = words.includes("avec") ? words[words.length - 1] : words[0];
-  const g = ACCORD[noun] ?? "m";
+  const after = words.includes("avec") ? words.slice(words.indexOf("avec") + 1) : words;
+  const nouns = after.includes("et") ? after.filter((w) => w !== "et").map((w) => w.replace(/,$/, "")) : [words.includes("avec") ? words[words.length - 1] : words[0]];
+  const g = nouns.length > 1 ? (nouns.every((n) => ACCORD[n]?.startsWith("f")) ? "fp" : "mp") : ACCORD[nouns[0]] ?? "m";
   const adj = plus ? { m: "fort", f: "forte", mp: "forts", fp: "fortes" }[g] : g.endsWith("p") ? "faibles" : "faible";
   return `${head} ${adj}${tail}`;
 }
@@ -106,7 +131,7 @@ export function presentWeather(wx: string): string {
     .split(/\s+/)
     .map((g) => {
       const code = g.replace(/^[-+]/, "");
-      const text = WX[code] ?? (code.startsWith("SH") && WX[code.slice(2)] ? `averses (${WX[code.slice(2)]})` : code);
+      const text = phenomenon(code) ?? code;
       return g.startsWith("-") || g.startsWith("+") ? intense(text, g.startsWith("+")) : text;
     })
     .join(", ");

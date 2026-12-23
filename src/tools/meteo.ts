@@ -75,6 +75,16 @@ export const stationKind = (source: string) => {
 export const natureStation = (source: string) =>
   source === "metar" ? "mesure de station d'aéroport (observation METAR)" : `mesure de ${stationKind(source)}`;
 
+/** The max and min since midnight with their unit said once, beside them (°C for both). */
+const uniteUneFois = <T extends { maximum: { unite: string }; minimum: { unite: string } }>(b: T) => {
+  const { unite, ...maximum } = b.maximum;
+  const { unite: _u, ...minimum } = b.minimum;
+  return { ...b, unite, maximum, minimum };
+};
+
+/** What each network's stations are, in words, once for the list (the tool's `natures`), keyed by their `source`. */
+export const natures = (sources: string[]) => Object.fromEntries([...new Set(sources)].map((s) => [s, natureStation(s)]));
+
 export function providers(): Provider[] {
   return ALL_PROVIDERS.filter((p) => p.enabled?.() ?? true);
 }
@@ -168,7 +178,12 @@ export function stationLien(s: Station): string | undefined {
   return undefined;
 }
 
-function stationBlock(o: Observation, stale: boolean, now: Date) {
+/**
+ * A station's block. For the tool (`outil`), what is the same for every station of a network or of the answer is said
+ * once beside the list (`natures`, the age in words in `fraicheur`): the answer neared the size the source check warns
+ * at (9,6 KB on 23/12/2026). The place pages read the full block.
+ */
+function stationBlock(o: Observation, stale: boolean, now: Date, outil = false) {
   const mesures: Record<string, string> = {};
   for (const r of o.readings) mesures[r.variable] = show(r);
   // The time zone is said once for the answer, in `fraicheur` (30 bytes a station, over the size of the answer: 30/11/2026).
@@ -176,19 +191,20 @@ function stationBlock(o: Observation, stale: boolean, now: Date) {
   const avertissements: string[] = [];
   if (t.age_min > OLD_MINUTES) avertissements.push(`Mesure ancienne (${t.age_texte}).`);
   if (stale) avertissements.push("Source momentanément injoignable : dernière valeur connue.");
+  const { age_texte, ...sansTexte } = t;
   return {
     station: o.station.nom,
     // Said wherever the station stands in another commune than the place's (« Bellevue Bras-Panon » for Salazie).
     commune: stationCommune(o.station),
     source: o.station.source,
-    // What the station is, in words, official or amateur.
-    nature: natureStation(o.station.source),
+    // What the station is, in words, official or amateur: for the tool, once per network in `natures`.
+    ...(outil ? {} : { nature: natureStation(o.station.source) }),
     ...(amateur(o.station.source) ? { amateur: true } : {}),
     // The credit the association asked for, beside each of its measures.
     ...(o.station.source === meteorOi.SOURCE.id ? { credit: meteorOi.CREDIT } : {}),
     ...(stationLien(o.station) ? { lien: stationLien(o.station) } : {}),
     altitude_m: o.station.altitude_m,
-    ...t,
+    ...(outil ? sansTexte : { ...sansTexte, age_texte }),
     mesures,
     // Only when there is something to say: an empty list in each station took 20 bytes of the answer.
     ...(avertissements.length ? { avertissements } : {}),
@@ -306,10 +322,12 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     const { tour, all, down, sources } = await islandTour(cache, now);
     return text({
       resume: tour.map(({ o }) => sentence(`${o.station.nom}, ${stationKind(o.station.source)}`, o, now)).join("\u00a0; ") || "Aucune mesure disponible.",
-      stations: tour.map(({ o, stale }) => ({ ...stationBlock(o, stale, now), versant: versant(o.station.lon, o.station.lat) })),
+      stations: tour.map(({ o, stale }) => ({ ...stationBlock(o, stale, now, true), versant: versant(o.station.lon, o.station.lat) })),
+      natures: natures(tour.map(({ o }) => o.station.source)),
       sources_indisponibles: down.length ? down : undefined,
       couverture: coverage(all.length),
-      sources: credits(sources),
+      // The networks of the stations said, as for a place (rule 3): never one whose measure is not in the answer.
+      sources: credits(sources.filter((s) => tour.some(({ o }) => o.station.source === s.id))),
     });
   }
 
@@ -327,7 +345,6 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
   const [{ obs, down }, rain, uvi, mesure] = await Promise.all([collect(cache, now, list), radarAt(cache, r.lieu, now), uvP, mesureP]);
   const uvPrevu = uvi ? uvPrevuBlock(uvi.value, r.lieu.lon, r.lieu.lat, now) : undefined;
   const uvMesure_ = mesure && uvMesure.avecPrevision(mesure, uvPrevu && { nature: "prevision", lieu: r.lieu.nom, heure: uvPrevu.heure, valeur: uvPrevu.valeur, source: uvPrevu.source });
-  const sources = credits([...list.map((p) => p.source), ...(rain ? [radar.SOURCE] : []), ...(uvPrevu ? [uv.SOURCE] : []), ...(uvMesure_ ? [uvMesure.SOURCE, uvMesure.SOURCE_OZONE] : [])]);
   const indisponibles = down.length ? down : undefined;
 
   const all = obs
@@ -383,6 +400,13 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
   const thermo = recentRain && ranked.find((x) => x.o.station.source === "meteofrance" && hasExtremes(recentRain, x.o.station.id));
   const jour = thermo ? todayTemperatureBlock(recentRain!, { id: thermo.o.station.id, nom: thermo.o.station.nom, fit: thermo.f }, now) : undefined;
 
+  // The networks whose measures the answer says (rule 3): for the tool, the stations listed, and Météo-France's for the
+  // hourly rain and temperatures; the place pages keep every network, as they always did.
+  const dits = recent === true
+    ? list.map((p) => p.source).filter((n) => chosen.some((x) => x.o.station.source === n.id) || (n.id === meteofrance.SOURCE.id && (pluie || commune || jour)))
+    : list.map((p) => p.source);
+  const sources = credits([...dits, ...(rain ? [radar.SOURCE] : []), ...(uvPrevu ? [uv.SOURCE] : []), ...(uvMesure_ ? [uvMesure.SOURCE, uvMesure.SOURCE_OZONE] : [])]);
+
   const resume = shown.length
     ? `Mesures les plus proches ${de(r.lieu.nom)} — ` +
       shown
@@ -398,17 +422,20 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     resume: resumeAll,
     stations: chosen.map(({ o, stale, f }) => {
       const { avertissements, score: _score, ...rest } = f;
-      const block = stationBlock(o, stale, now);
+      const block = stationBlock(o, stale, now, recent === true);
       const all = [...avertissements, ...(block.avertissements ?? [])];
       return { ...block, ...rest, ...(all.length ? { avertissements: all } : {}) };
     }),
-    temperature_depuis_minuit: jour && (({ resume: _, ...block }) => block)(jour),
+    ...(recent === true && chosen.length ? { natures: natures(chosen.map((x) => x.o.station.source)) } : {}),
+    // For the tool, the unit once for the max and the min; the place pages read it on each.
+    temperature_depuis_minuit: jour && (({ resume: _, ...block }) => (recent === true ? uniteUneFois(block) : block))(jour),
     radar: rain?.bloc,
     pluie_recente: pluie && (({ resume: _, ...block }) => block)(pluie),
     pluie_commune: commune && (({ resume: _, ...block }) => block)(commune),
     // Without what the answer already says once (22/12/2026: the answer near Moufia neared its size limit, the block alone 1.4 KB): its summary is in `resume`,
     // CAMS's forecast for the place in `indice_uv_prevu`, ENERGY-Lab's citation and its link in `sources`.
-    indice_uv_mesure: uvMesure_ && (({ resume: _r, prevision_lieu: _p, citation: _c, lien: _l, ...block }) => block)(uvMesure_),
+    // Its reach (`portee`) is said in `resume` too, word for word (23/12/2026).
+    indice_uv_mesure: uvMesure_ && (({ resume: _r, prevision_lieu: _p, citation: _c, lien: _l, portee: _o, ...block }) => block)(uvMesure_),
     indice_uv_prevu: uvPrevu && (({ resume: _, ...block }) => block)(uvPrevu),
     sources_indisponibles: indisponibles,
     couverture: coverage(toutes(obs).length, true),

@@ -159,8 +159,10 @@ describe("the rain of the last hours", () => {
       pertinence: "bonne",
       nature: "mesure",
       periode: "de 00:00 à 12:54",
-      maximum: { valeur: 26.5, unite: "°C", quand: "entre 09:00 et 10:00" },
-      minimum: { valeur: 22.9, unite: "°C", quand: "entre 00:00 et 01:00" },
+      // The unit once, beside the max and the min (the place pages read it on each).
+      unite: "°C",
+      maximum: { valeur: 26.5, quand: "entre 09:00 et 10:00" },
+      minimum: { valeur: 22.9, quand: "entre 00:00 et 01:00" },
       avertissements: [],
     });
     expect(r.resume).toContain("Depuis minuit (de 00:00 à 12:54) à Saint-Pierre Pierrefonds (aéroport), à 5,9 km : 26,5 °C au plus (entre 09:00 et 10:00), 22,9 °C au moins (entre 00:00 et 01:00).");

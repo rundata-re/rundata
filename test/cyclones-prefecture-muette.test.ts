@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { cyclones, PREFECTURE_MUETTE } from "../src/tools/cyclones.js";
+import { cyclones, prefectureMuette } from "../src/tools/cyclones.js";
 import { buildCyclones } from "../src/web/data.js";
 import { cyclonesPage } from "../src/web/cyclones.js";
 import { meteoFrance } from "./contexte.js";
@@ -31,11 +31,12 @@ async function store(prefecture?: object) {
 }
 
 describe("cyclones: the prefecture silent, no decision kept", () => {
-  it("says right after the alert that a decision of the day may be missing, with the prefecture's site", async () => {
+  it("says right after the alert, with the day and hour of the attempt, that a decision published since may be missing, with the prefecture's site", async () => {
     const b = body(await cyclones(await store(), undefined, now));
-    expect(PREFECTURE_MUETTE).toBe("La préfecture n'a pas répondu\u00a0: une décision prise aujourd'hui peut manquer ici. Ses décisions sont publiées sur https://www.reunion.gouv.fr.");
-    expect(b.injoignable).toBe(PREFECTURE_MUETTE);
-    expect(b.resume.startsWith(`ALERTE CYCLONIQUE orange, « je me prépare » : danger dans les 24 heures. ${PREFECTURE_MUETTE} `)).toBe(true);
+    const said = "La préfecture n'a pas répondu le 24/10 à 10:00\u00a0: une décision publiée depuis peut manquer ici. Ses décisions sont publiées sur https://www.reunion.gouv.fr.";
+    expect(prefectureMuette(now)).toBe(said);
+    expect(b.injoignable).toBe(said);
+    expect(b.resume.startsWith(`ALERTE CYCLONIQUE orange, « je me prépare » : danger dans les 24 heures. ${said} `)).toBe(true);
   });
 
   it("says nothing of the kind when the prefecture answers without a decision", async () => {
@@ -48,6 +49,6 @@ describe("cyclones: the prefecture silent, no decision kept", () => {
   it("says it on /cyclones too, the prefecture's address a link", async () => {
     const c = await store();
     const page = cyclonesPage("https://rundata.re", { value: await buildCyclones(c, now), fetchedAt: now, stale: false }, now);
-    expect(page).toContain("La préfecture n&#39;a pas répondu\u00a0: une décision prise aujourd&#39;hui peut manquer ici. Ses décisions sont publiées sur <a href=\"https://www.reunion.gouv.fr\" rel=\"noopener\" aria-label=\"reunion.gouv.fr\">");
+    expect(page).toContain("La préfecture n&#39;a pas répondu le 24/10 à 10:00\u00a0: une décision publiée depuis peut manquer ici. Ses décisions sont publiées sur <a href=\"https://www.reunion.gouv.fr\" rel=\"noopener\" aria-label=\"reunion.gouv.fr\">");
   });
 });

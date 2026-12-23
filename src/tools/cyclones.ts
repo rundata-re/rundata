@@ -8,6 +8,7 @@ import * as mf from "../providers/vigilance.js";
 import { why } from "../types.js";
 import { credits, text } from "./format.js";
 import * as prefecture from "../providers/prefecture.js";
+import { when } from "./injoignable.js";
 import { ecolesBlock, ORSEC, quotidienLine } from "./ecoles.js";
 import { cyclone as cycloneAlert, lectureGardee } from "./vigilance.js";
 import { jourFr, kmh, mesures, PASSES, passeOf, rafale, RAIN_NOTE, records, total, type Passe } from "../historique/cyclones-passes.js";
@@ -137,10 +138,12 @@ const PREFECTURE_WAIT_MS = 3000;
 export const ALERTE_NON_LUE = "L'alerte cyclonique de Météo-France n'a pas pu être lue à l'instant : voir vigilance.meteofrance.fr et la préfecture (reunion.gouv.fr).";
 
 /**
- * The prefecture not answering and no decision kept: a decision of the day may be missing, said with where they are
- * published, never an answer that reads as « no decision ».
+ * The prefecture not answering and no decision kept: a decision published since may be missing, said with the day and
+ * hour of the attempt (La Réunion's, as the cyclone's section not read says it: a copy served after midnight stays
+ * right) and where they are published, never an answer that reads as « no decision ».
  */
-export const PREFECTURE_MUETTE = `La préfecture n'a pas répondu\u00a0: une décision prise aujourd'hui peut manquer ici. Ses décisions sont publiées sur ${OFFICIAL.prefecture}.`;
+export const prefectureMuette = (now: Date) =>
+  `La préfecture n'a pas répondu ${when(localTime(now))}\u00a0: une décision publiée depuis peut manquer ici. Ses décisions sont publiées sur ${OFFICIAL.prefecture}.`;
 
 /** The cyclone alert of the prefecture through Météo-France's vigilance, and what it means for the schools; `non_lue` when it cannot be read, undefined without the key. */
 async function alert(cache: Cache, now: Date) {
@@ -152,7 +155,7 @@ async function alert(cache: Cache, now: Date) {
     const [lue, c] = await Promise.all([mf.vigilance(cache), Promise.race([decision, new Promise<undefined>((r) => setTimeout(() => r(undefined), PREFECTURE_WAIT_MS))])]);
     const v = lue.value;
     // The cyclone's section of the prefecture not read: a decision may be missing, said beside the alert.
-    const silent = (await prefecture.rubriqueNonLue(cache, now).catch(() => undefined)) ?? (c === undefined ? PREFECTURE_MUETTE : undefined);
+    const silent = (await prefecture.rubriqueNonLue(cache, now).catch(() => undefined)) ?? (c === undefined ? prefectureMuette(now) : undefined);
     return { texte: cycloneAlert(v, now), ecoles: ecolesBlock(v, now, c), vie_quotidienne: quotidienLine(v, now), injoignable: silent, lecture: lectureGardee(lue) };
   } catch (err) {
     console.error(`source ${mf.SOURCE.id} indisponible:`, why(err));

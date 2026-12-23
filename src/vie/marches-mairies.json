@@ -285,6 +285,50 @@
       "url": "https://saintjoseph.re/Modification-exceptionnelle-des",
       "lu": "2026-12-23",
       "jusqu_au": "2027-01-01"
+    },
+    {
+      "nom": "Marché forain de Saint-Paul",
+      "commune": "Saint-Paul",
+      "au_lieu_de": "2026-12-25",
+      "le": "2026-12-24",
+      "organisme": "Ville de Saint-Paul",
+      "annonce": "2026-12-11",
+      "url": "https://www.mairie-saintpaul.re/marches-forains-les-dates-a-retenir-pour-noel-et-le-nouvel-an/",
+      "lu": "2026-12-23",
+      "jusqu_au": "2027-01-01"
+    },
+    {
+      "nom": "Marché forain de Saint-Paul",
+      "commune": "Saint-Paul",
+      "au_lieu_de": "2027-01-01",
+      "le": "2026-12-31",
+      "organisme": "Ville de Saint-Paul",
+      "annonce": "2026-12-11",
+      "url": "https://www.mairie-saintpaul.re/marches-forains-les-dates-a-retenir-pour-noel-et-le-nouvel-an/",
+      "lu": "2026-12-23",
+      "jusqu_au": "2027-01-01"
+    },
+    {
+      "nom": "Marché forain de l'Oasis",
+      "commune": "Le Port",
+      "au_lieu_de": "2026-12-25",
+      "le": "2026-12-24",
+      "organisme": "Ville du Port",
+      "annonce": "2026-12-22",
+      "url": "https://www.ville-port.re/marche-forain-de-loasis-avance-pour-les-fetes-2/",
+      "lu": "2026-12-23",
+      "jusqu_au": "2027-01-01"
+    },
+    {
+      "nom": "Marché forain de l'Oasis",
+      "commune": "Le Port",
+      "au_lieu_de": "2027-01-01",
+      "le": "2026-12-31",
+      "organisme": "Ville du Port",
+      "annonce": "2026-12-22",
+      "url": "https://www.ville-port.re/marche-forain-de-loasis-avance-pour-les-fetes-2/",
+      "lu": "2026-12-23",
+      "jusqu_au": "2027-01-01"
     }
   ]
 }

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 23 décembre 2026
 
+- Vigilance : les fortes chaleurs sont nommées sur la page et dans l'outil, et un phénomène nouveau n'apparaît plus comme un numéro.
 - Météo des lieux : le temps à l'aéroport (pluie forte, orage) et son ciel s'affichent sous la station Météo-France de Gillot ou Pierrefonds.
 - Volley-ball : les résultats R1 et R2 de la semaine reviennent, d'après les articles de la Ligue, avec le lien de chacun.
 - Page d'un arrêt de bus : quand le réseau ne publie que des infos trafic, les sources citent aussi son flux en direct.

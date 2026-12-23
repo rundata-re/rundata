@@ -15,6 +15,7 @@ import { sinceMidnight } from "../geo.js";
 import { why } from "../types.js";
 import {
   alerte,
+  alerteVue,
   alerteLue,
   type BusData,
   type ReaderWaits,
@@ -990,13 +991,13 @@ async function pages(request: Request, cache: Cache, background: Background, now
   // The traffic page's copy lasts minutes; the media's headlines on the roads are those of the view.
   if (path === "/trafic" || path === "/trafic/") {
     // The Région's communiqués in force: read at most every few minutes, never kept in the page's copy.
-    const [data, a, news, routes] = await Promise.all([
+    const [data, vue, news, routes] = await Promise.all([
       snapshot(cache, "web:trafic", () => buildTrafic(cache, now), background, now, waitFor(request), readerOf(request)),
-      alerte(cache, background, now),
+      alerteVue(cache, background, now),
       roadNewsNow(cache, background, now),
       inforoute.enVigueur(cache, now),
     ]);
-    return page(path, (live) => traficPage(origin, live && data ? { ...data, value: withRoadNews(data.value, news, now) } : null, now, a, routes), data, background, [rebuild(cache, "web:trafic", () => buildTrafic(cache, now))]);
+    return page(path, (live) => traficPage(origin, live && data ? { ...data, value: withRoadNews(data.value, news, now) } : null, now, vue.alerte, routes, vue.lue), data, background, [rebuild(cache, "web:trafic", () => buildTrafic(cache, now))]);
   }
   // The rivers' copy lasts minutes; the headlines on the fords are those of the view, as on /trafic.
   if (path === "/crues" || path === "/crues/") {

@@ -15,6 +15,11 @@ import { slugify } from "./places.js";
 import { coupable, lienNom } from "./domains.js";
 import { connector, cycloneVg, ISLAND, LAND, layout, leAt, officielHtml, SITE, vg } from "./pages.js";
 
+/** The vigilance not read: said so, with Météo-France's site, on /vigilance and wherever a page shows its state (/trafic). */
+// lienNom(): HTML the site writes itself.
+export const vigilanceNonLue = (): Html =>
+  html`La vigilance de Météo-France n'a pas pu être lue à l'instant. Consultez ${brut(lienNom(mf.SOURCE.url, "vigilance.meteofrance.fr"))} ou rechargez la page.`;
+
 const zoneShort = (zone: string) => (mf.ZONES[zone] ?? zone).split(" :")[0];
 /** The card of a land zone on /vigilance: « z-sud-est ». */
 const zoneId = (zone: string) => `z-${slugify(zoneShort(zone))}`;
@@ -35,7 +40,7 @@ export function vigilancePage(origin: string, data: Cached<mf.Vigilance> | null,
 
   let status: Html;
   if (!v) {
-    status = html`<p class="lead">La vigilance de Météo-France n'a pas pu être lue à l'instant. Consultez ${brut(lienNom(mf.SOURCE.url, "vigilance.meteofrance.fr"))} ou rechargez la page.</p><p class="lead">${brut(officielHtml(mf.OFFICIEL_VIGILANCE))}</p>`;
+    status = html`<p class="lead">${vigilanceNonLue()}</p><p class="lead">${brut(officielHtml(mf.OFFICIEL_VIGILANCE))}</p>`;
   } else {
     // The page of Météo-France's phenomena (rain, storms, wind, waves): the vigilance is its one strong state, in
     // Météo-France's colour, its details in badges under it. The cyclone keeps one line, its state and /cyclones; in an

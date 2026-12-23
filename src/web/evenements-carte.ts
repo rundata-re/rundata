@@ -17,7 +17,7 @@ import { COUNT_COLOR, legende } from "./carte-legende.js";
 import { brut, href as lienSur, html } from "./html.js";
 import { fenetre, H, islandMap, laterMap, type Marker, project, W } from "./map.js";
 
-type Row = Pick<EventRow, "titre" | "date" | "quand" | "autres_dates" | "commune" | "lieu" | "lien" | "genres" | "position" | "source">;
+type Row = Pick<EventRow, "titre" | "date" | "quand" | "autres_dates" | "toutes_dates" | "commune" | "lieu" | "lien" | "genres" | "position" | "source">;
 
 const localDay = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
 const addDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);

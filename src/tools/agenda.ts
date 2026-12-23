@@ -633,6 +633,11 @@ function dates(seances: src.Seance[]) {
     /** Local, « 2026-10-24T14:00 » or « 2026-10-24 ». */
     date: first.debut,
     autres_dates: others.length ? others.slice(0, NEXT_MAX).map(when).concat(others.length > NEXT_MAX ? [`et ${others.length - NEXT_MAX} autres`] : []) : undefined,
+    /**
+     * Every other date, when there are more than `autres_dates` lists: what the days are counted from (occurrences),
+     * so that a visit given 12 times is on each of its days, not on the first five only (23/12/2026).
+     */
+    toutes_dates: others.length > NEXT_MAX ? others.map(when) : undefined,
   };
 }
 
@@ -650,10 +655,13 @@ export function annonceManque(date: string, lieu: string | undefined, qui: strin
 }
 
 export function eventRow(e: src.Evenement, seances: src.Seance[], place = false, outil = false) {
+  const { toutes_dates, ...quand } = dates(seances);
   return {
     /** All in capitals in its agenda, in the case of a sentence (casse.ts). */
     titre: casse(e.titre),
-    ...dates(seances),
+    ...quand,
+    /** For the pages' days; the tool, asked a day, gives the events of that day from all their dates. */
+    toutes_dates: outil ? undefined : toutes_dates,
     lieu: e.lieu,
     commune: e.commune,
     prix: e.prix,
@@ -720,6 +728,9 @@ export function ficheDe(e: Pick<src.Evenement, "publie_par" | "id">): string {
   return h.toString(16).padStart(8, "0");
 }
 
+/** The dates of a row: `toutes_dates` when it has more than `autres_dates` shows. */
+type Dates = Pick<EventRow, "date" | "quand" | "autres_dates"> & { toutes_dates?: string[] };
+
 interface Occurrence {
   du: string;
   au: string;
@@ -734,7 +745,7 @@ interface Occurrence {
  * The dates of a row as the agenda writes them (tools/agenda.ts `when`): its first one, and the others it lists.
  * « samedi 24/10 à 19:30 », « samedi 24/10 de 14:00 à 18:00 », « du vendredi 23/10 à 19:00 au dimanche 25/10 ».
  */
-export function occurrences(r: Pick<EventRow, "date" | "quand" | "autres_dates">): Occurrence[] {
+export function occurrences(r: Dates): Occurrence[] {
   const year = Number(r.date.slice(0, 4));
   const first = r.date.slice(5, 10);
   // A period over two years says them (when): « du samedi 23/05/2026 au samedi 22/05/2027 ».
@@ -747,7 +758,7 @@ export function occurrences(r: Pick<EventRow, "date" | "quand" | "autres_dates">
     if (m) return { du: day(m[1], m[2], m[3]), au: day(m[1], m[2], m[3]), debut: m[4] ?? m[5], fin: m[6], quand: q };
     return undefined;
   };
-  return [r.quand, ...(r.autres_dates ?? [])].map(read).filter((o): o is Occurrence => !!o);
+  return [r.quand, ...(r.toutes_dates ?? r.autres_dates ?? [])].map(read).filter((o): o is Occurrence => !!o);
 }
 
 /** An occurrence of more than a week (an exhibition, a season): told apart from the events of each of its days. */
@@ -771,7 +782,7 @@ export const nombreDuJour = (j: { evenements: { r: unknown }[] }) => new Set(j.e
  * exhibition of a month) are kept apart, so as not to drown the day. `vendredi`: a weekend's Friday, and from when it
  * counts: what is over before (a market at 08:00) is not the weekend yet. The tool (`par_jour`) and the pages count so.
  */
-export function parJour<R extends Pick<EventRow, "date" | "quand" | "autres_dates">>(rows: R[], du: string, au: string, vendredi?: { jour: string; heure: string }): Jour<R>[] {
+export function parJour<R extends Dates>(rows: R[], du: string, au: string, vendredi?: { jour: string; heure: string }): Jour<R>[] {
   const days = new Map<string, Jour<R>>();
   for (let d = du; d <= au; d = addDays(d, 1)) days.set(d, { jour: d, evenements: [], aussi: [] });
   for (const r of rows) {

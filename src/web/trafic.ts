@@ -94,14 +94,20 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
   <figcaption class="note">La carte de Waze, chargée seulement si vous le demandez : Google et Waze y déposent des cookies, rundata.re aucun. ${views}
   <a id="wz-open" class="wz-open" href="${lienSur(wazeLink(first))}">Ouvrir dans Waze ↗</a></figcaption></figure>`;
 
+  // First, at 390 px too: how many announcements of the Région are in progress, then the official map, then one line.
+  // Nothing said when there is none: the list read from the database is empty too when it does not answer.
+  const n = inforoute.enCoursOuProches(inforoute.enCours(routes, now), now).length;
+  const compte = n
+    ? html`<div class="now"><span class="big">${n}</span><p>annonce${n > 1 ? "s" : ""} de la Région en cours ou dans les 48 heures : routes fermées, accidents, travaux. <a href="#h-inforoute">${n > 1 ? "Les voir" : "La voir"}</a></p></div>`.texte
+    : "";
   const band = `${crumbBar("Circulation")}
 <div class="wrap intro solo">
   <div class="pitch">
     <p class="pill"><span class="dot"></span>Bouchons, accidents, travaux : ${adresseCoupable("info\u00ADtrafic.re")}</p>
     <h1>Circulation à La Réunion</h1>
-    <p class="lead">Les bouchons, accidents et travaux en direct sont sur la carte officielle d'${lienNom(INFOTRAFIC, "infotrafic.re")}, le site de la Région, qui ne s'affiche que chez elle. Plus bas, la carte de Waze les montre aussi. rundata.re n'a pas la mesure des bouchons : la Région ne la rend pas réutilisable pour l'instant.</p>
-    <p class="lead">La route du Littoral est basculée ou fermée ? L'état officiel est sur ${lienNom(INFOTRAFIC, "infotrafic.re")}.</p>
+    ${compte}
     <p class="hero-cta"><a class="btn sun" href="${INFOTRAFIC}">${icon("car")}Carte officielle ↗</a></p>
+    <p class="lead">Les bouchons et les accidents en direct sont sur la carte officielle d'${lienNom(INFOTRAFIC, "infotrafic.re")}, le site de la Région : rundata.re n'en a pas la mesure.</p>
     ${ask(`Néna in rout koupé oubien travo zordi\u00a0? Gèt si ${url} é di amwin.`, `Y a-t-il des routes coupées ou des travaux à La Réunion d'après les médias\u00a0? Lis ${url} et résume-moi.`)}
   </div>
 </div>`;
@@ -249,8 +255,9 @@ export function accidentsSection(): string {
   const row = (name: string, b: accidents.Bilan, blesses = true) =>
     `<tr><th scope="row">${echappe(name)}</th><td>${nombre(b.accidents)}</td><td>${nombre(b.tues)}</td>${blesses ? `<td>${nombre(b.blesses)}</td>` : ""}</tr>`;
   const head = (first: string, blesses = true) => `<thead><tr><th scope="col">${first}</th><th scope="col">Accidents</th><th scope="col">Tués</th>${blesses ? `<th scope="col">Blessés</th>` : ""}</tr></thead>`;
+  // A year's record on a page of now: folded, a tap away; a link to #accidents opens it (UNFOLD_SCRIPT, in every page).
   return `<section id="accidents" aria-labelledby="h-accidents">
-  <div class="sec-h"><p class="eyebrow">Fichier national, ${y}</p><h2 id="h-accidents">Les accidents de la route en ${y}</h2></div>
+  <details class="pli"><summary><h2 id="h-accidents">Les accidents de la route en ${y} <small>· fichier national</small></h2></summary>
   <div class="card"><p>Un accident corporel est un accident de la route qui fait au moins une victime. En ${y}, les forces de l'ordre en ont relevé ${nombre(i.accidents)} à La Réunion : ${accidents.tues(i.tues)}, ${nombre(i.hospitalises)} blessés hospitalisés et ${nombre(i.legers)} blessés légers.</p>
   <p>Selon l'ONISR, un tué est décédé sur le coup ou dans les 30 jours qui suivent l'accident ; un blessé hospitalisé est resté plus de 24 heures à l'hôpital ; un blessé léger a été soigné sans y rester plus de 24 heures. L'ONISR prévient que le chiffre des blessés hospitalisés n'est plus labellisé par la statistique publique depuis 2019.</p></div>
   <div class="card table-wrap"><table class="drought histo passe"><caption class="sr">Accidents en ${y}, par route</caption>${head("Route", false)}<tbody>${ROUTE_KINDS.map(([k, name]) => row(name, accidents.ROUTES[k], false)).join("")}</tbody></table></div>
@@ -258,6 +265,7 @@ export function accidentsSection(): string {
   <p class="note">Relevés par les forces de l'ordre ; seuls les tués se comparent d'une commune à l'autre.</p></div>
   <p class="note">Ministère de l'Intérieur, ONISR, fichier national des accidents corporels (BAAC), Licence Ouverte : année ${y}, publiée le ${accidents.jour(accidents.PUBLIE_LE)}.</p>
   ${accidentsSerie()}
+  </details>
 </section>`;
 }
 

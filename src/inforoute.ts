@@ -250,6 +250,14 @@ export function ordre(list: Communique[], now: Date): { c: Communique; groupe?: 
     .map(({ c, groupe }) => ({ c, ...(groupe !== undefined && { groupe }) }));
 }
 
+/**
+ * The first ones of `ordre` (in progress or within 48 hours) but those that say a closure is over: the count /trafic
+ * gives first, and the tools with it. Never called « routes fermées »: a speed change or works by alternate lanes is one,
+ * and a closure the Région ended in another communiqué still reads here until its day (23/12/2026, RN2 Franche Terre).
+ */
+export const enCoursOuProches = (list: Communique[], now: Date) =>
+  ordre(list, now).filter((x) => x.groupe === undefined && !ditLaFin(x.c)).map((x) => x.c);
+
 /** « 04/12 à 11:15 »: the site's way of writing an hour, not the Région's (« 11h15 »), which stays in its text only. */
 export function emisLe(c: Pick<Communique, "emis">): string {
   const [d, t] = c.emis.split("T");
@@ -269,12 +277,15 @@ export const OUTIL_MAX = 10;
 export const plusRecent = (list: Communique[]) => list.reduce((a, b) => (b.emis > a.emis ? b : a));
 
 /** The tools' share of `list`, as /trafic orders it: the first OUTIL_MAX, and how many more the page shows. */
-export function pourOutils(list: Communique[], now: Date): { communiques_region?: ReturnType<typeof pourOutil>[]; communiques_region_suite?: string } {
+export function pourOutils(list: Communique[], now: Date): { communiques_region?: ReturnType<typeof pourOutil>[]; communiques_region_en_cours?: number; communiques_region_suite?: string } {
   if (!list.length) return {};
   const ordonnes = ordre(list, now).map((x) => x.c);
   const reste = ordonnes.length - OUTIL_MAX;
+  // The count /trafic shows in its band: in progress or within 48 hours, the ended ones apart.
+  const enCours = enCoursOuProches(list, now).length;
   return {
     communiques_region: ordonnes.slice(0, OUTIL_MAX).map(pourOutil),
+    ...(enCours > 0 && { communiques_region_en_cours: enCours }),
     ...(reste > 0 && { communiques_region_suite: `${reste} autre${reste > 1 ? "s" : ""} sur https://rundata.re/trafic` }),
   };
 }

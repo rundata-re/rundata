@@ -30,7 +30,8 @@ describe("the markets of the agenda's days", () => {
   it("lists them on /evenements for today, tomorrow and the weekend, apart from the events and their count", () => {
     expect(agendaMarketDays(THU)).toEqual(["2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22"]);
     const html = agendaPage(O, null, THU);
-    expect(html).toContain('<h2 id="h-marches">Marchés forains</h2>');
+    // Folded under its title, with how many are held and on how many days.
+    expect(html).toMatch(/<details class="pli"><summary><h2 id="h-marches">Marchés forains <small>· \d+\u00a0marchés sur \d\u00a0jours<\/small><\/h2><\/summary>/);
     expect(html).toContain(MARCHES_NOTE.replaceAll("'", "&#39;").slice(0, 40));
     expect(html).toContain("Marché du Mail de Rodrigues");
     expect(html).toContain(SPORT_LIEN);
@@ -41,7 +42,8 @@ describe("the markets of the agenda's days", () => {
     expect(weekendMarketDays(w, THU)).toEqual(["2026-11-21", "2026-11-22"]);
     expect(weekendMarketDays(weekend(new Date("2026-11-21T06:00:00Z")), new Date("2026-11-21T06:00:00Z"))).toEqual(["2026-11-21", "2026-11-22"]);
     const html = weekendPage(O, null, THU);
-    expect(html).toContain('<h2 id="h-marches">Marchés forains</h2>');
+    // Folded under its title, with how many are held and on how many days.
+    expect(html).toMatch(/<details class="pli"><summary><h2 id="h-marches">Marchés forains <small>· \d+\u00a0marchés sur \d\u00a0jours<\/small><\/h2><\/summary>/);
     expect(html).toContain("Marché forain de Saint-Leu");
     expect(html).not.toContain("Marché forain de La Rivière");
     expect(html).toContain(SPORT_LIEN);

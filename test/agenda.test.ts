@@ -1488,6 +1488,11 @@ describe("agenda", () => {
     // Le Port's allow reproducing them, with « www.ville-port.re », never cut from its « © ».
     expect(by("Ville du Port").every((e) => e.source === "site de la commune du Port (©\u00a0www.ville-port.re), lu le samedi 24/10 à 08:00")).toBe(true);
     expect(by("Ville du Port").some((e) => e.description)).toBe(true);
+    // The rows of the pages say them with the hour the terms ask; the others' hour once per source under the list (web/agenda.ts luesNote).
+    const due = (p: string) => by(p).map((e) => (e as Row & { source_due?: string }).source_due);
+    expect(due("Ville du Port").every((x) => x === "site de la commune du Port (©\u00a0www.ville-port.re), lu le samedi 24/10 à 08:00")).toBe(true);
+    expect(due("Ville de Saint-André").every((x) => x === "site de la commune de Saint-André, lu le samedi 24/10 à 08:00")).toBe(true);
+    expect(due("Ville du Tampon").every((x) => x === undefined)).toBe(true);
     expect(by("Mairie de Saint-Paul")[0].source).toBe("site de la commune de Saint-Paul, lu le samedi 24/10 à 08:00");
     for (const [p, commune] of [["Ville de Saint-André", "de Saint-André"], ["Ville de L'Étang-Salé", "de L'Étang-Salé"], ["Ville de La Possession", "de La Possession"], ["Ville de Petite-Île", "de Petite-Île"], ["Ville de Bras-Panon", "de Bras-Panon"]]) {
       expect(by(p).length, p).toBeGreaterThan(0);
@@ -1509,6 +1514,8 @@ describe("agenda", () => {
     expect(inTool("Ville du Port").every((e) => e.source === "site de la commune du Port (©\u00a0www.ville-port.re), lu le samedi 24/10 à 08:00")).toBe(true);
     expect(inTool("Ville du Tampon").every((e) => e.source === undefined && e.lu_le === "samedi 24/10 à 08:00")).toBe(true);
     expect(inTool("Mairie de Saint-Paul").every((e) => e.source === undefined)).toBe(true);
+    // The tool keeps its fields: no line for the pages.
+    expect(tool.evenements.some((e: { source_due?: string }) => "source_due" in e && e.source_due !== undefined)).toBe(false);
     expect(tool.evenements.some((e: { image?: string }) => e.image)).toBe(false);
   });
 

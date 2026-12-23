@@ -64,7 +64,7 @@ describe("the lists of the page of a commune's day", () => {
 
 describe("an event's source on /evenements", () => {
   type Row = NonNullable<AgendaAnswer["evenements"]>[number];
-  const row = { titre: "Exposition", date: "2026-11-07", quand: "samedi 07/11", genres: [], lien: "https://www.departement974.fr/agenda/exposition", commune: "Saint-Denis", lieu: "Musée Léon Dierx", position: { lat: -20.88, lon: 55.45 }, publie_par: "Département de La Réunion", lu_le: "samedi 07/11 à 10:01", source: SOURCE } as unknown as Row;
+  const row = { titre: "Exposition", date: "2026-11-07", quand: "samedi 07/11", genres: [], lien: "https://www.departement974.fr/agenda/exposition", commune: "Saint-Denis", lieu: "Musée Léon Dierx", position: { lat: -20.88, lon: 55.45 }, publie_par: "Département de La Réunion", lu_le: "samedi 07/11 à 10:01", source: SOURCE, source_due: SOURCE } as unknown as Row;
   const html = agendaPage("https://rundata.re", { value: { resume: "", nombre: 1, evenements: [row], couverture: "", a_savoir: "", sources: [], ce_week_end: [row] } as never, fetchedAt: NOW }, NOW);
 
   it("writes the mention by adresseTexte() in the list and in the weekend's tile, never in an attribute", () => {

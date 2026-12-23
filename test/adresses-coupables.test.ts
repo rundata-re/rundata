@@ -54,7 +54,7 @@ describe("the pages with the most addresses", () => {
     const couverture = "Aussi : les événements que les clubs et associations proposent sur rundata.re (https://rundata.re/associations), relus avant publication.";
     const now = new Date("2026-11-07T06:00:00Z");
     const page = agendaPage("https://rundata.re", { value: { resume: "", nombre: 0, evenements: [], couverture, a_savoir: "", sources: [], ce_week_end: [] } as never, fetchedAt: now }, now);
-    const p = page.match(/<h2 id="h-couv">Ce qui est couvert<\/h2><p>(.*?)<\/p>/s)![1];
+    const p = page.match(/<h2 id="h-couv">Ce qui est couvert<\/h2><\/summary>\s*<div class="sec-h"><p>(.*?)<\/p>/s)![1];
     // The site's name alone is left to typo(), which writes it whole in its own span.
     expect(p).toContain('sur rundata.re (<span class="adrweb">https://<wbr class="adr">rundata.<wbr class="adr">re/<wbr>associations),</span> relus');
     expect(sansBalises(p)).toBe(couverture);

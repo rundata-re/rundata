@@ -70,8 +70,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its markets on a public holiday said neither held nor cancelled, and a change of day a town hall announced (23/12/2026).
   // Saint-Paul's and Le Port's Friday markets moved to Thursdays 24/12 and 31/12, as their town halls announced (23/12/2026).
   // An event given more than five times on each of its days, with all its dates (toutes_dates), not on the first five only (23/12/2026).
+  // The rows name their source without the hour of the read, said once per source under the list (`source_due`, 23/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  agenda: 65,
+  agenda: 66,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).

@@ -12,9 +12,10 @@ import { brut, html, type Html } from "./html.js";
 
 const OPTIONS: [avis.TypeAvis, string][] = [["manque", "Une donnée qui manque"], ["erreur", "Une erreur"], ["suggestion", "Une idée"], ["bravo", "Bravo"]];
 
-export const AVIS_CSS = `.avis{padding-bottom:clamp(2.5rem,6vw,4rem)}
-.avis form{max-width:44rem}
-.avis h2{font-size:1.25rem}
+export const AVIS_CSS = `.avis{padding-bottom:1rem}
+.avis details{max-width:44rem}
+.avis form{display:grid;gap:.6rem;margin-top:.6rem}
+.avis .msg.ok{margin-bottom:.6rem}
 .avis label{font-weight:600;font-size:.92rem}
 .avis textarea,.avis select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:.6rem .75rem;width:100%}
 .avis textarea{min-height:5.5rem;resize:vertical}
@@ -43,13 +44,13 @@ const refusOf = (r: AvisRefus): Html =>
  * the reason over it.
  */
 export function avisForm(path: string, kept?: { message: string; type: string; refus: AvisRefus }): string {
-  const said = kept
-    ? html`<p class="msg vu" id="avis-${kept.refus.issue}" role="alert">${refusOf(kept.refus)}</p>`
-    : html`<h2 id="h-avis">Un avis, une donnée qui manque ?</h2>
-  <p class="msg ok" id="avis-merci" role="status">Merci ! Votre avis est bien arrivé à rundata.re : il sera lu.</p>`;
+  // Folded to its title under every page, so that the footer takes one screen on a phone (UX review, 23/12/2026); open
+  // when given back with what was typed, and opened by the page's script when a link leads to #avis. The thanks stay
+  // outside the fold: #avis-merci shows them by CSS alone, even without a script.
   return html`<aside class="avis wrap" id="avis" aria-labelledby="h-avis">
-<form class="card" method="post" action="/avis">
-  ${said}
+${kept ? "" : brut(`<p class="msg ok" id="avis-merci" role="status">Merci ! Votre avis est bien arrivé à rundata.re : il sera lu.</p>\n`)}<details class="pli"${brut(kept ? " open" : "")}><summary><h2 id="h-avis">Un avis, une donnée qui manque ?</h2></summary>
+<form method="post" action="/avis">
+  ${kept ? html`<p class="msg vu" id="avis-${kept.refus.issue}" role="alert">${refusOf(kept.refus)}</p>` : ""}
   <label for="avis-m">Une donnée fausse ou absente, un lieu oublié, une idée : dites-le.</label>
   <textarea id="avis-m" name="message" rows="3" minlength="3" maxlength="${avis.MESSAGE_MAX}" required>${kept?.message ?? ""}</textarea>
   <div class="row">
@@ -60,5 +61,6 @@ export function avisForm(path: string, kept?: { message: string; type: string; r
   <div class="hp" aria-hidden="true"><label>Ne pas remplir <input name="site_web" tabindex="-1" autocomplete="off"></label></div>
   <p class="note">Sans compte, sans adresse IP gardée ; n'y mettez rien de personnel. <a href="/confidentialite#avis-donnees">Ce qui est gardé</a>.</p>
 </form>
+</details>
 </aside>`.texte;
 }

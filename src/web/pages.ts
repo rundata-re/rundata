@@ -734,6 +734,22 @@ export function askAfterData(band: string, main: string): [string, string] {
 }
 
 /**
+ * The block after <main> about the assistants, folded to the title of « Votre IA, branchée sur… »: the question to ask
+ * (ASKBOX), then the rest of that section, one block instead of two and the footer on about one screen of a phone (UX
+ * review, 23/12/2026). The fold is the aside's own child, so the line « Demandez à votre IA » (#ia) opens it
+ * (UNFOLD_SCRIPT); nothing of their text is left out. Without that title, the question alone in its card, unfolded.
+ */
+function iaBlock(box: string, cta: string): string {
+  const o = /<(section|div) class="card cta"[^>]*>/.exec(cta);
+  const end = o ? elementEnd(cta, o.index, o[1]) : -1;
+  const h = /<h2 id="h-ia">[\s\S]*?<\/h2>/.exec(cta);
+  if (!o || end < 0 || !h || h.index < o.index || h.index > end) return `<div class="card">\n${box}\n${cta}\n</div>`;
+  // The card loses its class and its title (now the fold's line); what wraps it and its aria-labelledby stay as they are.
+  const rest = `${cta.slice(0, o.index)}${o[0].replace(' class="card cta"', "")}${cta.slice(o.index + o[0].length, end).replace(h[0], "")}${cta.slice(end)}`;
+  return `<details class="pli ia-pli"><summary>${h[0]}</summary>\n${box}\n${rest}\n</details>`;
+}
+
+/**
  * For a page with `iaAside`: the band and the text without the question to an assistant (ASKBOX) and without the
  * section « Votre IA, branchée sur… » (aria-labelledby="h-ia"), the text ending with one line that asks the page's own
  * question (the first sentence of the question in French) and leads to them, and the <aside> that holds them both.
@@ -762,7 +778,7 @@ export function iaAside(band: string, main: string): [string, string, string] {
   const fr = m === undefined ? undefined : sansBalises(m);
   const question = fr ? /^[^?]*\?/.exec(fr)?.[0] : undefined;
   const line = `<p class="ia-ligne">${question ? `Demandez à votre IA : « ${question} »` : "Demandez à votre IA"} <a href="#ia" aria-label="Demandez à votre IA : brancher rundata.re">→</a></p>`;
-  return [band, `${main}\n${line}`, `<aside class="wrap ia" id="ia" aria-label="Votre IA">\n${box}\n${cta}\n</aside>`];
+  return [band, `${main}\n${line}`, `<aside class="wrap ia" id="ia" aria-label="Votre IA">${iaBlock(box, cta)}</aside>`];
 }
 
 export function layout(origin: string, head: Head, written: string, body: string): string {
@@ -776,6 +792,8 @@ export function layout(origin: string, head: Head, written: string, body: string
   // The IGN's background a visitor picks on a zoomed map (web/map.ts, FONDS), named by its script in the footer's credit.
   const choix = !map && main.includes('class="tabs fonds"') ? '<span class="fd-c"></span>' : "";
   const url = `${origin}${head.path}`;
+  // The networks once at the foot of a page: in the sentence above the form (share()), else in the footer.
+  const shared = !head.shell && !head.sansPartage;
   // The descriptions in French typography like the page's text, with the no-break space itself, never « &nbsp; »: their
   // length is unchanged. Not the titles, nor the JSON-LD's other values (wording validated on 25/10).
   const d = typo(html`${head.description}`.texte);
@@ -838,22 +856,23 @@ ${brut(text)}
 ${brut(aside ? `${aside}\n` : "")}${brut(head.shell ? "" : `${head.en ? '<div lang="fr" style="display:contents">' : ""}${head.sansPartage ? "" : share(origin, head)}
 ${head.sansAvis ? "" : `${aide()}
 ${avisForm(head.path)}`}${head.en ? "</div>" : ""}`)}
-${brut(sources.length ? `<div class="wrap fin-sources" role="region" aria-label="Sources">${sources.join("\n")}</div>\n` : "")}<footer class="foot${brut(decor ? " motif" : "")}"${brut(fr)}><div class="wrap">
+${brut(sources.length ? `<div class="wrap fin-sources" role="region" aria-label="Sources"><details class="pli"><summary><h2>Sources et licences</h2></summary>\n${sources.join("\n")}\n</details></div>\n` : "")}<footer class="foot${brut(decor ? " motif" : "")}"${brut(fr)}><div class="wrap">
   <div>
     <a class="brand" href="/">${brut(logo())}<span>rundata.re</span></a>
     ${brut(SLOGAN)}
-    <p>La Réunion 974 en direct, pour vous et votre assistant IA.</p>
     ${brut(head.rss ? html`<p><a href="${head.rss.href}" title="${head.rss.hint}">${head.rss.link}</a></p>`.texte : "")}
-    <p>rundata.re, version <a href="/nouveautes">${brut(VERSION)}</a> · <a href="${brut(GITHUB)}">code libre (MIT)</a> · <a href="/valeurs">valeurs</a> · <a href="/chiffres">${sourcesLues()} sources publiques</a> · <a href="/application">sur votre écran d'accueil</a> · <a href="/ouvrir-ses-donnees">ouvrir ses données</a> · <a href="/sites-sans-reponse">sites sans réponse</a> · aucun cookie, statistiques de visite anonymes · <a href="/confidentialite">confidentialité</a> · <a href="/conditions">conditions et mentions légales</a> · <a href="/a-propos">qui fait rundata.re ?</a> · <a href="/chiffres">rundata.re en chiffres</a> · <a href="/presse">presse</a> · <a href="/nouveautes">nouveautés</a> · <a href="/publier">publier vos données</a>${brut(head.en ? "" : ` · <a href="/en" lang="en" hreflang="en">English</a>`)} · ${brut(adresseTexte("contact@rundata.re"))}</p>
+    <p>rundata.re, version <a href="/nouveautes">${brut(VERSION)}</a> · <a href="${brut(GITHUB)}">code libre (MIT)</a> · aucun cookie, statistiques de visite anonymes · <a href="/confidentialite">confidentialité</a> · <a href="/conditions">conditions et mentions légales</a>${brut(head.en ? "" : ` · <a href="/en" lang="en" hreflang="en">English</a>`)} · ${brut(adresseTexte("contact@rundata.re"))}</p>
+    <p>Ces données sont fournies telles quelles, sans garantie. Pour un cyclone ou de fortes pluies, seules comptent la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a> et les consignes de la préfecture.</p>
+    ${brut(shared ? "" : follow())}
+    <details class="pied-plus"><summary>Plus sur rundata.re</summary>
+    <p>La Réunion 974 en direct, pour vous et votre assistant IA.</p>
+    <p><a href="/valeurs">valeurs</a> · <a href="/chiffres">${sourcesLues()} sources publiques</a> · <a href="/application">sur votre écran d'accueil</a> · <a href="/ouvrir-ses-donnees">ouvrir ses données</a> · <a href="/sites-sans-reponse">sites sans réponse</a> · <a href="/a-propos">qui fait rundata.re ?</a> · <a href="/chiffres">rundata.re en chiffres</a> · <a href="/presse">presse</a> · <a href="/nouveautes">nouveautés</a> · <a href="/publier">publier vos données</a></p>
     <p>Référencé sur ${brut(lienNom(DATAGOUV_REUSE, "data.gouv.fr"))}, la plateforme des données publiques françaises, et sur <a href="${brut(GLAMA)}">Glama</a>, l'annuaire des serveurs MCP.</p>
-    ${brut(follow())}
-  </div>
-  <div>
+    <p><a href="/publier">Votre organisation publie un agenda ou des données ? Le guide pour les publier en flux ouvert →</a></p>
     ${brut(sources.length ? `<p><a href="/chiffres">Toutes les sources →</a></p>${decor ? `
     <p>${MOTIF_CREDIT}</p>` : ""}` : `<h3>Sources</h3>
     <p>Mesures : stations Météo-France de La Réunion (Licence Ouverte Etalab 2.0), aéroports Roland-Garros et Pierrefonds (METAR), balises de vent de la FFVL (Licence Ouverte 2.0), température de la mer par satellite NOAA CoastWatch et NASA MODIS (domaine public). Prévisions : AROME outre-mer de Météo-France (Licence Ouverte), modèle IFS et ensemble ENS de l'ECMWF, ${lienNom("https://open-meteo.com/", "Weather data by Open-Meteo.com")} (CC BY 4.0). Vigilance et radar : Météo-France. Cyclones : CMRS de La Réunion (Météo-France), via GDACS ; côtes Natural Earth (domaine public). Historique : données climatologiques quotidiennes de Météo-France depuis 1900. Volcan : préfecture de La Réunion, OVPF-IPGP (CC BY 4.0), et en dernier recours ${lienNom("https://pitonlive.com", "pitonlive.com")} (site non officiel). Électricité : EDF SEI. Air : Atmo Réunion (ODbL). Services publics : ${adresseTexte("service-public.fr")}. Bus : horaires publiés par les réseaux sur ${adresseTexte("transport.data.gouv.fr")}. Vélos : Altervélo (CIVIS, Ecovélo). Terrain et risques : IGN, DGFiP, Géoportail de l'urbanisme, DEAL Réunion, Géorisques (BRGM), DVF du Cerema. Toutes sous Licence Ouverte sauf mention. Randonnée : ONF La Réunion ; itinéraires et traces © contributeurs OpenStreetMap (ODbL). Lieux : © contributeurs OpenStreetMap (ODbL), IGN, ${adresseTexte("geo.api.gouv.fr")}. Relief, photographies aériennes, routes et noms des cartes : IGN, RGE ALTI, couche Photographies aériennes de la Géoplateforme, BD ORTHO et BD TOPO${choix}.${decor ? ` ${MOTIF_CREDIT}` : ""} Police des titres : Bricolage Grotesque (SIL OFL).</p>`)}
-    <p>Ces données sont fournies telles quelles, sans garantie. Pour un cyclone ou de fortes pluies, seules comptent la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a> et les consignes de la préfecture.</p>
-    <p><a href="/publier">Votre organisation publie un agenda ou des données ? Le guide pour les publier en flux ouvert →</a></p>
+    </details>
   </div>
 </div></footer>
 ${brut(script(SCRIPT + (hasZones(text) ? `\n${ZONES_SCRIPT}` : "")))}

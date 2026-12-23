@@ -38,7 +38,7 @@ describe("the guide for those who publish (/publier)", () => {
     for (const id of links) expect(page, id).toMatch(new RegExp(`<details class="pli"><summary><h3 id="${id}">(?:[^<]|<wbr(?: class="adr")?>|<span class="adrweb">|</span>)*</h3></summary>`));
     expect(page).toContain(UNFOLD_SCRIPT);
     expect(UNFOLD_SCRIPT).toContain('t.closest("details")');
-    expect(page.match(/<details class="pli">/g)).toHaveLength(10);
+    expect(page.slice(0, page.indexOf("</main>")).match(/<details class="pli">/g)).toHaveLength(10);
     expect(page).not.toMatch(/<details class="pli" open/);
     // The levels stay open, their title and their first lines above the tutorials.
     for (const n of [1, 2, 3]) expect(page).toMatch(new RegExp(`<section id="niveau-${n}" class="guide">\\n<h2>`));

@@ -7,6 +7,7 @@ import type { Hit } from "../src/metrics.js";
 import { parseCsv } from "../src/providers/acspo.js";
 import { parseAscii } from "./sst.js";
 import { AVIS_HINT, cite } from "../src/tools/citer.js";
+import { avisForm } from "../src/web/avis.js";
 import { credits } from "../src/tools/format.js";
 import * as irve from "../src/providers/irve.js";
 import { meteoActuelle } from "../src/tools/meteo.js";
@@ -253,12 +254,29 @@ describe("the site's feedback form", () => {
       body: new URLSearchParams(fields).toString(),
     }), new Cache());
 
+  it("is folded to its title, open when given back after a refusal, the thanks outside the fold", () => {
+    const fold = (html: string) => html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+    const neuf = avisForm("/meteo");
+    expect(neuf).toContain('<details class="pli"><summary><h2 id="h-avis">');
+    expect(neuf.match(/<details/g)).toHaveLength(1);
+    // The thanks before the fold, so that #avis-merci shows them with the fold closed.
+    expect(neuf.indexOf('id="avis-merci"')).toBeGreaterThan(0);
+    expect(neuf.indexOf('id="avis-merci"')).toBeLessThan(neuf.indexOf("<details"));
+    expect(fold(neuf)).toContain('<form method="post" action="/avis">');
+    // Given back with what was typed: open, the reason inside the fold, no thanks.
+    const rendu = avisForm("/meteo", { message: "il manque la pluie", type: "manque", refus: { issue: "erreur", gardee: true } });
+    expect(rendu).toContain('<details class="pli" open><summary><h2 id="h-avis">');
+    expect(rendu).not.toContain('id="avis-merci"');
+    expect(fold(rendu)).toContain('id="avis-erreur" role="alert"');
+    expect(fold(rendu)).toContain("il manque la pluie</textarea>");
+  });
+
   it("is at the bottom of every page, without a script, with the page it is on", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("offline");
     });
     const html = await (await handle(new Request("https://rundata.re/confidentialite", { headers: { accept: "text/html" } }), new Cache())).text();
-    expect(html).toContain('<form class="card" method="post" action="/avis">');
+    expect(html).toContain('<form method="post" action="/avis">');
     expect(html).toContain('<input type="hidden" name="page" value="/confidentialite">');
     expect(html).toContain('name="site_web"');
     expect(html).toMatch(/<h2 id="avis-donnees">Les avis que vous laissez<\/h2>[^]*12 mois/);

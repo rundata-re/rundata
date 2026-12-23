@@ -58,7 +58,10 @@ describe("/valeurs, what rundata.re stands for", () => {
   });
 
   it("is linked from the footer, next to the code, from /a-propos and from the sitemap", async () => {
-    expect(await text("/")).toContain(`<a href="${GITHUB}">code libre (MIT)</a> · <a href="/valeurs">valeurs</a>`);
+    // In the footer's line always shown, the code; the values first under « Plus sur rundata.re ».
+    expect(await text("/")).toContain(`<a href="${GITHUB}">code libre (MIT)</a>`);
+    const plus = (await text("/")).split('<details class="pied-plus">')[1];
+    expect(plus.slice(0, plus.indexOf("</details>"))).toContain('<p><a href="/valeurs">valeurs</a> · ');
     expect(await text("/a-propos")).toContain('Voir aussi\u00a0: <a href="/valeurs">les valeurs</a>,');
     expect(await text("/sitemap.xml")).toContain("<loc>https://rundata.re/valeurs</loc>");
   });

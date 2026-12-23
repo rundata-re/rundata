@@ -20,8 +20,8 @@ describe("the links between the pages of the sitemap", () => {
       const foot = html.slice(html.indexOf("<footer"));
       expect(foot).toContain(link);
       expect(html.split(link)).toHaveLength(2);
-      // In the row of the footer's links, after the guide to publish one's data.
-      expect(foot.indexOf(link)).toBeGreaterThan(foot.indexOf('<a href="/publier">publier vos données</a>'));
+      // In the footer's line always shown, after the conditions, before the address.
+      expect(foot.indexOf(link)).toBeGreaterThan(foot.indexOf('<a href="/conditions">conditions et mentions légales</a>'));
       expect(foot.indexOf(link)).toBeLessThan(foot.indexOf("contact@"));
     }
     // Not on the page itself.

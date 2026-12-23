@@ -11,7 +11,7 @@ import * as canyons from "../vie/canyons.js";
 import * as marmailles from "../vie/marmailles.js";
 import { why } from "../types.js";
 import * as fire from "./feux.js";
-import { a, credits, de, enTableaux, entreGuillemets, nombre, notFound, placeBlock, text } from "./format.js";
+import { a, credits, de, enTableauxOutil, entreGuillemets, nombre, notFound, placeBlock, text } from "./format.js";
 
 const NEAR_KM = 4;
 // A fire this close to the place asked is said first.
@@ -652,9 +652,7 @@ function canyonAnswer(carte: onf.Carte, lieu: string | undefined, filtre: Filtre
  * first, and the credits stay whole.
  */
 export async function pourOutil<R extends { content: { type: "text"; text: string }[]; isError?: boolean }>(answer: Promise<R>): Promise<R> {
-  const r = await answer;
-  if (r.isError) return r;
-  return { ...r, content: [{ type: "text", text: JSON.stringify(enTableaux(JSON.parse(r.content[0].text), GARDES_OUTIL)) }] };
+  return enTableauxOutil(answer, GARDES_OUTIL);
 }
 const GARDES_OUTIL = new Set(["avertissement", "sources"]);
 

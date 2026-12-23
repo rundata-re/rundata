@@ -333,3 +333,10 @@ export function enTableaux(v: unknown, garder: ReadonlySet<string> = new Set()):
   if (!v || typeof v !== "object") return v;
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, garder.has(k) ? x : enTableaux(x, garder)]));
 }
+
+/** A tool's answer said in tables ({@link enTableaux}), for the tool only; an error stays as it is. */
+export async function enTableauxOutil<R extends { content: { type: "text"; text: string }[]; isError?: boolean }>(answer: Promise<R>, garder: ReadonlySet<string> = new Set()): Promise<R> {
+  const r = await answer;
+  if (r.isError) return r;
+  return { ...r, content: [{ type: "text", text: JSON.stringify(enTableaux(JSON.parse(r.content[0].text), garder)) }] };
+}

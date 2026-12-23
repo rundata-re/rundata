@@ -254,7 +254,7 @@ Chacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec 
 | /secheresse | la page /secheresse | à chaque vue |  | 12 |  |  |  |  |  | 70 | mesuré |
 | /coupures-eau | la page /coupures-eau | à chaque vue |  | 30 | 2 | 1 |  |  |  | 100 | estimé |
 | /defibrillateurs | la page /defibrillateurs ; « Autour de moi » charge au clic la liste compacte (public/dae/), servie par Cloudflare avant le Worker : 0 Worker, 0 KV, 0 D1 | à chaque vue |  | 6 |  |  |  |  |  | 40 | mesuré |
-| /sport | la page /sport | à chaque vue |  | 42 | 1 |  |  |  |  | 120 | mesuré |
+| /sport | la page /sport | à chaque vue |  | 43 | 1 |  |  |  |  | 120 | mesuré |
 | /decheteries | la page /decheteries | à chaque vue |  | 13 |  |  |  |  |  | 30 | mesuré |
 | /cyclones | la page /cyclones | à chaque vue |  | 34 | 3 | 3 |  |  |  | 50 | mesuré |
 | /crues | la page /crues | à chaque vue |  | 36 | 4 | 3 |  |  |  | 120 | estimé |
@@ -275,7 +275,7 @@ Chacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec 
 | resume_du_jour | l'outil resume_du_jour | à chaque vue |  | 82 | 9 | 6 | 1 | 150 |  | 130 | estimé |
 | meteo_actuelle | l'outil meteo_actuelle | à chaque vue |  | 44 | 3 | 1 |  |  |  | 120 | mesuré |
 | evenements | l'outil evenements | à chaque vue |  | 33 |  |  |  |  |  | 190 | mesuré |
-| sport | l'outil sport | à chaque vue |  | 33 |  |  |  |  |  | 160 | mesuré |
+| sport | l'outil sport | à chaque vue |  | 34 |  |  |  |  |  | 160 | mesuré |
 | volcan_seismes | l'outil volcan_seismes | à chaque vue |  | 42 | 3 | 3 | 2 | 21 |  | 90 | mesuré |
 | fiche_terrain | l'outil fiche_terrain | à chaque vue |  | 38 |  |  |  |  |  | 100 | estimé |
 | prevision_meteo | l'outil prevision_meteo : la prévision de chaque maille d'Open-Meteo gardée dans KV jusqu'au calcul suivant du modèle (toutes les 6 h), une écriture par maille demandée et par calcul, 4 par jour et par maille au plus | à chaque vue |  | 34 | 7 | 7 |  |  |  | 100 | mesuré |

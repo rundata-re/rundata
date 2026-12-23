@@ -898,7 +898,8 @@ const DOMAIN_PAGES: Record<string, Page> = {
   "/coupures-eau": { subrequests: 28, cpuMs: 100, from: ["src/tools/coupures.ts"], basis: "estimé" },
   // « Autour de moi » loads its list on the click: a file of public/, served by Cloudflare before the Worker runs.
   "/defibrillateurs": { subrequests: 6, cpuMs: 40, from: ["src/tools/dae.ts"], what: "la page /defibrillateurs\u00a0; « Autour de moi » charge au clic la liste compacte (public/dae/), servie par Cloudflare avant le Worker : 0 Worker, 0 KV, 0 D1" },
-  "/sport": { subrequests: 42, cpuMs: 120, from: ["src/tools/sport.ts"] },
+  // 42, and 1 for the volley league's articles of results (23/12/2026).
+  "/sport": { subrequests: 43, cpuMs: 120, from: ["src/tools/sport.ts"] },
   // One more from 26/11/2026: the CASUD's page (providers/casud.ts), read at most twice an hour, its 1 MB parsed in 1 ms.
   "/decheteries": { subrequests: 13, cpuMs: 30, from: ["src/tools/decheteries.ts"] },
   // Measured 27 out of an active system; 1 more while one is active: the RSMC's map's state (KV).
@@ -1074,7 +1075,8 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   // index measured at Moufia, read from KV near Saint-Denis (providers/uv-mesure.ts `pres`, 20/12/2026).
   meteo_actuelle: { subrequests: 40, cpuMs: 120, file: "meteo" },
   evenements: { subrequests: 33, cpuMs: 190, file: "agenda" },
-  sport: { subrequests: 33, cpuMs: 160, file: "sport" },
+  // Measured 33, and 1 for the volley league's articles of results (providers/sport.ts `resultatsLigue`, 23/12/2026).
+  sport: { subrequests: 34, cpuMs: 160, file: "sport" },
   // Measured 26, before it read the list of the silent sites, as /volcan; 6 more for two releases' pages, as /volcan.
   volcan_seismes: { subrequests: 36, cpuMs: 90, file: "volcan", d1: SANS_REPONSE_D1 },
   // 24 measured, and the street's sales from the code: for a street not copied yet, one file a year of DVF géolocalisées

@@ -262,28 +262,34 @@ export function historiqueBlock(c: Courbes, near?: { lon: number; lat: number },
   const bouees = c.bouees.filter((b) => {
     const at = candhis.BOUEES.find((x) => x.code === b.code);
     return at?.lat != null && at.lon != null && close(at.lon, at.lat);
-  }).map((b) => ({
-    bouee: b.nom,
-    nature: "mesure",
-    ...(b.chiffres.hauteur ? { hauteur_significative: chiffresBlock(b.chiffres.hauteur, metres, "m") } : {}),
-    ...(b.chiffres.hmax ? { vague_max: chiffresBlock(b.chiffres.hmax, metres, "m") } : {}),
-    ...(b.chiffres.periode ? { periode: chiffresBlock(b.chiffres.periode, secondes, "s") } : {}),
-    ...(b.chiffres.temperature ? { temperature_eau: chiffresBlock(b.chiffres.temperature, degres, "°C") } : {}),
-  }));
+  }).map((b) => {
+    const mesures = {
+      ...(b.chiffres.hauteur ? { hauteur_significative: chiffresBlock(b.chiffres.hauteur, metres, "m") } : {}),
+      ...(b.chiffres.hmax ? { vague_max: chiffresBlock(b.chiffres.hmax, metres, "m") } : {}),
+      ...(b.chiffres.periode ? { periode: chiffresBlock(b.chiffres.periode, secondes, "s") } : {}),
+      ...(b.chiffres.temperature ? { temperature_eau: chiffresBlock(b.chiffres.temperature, degres, "°C") } : {}),
+    };
+    // The buoy measures all at once: when its last measures share their time, said once for the buoy (23/12/2026).
+    const quand = [...new Set(Object.values(mesures).map((x) => x.mesuree))];
+    const une = quand.length === 1
+      ? Object.fromEntries(Object.entries(mesures).map(([k, { mesuree: _, ...x }]) => [k, x]))
+      : mesures;
+    return { bouee: b.nom, nature: "mesure", ...(quand.length === 1 ? { mesuree: quand[0] } : {}), ...une };
+  });
   const s = c.satellite;
   const all = s ? s.points.map((p, i) => ({ p, f: s.chiffres[i], e: s.ecart[i] })).filter((x) => x.f) : [];
   const nearest = near && km && all.length ? all.reduce((a, b) => (km(near.lon, near.lat, b.p.lon, b.p.lat) < km(near.lon, near.lat, a.p.lon, a.p.lat) ? b : a)) : undefined;
   const pts = near ? (nearest && close(nearest.p.lon, nearest.p.lat) ? [nearest] : []) : all;
+  // What the satellite's figures are, once beside them (it was on each of the four beaches).
   const satellite = pts.map(({ p, f, e }) => ({
     au_large_de: p.nom,
-    nature: "satellite, analyse quotidienne de NOAA (CoralTemp)\u00a0: estimation au large, pas une mesure à la plage",
     temperature_eau: chiffresBlock(f!, degres, "°C"),
     ...(e != null ? { ecart_a_la_reference_noaa: ecartDit(e, "°C") } : {}),
   }));
   if (!bouees.length && !satellite.length) return undefined;
   return {
     ...(bouees.length ? { bouees } : {}),
-    ...(satellite.length ? { satellite, reference_noaa: REFERENCE_OUTIL } : {}),
+    ...(satellite.length ? { nature_satellite: "satellite, analyse quotidienne de NOAA (CoralTemp)\u00a0: estimation au large, pas une mesure à la plage", satellite, reference_noaa: REFERENCE_OUTIL } : {}),
     page: bouees.length ? "https://rundata.re/mer#h-courbes" : "https://rundata.re/mer#h-satellite-courbes",
   };
 }

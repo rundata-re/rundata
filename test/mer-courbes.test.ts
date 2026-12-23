@@ -277,7 +277,11 @@ describe("« En courbes » on /mer", () => {
     const b = historiqueBlock(c, { lon: 55.47, lat: -21.34 }, 25, distanceKm)!;
     expect(b.bouees![0].bouee).toBe("Saint-Pierre (large)");
     const h = chiffresBlock(c.bouees[0].chiffres.hauteur!, metres, "m");
-    expect(b.bouees![0].hauteur_significative).toEqual(h);
+    // The buoy's last measures share their time: said once for the buoy, the figures the same.
+    const { mesuree, ...sansHeure } = h;
+    expect(b.bouees![0].mesuree).toBe(mesuree);
+    expect(b.bouees![0].hauteur_significative).toEqual(sansHeure);
+    expect(Object.values(b.bouees![0]).some((x) => typeof x === "object" && x && "mesuree" in x)).toBe(false);
     expect(html).toContain(`<b>${h.derniere.replace(/ /g, "\u202f")}</b>`);
     expect(html).toContain(`en 24\u00a0h\u00a0: ${h.evolution_24h!.replace(/ /g, "\u202f")}`);
     const t = chiffresBlock(c.bouees[0].chiffres.temperature!, degres, "°C");
@@ -286,6 +290,9 @@ describe("« En courbes » on /mer", () => {
     expect(b.satellite!.map((s) => s.au_large_de)).toEqual(["Saint-Pierre"]);
     expect(b.satellite![0].ecart_a_la_reference_noaa).toBe("+1,5\u00a0°C");
     expect(b.reference_noaa).toBe(crwSerie.REFERENCE_OUTIL);
+    // What the satellite's figures are, once beside them.
+    expect(b.nature_satellite).toContain("estimation au large, pas une mesure à la plage");
+    expect(b.satellite![0]).not.toHaveProperty("nature");
     expect(historiqueBlock(c)!.satellite).toHaveLength(4);
     // Far from the buoy, no buoy.
     expect(historiqueBlock(c, { lon: 55.45, lat: -20.88 }, 25, distanceKm)!.bouees).toBeUndefined();
@@ -331,7 +338,8 @@ describe("« En courbes » with the two buoys of Météo-France", () => {
   it("gives temperature_mer Sainte-Marie's figures near it, and Saint-Pierre's near Saint-Pierre", () => {
     const nord = historiqueBlock(c, { lon: 55.55, lat: -20.89 }, 25, distanceKm)!;
     expect(nord.bouees!.map((b) => b.bouee)).toEqual(["Sainte-Marie"]);
-    expect(nord.bouees![0].hauteur_significative).toEqual(chiffresBlock(c.bouees[0].chiffres.hauteur!, metres, "m"));
+    const { mesuree, ...h } = chiffresBlock(c.bouees[0].chiffres.hauteur!, metres, "m");
+    expect(nord.bouees![0]).toMatchObject({ mesuree, hauteur_significative: h });
     expect(historiqueBlock(c, { lon: 55.47, lat: -21.34 }, 25, distanceKm)!.bouees!.map((b) => b.bouee)).toEqual(["Saint-Pierre (large)"]);
     expect(historiqueBlock(c)!.bouees!.map((b) => b.bouee)).toEqual(["Sainte-Marie", "Saint-Pierre (large)"]);
   });

@@ -121,12 +121,12 @@ describe("evenements", () => {
 describe("historique_meteo", () => {
   const now = new Date("2026-10-24T08:00:00Z");
 
-  it("says the archive does not answer, with where to look, for the island and a place", async () => {
+  it("says its copy of the archive is not read, with where to look, for the island and a place", async () => {
     bases({ climat: { all: async () => { throw new Error("down"); } } });
     for (const lieu of [undefined, "Cilaos"]) {
       const r = await historiqueMeteo(cache(now), lieu, { jours: 7 }, now);
       expect(r.isError).toBe(true);
-      expect(body(r)).toEqual({ erreur: "L'archive des mesures ne répond pas pour le moment.", consulter: "https://meteo.data.gouv.fr/datasets/6569b51ae64326786e4e8e1a" });
+      expect(body(r)).toEqual({ erreur: "rundata.re n'a pas pu relire sa copie de l'archive des mesures de Météo-France\u00a0: les jours demandés ne sont pas donnés pour le moment.", consulter: "https://meteo.data.gouv.fr/datasets/6569b51ae64326786e4e8e1a" });
     }
   });
 

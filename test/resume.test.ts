@@ -926,8 +926,8 @@ describe("the vigilance of the day, in words people read", () => {
   const said = (slug: string, zones: Parameters<typeof issued>[0]) => resume(pageOf(slug)!, { vigilance: issued(zones) } as never, NOW);
 
   it("says the vigilance, its colour for the zone of Météo-France, and the commune only as in that zone", () => {
-    expect(said("saint-paul", { "VIGI974-15": { 12: at(1), 1: at(1) } }).vigilance?.maintenant).toBe("Vigilance météo : verte pour l'Ouest (Météo-France), la zone de Saint-Paul.");
-    expect(said("cilaos", { "VIGI974-14": { 12: at(1), 1: at(1) } }).vigilance?.maintenant).toBe("Vigilance météo : verte pour le Sud (Météo-France), la zone de Cilaos.");
+    expect(said("saint-paul", { "VIGI974-15": { 12: at(1), 1: at(1) } }).vigilance?.maintenant).toBe("Vigilance météo : pas de vigilance pour l'Ouest (Météo-France), la zone de Saint-Paul.");
+    expect(said("cilaos", { "VIGI974-14": { 12: at(1), 1: at(1) } }).vigilance?.maintenant).toBe("Vigilance météo : pas de vigilance pour le Sud (Météo-France), la zone de Cilaos.");
     const r = said("saint-benoit", { "VIGI974-12": { 12: at(2), 1: at(1) } });
     expect(r.vigilance?.maintenant).toBe("Vigilance météo : jaune fortes pluies / orages pour l'Est (Météo-France), la zone de Saint-Benoît.");
     expect(r.vigilance?.au_dessus_du_vert).toBe(true);

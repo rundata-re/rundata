@@ -211,7 +211,9 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
   // Before the plan of 2021, folded: as many cards again at 390 px, under the levels of the plan then.
   // A release of the prefecture newer than the list's last day, said under its title.
   const alertes = historique.liste(d?.releve);
-  const depuisListe = historique.depuis(e?.communique_prefecture, alertes);
+  // Its address in the tool; on the page, a link « communiqué du 26/10 », as in the boxes at the top.
+  const dp = historique.depuisParts(e?.communique_prefecture, alertes);
+  const depuisListe = dp && html`${dp.debut}${dp.lien ? html`, <a href="${href(dp.lien)}">communiqué du ${dd(dp.jour)}</a>` : ` du ${historique.date(dp.jour)}`}.`;
   // Folded whole, its title and count in view (more than half the page's words): a link to #alertes-precedentes opens
   // it (UNFOLD_SCRIPT, in every page), a search in the page too.
   const before = html`<section id="alertes-precedentes" aria-labelledby="h-alertes"><details class="pli"><summary><h2 id="h-alertes">${historique.TITRE} <small>· ${alertes.length}\u00a0${alertes.length > 1 ? "alertes" : "alerte"} depuis ${alertes[alertes.length - 1]?.debut[0]?.jour.slice(0, 4) ?? ""}</small></h2></summary><p>${historique.CHAPEAU}</p>${depuisListe ? html`<p class="note">${depuisListe}</p>` : ""}

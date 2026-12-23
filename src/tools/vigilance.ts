@@ -217,6 +217,19 @@ function zonesDites(ids: string[]): string {
   return noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}` : noms[0];
 }
 
+/**
+ * The 8 coasts split over several lines (vagues-submersion on 5 coasts yellow, 3 orange): the longest line said « le
+ * reste du littoral » rather than 5 names in bold on 2 or 3 lines at 390 px. It keeps the place its colour gives it,
+ * the worst first, even at the top: the coasts named come right after it.
+ */
+function resteDuLittoral<L extends { zones: string[] }>(lines: L[]): L | undefined {
+  if (lines.length < 2) return undefined;
+  const all = lines.flatMap((l) => l.zones);
+  if (all.length !== COAST_ZONES.length || !COAST_ZONES.every((z) => all.includes(z))) return undefined;
+  const longest = lines.reduce((a, b) => (b.zones.length > a.zones.length ? b : a));
+  return longest.zones.length > 1 ? longest : undefined;
+}
+
 /** Zones of one phenomenon with the same colours at the same hours: one line, each period with its colour. */
 export type LigneVigilance = { zones: string; couleur: string; max: number; heures: string[] };
 export type PhenomeneVigilance = { phenomene: string; couleur: string; max: number; lignes: LigneVigilance[] };
@@ -248,7 +261,9 @@ export function parPhenomene(v: mf.Vigilance): { phenomenes: PhenomeneVigilance[
       lignes.set(key, line);
     }
     if (lignes.size) {
-      const ls = [...lignes.values()].sort((a, b) => b.max - a.max).map((l) => ({ zones: zonesDites(l.zones), couleur: mf.colour(l.max), max: l.max, heures: l.heures }));
+      const tri = [...lignes.values()].sort((a, b) => b.max - a.max);
+      const reste = resteDuLittoral(tri);
+      const ls = tri.map((l) => ({ zones: l === reste ? "le reste du littoral" : zonesDites(l.zones), couleur: mf.colour(l.max), max: l.max, heures: l.heures }));
       phenomenes.push({ phenomene: nomDit(id), couleur: ls[0].couleur, max: ls[0].max, lignes: ls });
     } else if (issued) sans.push(nomDit(id));
   }

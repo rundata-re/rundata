@@ -551,6 +551,8 @@ describe("the page /meteo with every station", () => {
     expect(html).toContain(`<span id="stpm" role="status"></span></p><p class="note stpn">Votre position ne quitte pas votre appareil.</p>`);
     // The station found marked like a link's target, still with no motion when the reader asks for none.
     expect(CSS).toContain(".stations li.stv{scroll-margin-top:5.5rem;animation:tgt 2.4s ease-out}");
+    // The message brought into view under the sticky header; said again in the station's row when both do not fit.
+    expect(CSS).toContain(".sttools .stp{scroll-margin-top:5.5rem}.stations li .stvd{display:block;font-size:.9rem;color:var(--muted)}");
     expect(CSS).toContain("@media (prefers-reduced-motion:reduce){.tgt:target,.stations li.stv{animation:none;box-shadow:0 0 0 3px var(--accent)}}");
     expect(html).toContain(`<span id="sttri">Trier par</span>`);
     expect(html.split(METEO_SCRIPT)).toHaveLength(2);

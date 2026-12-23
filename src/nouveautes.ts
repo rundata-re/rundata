@@ -59,6 +59,9 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-23T00:52:00+04:00", texte: "Marchés publics\u00a0: les appels à projets et avis du TCO encore ouverts, avec leur date de fin." },
+  { date: "2026-12-23T00:32:00+04:00", texte: "Passeport, carte d'identité, carte grise\u00a0: votre IA donne la marche à suivre, les liens de l'ANTS et la mairie de votre commune." },
+  { date: "2026-12-23T00:07:00+04:00", texte: "Cyclones\u00a0: la saison passée liste à nouveau ses systèmes sur la page et dans l'outil, au lieu de «\u00a0aucun système pour le moment\u00a0»." },
   { date: "2026-12-22T22:02:00+04:00", texte: "Écoles\u00a0: où préparer chaque formation après le collège ou le bac, lieu par lieu, commune par commune, d'après l'ONISEP (hors apprentissage)." },
   { date: "2026-12-22T21:27:00+04:00", texte: "Déchèteries\u00a0: les bornes d'apport volontaire de l'Ouest (verre, emballages, textile), quartier par quartier, sur la page et dans l'outil." },
   { date: "2026-12-22T20:48:00+04:00", texte: "Les filtres, les choix de langue, les boutons «\u00a0Oui\u00a0» et «\u00a0Non\u00a0» et les liens du pied de page font 44 px de haut, plus faciles au doigt." },

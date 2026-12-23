@@ -197,7 +197,7 @@ import { ARRETS_LISTE, arretsListeResponse } from "./arrets-autour.js";
 import * as transit from "../providers/transit.js";
 import { carteRoute } from "./vigilance-carte.js";
 import { carteRoute as cmrsRoute } from "./cmrs-carte.js";
-import { enChargement, INTERDITS, revenir, robot, ROBOTS_REFUSES } from "../robots.js";
+import { enChargement, INTERDITS, INTERDITS_SANS_ARRETS, revenir, robot, ROBOTS_REFUSES, ROBOTS_SANS_ARRETS } from "../robots.js";
 import { PATH as PLUIE_RADAR, rainGrid } from "./pluie-radar.js";
 import { historiqueResponse, PATH as ELECTRICITE_HISTORIQUE } from "./electricite-historique.js";
 import { buildStation, STATION_PATH, STATIONS, stationOf, stationPage, stationPath } from "./station.js";
@@ -235,12 +235,15 @@ const GPX = { "content-type": "application/gpx+xml; charset=utf-8", "cache-contr
  * a stop's page links for each of its buses and which links back to each stop: a crawler went round them, 1 300 an hour.
  * The page that draws Météo-France's bulletin for Cloudflare's browser (web/vigilance-carte.ts) is not for anyone else.
  * What every robot is forbidden is INTERDITS (robots.ts), which the Worker also refuses to the robots that ignore it.
- * The robots of ROBOTS_REFUSES are forbidden everything, and refused it.
+ * The robots of ROBOTS_SANS_ARRETS are forbidden the stops' pages too, in one group that repeats what every robot is
+ * forbidden: a robot named in a group of its own follows that group only, never « * ». The robots of ROBOTS_REFUSES are
+ * forbidden everything, and refused it.
  */
 const DISALLOW = INTERDITS.map((p) => `Disallow: ${p}\n`).join("");
+const SANS_ARRETS = ROBOTS_SANS_ARRETS.map((n) => `User-agent: ${n}\n`).join("") + INTERDITS_SANS_ARRETS.map((p) => `Disallow: ${p}\n`).join("");
 const REFUSES = ROBOTS_REFUSES.map((n) => `User-agent: ${n}\n`).join("");
 const ROBOTS = (origin: string) =>
-  `User-agent: Googlebot\nUser-agent: GoogleOther\nUser-agent: Bingbot\nDisallow: /*?maj=\n${DISALLOW}Allow: /\n\nUser-agent: *\n${DISALLOW}Allow: /\n\n${REFUSES}Disallow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
+  `User-agent: Googlebot\nUser-agent: GoogleOther\nUser-agent: Bingbot\nDisallow: /*?maj=\n${DISALLOW}Allow: /\n\nUser-agent: *\n${DISALLOW}Allow: /\n\n${SANS_ARRETS}Allow: /\n\n${REFUSES}Disallow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 
 /** IndexNow (Bing, Yandex, Seznam, Naver): the key that proves rundata.re's submissions are ours. Public by design. */
 export const INDEXNOW_KEY = "9cb4a2d427093776313488cb4d39b24a";

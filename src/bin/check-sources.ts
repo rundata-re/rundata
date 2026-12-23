@@ -217,7 +217,10 @@ export const MAX_BYTES: Record<string, number> = {
   // 13,7 Ko on 24/11/2026 at 17:32 with the UV index measured at Moufia (1.0.913: its block 918 bytes, its source, its
   // sentence in `resume`, and a 535-byte copy of its error and citation in `avertissements`, now gone): about 13,2 Ko at
   // that hour, 12,4 Ko at 22:00 (the day's parts and the night sky follow the hour). That plus about a twentieth.
-  "prevision_meteo (Saint-Denis)": 14_000, // 11 410
+  // 14 347 on 23/12/2026 at 07:42 with the yellow vigilance in two zones (240 bytes) and the measured UV block whole
+  // (1 480); 13 637 once the tool's block no longer repeats `resume`, CAMS's forecast and ENERGY-Lab's citation
+  // (previsionMeteoOutil): that plus about a twentieth, rounded up to 500.
+  "prevision_meteo (Saint-Denis)": 14_500, // 11 410
   // 14 827, then 10 671 with the whales' rules on /mer only. 12 3xx on 24/11/2026 at 17:32 with the last 30 days
   // (sur_30_jours, 821, the cap not raised with it); about 12 050 once its nature and NOAA's reference are said in
   // fewer words (REFERENCE_OUTIL): the size of the day plus a tenth, rounded up to 500.

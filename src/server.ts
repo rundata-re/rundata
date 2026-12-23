@@ -10,6 +10,7 @@ import * as radarMf from "./providers/radar.js";
 import * as casudDecheteries from "./providers/casud.js";
 import * as tcoDecheteries from "./providers/tco.js";
 import * as bornesTco from "./vie/bornes-tco.js";
+import * as tcoAppels from "./providers/tco-appels.js";
 import * as meteofranceStations from "./providers/meteofrance.js";
 import * as santeSources from "./sante/etablissements.js";
 import * as collecteTco from "./vie/collecte.js";
@@ -69,7 +70,7 @@ import { credits, text } from "./tools/format.js";
 import { localTime } from "./geo.js";
 import { INFOTRAFIC } from "./tools/littoral.js";
 import { temperatureMer, coverage as seaCoverage } from "./tools/mer.js";
-import { AROME_WAIT_MS, previsionMeteo, coverage as forecastCoverage } from "./tools/prevision.js";
+import { AROME_WAIT_MS, previsionMeteoOutil, coverage as forecastCoverage } from "./tools/prevision.js";
 import { coverage as weatherCoverage, meteoActuelleOutil, providers as weatherProviders } from "./tools/meteo.js";
 import * as vigilance from "./providers/vigilance.js";
 import { vigilanceMeteo, vigilanceWarnings } from "./tools/vigilance.js";
@@ -150,7 +151,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1283";
+export const VERSION = "1.0.1290";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -301,7 +302,7 @@ export const toutesLesSources = (inactives = false) =>
     ...Object.values(velo.SOURCES), geovelo.SOURCE, vitessesRn.SOURCE,
     // The public sector's job offers and the formations eligible to the CPF (emploi), the public procurement notices (the
     // page /marches-publics).
-    emploiSource.SOURCE, cpfFormations.SOURCE, marchesPublics.SOURCE,
+    emploiSource.SOURCE, cpfFormations.SOURCE, marchesPublics.SOURCE, tcoAppels.SOURCE,
     // The decrees of recreational fishing, bundled (peche_loisir).
     ...peche.SOURCES, cetaces.SOURCE]);
 /** A source's name from its id, for one served from its last copy (fraicheur.ts). */
@@ -498,7 +499,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
       },
       annotations: { ...READ_ONLY },
     },
-    track("prevision_meteo", (args) => withVigilance(cache, previsionMeteo(cache, args.lieu, args.quand, undefined, AROME_WAIT_MS))),
+    track("prevision_meteo", (args) => withVigilance(cache, previsionMeteoOutil(cache, args.lieu, args.quand, undefined, AROME_WAIT_MS))),
   );
 
   server.registerTool(

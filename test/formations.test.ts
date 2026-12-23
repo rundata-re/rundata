@@ -101,7 +101,7 @@ describe("où préparer un diplôme", () => {
     }
     // « où faire / passer » a démarche, a diploma's ceremony, a cape of the island: never a formation.
     for (const [q, b] of [
-      ["où faire un passeport", "annuaire"], ["où faire la carte grise", "annuaire"], ["où faire le contrôle technique", "controle_technique"],
+      ["où faire un passeport", "demarches"], ["où faire la carte grise", "demarches"], ["où faire le contrôle technique", "controle_technique"],
       ["où passer le permis", "annuaire"], ["remise des diplômes", "annuaire"], ["mairie de Cap Méchant", "annuaire"],
       ["Cap La Houssaye", "annuaire"], ["cap méchant", "annuaire"], ["but du match", "annuaire"], ["BP 26 Le Port", "annuaire"],
     ]) {

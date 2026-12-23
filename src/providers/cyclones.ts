@@ -231,6 +231,20 @@ export const SEASON_RETRY_SECONDS = breakerMs(SEASON_FRESH_SECONDS) / 1000;
 const SEASON_FAILED = "cyclones:saison:echec";
 
 /**
+ * How long a question waits for the seasons' copy in the durable store (the Worker's KV) when its data center has none
+ * read within SEASON_FRESH_SECONDS: with one, however old, SEASON_WAIT_MS; without any, SEASON_ALONE_MS. The scheduled
+ * event writes that copy in its own data center and in KV (`islandRead`); a question read only its data center's, and
+ * every other one said the past season empty (2025-2026 on /cyclones, 22/12/2026, while GDACS lists 12 systems).
+ */
+export const SEASON_WAIT_MS = 300;
+export const SEASON_ALONE_MS = 1500;
+
+/** The seasons' copy for a question: its data center's, else the durable store's, however old; undefined with none. */
+function saisonsCopie(cache: Cache, now: Date): Promise<Cached<Systeme[]> | undefined> {
+  return cache.peek<Systeme[]>("cyclones:saison", now.getTime() - SEASON_FRESH_SECONDS * 1000, SEASON_WAIT_MS, SEASON_ALONE_MS).catch(() => undefined);
+}
+
+/**
  * The seasons, for the scheduled event. With a copy, a failure is written in it and the cache's breaker holds for every
  * invocation; without one, only the isolate remembered it, and each scheduled event 5 minutes later waited GDACS's whole
  * delay again (45 s, 13:16 then 13:21 on 08/12/2026). The failure is then kept in the durable store, and the seasons
@@ -256,7 +270,7 @@ async function saisons(cache: Cache, since: string, now: Date): Promise<Cached<S
  * and 04/12/2026, more than 45 s on 08/12. In its data center's cache alone (until 01/12/2026), 202 of the tool's 236
  * calls from 25/11 to 01/12 read GDACS again, 2.8 s in the middle.
  */
-export async function systemes(cache: Cache, now = new Date(), suivi = false): Promise<Cached<Systeme[]>> {
+export async function systemes(cache: Cache, now = new Date(), suivi = false): Promise<Cached<Systeme[]> & { saisons: boolean }> {
   const since = `${Number(seasonOf(now).debut.slice(0, 4)) - 1}-07-01T00:00:00.000Z`;
   const recent = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
   // `suivi`: the RSMC follows a system (cmrs-trace.ts `suivis`). GDACS's copy may no longer say it active: its last
@@ -265,9 +279,10 @@ export async function systemes(cache: Cache, now = new Date(), suivi = false): P
   const [recents, saison] = await Promise.all([
     cache.islandRead("cyclones:liste", fresh, () => lireListe(recent, now, false), LIST_RETRY_SECONDS),
     // A question never reads the seasons: their copy, however old, or none.
-    isScheduled() ? saisons(cache, since, now) : cache.peek<Systeme[]>("cyclones:saison").catch(() => undefined),
+    isScheduled() ? saisons(cache, since, now) : saisonsCopie(cache, now),
   ]);
-  return { ...recents, value: fusionne(recents.value, saison?.value ?? []) };
+  // `saisons`: whether the two seasons are known, beyond the last RECENT_DAYS; without them, a past season is never said empty.
+  return { ...recents, value: fusionne(recents.value, saison?.value ?? []), saisons: !!saison };
 }
 
 /**

@@ -12,11 +12,19 @@
  * browser is refused the stops' pages too (HEBERGEUR_INTERDITS), which robots.txt leaves to the robots: on 07/11/2026 the
  * same Chrome of Singapore read 139 of them, 165 ms of CPU each, a few a minute.
  *
+ * Since 23/12/2026 the same goes for a robot from these networks that names itself without being a fetcher metrics.ts
+ * knows (a search engine, an assistant, a link preview): ExaSearchBot from Amazon's cloud read 9 000 ms of stops' pages a
+ * day. And some robots that read the stops' pages by the thousands are forbidden them by robots.txt (ROBOTS_SANS_ARRETS),
+ * in a group of their own that keeps everything the other robots are forbidden: from 16 to 22/12/2026, Amazonbot,
+ * SERankingBacklinksBot, ExaSearchBot, Epochal-Search and MirendilBot read 60 000 ms of CPU a day of stops. The search
+ * engines keep the stops.
+ *
  * Some robots are of no use to rundata.re and are refused everything but robots.txt (ROBOTS_REFUSES), which tells them
  * so: on 07/11/2026, 146 pages for DotBot (Moz) and 478 for ElevenlabsCrawler, 27 000 ms of CPU together; on 11/12/2026,
  * 833 pages for SemrushBot (63 000 ms) and 1 585 for RiverBot (33 000 ms, 1 272 of them stops' pages).
  */
-import { HEBERGEURS, TEAM, visitor } from "./metrics.js";
+import { appliDe } from "./appli.js";
+import { fetcherConnu, HEBERGEURS, TEAM, visitor } from "./metrics.js";
 import { RENDU_PATH } from "./providers/vigilance-carte.js";
 import { TRIP_PATH } from "./tools/transports.js";
 import { ATTENTE, STOP_PATH } from "./web/domains.js";
@@ -40,6 +48,12 @@ export const ROBOTS_REFUSES = ["DotBot", "ElevenlabsCrawler", "SemrushBot", "Riv
 /** Robots that name themselves in their User-Agent and are refused what robots.txt forbids them. */
 export const ROBOTS_NOMMES = ["meta-externalagent", "GPTBot", "ClaudeBot", "Bytespider", "CCBot", "Amazonbot", "PerplexityBot"];
 
+/** Robots forbidden the stops' pages too, as their own group of robots.txt says (web/site.ts), and refused them. */
+export const ROBOTS_SANS_ARRETS = ["Amazonbot", "SERankingBacklinksBot", "ExaSearchBot", "Epochal-Search", "MirendilBot"];
+
+/** What robots.txt forbids the robots of ROBOTS_SANS_ARRETS: what it forbids every robot, and the stops' pages. */
+export const INTERDITS_SANS_ARRETS = [...INTERDITS, `${STOP_PATH}/`];
+
 /** Whether robots.txt forbids `url` to every robot: its path and query start with one of INTERDITS. */
 export const interdit = (url: URL) => startsWithOne(url, INTERDITS);
 
@@ -50,6 +64,9 @@ export const robotRefuse = (ua: string) => ROBOTS_REFUSES.find((n) => ua.toLower
 
 /** The robot of ROBOTS_NOMMES a User-Agent names, whatever its case. */
 export const robotNomme = (ua: string) => ROBOTS_NOMMES.find((n) => ua.toLowerCase().includes(n.toLowerCase()));
+
+/** The robot of ROBOTS_SANS_ARRETS a User-Agent names, whatever its case. */
+export const robotSansArrets = (ua: string) => ROBOTS_SANS_ARRETS.find((n) => ua.toLowerCase().includes(n.toLowerCase()));
 
 /** The ASN of `request` (request.cf.asn), undefined outside Cloudflare. */
 function asnOf(request: Request): number | undefined {
@@ -66,11 +83,21 @@ function fromSite(request: Request, url: URL): boolean {
   }
 }
 
+/**
+ * Whether a User-Agent is a browser or a robot metrics.ts does not know: neither the team, nor the site's app, nor a
+ * search engine, an assistant or a link preview, which keep what robots.txt gives them from any network.
+ */
+function inconnu(ua: string, asn: number): boolean {
+  const qui = visitor(ua, asn);
+  return qui !== TEAM && !appliDe(ua) && !fetcherConnu(qui);
+}
+
 const TEXT_HEADERS = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 
 /**
- * A 403 on any address but robots.txt for a robot of ROBOTS_REFUSES; on an address robots.txt forbids every robot, for a
- * named robot; on HEBERGEUR_INTERDITS, for a browser from a hosting network that does not come from a page of the site;
+ * A 403 on any address but robots.txt for a robot of ROBOTS_REFUSES; on what robots.txt forbids them, for a named robot
+ * (the stops' pages too for ROBOTS_SANS_ARRETS); on HEBERGEUR_INTERDITS, for a browser or a robot that is no known fetcher
+ * from a hosting network, that does not come from a page of the site;
  * with a log line to count them (the robot or the network, and the path: no address). Undefined otherwise.
  */
 export function refusRobot(request: Request): Response | undefined {
@@ -81,14 +108,15 @@ export function refusRobot(request: Request): Response | undefined {
     console.log(`robot refusé partout : ${refuse} (${url.pathname})`);
     return new Response(`Interdit par ${url.origin}/robots.txt\n`, { status: 403, headers: TEXT_HEADERS });
   }
-  const nom = robotNomme(ua);
+  const sansArrets = robotSansArrets(ua);
+  const nom = sansArrets ?? robotNomme(ua);
   if (nom) {
-    if (!interdit(url)) return undefined;
+    if (!startsWithOne(url, sansArrets ? INTERDITS_SANS_ARRETS : INTERDITS)) return undefined;
     console.log(`robot refusé : ${nom} (${url.pathname})`);
     return new Response(`Interdit par ${url.origin}/robots.txt\n`, { status: 403, headers: TEXT_HEADERS });
   }
   const asn = asnOf(request);
-  if (asn === undefined || !HEBERGEURS.includes(asn) || visitor(ua, asn) !== "navigateur" || !startsWithOne(url, HEBERGEUR_INTERDITS) || fromSite(request, url)) return undefined;
+  if (asn === undefined || !HEBERGEURS.includes(asn) || !inconnu(ua, asn) || !startsWithOne(url, HEBERGEUR_INTERDITS) || fromSite(request, url)) return undefined;
   console.log(`navigateur d'hébergeur refusé : AS${asn} (${url.pathname})`);
   const section = `${url.origin}/${url.pathname.startsWith(RENDU_PATH) ? "vigilance" : "bus"}`;
   // robots.txt leaves the stops' pages to the robots: the sentence does not say it forbids them.

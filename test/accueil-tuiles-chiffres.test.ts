@@ -3,6 +3,7 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import * as cpf from "../src/providers/cpf.js";
 import * as emploiSource from "../src/providers/emploi.js";
 import * as boamp from "../src/providers/marches-publics.js";
+import { HOSTS as TCO_HOSTS } from "../src/providers/tco.js";
 import { enGrand, nombre } from "../src/tools/format.js";
 import { MOBILE_DU, SUPPORTS } from "../src/vie/antennes.js";
 import { antennesLive } from "../src/web/antennes.js";
@@ -99,7 +100,10 @@ describe("the home page's tiles of the public jobs and markets", () => {
     const cache = new Cache(new MemoryStore(), () => NOW.getTime());
     await buildEmploi(cache, NOW);
     await buildMarches(cache, NOW);
-    expect(fetch).not.toHaveBeenCalled();
+    // Only the TCO's calls (providers/tco-appels.ts) are read from the page, kept six hours: never the BOAMP's nor the
+    // CPS's sites.
+    const hosts = fetch.mock.calls.map((c: unknown[]) => new URL(String(c[0] instanceof Request ? c[0].url : c[0])).origin);
+    expect(hosts.filter((h) => !TCO_HOSTS.includes(h))).toEqual([]);
     expect(read.emploi).toBeGreaterThan(0);
     expect(read.boamp).toBe(1);
   });

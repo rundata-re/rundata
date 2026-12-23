@@ -153,7 +153,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The RSMC's bulletin newer than GDACS's advisory: its stage and time, said as the bulletin's (d_apres); a system the RSMC follows shown beside those GDACS lists (08/12/2026).
   // A system the RSMC follows said at its advisory's time, no longer its bulletin's issue (08/12/2026).
   // An alert read from the vigilance's last copy said with the time of that read (lecture_alerte, 16/12/2026).
-  cyclones: 17,
+  // The past season from the seasons' copy in the durable store too, never said empty without it; an empty one over said without « pour le moment » (22/12/2026).
+  cyclones: 18,
   // A device's name written all in capitals in the base, as people read it (« FEAR - Saint-Paul »), an article starting a
   // part of it after « - » (« Station Service - Les Sables »), each part in capitals of a name with lowercase letters
   // (« Lycée Polyvalent Paul Moreau - Loge »). Its floor as people read it, without « étage » before a text that says it
@@ -235,7 +236,7 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The UV index measured at Moufia with its scope and CAMS's forecast for the place beside it (`portee`, `prevision_lieu`, 20/12/2026).
   lieu: 45,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  "marches-publics": 6,
+  "marches-publics": 7,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.
   // The satellite's last pass first, its time and distance (« passage de cette nuit à 01:39 »), else « moyenne du 06/11 ».
   // Each beach with the satellite's pass time, and the corals' grid a view of /mer kept (the home page's sea bubble).

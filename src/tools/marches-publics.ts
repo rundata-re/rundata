@@ -8,13 +8,15 @@
 import type { Cache } from "../cache.js";
 import { localTime } from "../geo.js";
 import { avis, type Avis, prochaineLecture, SOURCE } from "../providers/marches-publics.js";
+import * as tcoAppels from "../providers/tco-appels.js";
+import { TCO_COMMUNES } from "../providers/tco-communiques.js";
 import { resolvePlace } from "../places/resolve.js";
 import { slugify } from "../web/places.js";
 import { a, credits, notFound, placeBlock, text } from "./format.js";
 import { injoignable } from "./injoignable.js";
 
 /** Whether `quoi` asks about public procurement: « marchés publics », « appel d'offres », « avis BOAMP ». */
-export const PROCUREMENT = /march[ée]s?\s+publics?|appels?\s+d.\s*offres?|\bboamp\b|avis\s+de\s+march[ée]|commande\s+publique/iu;
+export const PROCUREMENT = /march[ée]s?\s+publics?|appels?\s+d.\s*offres?|\bboamp\b|avis\s+de\s+march[ée]|commande\s+publique|appels?\s+[àa]\s+(?:projets?|candidatures?)|avis\s+de\s+concertation|concertation\s+pr[ée]alable/iu;
 
 /** What is covered, in the validated words: the page's (web/marches-publics.ts) and the tool's. */
 export const COUVERTURE = "Les avis de marché publiés au Bulletin officiel des annonces des marchés publics (BOAMP) pour La Réunion, lus chaque heure. Un avis reste ici jusqu'à sa date limite de réponse ; un rectificatif remplace l'avis qu'il corrige. La liste n'est pas complète : sous 90 000 € HT, l'acheteur choisit où il publie, et jusqu'aux seuils européens, il peut publier dans un journal d'annonces légales plutôt qu'au BOAMP. Le dossier de consultation se télécharge sur le profil d'acheteur, dont l'avis donne le lien : l'avis fait foi.";
@@ -57,6 +59,21 @@ export interface MarchesAnswer {
    * says them, never « no notice ».
    */
   enLecture?: number;
+  /**
+   * The TCO's calls and notices of consultation whose last day is not past (providers/tco-appels.ts), with when its
+   * portal was read (ISO); absent when it could not be read.
+   */
+  tco?: { appels: tcoAppels.Appel[]; lu: string };
+}
+
+/** The TCO's open calls, read on its portal (six hours' copy); nothing when it does not answer. */
+async function appelsTco(cache: Cache, now: Date): Promise<MarchesAnswer["tco"]> {
+  try {
+    const c = await tcoAppels.appels(cache);
+    return { appels: tcoAppels.ouverts(c.value, now), lu: c.fetchedAt.toISOString() };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -64,13 +81,9 @@ export interface MarchesAnswer {
  * would not bring them sooner.
  */
 export async function buildMarches(cache: Cache, now = new Date()): Promise<MarchesAnswer> {
-  let c;
-  try {
-    c = await avis(cache, now);
-  } catch {
-    c = null;
-  }
-  if (!c) return { nombre: 0, avis: [], sources: [], prochaine: prochaineLecture(now).toISOString() };
+  const [tco, c] = await Promise.all([appelsTco(cache, now), avis(cache, now).catch(() => null)]);
+  const tcoPart = tco ? { tco } : {};
+  if (!c) return { nombre: 0, avis: [], sources: tco ? credits([tcoAppels.SOURCE]) : [], prochaine: prochaineLecture(now).toISOString(), ...tcoPart };
   const at = localTime(c.fetchedAt);
   return {
     nombre: c.value.avis.length,
@@ -78,7 +91,25 @@ export async function buildMarches(cache: Cache, now = new Date()): Promise<Marc
     lu: c.value.lu,
     ...(c.value.echec ? { injoignable: injoignable("le BOAMP", at, localTime(new Date(c.value.echec)), now, true, !!c.value.echec_illisible).texte } : {}),
     ...(c.value.attente?.length ? { enLecture: c.value.attente.length } : {}),
-    sources: credits([SOURCE]),
+    sources: credits(tco ? [SOURCE, tcoAppels.SOURCE] : [SOURCE]),
+    ...tcoPart,
+  };
+}
+
+/** No call open at the TCO: the page's words and the tool's. */
+export const AUCUN_APPEL_TCO = "Aucun appel à projets ni avis ouvert au TCO";
+
+/**
+ * The TCO's open calls in the tool's words: each title as the TCO writes it, its last day and its page; the sentence
+ * says how many, or none, with when its portal was read.
+ */
+export function appelsTcoBlock(t: NonNullable<MarchesAnswer["tco"]>): { appels_du_tco_resume: string; appels_du_tco?: { titre: string; jusqu_au: string; lien: string }[] } {
+  const le = lu(new Date(t.lu));
+  const n = t.appels.length;
+  if (!n) return { appels_du_tco_resume: `${AUCUN_APPEL_TCO}, d'après son portail de données lu ${le}.` };
+  return {
+    appels_du_tco_resume: `Au TCO, ${n} ${n > 1 ? "appels à projets ou avis ouverts" : "appel à projets ou avis ouvert"}, d'après son portail de données lu ${le}\u00a0: voir appels_du_tco.`,
+    appels_du_tco: t.appels.map((x) => ({ titre: x.titre, jusqu_au: jour(x.fin), lien: x.lien })),
   };
 }
 
@@ -90,18 +121,25 @@ export async function marchesPublicsAnswer(cache: Cache, lieu: string | undefine
   const d = await buildMarches(cache, now).catch(() => undefined);
   // The page that lists them, in `page`: `lien` and `fraicheur` are written by cite() (citer.ts), once.
   const page = res ? `${SITE}${PATH}?commune=${slugify(res.lieu.commune)}` : `${SITE}${PATH}`;
+  // The TCO's open calls, for the island or a commune of the West: never said of another commune.
+  const ouest = !res || (TCO_COMMUNES as readonly string[]).includes(res.lieu.commune);
+  const tco = ouest && d?.tco ? appelsTcoBlock(d.tco) : undefined;
+  const plus = tco ? ` ${tco.appels_du_tco_resume}` : "";
+  const liste = tco?.appels_du_tco ? { appels_du_tco: tco.appels_du_tco } : {};
   if (!d || d.prochaine || !d.lu) {
     return text({
       ...(res ? { lieu: placeBlock(lieu!, res) } : {}),
-      resume: "La liste des avis du BOAMP n'est pas lue pour l'instant. Elle est sur la page des marchés publics, et sur boamp.fr.",
+      resume: "La liste des avis du BOAMP n'est pas lue pour l'instant. Elle est sur la page des marchés publics, et sur boamp.fr." + plus,
+      ...liste,
       page,
+      ...(tco ? { sources: credits([tcoAppels.SOURCE]) } : {}),
     });
   }
   const at = new Date(d.lu);
   const le = lu(at);
   // The time of the list's read, as fraicheur.ts reads it (`mis_a_jour`), and the BOAMP credited (credits(), in
   // buildMarches) so that `citer` names it.
-  const common = { couverture: COUVERTURE, ...(d.injoignable ? { avertissements: [d.injoignable] } : {}), mis_a_jour: localTime(at), sources: d.sources };
+  const common = { couverture: COUVERTURE, ...(d.injoignable ? { avertissements: [d.injoignable] } : {}), mis_a_jour: localTime(at), sources: ouest ? d.sources : d.sources.filter((x) => x.source !== tcoAppels.SOURCE.nom) };
   if (!res) {
     const par = new Map<string, number>();
     for (const x of d.avis) {
@@ -109,8 +147,9 @@ export async function marchesPublicsAnswer(cache: Cache, lieu: string | undefine
       if (k) par.set(k, (par.get(k) ?? 0) + 1);
     }
     return text({
-      resume: `${d.nombre} avis de marché ${d.nombre > 1 ? "ouverts" : "ouvert"} aux réponses à La Réunion, d'après le BOAMP lu ${le}. Préciser une commune pour n'avoir que ses avis.`,
+      resume: `${d.nombre} avis de marché ${d.nombre > 1 ? "ouverts" : "ouvert"} aux réponses à La Réunion, d'après le BOAMP lu ${le}. Préciser une commune pour n'avoir que ses avis.` + plus,
       par_commune: Object.fromEntries([...par].sort(([x, m], [y, n]) => n - m || x.localeCompare(y, "fr"))),
+      ...liste,
       page,
       ...common,
     });
@@ -121,9 +160,9 @@ export async function marchesPublicsAnswer(cache: Cache, lieu: string | undefine
   const siens = d.avis.filter((x) => { const k = communeOf(x); return !!k && slugify(k) === slug; });
   return text({
     lieu: placeBlock(lieu!, res),
-    resume: n
+    resume: (n
       ? `${n} avis ${n > 1 ? "ouverts" : "ouvert"} aux réponses ${a(commune)}, d'après le BOAMP lu ${le}.`
-      : `Aucun avis de marché ouvert pour ${commune} dans la dernière lecture du BOAMP, ${le}. Les avis sont rangés selon le lieu des travaux, ou à défaut la commune de l'acheteur.`,
+      : `Aucun avis de marché ouvert pour ${commune} dans la dernière lecture du BOAMP, ${le}. Les avis sont rangés selon le lieu des travaux, ou à défaut la commune de l'acheteur.`) + plus,
     avis: n
       ? siens.slice(0, AU_PLUS).map((x) => ({
           objet: x.objet,
@@ -135,6 +174,7 @@ export async function marchesPublicsAnswer(cache: Cache, lieu: string | undefine
         }))
       : undefined,
     autres: n > AU_PLUS ? `${n - AU_PLUS} autres sur la page.` : undefined,
+    ...liste,
     page,
     ...common,
   });

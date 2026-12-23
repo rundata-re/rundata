@@ -85,13 +85,16 @@ export function meteo(cache: Cache): Promise<Cached<Etat[]>> {
   return cache.get("tco:meteo", FRESH_SECONDS, async () => parse(await readFirst()));
 }
 
-/** The records from the first host that answers; the first host's error when none does. */
-async function readFirst(): Promise<{ results?: Record<string, unknown>[] }> {
+/**
+ * The records at `path` from the first host that answers; the first host's error when none does. Other datasets of the
+ * portal read with it say their own source (`id`).
+ */
+export async function readFirst(path = PATH, id = SOURCE.id): Promise<{ results?: Record<string, unknown>[] }> {
   try {
-    return await getJson(SOURCE.id, HOSTS[0] + PATH, 15_000);
+    return await getJson(id, HOSTS[0] + path, 15_000);
   } catch (first) {
     try {
-      return await getJson(SOURCE.id, HOSTS[1] + PATH, 15_000);
+      return await getJson(id, HOSTS[1] + path, 15_000);
     } catch {
       throw first;
     }

@@ -124,7 +124,7 @@ describe("the weekend's events", () => {
     const html = agendaPage("https://rundata.re", data([...ROWS, graffiti, expo]), TUESDAY);
     const days = [...html.matchAll(/<h3>([^<]*(?:<span class="jm">[^<]*<\/span>)?)[^<]*<span class="note">([^<]*)<\/span><\/h3>/g)].map((m) => [m[1].replace('<span class="jm">', "").replace("</span>", ""), m[2].replace(/^· /, "")]);
     expect(days).toContainEqual(["Samedi 31 octobre", "3\u00a0événements, et 1 sur plusieurs semaines"]);
-    expect(days).toContainEqual(["Dimanche 1 novembre", "3\u00a0événements, et 1 sur plusieurs semaines"]);
+    expect(days).toContainEqual(["Dimanche 1er novembre", "3\u00a0événements, et 1 sur plusieurs semaines"]);
     expect(html.match(/Réunion Graffiti<\/a>/g)).toHaveLength(2);
     expect(html.match(/Exposition Gauguin<\/a>/g)).toHaveLength(1);
     expect(html).toContain("un événement de plusieurs jours compte pour chacun de ses jours");
@@ -245,7 +245,7 @@ describe("the concerts", () => {
     // « 10 novembre » at a letter (« novembr/e »). A span, nowrap but under 19.9 em, where the month goes whole to the next line.
     expect(titres.filter((t) => /\d\u00a0/.test(t))).toEqual([]);
     expect(titres).toContain('Mardi <span class="jm">27 octobre</span> ');
-    expect(titres.every((t) => /^\p{Lu}\p{Ll}+ <span class="jm">\d+ \p{Ll}+<\/span>[ \u00a0]$/u.test(t))).toBe(true);
+    expect(titres.every((t) => /^\p{Lu}\p{Ll}+ <span class="jm">(?:\d+|1er) \p{Ll}+<\/span>[ \u00a0]$/u.test(t))).toBe(true);
     expect(CSS).toContain(".jm{white-space:nowrap}");
     expect(CSS).toContain("code,#jours h3,h2>time{hyphens:manual;-webkit-hyphens:manual}.jm{white-space:normal}");
   });

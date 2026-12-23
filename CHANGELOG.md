@@ -132,7 +132,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 - Thème clair ou sombre au choix, en tête du menu, gardé d'une visite à l'autre ; le thème clair a de nouvelles couleurs, plus nettes.
 - Météo : la pluie sur 7 jours va jusqu'à la dernière mesure, comme celle des 24 h, et le bouton 24 h compte bien 24 heures.
 
-## Mardi 1 décembre 2026
+## Mardi 1er décembre 2026
 
 - Les événements du Département de La Réunion sont de nouveau dans l'agenda, lus sur son site refait.
 - Événements : l'agenda officiel de la Ville de Saint-Denis sur OpenAgenda est lu ; ses événements s'afficheront dès qu'elle en publiera.
@@ -360,7 +360,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 - Connecteur : les points-justice, tribunaux et lieux d'aide aux victimes les plus proches, avec leur téléphone, d'après service-public.fr.
 - Claude : rundata.re est disponible dans l'annuaire des connecteurs de Claude ; on le branche depuis sa fiche, sans adresse.
 
-## Dimanche 1 novembre 2026
+## Dimanche 1er novembre 2026
 
 - Connecteur : le collège public de secteur d'une adresse, d'après la carte scolaire des collèges, avec le lien vers la page des écoles.
 - Écoles : les écoles, collèges et lycées sur une carte, avec cantine, internat et ULIS, et le collège de secteur d'une adresse.

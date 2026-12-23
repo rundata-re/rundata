@@ -50,7 +50,7 @@ export function weekendMarketDays(w: Weekend, now: Date): string[] {
 }
 
 /** « samedi 31 octobre », « dimanche 1er novembre ». */
-const dayName = (day: string) => longDay(day).replace(/ 1 /, " 1er ");
+const dayName = longDay;
 
 /** « samedi 31 octobre et dimanche 1er novembre (Toussaint) », from today when the weekend has begun. */
 export function weekendText(w: Weekend, now: Date): string {

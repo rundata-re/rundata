@@ -106,8 +106,9 @@ function webPage(origin: string, path: string, title: string, description: strin
 const crumbBar = (label: string, parent?: { name: string; path: string }) =>
   html`<div class="wrap"><nav class="crumbs" aria-label="Fil d'Ariane"><ol><li><a href="/">${SITE}</a></li>${parent ? html`<li><a href="${parent.path}">${parent.name}</a></li>` : ""}<li aria-current="page">${label}</li></ol></nav></div>`.texte;
 
-/** What to say while the data of a page is not there yet. */
-const loading = (what: string) => html`<p class="lead">${what} se charge : rechargez la page dans quelques secondes.</p>`.texte;
+/** What to say while the data of a page is not there yet; the verb agrees with a plural subject (« Les avis … se chargent »). */
+const loading = (what: string) =>
+  html`<p class="lead">${what} ${/^(Les|Des) /.test(what) ? "se chargent" : "se charge"}\u00a0: rechargez la page dans quelques secondes.</p>`.texte;
 
 const sourcesNote = (list: { source: string; licence: string; attribution: string }[], data: Cached<unknown>) =>
   html`<p class="note">Mis à jour ${leAt(data.fetchedAt)}.</p><p class="sources">Sources : ${brut(credits(list))}.</p>`.texte;

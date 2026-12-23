@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-23T21:17:00+04:00", texte: "Vigilance\u00a0: les fortes chaleurs sont nommées sur la page et dans l'outil, et un phénomène nouveau n'apparaît plus comme un numéro." },
   { date: "2026-12-23T18:27:00+04:00", texte: "Météo des lieux\u00a0: le temps à l'aéroport (pluie forte, orage) et son ciel s'affichent sous la station Météo-France de Gillot ou Pierrefonds." },
   { date: "2026-12-23T18:22:00+04:00", texte: "Volley-ball\u00a0: les résultats R1 et R2 de la semaine reviennent, d'après les articles de la Ligue, avec le lien de chacun." },
   { date: "2026-12-23T17:42:00+04:00", texte: "Page d'un arrêt de bus\u00a0: quand le réseau ne publie que des infos trafic, les sources citent aussi son flux en direct." },

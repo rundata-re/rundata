@@ -8,7 +8,7 @@ import type { Cached } from "../cache.js";
 import { localTime } from "../geo.js";
 import * as mf from "../providers/vigilance.js";
 import { carteHero, carteHtml } from "./vigilance-carte.js";
-import { current, cyclone, cycloneHead, cycloneOn, feminine, islandGreen, NONE_ISSUED, NONE_ISSUED_SAID, raised, spans } from "../tools/vigilance.js";
+import { current, cyclone, cycloneHead, cycloneOn, feminine, islandGreen, NONE_ISSUED, NONE_ISSUED_SAID, raised, spans, zonePhenomena } from "../tools/vigilance.js";
 import type { Alerte } from "./data.js";
 import { brut, echappe, html, type Html } from "./html.js";
 import { slugify } from "./places.js";
@@ -23,7 +23,6 @@ export const vigilanceNonLue = (): Html =>
 const zoneShort = (zone: string) => (mf.ZONES[zone] ?? zone).split(" :")[0];
 /** The card of a land zone on /vigilance: « z-sud-est ». */
 const zoneId = (zone: string) => `z-${slugify(zoneShort(zone))}`;
-const LAND_PHENOMENA = [12, 1];
 const COAST = 9;
 
 // The colours of the vigilance and the phases of the cyclone alert, by their names only: what each one means is
@@ -65,11 +64,12 @@ export function vigilancePage(origin: string, data: Cached<mf.Vigilance> | null,
 
   const zones = v
     ? html`<ul class="zones">${LAND.map((zone) => {
-        const items = LAND_PHENOMENA.map((id) => {
+        // Rain and wind, then any other phenomenon issued in the zone (heat, a code not known yet).
+        const items = zonePhenomena(v.zones[zone] ?? {}).map((id) => {
           const periods = v.zones[zone]?.[id] ?? [];
           const c = current(periods, now);
           const later = spans(periods);
-          return html`<li><b>${mf.PHENOMENA[id]}</b> : ${c >= 1 ? brut(vg(c)) : NONE_ISSUED}${later.length ? html`<p>${later.join(", ")}</p>` : ""}</li>`;
+          return html`<li><b>${mf.nomPhenomene(id)}</b> : ${c >= 1 ? brut(vg(c)) : NONE_ISSUED}${later.length ? html`<p>${later.join(", ")}</p>` : ""}</li>`;
         });
         return html`<li class="card tgt" id="${zoneId(zone)}"><h3>${zoneShort(zone)}</h3><p class="note">${(mf.ZONES[zone] ?? "").split(" : ")[1] ?? ""}</p><ul>${items}</ul></li>`;
       })}</ul>`

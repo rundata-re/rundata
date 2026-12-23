@@ -119,7 +119,7 @@ export function raised(v: mf.Vigilance) {
       if (Number(id) === mf.CYCLONE) continue;
       const max = highest(periods);
       if (max < 2) continue;
-      out.push({ zone: mf.ZONES[zone] ?? zone, phenomene: mf.PHENOMENA[Number(id)] ?? `phénomène ${id}`, couleur_max: mf.colour(max), max, periodes: spans(periods) });
+      out.push({ zone: mf.ZONES[zone] ?? zone, phenomene: mf.nomPhenomene(id), couleur_max: mf.colour(max), max, periodes: spans(periods) });
     }
   }
   return out.sort((a, b) => b.max - a.max);
@@ -156,12 +156,24 @@ export async function vigilanceWarnings(cache: Cache, now = new Date()): Promise
 export const LAND_PHENOMENA = [12, 1];
 
 /**
+ * The phenomena to say for a land zone: rain and wind always, then any other Météo-France issued there (heat, or a
+ * code not known yet), never the cyclone (its own line) nor the waves (the coasts'). A list of known codes only left
+ * a yellow « Fortes chaleurs » or an unknown code out: the zone was said green (23/12/2026).
+ */
+export function zonePhenomena(own: Record<number, mf.Period[]>): number[] {
+  const others = Object.keys(own)
+    .map(Number)
+    .filter((id) => id !== mf.CYCLONE && id !== 9 && !LAND_PHENOMENA.includes(id) && own[id].some((p) => p.couleur >= 1));
+  return [...LAND_PHENOMENA, ...others.sort((a, b) => a - b)];
+}
+
+/**
  * What Météo-France has in force now in a land zone, phenomenon by phenomenon: those above green, and whether
  * anything at all is issued there (green included). Never one colour for two phenomena (Météo-France).
  */
 export function zoneLevels(v: mf.Vigilance, zone: string | undefined, now: Date): { above: { phenomene: string; couleur: number }[]; issued: boolean } {
   const own = zone ? v.zones[zone] ?? {} : {};
-  const levels = LAND_PHENOMENA.map((id) => ({ phenomene: mf.PHENOMENA[id], couleur: current(own[id] ?? [], now) }));
+  const levels = zonePhenomena(own).map((id) => ({ phenomene: mf.nomPhenomene(id), couleur: current(own[id] ?? [], now) }));
   return { above: levels.filter((x) => x.couleur >= 2), issued: levels.some((x) => x.couleur >= 1) };
 }
 
@@ -282,7 +294,8 @@ export async function vigilanceMeteo(cache: Cache, lieu: string | undefined, now
 
   // The zone of Météo-France the place is in, said as its own: never a colour given to the commune (Météo-France).
   const own = v.zones[zone] ?? {};
-  const land = Object.entries(mf.PHENOMENA).filter(([id]) => Number(id) !== mf.CYCLONE && Number(id) !== 9);
+  // The codes of the zone itself, named: never only those of a list, where an unknown code said the zone green.
+  const land = zonePhenomena(own).map((id) => [String(id), mf.nomPhenomene(id)] as const);
   const niveaux = land.map(([id, nom]) => {
     const periods = own[Number(id)] ?? [];
     const now_ = current(periods, now);

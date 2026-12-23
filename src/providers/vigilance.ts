@@ -54,7 +54,15 @@ export const PHENOMENA: Record<number, string> = {
   12: "Fortes pluies / orages",
   1: "Vents forts",
   9: "Vagues - submersion",
+  // As the bulletin of 23/12/2026 at 15:44 names it (« Fortes chaleurs »).
+  6: "Fortes chaleurs",
 };
+
+/**
+ * A phenomenon's name, never its code: one Météo-France adds before it is in PHENOMENA is said « Autre phénomène »,
+ * its colour and hours still given (23/12/2026 : « phénomène 6 » was shown as is, ten times in an answer).
+ */
+export const nomPhenomene = (id: number | string): string => PHENOMENA[Number(id)] ?? "Autre phénomène";
 
 export const ISLAND = "VIGI974";
 export const ZONES: Record<string, string> = {

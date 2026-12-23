@@ -97,7 +97,7 @@ export function suivre(avant: EtatAlertes | undefined, vigilance: Cached<mf.Vigi
         if (Number(id) === mf.CYCLONE || c < SEUIL) continue;
         const cle = `${zone}|${id}`;
         const deja = vus[cle]?.c ?? 0;
-        if (c > deja && !premier) dire("vigilance", `${v.emise}:${zone}:${id}:${c}`, `vigilance ${mf.colour(c)} ${(mf.PHENOMENA[Number(id)] ?? `phénomène ${id}`).toLowerCase()}, ${zoneDe(zone)}`, c > SEUIL);
+        if (c > deja && !premier) dire("vigilance", `${v.emise}:${zone}:${id}:${c}`, `vigilance ${mf.colour(c)} ${mf.nomPhenomene(id).toLowerCase()}, ${zoneDe(zone)}`, c > SEUIL);
         vus[cle] = { c: Math.max(c, deja), vu: v.emise };
       }
     }

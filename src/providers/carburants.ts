@@ -141,8 +141,25 @@ export function phases(p: Prix, now: Date): { vigueur?: Mois; avenir?: Mois } {
   return { ...(before.length ? { vigueur: { depuis: p.precedent_depuis!, produits: before } } : {}), avenir: { depuis: p.depuis, produits: p.produits } };
 }
 
-/** The product as people say it: the order's « Supercarburant » is « sans plomb » (the sea professionals' keeps its name). */
-export const label = (produit: string) => (/^supercarburant$/i.test(produit) ? "Sans plomb" : produit);
+/**
+ * The product as people say it, in a few words for a table cell: the order's « Supercarburant » is « sans plomb », and
+ * its long wordings (« GNR relevant des produits pétroliers mentionnés à l'annexe 1 de l'arrêté du … », 30 words) are
+ * said short; the order's own wording stays in `produit`, given beside (`libelleArrete`). A wording none of these
+ * matches is said as the order writes it.
+ */
+const COURTS: [RegExp, string][] = [
+  [/^supercarburant$/i, "Sans plomb"],
+  [/^supercarburant\b.*professionnels de la mer/i, "Sans plomb, professionnels de la mer"],
+  [/^gazole\b.*professionnels de la mer/i, "Gazole, professionnels de la mer"],
+  [/^gnr\b.*(?:autre code|non mentionn)/i, "GNR, autres usages"],
+  [/^gnr\b/i, "GNR"],
+];
+export const label = (produit: string) => COURTS.find(([re]) => re.test(produit))?.[1] ?? produit;
+/** The order's wording when the short one leaves words out (not for « Supercarburant », said « sans plomb »). */
+export const libelleArrete = (produit: string) =>
+  label(produit) === produit || /^supercarburant$/i.test(produit) ? undefined : produit.replace(/\s*\(€\/[^)]*\)/, "");
+/** The unit, also when the order writes it inside the product (« GNR (€/litre) relevant d'un autre code … »). */
+export const uniteOf = (p: Pick<Produit, "produit" | "unite">) => p.unite || (/\((€\/[^)]*)\)/.exec(p.produit)?.[1] ?? "");
 
 /** « octobre 2026 ». */
 export const monthOf = (day: string) => `${MONTH_NAMES[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 24 décembre 2026
 
+- Carburants : sans plomb, gazole et gaz en gros chiffres avec leur écart, un tableau lisible sur téléphone, le contrôle technique replié.
 - Vigilance : le niveau d'abord, puis chaque phénomène avec ses zones et ses heures, et ce qui reste vert sur une ligne ; l'outil IA aussi.
 - Page Volcan : l'état en trois cases en haut (éruption, Enclos, niveau ORSEC), avec source et date, et les alertes passées repliées.
 

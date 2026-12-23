@@ -929,6 +929,16 @@ overflow-x:auto;scroll-snap-type:x mandatory}
 .vg4{background:var(--vg4);color:#fff}.vg5{background:var(--vg5);color:#fff}
 .vgpre{background:var(--surface);color:var(--ink);border:1px solid var(--border)}
 .status{display:grid;gap:.6rem;justify-items:start}
+/* /carburants: the month's three prices in big figures under the title, three abreast down to a phone, one under the other only when very narrow. */
+.cf{list-style:none;padding:0;margin:.3rem 0 .2rem;display:grid;gap:.5rem;grid-template-columns:repeat(3,minmax(0,1fr));max-width:40rem}
+.cf li{display:grid;gap:.15rem;align-content:start;padding:.55rem .6rem;border:1px solid rgb(255 255 255/.22);border-radius:12px;background:rgb(255 255 255/.06);color:var(--on-night)}
+.cf .cf-n{font-weight:700;font-size:.95rem}.cf .cf-v{font:800 clamp(1.3rem,5.4vw,2.6rem)/1.05 Bricolage,system-ui,sans-serif;letter-spacing:-.02em;color:#fff}
+.cf .cf-u{font-size:.82rem;color:var(--on-night-muted)}
+/* Each price's lines on rows shared by the three (subgrid): « Sans plomb » on two lines on a phone leaves its figure level with the others' (UX review of 23/12/2026). */
+.cf li{grid-row:span 5;grid-template-rows:subgrid;row-gap:.15rem}
+/* The address the tools give for the inspections (/carburants#controle-technique): its title under the sticky header, never hidden by it, whatever the blocks above it do as the page loads (UX review of 23/12/2026). */
+#controle-technique{scroll-margin-top:1rem}
+@media (max-width:22rem){.cf{grid-template-columns:minmax(0,1fr)}}
 .vcases{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;width:100%}@media (min-width:32rem){.vcases{grid-template-columns:repeat(3,minmax(0,1fr))}}.band .vcases a{color:var(--link)}#alertes-precedentes{scroll-margin-top:5.5rem}.vcases li{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:.6rem .75rem;display:grid;gap:.15rem;align-content:start;min-width:0}.vcases .vck{font-size:.85rem;color:var(--muted)}.vcases b{font-size:1.15rem;line-height:1.25;overflow-wrap:anywhere}.vcases .vcs{font-size:.85rem;color:var(--muted)}
 .status .big{font-size:clamp(2rem,6vw,3.2rem);line-height:1}
 /* /vigilance: one state under the h1, smaller than it; the vigilance in Météo-France's badges; the bulletin's time under it; the two pages as buttons. */

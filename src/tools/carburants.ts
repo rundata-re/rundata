@@ -26,7 +26,7 @@ const of = (month: string) => (/^[aeiouyéè]/i.test(month) ? `d'${month}` : `de
 
 /** « 2,00 €/litre », « 20,81 € la bouteille de 12,5 kg ». */
 const priced = (p: carburants.Produit) => {
-  const per = p.unite.replace(/^€\//, "");
+  const per = carburants.uniteOf(p).replace(/^€\//, "");
   return `${eur(p.prix_eur)}${per === "litre" ? "/litre" : per ? ` la ${per}` : ""}`;
 };
 
@@ -93,7 +93,7 @@ export async function carburantsAnswer(cache: Cache, now = new Date()) {
     // Once, the order's own word: an assistant links it to the user's.
     .replace("sans plomb ", "sans plomb (« supercarburant » dans l'arrêté) ");
   const rows = (m: carburants.Mois) =>
-    m.produits.map((x) => ({ produit: carburants.label(x.produit), prix: priced(x), mois_precedent: x.precedent_eur != null ? eur(x.precedent_eur) : undefined, evolution: diff(x), note: x.note }));
+    m.produits.map((x) => ({ produit: carburants.label(x.produit), libelle_arrete: carburants.libelleArrete(x.produit), prix: priced(x), mois_precedent: x.precedent_eur != null ? eur(x.precedent_eur) : undefined, evolution: diff(x), note: x.note }));
   return text({
     resume,
     page: "https://rundata.re/carburants",

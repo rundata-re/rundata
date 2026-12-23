@@ -383,14 +383,14 @@ function schools(p: PlacePage): Html | "" {
     const of = list.filter((e) => e.type === k.type);
     return of.length ? html`<li class="card" data-k><details><summary><h3>${k.court[0].toUpperCase() + k.court.slice(1)} <span class="note">${of.length}</span></h3></summary><ul class="rows eau">${of.map((e) => brut(schoolLi(e)))}</ul></details></li>` : "";
   });
-  return html`<section id="ecoles" aria-labelledby="h-ecoles">
-  <div class="sec-h"><h2 id="h-ecoles">Écoles, collèges et lycées ${aCommune(p.nom)}</h2>
-  <p>${`${ecoles.KINDS.map((k) => [k.type, list.filter((e) => e.type === k.type).length] as const).filter(([, n]) => n).map(([t, n]) => ecoles.counted(t, n)).join(", ")}, publics et privés, avec la cantine, l'internat ou l'ULIS quand l'établissement les déclare.`}</p></div>
+  // Folded whole (review of the pages of 23/12/2026: half the page's words), its title the summary; #ecoles opens it (pages.ts).
+  return html`<section id="ecoles" aria-labelledby="h-ecoles"><details class="card plus cplie"><summary><h2 id="h-ecoles">Écoles, collèges et lycées ${aCommune(p.nom)} <span class="note">${list.length}</span></h2></summary>
+  <p>${`${ecoles.KINDS.map((k) => [k.type, list.filter((e) => e.type === k.type).length] as const).filter(([, n]) => n).map(([t, n]) => ecoles.counted(t, n)).join(", ")}, publics et privés, avec la cantine, l'internat ou l'ULIS quand l'établissement les déclare.`}</p>
   <ul class="zones top">${cards}</ul>
   <p class="note">${`Le secteur d'une adresse est fixé par la mairie pour l'école et par le Département pour le collège\u00a0: l'établissement le plus proche n'est pas forcément celui du secteur. Annuaire de l'Éducation nationale, lu le ${dayMonth(ecoles.BUILT)}.`}</p>
   <p><a href="${ECOLES}#college">Le collège de secteur de votre adresse, et les écoles de toute l'île →</a></p>
   <p class="sources">Source\u00a0: ${brut(credits([credit(ecoles.SOURCE)]))}.</p>
-</section>
+</details></section>
 `;
 }
 
@@ -735,7 +735,19 @@ function sunTimes(p: PlacePage, calendrier: Cached<CalendrierAnswer> | null | un
 }
 
 /** The commune's own text, when it has one (communes-textes.ts): two paragraphs, fixed, the lead of the band. */
-const texteDe = (slug: string) => TEXTES[slug]?.map((x) => html`<p class="lead">${x}</p>`.texte).join("\n    ");
+/**
+ * The commune's own text, after « en ce moment » (review of the pages of 23/12/2026: the first screen was an encyclopedia's): what
+ * the commune is, then what the page gathers, folded.
+ */
+const texteDe = (p: PlacePage) => {
+  const t = TEXTES[p.slug];
+  return t ? html`<section aria-labelledby="h-commune">
+  <div class="sec-h"><h2 id="h-commune">${p.nom} en bref</h2></div>
+  <p class="lead">${t[0]}</p>
+  <details class="plus"><summary>Ce que rassemble cette page</summary><p class="lead">${t[1]}</p></details>
+</section>
+`.texte : "";
+};
 
 /**
  * The commune's open procurement notices, from the copy of /marches-publics, with the link that opens that page on the
@@ -776,9 +788,10 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
   const tiles: Tile[] = [
     { icon: "thermo", nom: "Météo", href: `/meteo/${p.slug}`, sr: aCommune(p.nom), live: w },
     { icon: "alert", nom: "Vigilance", href: "/vigilance", live: vigilance(p, l.vigilance, now) },
+    // The measure, the vigilance and the water first, as on /aujourdhui (review of the pages of 23/12/2026: « l'essentiel d'abord »).
+    { icon: "drop", nom: "Eau", href: `/coupures-eau/${p.slug}`, live: waterLive(p, { coupures: l.coupures ?? null, secheresse: l.secheresse, eau: l.eau }) },
     { icon: "air", nom: "Air", href: "/air", live: air(p, l.air, now) },
     ...(coastal(p) ? [{ icon: "wave", nom: "Mer", href: "/mer", live: sea(p, l.mer, l.place, now) }] : []),
-    { icon: "drop", nom: "Eau", href: `/coupures-eau/${p.slug}`, live: waterLive(p, { coupures: l.coupures ?? null, secheresse: l.secheresse, eau: l.eau }) },
     { icon: "bus", nom: "Bus", href: "/bus", ...bus, full: !!bus.more },
     ...(velos ? [{ icon: "bike", nom: "Vélos", href: "/velos", ...velos, full: !!velos.more }] : []),
     {
@@ -923,12 +936,12 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
   const faq = communeFaq(p.nom, p.slug, l.commune?.value.bus?.desservis);
   const body = html`<section id="en-ce-moment" aria-labelledby="h-now">
   <div class="sec-h"><p class="eyebrow">En direct</p><h2 id="h-now">${p.nom} en ce moment</h2>
-  <p>Chaque catégorie a sa page pour toute l'île ; ici, ce qui concerne ${p.nom}. Mise à jour en continu, chaque donnée avec son heure et sa source.</p></div>
+</div>
   <ul class="tiles fit" aria-label="Catégories">${tiles.map((t, i) => brut(tile(t, grid[i])))}</ul>
   ${sources.length ? html`<p class="note">Bus : horaires théoriques publiés par les réseaux, sans les retards. Mairie : horaires publiés sur service-public.fr, sans les fermetures exceptionnelles.</p><p class="sources">Sources : ${brut(credits(sources))}.</p>` : ""}
   ${coastal(p) ? html`<p class="or">${brut(BAIGNADE_LINE)}</p>` : ""}
 </section>
-${habiter.length ? html`<section aria-labelledby="h-habiter">
+${brut(texteDe(p))}${habiter.length ? html`<section aria-labelledby="h-habiter">
   <div class="sec-h"><h2 id="h-habiter">Habiter ${aCommune(p.nom)}</h2>
   <p>Des chiffres publiés une fois par an, par trimestre, par mois ou par semaine, chacun avec sa date.</p></div>
   <ul class="tiles" aria-label="Habiter ${aCommune(p.nom)}">${habiter.map((t) => brut(tile(t)))}</ul>
@@ -948,7 +961,7 @@ ${habiter.length ? html`<section aria-labelledby="h-habiter">
   <ul class="chips">${COMMUNES.filter((x) => x.slug !== p.slug).map((x) => html`<li><a href="${hub(x)}">${x.nom}</a></li>`)}</ul>
 </section>`;
   const rss = { href: rssPath(p), title: rssTitle(p), link: rssLink(p), hint: RSS_HINT };
-  return layout(origin, { title, description, path: hub(p), jsonld: faq.length ? [...jsonld, faqPage(faq)] : jsonld, alerte, rss, iaAside: true, texte: texteDe(p.slug), hook: `La fiche ${deCommune(p.nom)} : la mairie, les écoles, les médecins, les élections, le logement, et les données du moment.` }, band.texte, g.ligne + (body.texte.includes('class="aller"') ? body.texte + ALLER : body.texte));
+  return layout(origin, { title, description, path: hub(p), jsonld: faq.length ? [...jsonld, faqPage(faq)] : jsonld, alerte, rss, iaAside: true, hook: `La fiche ${deCommune(p.nom)} : la mairie, les écoles, les médecins, les élections, le logement, et les données du moment.` }, band.texte, g.ligne + (body.texte.includes('class="aller"') ? body.texte + ALLER : body.texte));
 }
 
 /** The 24 communes, by vigilance zone: the island's own way of splitting itself (Nord, Est, Sud, Ouest). */

@@ -14,22 +14,25 @@ const live = { place: null, commune: { value: { sources: [] }, fetchedAt: NOW, s
  */
 const ABBR = /<abbr title="[^"<>]*">([^<]*)<\/abbr>/g;
 const plain = (html: string) => html.replace(ABBR, "$1").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
-/** What the band holds between the page's title and its hook (the hook included). */
-const under = (page: string) => page.match(/<\/h1>(.*?<p class="hook">[^<]*<\/p>)/s)![1];
+/** The commune's own block, after « en ce moment » (review of the pages of 23/12/2026: the first screen was an encyclopedia's). */
+const under = (page: string) => page.match(/<section aria-labelledby="h-commune">(.*?)<\/section>/s)![1];
 
 describe("a commune's own text", () => {
-  it("opens each of the 24 pages, under the title and above the hook, word for word", () => {
+  it("follows « en ce moment » on each of the 24 pages, word for word, what the page gathers folded", () => {
     expect(Object.keys(TEXTES).sort()).toEqual(COMMUNES.map((c) => c.slug).sort());
     for (const [slug, [qui, page]] of Object.entries(TEXTES)) {
       const c = COMMUNES.find((x) => x.slug === slug)!;
       const band = under(communePage(ORIGIN, c, live, NOW));
-      const [p1, p2, hook] = [...band.matchAll(/<p class="(lead|hook)">(.*?)<\/p>/gs)].map((m) => [m[1], plain(m[2])]);
+      const page0 = communePage(ORIGIN, c, live, NOW);
+      const [p1, p2] = [...band.matchAll(/<p class="(lead)">(.*?)<\/p>/gs)].map((m) => [m[1], plain(m[2])]);
       expect([slug, band.replace(ABBR, "$1").match(/<p class="lead">[^<]*<\/p>/g)?.length]).toEqual([slug, 2]);
       expect(p1).toEqual(["lead", qui]);
       expect(p2).toEqual(["lead", page]);
-      // The hook, « La fiche de … : la mairie, les écoles… », comes after the text.
-      expect(hook[0]).toBe("hook");
-      expect(hook[1]).toMatch(/^La fiche .*: la mairie, les écoles/);
+      expect(plain(band)).toContain(`<h2 id="h-commune">${c.nom} en bref</h2>`);
+      expect(band).toMatch(/<details class="plus"><summary>Ce que rassemble cette page<\/summary><p class="lead">/);
+      // After the moment, before the yearly figures; the title followed by its hook alone.
+      expect(page0.indexOf('id="h-now"')).toBeLessThan(page0.indexOf('id="h-commune"'));
+      expect(page0).toMatch(/<\/h1>\s*<p class="hook">La fiche .*: la mairie, les écoles/);
       // Fixed words: no figure of the moment, the same page after page.
       expect(band).not.toMatch(/°C|mesurés <b>/);
     }

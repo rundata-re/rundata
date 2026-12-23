@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import type { HomeData, StationNow } from "../src/web/data.js";
 import { apart, esc, KM, NOMS_SCRIPT, project, W } from "../src/web/map.js";
@@ -290,6 +290,23 @@ describe("the map of every station on /meteo", () => {
     for (const w of ["hard", "cut(", "raw(", "ok=ds"]) expect(NOMS_SCRIPT.lastIndexOf(w)).toBeLessThan(end);
     // Shown again when the map changes, if a place is free then.
     expect(NOMS_SCRIPT).toContain('ts.forEach((t,i)=>{t.style.display="";');
+  });
+
+  it("lays the same marks out once per isolate, the wind pills of /meteo too, and hands each page its own copy of where they are", () => {
+    // Twelve wind pills over the north coast, one width, as /meteo's from one copy to the next: the whole page's CPU went
+    // to laying them out again at each view (some 400 ms, 23/12/2026).
+    const winds = Array.from({ length: 12 }, (_, i) => ({ lon: 55.3 + i * 0.02, lat: -20.9 - (i % 3) * 0.01, label: "", name: `v${i}` }));
+    const first = apart(winds, winds.map(() => 96), 3);
+    first[0][0] = -1;
+    const abs = vi.spyOn(Math, "abs");
+    try {
+      const again = apart(winds, winds.map(() => 96), 3);
+      expect(abs).not.toHaveBeenCalled();
+      expect(again[0][0]).not.toBe(-1);
+      expect(again.slice(1)).toEqual(first.slice(1));
+    } finally {
+      abs.mockRestore();
+    }
   });
 
   it("sets two pills on one place one above the other, unless asked to set them aside (the wind's)", () => {

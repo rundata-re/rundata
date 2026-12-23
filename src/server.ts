@@ -108,7 +108,7 @@ import * as eauPotable from "./providers/eaupotable.js";
 import { qualiteEau } from "./tools/eau.js";
 import * as onf from "./providers/sentiers.js";
 import * as airesOnf from "./traces/aires.js";
-import { sentiersRandonnee } from "./tools/sentiers.js";
+import { pourOutil, sentiersRandonnee } from "./tools/sentiers.js";
 import * as vigieau from "./providers/vigieau.js";
 import { restrictionsEau } from "./tools/secheresse.js";
 import * as avisEau from "./providers/avis-eau.js";
@@ -151,7 +151,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1322";
+export const VERSION = "1.0.1323";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -897,7 +897,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
       annotations: { ...READ_ONLY },
     },
     track("sentiers_randonnee", (args: { lieu?: string; longueur_min_km?: number; longueur_max_km?: number; denivele_max_m?: number; famille?: boolean; canyon?: boolean }) =>
-      sentiersRandonnee(cache, args.lieu, undefined, { longueur_min_km: args.longueur_min_km, longueur_max_km: args.longueur_max_km, denivele_max_m: args.denivele_max_m }, args.famille, args.canyon)),
+      pourOutil(sentiersRandonnee(cache, args.lieu, undefined, { longueur_min_km: args.longueur_min_km, longueur_max_km: args.longueur_max_km, denivele_max_m: args.denivele_max_m }, args.famille, args.canyon))),
   );
 
   server.registerTool(

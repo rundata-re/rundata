@@ -129,6 +129,22 @@ export function sitesNow(etats: tco.Etat[] | undefined, now: Date): SiteNow[] {
   });
 }
 
+const TCO_LINKS = new Set(SITES.filter((s) => s.par === "tco").map((s) => s.lien));
+
+/**
+ * The line said above the TCO's sites while all their updates are over STALE_HOURS old, from the most recent of them:
+ * on 22/12/2026 the TCO's dataset stopped being republished (its last update 17:02) and its 14 sites said « à vérifier »
+ * one by one. No read more; gone by itself as soon as one update is fresh again. Nothing without any update read.
+ */
+export function tcoFige(etats: tco.Etat[] | undefined, now: Date): string | undefined {
+  const at = (etats ?? []).flatMap((e) => (TCO_LINKS.has(e.lien) && e.maj ? [Date.parse(e.maj)] : [])).filter((t) => !Number.isNaN(t));
+  if (!at.length) return undefined;
+  const last = Math.max(...at);
+  if (now.getTime() - last <= STALE_HOURS * 3600_000) return undefined;
+  const local = new Date(last + 4 * 3600_000).toISOString();
+  return `Le TCO n'a plus mis à jour l'état de ses bennes depuis le ${local.slice(8, 10)}/${local.slice(5, 7)} à ${local.slice(11, 16)}\u00a0: à vérifier sur place.`;
+}
+
 /** The kind of waste a question names (« déchets verts », « frigo »), as the dataset calls it. */
 export function wasteAsked(text: string): string | undefined {
   const t = text.toLowerCase();

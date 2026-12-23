@@ -42,6 +42,7 @@ import { aide, SIGNAL_SCRIPT } from "./signaux.js";
 import { fond, motif, MOTIF_CREDIT, MOTIF_PAGES } from "./fonds.js";
 import { POINTS_SCRIPT } from "./carte-points.js";
 import { communeOf, rainPill, windPill } from "./meteo-carte.js";
+import { INSEE } from "../places/insee.js";
 import { stationOf, stationPath } from "./station.js";
 import { INSTALL, OFFLINE_PATH, OFFLINE_SCRIPT, PWA_SCRIPT } from "./pwa.js";
 import { FONT_PATH, STOPS, STYLE_PATH } from "./style.js";
@@ -1079,6 +1080,25 @@ export const warmest = (l: StationNow[]) => l.reduce((a, b) => (b.temperature! >
  * Every station of the official networks, filtered by commune and sorted by the page's script; without it, by altitude.
  * Under them, folded, the amateur stations, each said so (the validated words, 10/11/2026).
  */
+/**
+ * The island's micro-regions by the INSEE code of the commune (Nord, Est, Ouest, Sud, as its intercommunalities share
+ * it), and the Hauts at 1 000 m and above, where the cirques, the plains and the summits are: /meteo's stations are
+ * folded by these (the UX review of 23/12/2026, the list was 62 % of the page under a map that shows them already).
+ */
+const REGION_OF_INSEE: Record<string, string> = {
+  "97411": "Nord", "97418": "Nord", "97420": "Nord",
+  "97402": "Est", "97406": "Est", "97409": "Est", "97410": "Est", "97419": "Est", "97421": "Est",
+  "97407": "Ouest", "97408": "Ouest", "97413": "Ouest", "97415": "Ouest", "97423": "Ouest",
+  "97401": "Sud", "97403": "Sud", "97404": "Sud", "97405": "Sud", "97412": "Sud", "97414": "Sud", "97416": "Sud", "97417": "Sud", "97422": "Sud", "97424": "Sud",
+};
+export const HAUTS_M = 1000;
+export const REGIONS = ["Nord", "Est", "Sud", "Ouest", "Les Hauts"] as const;
+export function regionOf(commune: string | undefined, altitude_m: number): string | undefined {
+  if (altitude_m >= HAUTS_M) return "Les Hauts";
+  const code = commune ? INSEE[commune] : undefined;
+  return code ? REGION_OF_INSEE[code] : undefined;
+}
+
 export function stationsList(every: StationNow[], now: Date): string {
   const all = every.filter((s) => !s.amateur);
   const am = every.filter((s) => s.amateur);
@@ -1092,21 +1112,32 @@ export function stationsList(every: StationNow[], now: Date): string {
     // pushes it under the temperature on 9 cards of 12 at 390 px. The day seen too when it is not today's.
     const [day, time] = localTime(new Date(s.time)).split(" ");
     const when = day === localTime(now).split(" ")[0] ? `<span class="sr">mesurée le ${day} à\u00a0</span>${time}` : `<span class="sr">mesurée le\u00a0</span>${day} <span class="sr">à\u00a0</span>${time}`;
-    return html`<li class="st tgt" id="${brut(stationId(s.nom))}" data-c="${c}" data-z="${s.altitude_m}" data-t="${s.temperature ?? ""}" data-n="${s.nom}">`.texte +
+    // Its place (data-la, data-lo) for « La station la plus proche de moi » (the page's script).
+    return html`<li class="st tgt" id="${brut(stationId(s.nom))}" data-c="${c}" data-z="${s.altitude_m}" data-t="${s.temperature ?? ""}" data-n="${s.nom}" data-la="${s.lat}" data-lo="${s.lon}">`.texte +
       html`<p class="th">${brut(t)}<span class="when">${brut(when)}${brut(old)}</span></p><h3>${brut(s.source === "meteofrance" && s.id && stationOf(s.id) ? html`<a href="${brut(stationPath(s.id))}">${s.nom}<span class="sr"> (station)</span></a>`.texte : html`${s.nom}`.texte)}</h3><p class="ou">${c} · ${brut(metres(s.altitude_m))}</p>`.texte +
       `${pills ? `<p class="pls">${pills}</p>` : ""}${s.amateur ? html`<p class="cr">${ditAmateur(s.source) ?? ""}</p>`.texte : ""}${meteorNote(s)}</li>`;
   };
-  const rows = [...all].sort((a, b) => a.altitude_m - b.altitude_m).map(row).join("");
+  const byAltitude = (a: StationNow, b: StationNow) => a.altitude_m - b.altitude_m;
+  const zone = (s: StationNow) => regionOf(communeOf(s, every), s.altitude_m) ?? "Ailleurs";
+  // One fold per micro-region, its count and its range of temperature said on its title: closed, the list reads at a glance.
+  const groups = [...REGIONS, "Ailleurs"].map((r) => [r, all.filter((s) => zone(s) === r).sort(byAltitude)] as const).filter(([, l]) => l.length);
+  const fold = ([r, l]: readonly [string, StationNow[]]) => {
+    const t = l.map((s) => s.temperature).filter((x): x is number => x != null);
+    const range = t.length ? (Math.min(...t) === Math.max(...t) ? `, ${thin(deg(t[0]))}` : `, de ${thin(deg(Math.min(...t)))} à ${thin(deg(Math.max(...t)))}`) : "";
+    const titre = r === "Les Hauts" ? `Les Hauts, à ${metres(HAUTS_M)} et plus` : r;
+    return html`<details class="pli stz" data-r="${r}"><summary><h3>${brut(titre)}</h3> <span class="stzn">${l.length > 1 ? `${l.length}\u00a0stations` : "1\u00a0station"}${brut(range)}</span></summary>`.texte +
+      `<ul class="stations">${l.map(row).join("")}</ul></details>`;
+  };
   const communes = [...new Set(all.map((s) => communeOf(s, all)).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "fr"));
-  const tools = `<div class="sttools" data-js hidden><label>Commune <select id="stc"><option value="">Toutes</option>${communes.map((c) => html`<option>${c}</option>`.texte).join("")}</select></label>` +
+  const tools = `<div class="sttools" data-js hidden><p class="stp"><button type="button" id="stp">La station la plus proche de moi</button> <span id="stpm" role="status"></span></p>` +
+    `<label>Commune <select id="stc"><option value="">Toutes</option>${communes.map((c) => html`<option>${c}</option>`.texte).join("")}</select></label>` +
     `<div class="sttri"><span id="sttri">Trier par</span> <span class="tabs" role="group" aria-labelledby="sttri"><button type="button" data-s="z" aria-pressed="true">Altitude</button><button type="button" data-s="t" aria-pressed="false">Température</button><button type="button" data-s="n" aria-pressed="false">Nom</button></span></div></div>`;
-  const more = all.length > 12 ? `<p data-js hidden><button type="button" class="stmore" id="stm" aria-controls="stl" aria-expanded="false">Voir les ${all.length} stations</button></p>` : "";
   const net = [...new Set(am.map((s) => reseauAmateur(s.source)))].join(", ");
   const amateurs = am.length
     ? html`<details class="pli amdet" id="sta"><summary><h3>${am.length > 1 ? `Les ${am.length} stations amateur de ${net}\u00a0: fiabilité non vérifiée` : `La station amateur de ${net}\u00a0: fiabilité non vérifiée`}</h3></summary>`.texte +
-      `<ul class="stations">${[...am].sort((a, b) => a.altitude_m - b.altitude_m).map(row).join("")}</ul></details>`
+      `<ul class="stations">${[...am].sort(byAltitude).map(row).join("")}</ul></details>`
     : "";
-  return `${tools}<ul class="stations${more ? " plie" : ""}" id="stl">${rows}</ul>${more}${amateurs}`;
+  return `${tools}<div class="stgroupes" id="stl">${groups.map(fold).join("")}</div>${amateurs}`;
 }
 
 /**

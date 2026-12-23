@@ -506,7 +506,7 @@ describe("the page /meteo with every station", () => {
   it("puts the map at the top, the stations' list in the middle, the sea and the forecasts below", () => {
     const html = page(ALL);
     const map = html.indexOf(`<figure class="card mapcard airmap wxmap">`);
-    const list = html.indexOf(`<ul class="stations" id="stl">`);
+    const list = html.indexOf(`<div class="stgroupes" id="stl">`);
     const sea = html.indexOf(`id="h-mer"`);
     const forecast = html.indexOf(`id="h-communes"`);
     expect(map).toBeGreaterThan(0);
@@ -540,14 +540,18 @@ describe("the page /meteo with every station", () => {
     expect(html.indexOf('<figcaption class="note"><div class="rj"')).toBeGreaterThan(0);
   });
 
-  it("folds the list after 12 stations, with a button for the rest; filters and sorts it, with its script on /meteo alone", () => {
+  it("folds the list by micro-region, each fold with its count and its temperatures; filters and sorts it, with its script on /meteo alone", () => {
     const many = Array.from({ length: 14 }, (_, i) => st({ nom: `Station ${String.fromCharCode(65 + i)}`, id: `974111${String(i).padStart(2, "0")}`, altitude_m: i * 100, temperature: 25 - i / 2 }));
     const html = page(many);
-    expect(html).toContain(`<ul class="stations plie" id="stl">`);
-    expect(html).toContain(`Voir les 14 stations</button>`);
+    expect(html).toContain(`<div class="stgroupes" id="stl"><details class="pli stz" data-r="Nord"><summary><h3>Nord</h3> <span class="stzn">10\u00a0stations, de 20,5\u202f°C à 25\u202f°C</span></summary><ul class="stations">`);
+    expect(html).toContain(`<details class="pli stz" data-r="Les Hauts"><summary><h3>Les Hauts, à 1\u202f000\u202fm et plus</h3> <span class="stzn">4\u00a0stations, de 18,5\u202f°C à 20\u202f°C</span></summary>`);
+    expect(html).not.toMatch(/Voir les \d+ stations/);
+    expect(html).toContain(`<button type="button" id="stp">La station la plus proche de moi</button>`);
     expect(html).toContain(`<span id="sttri">Trier par</span>`);
     expect(html.split(METEO_SCRIPT)).toHaveLength(2);
-    expect(page(ALL)).not.toContain(`Voir les 5 stations`);
+    // « Comment lire cette page » and the questions folded, their words still in the page.
+    expect(html).toContain(`<details class="pli"><summary><h2 id="h-lire">Comment lire cette page</h2></summary>`);
+    expect(html).toContain(`<details class="pli"><summary><h2 id="h-faq">Questions fréquentes</h2></summary>`);
     // On a wide screen, the text on the left stays at the top, whatever the caption under the map holds during a replay.
     expect(html).toContain(`<div class="wrap intro haut">`);
     expect(CSS).toContain(`@media (min-width:58rem){.intro{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.intro.haut{align-items:start}}`);

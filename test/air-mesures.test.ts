@@ -87,15 +87,19 @@ describe("measures at Atmo Réunion's stations", () => {
     const r = body(await qualiteAir(cache(), undefined, NOW));
     const m = r.mesures_aux_stations;
     expect(m.nature).toBe("MESURES brutes, non validées, aux stations d'Atmo Réunion, publiées par le LCSQA : ce n'est pas l'indice ATMO, qui est une prévision.");
-    // The tool says them an hour each, its hour, lateness and unit once, then its stations; the block says « non validées ».
+    // The tool says them an hour each, its hour and lateness once, then its stations, each pollutant by its short name;
+    // the unit and the short names' pollutants once for the block, which says « non validées ».
+    expect(m.unite).toBe("µg/m³");
+    expect(m.polluants).toEqual({ NO2: "dioxyde d'azote", O3: "ozone", PM10: "particules PM10", SO2: "dioxyde de soufre" });
     expect(m.valeurs[0]).toEqual({
-      heure: "le 29/10, de 7\u00a0h à 8\u00a0h", unite: "µg/m³",
-      stations: expect.arrayContaining([{ station: "Lycée Lislet Geoffroy", type: "fond", commune: "Saint-Denis", valeurs: { "dioxyde d'azote": 6.8, ozone: 30.5, "particules PM10": 11.6 } }]),
+      heure: "le 29/10, de 7\u00a0h à 8\u00a0h",
+      stations: expect.arrayContaining([{ station: "Lycée Lislet Geoffroy", type: "fond", commune: "Saint-Denis", valeurs: { NO2: 6.8, O3: 30.5, PM10: 11.6 } }]),
     });
+    expect(JSON.stringify(m.valeurs)).not.toMatch(/unite|dioxyde|particules/);
     expect(JSON.stringify(m.valeurs)).not.toContain("statut");
     // Every value of /air's form is in the tool's, with its station, hour, unit, status and lateness: none lost.
-    type Hour = { heure: string; retard?: string; unite: string; stations: { valeurs: Record<string, number> }[] };
-    const flat = (list: Hour[]) => list.flatMap(({ stations, ...at }) => stations.flatMap(({ valeurs, ...st }) => Object.entries(valeurs).map(([polluant, valeur]) => ({ polluant, valeur, ...at, ...st, statut: "mesure brute, non validée" }))));
+    type Hour = { heure: string; retard?: string; stations: { valeurs: Record<string, number> }[] };
+    const flat = (list: Hour[]) => list.flatMap(({ stations, ...at }) => stations.flatMap(({ valeurs, ...st }) => Object.entries(valeurs).map(([short, valeur]) => ({ polluant: m.polluants[short], valeur, unite: m.unite, ...at, ...st, statut: "mesure brute, non validée" }))));
     const each = body(await qualiteAir(cache(), undefined, NOW, true)).mesures_aux_stations.valeurs;
     expect(each).toHaveLength(7);
     expect(flat(m.valeurs)).toHaveLength(each.length);

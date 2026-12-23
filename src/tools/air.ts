@@ -47,8 +47,13 @@ function byLevel(list: atmo.Index[]) {
     at.communes.push(x.commune);
     out.set(key, at);
   }
-  return [...out.values()].sort((a, b) => b.niveau - a.niveau);
+  const levels = [...out.values()].sort((a, b) => b.niveau - a.niveau);
+  // The whole island at one level, as the summary says it: « toutes les 24 communes », not their 24 names again
+  // (about 430 bytes a day, today's and tomorrow's, 23/12/2026).
+  return levels.length === 1 && list.length >= COMMUNES_ILE ? [{ ...levels[0], communes: `toutes les ${list.length} communes` }] : levels;
 }
+/** La Réunion's communes, each with its index in Atmo France's layer. */
+const COMMUNES_ILE = 24;
 
 /** Each pollutant's sub-index, by its name in words. */
 export const subIndices = (x: atmo.Index) => Object.fromEntries(Object.entries(x.sous_indices).map(([k, v]) => [atmo.POLLUTANTS[k], v]));
@@ -117,23 +122,39 @@ export function measured(m: airMesures.Mesure, now: Date) {
 
 export type Measured = ReturnType<typeof measured>;
 
+/** The pollutants' short names in the tool's answer, each said in full once in `polluants` (POLLUTANTS). */
+const SHORT: Record<string, string> = { O3: "O3", NO2: "NO2", SO2: "SO2", PM10: "PM10", "PM2.5": "PM2,5" };
+const SHORT_OF = new Map(Object.entries(airMesures.POLLUTANTS).map(([code, name]) => [name, SHORT[code] ?? code]));
+
 /**
- * The measures of the answer, an hour each: its hour, its lateness and its unit said once, then each station of that
- * hour with its type, commune and the value of each pollutant. « mesure brute, non validée » is the block's `nature`.
- * The same values as `measured()`: a station whose pollutants are published at two hours (the particles late, LCSQA)
- * is under each hour, not a row each with every field again (9 373 bytes for 25 rows on 06/11/2026, 7 038 an hour each).
+ * The measures of the answer, an hour each: its hour and its lateness said once, then each station of that hour with
+ * its type, commune and the value of each pollutant, by its short name; the unit once for the block when every hour has
+ * the same, and each short name's pollutant in full once (`polluants`). « mesure brute, non validée » is the block's
+ * `nature`. The same values as `measured()`: a station whose pollutants are published at two hours (the particles late,
+ * LCSQA) is under each hour, not a row each with every field again (9 373 bytes for 25 rows on 06/11/2026, 7 038 an
+ * hour each; the names and units said once since 23/12/2026, about 600 bytes less for the island).
  */
 export function byHour(list: Measured[]) {
-  const out = new Map<string, { heure: string; retard?: string; unite: string; stations: { station: string; type: string; commune?: string; valeurs: Record<string, number> }[] }>();
+  const out = new Map<string, { heure: string; retard?: string; unite?: string; stations: { station: string; type: string; commune?: string; valeurs: Record<string, number> }[] }>();
+  const polluants: Record<string, string> = {};
   for (const { polluant, valeur, unite, heure, retard, station, type, commune } of list) {
     const key = JSON.stringify([heure, retard, unite]);
     const at = out.get(key) ?? { heure, ...(retard && { retard }), unite, stations: [] };
     out.set(key, at);
     let st = at.stations.find((x) => x.station === station && x.type === type && x.commune === commune);
     if (!st) at.stations.push((st = { station, type, ...(commune && { commune }), valeurs: {} }));
-    st.valeurs[polluant] = valeur;
+    const short = SHORT_OF.get(polluant) ?? polluant;
+    polluants[short] = polluant;
+    st.valeurs[short] = valeur;
   }
-  return [...out.values()];
+  const hours = [...out.values()];
+  const units = new Set(hours.map((h) => h.unite));
+  const unite = units.size === 1 ? hours[0]?.unite : undefined;
+  return {
+    ...(unite && { unite }),
+    polluants,
+    valeurs: unite ? hours.map(({ unite: _, ...h }) => h) : hours,
+  };
 }
 
 /**
@@ -262,11 +283,11 @@ async function amateurs(cache: Cache, now: Date, page = false, commune?: string)
             commune: c.commune,
             ...(c.pm2_5 !== undefined && { pm2_5: c.pm2_5 }),
             ...(c.pm10 !== undefined && { pm10: c.pm10 }),
-            unite: "µg/m³",
             mesurees: measuredAt(c.mesure_a, now),
             reseau: c.reseau ?? capteurs.SC,
-            ...(c.reseau === capteurs.SS && { attribution: capteurs.SOCIAL_CREDIT }),
           })),
+          // Said once, not at each value: the unit, and sensors.social's attribution, in `reseaux` and `sources` (23/12/2026).
+          unite: "µg/m³",
         }
       : elsewhere ? { aucun: capteursAucunLieu(commune!) } : none ? { aucun: CAPTEURS_AUCUN } : {}),
     position: "arrondie à la commune",
@@ -343,7 +364,7 @@ export async function qualiteAir(cache: Cache, lieu: string | undefined, now = n
       ...common,
       // A place's answer and /air give every step.
       ...(!page && { comment_c_est_fait: methode(false) }),
-      ...(mesures && { mesures_aux_stations: page ? mesures : { ...mesures, valeurs: byHour(mesures.valeurs) } }),
+      ...(mesures && { mesures_aux_stations: page ? mesures : { ...mesures, ...byHour(mesures.valeurs) } }),
       ...(amateur && { capteurs_amateurs: amateur }),
       sources: sourcesOf(mesures, amateur),
     });
@@ -367,7 +388,7 @@ export async function qualiteAir(cache: Cache, lieu: string | undefined, now = n
       sous_indices: subIndices(x),
     })),
     ...common,
-    ...(mesures && { mesures_aux_stations: { ...mesures, valeurs: byHour(mesures.valeurs) } }),
+    ...(mesures && { mesures_aux_stations: { ...mesures, ...byHour(mesures.valeurs) } }),
     ...(amateur && { capteurs_amateurs: amateur }),
     sources: sourcesOf(mesures, amateur),
   });

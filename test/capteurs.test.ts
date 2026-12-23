@@ -137,9 +137,11 @@ describe("the sensors of private people (Sensor.Community)", () => {
     const c = r.capteurs_amateurs;
     expect(c.avertissement).toBe(CAPTEURS_AVERTISSEMENT);
     expect(c.valeurs).toEqual([
-      { commune: "Le Port", pm10: 8, unite: "µg/m³", mesurees: "à 10:21", reseau: "Sensor.Community" },
-      { commune: "Saint-Denis", pm2_5: 12.1, pm10: 20.4, unite: "µg/m³", mesurees: "à 10:20", reseau: "Sensor.Community" },
+      { commune: "Le Port", pm10: 8, mesurees: "à 10:21", reseau: "Sensor.Community" },
+      { commune: "Saint-Denis", pm2_5: 12.1, pm10: 20.4, mesurees: "à 10:20", reseau: "Sensor.Community" },
     ]);
+    // The unit once for the block, not at each value.
+    expect(c.unite).toBe("µg/m³");
     expect(c.lu_par_rundata).toBe("29/10 10:10");
     expect(JSON.stringify(c)).not.toMatch(/9000\d\d|latitude|longitude|-20\.8/);
     expect(r.sources.map((s: { source: string }) => s.source)).toContain(capteurs.SOURCE.nom);
@@ -193,7 +195,7 @@ describe("the sensors of private people (Sensor.Community)", () => {
     dansLeWorker({ [capteurs.KV_KEY]: () => ({ lu: "2026-10-29T02:10:00Z", capteurs: [{ cle: "900001", commune: "Saint-Denis", pm10: 20, mesure_a: "2026-10-29T02:05:00Z" }] }) });
     const c = body(await qualiteAir(cache(), undefined, NOW)).capteurs_amateurs;
     expect(c.lecture_ancienne).toBe("Dernière lecture des capteurs à 06:10.");
-    expect(c.valeurs).toEqual([{ commune: "Saint-Denis", pm10: 20, unite: "µg/m³", mesurees: "à 06:05", reseau: "Sensor.Community" }]);
+    expect(c.valeurs).toEqual([{ commune: "Saint-Denis", pm10: 20, mesurees: "à 06:05", reseau: "Sensor.Community" }]);
     expect(c).not.toHaveProperty("aucun");
     expect(capteursAncienne("2026-10-28T19:10:00Z", NOW, true)).toBe("Dernière lecture des capteurs hier à 23:10.");
     // Its last reading found none: no recent reading, never « aucun ».
@@ -399,9 +401,12 @@ describe("the sensors of private people on sensors.social (ODbL 1.0, its written
     dansLeWorker({ [capteurs.KV_KEY]: () => written[0] });
     const r = body(await qualiteAir(cache(), undefined, NOW, true));
     expect(r.capteurs_amateurs.valeurs.filter((v: { reseau: string }) => v.reseau === "sensors.social")).toEqual([
-      { commune: "Le Port", pm2_5: 3.25, pm10: 6, unite: "µg/m³", mesurees: "à 10:21", reseau: "sensors.social", attribution: "Sensor data © sensors.social contributors, ODbL 1.0" },
-      { commune: "Saint-Denis", pm2_5: 2.5, pm10: 4.5, unite: "µg/m³", mesurees: "à 10:20", reseau: "sensors.social", attribution: "Sensor data © sensors.social contributors, ODbL 1.0" },
+      { commune: "Le Port", pm2_5: 3.25, pm10: 6, mesurees: "à 10:21", reseau: "sensors.social" },
+      { commune: "Saint-Denis", pm2_5: 2.5, pm10: 4.5, mesurees: "à 10:20", reseau: "sensors.social" },
     ]);
+    // Its credit once, with its network and in the sources, no longer at each value.
+    expect(r.capteurs_amateurs.reseaux.find((n: { nom: string }) => n.nom === "sensors.social").attribution).toBe("Sensor data © sensors.social contributors, ODbL 1.0");
+    expect(r.sources).toContainEqual(expect.objectContaining({ attribution: "Sensor data © sensors.social contributors, ODbL 1.0" }));
     expect(JSON.stringify(r)).not.toMatch(/0000feed|cafe|-20\.8|55\.4|"ss:/);
     const page = airPage("https://rundata.re", { value: r, fetchedAt: NOW, stale: false }, NOW);
     const start = page.indexOf('id="h-capteurs-air"');

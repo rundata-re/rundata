@@ -9,7 +9,7 @@ import * as mf from "../providers/vigilance.js";
 import { ACCUEILS } from "../providers/agenda.js";
 import type * as annuaire from "../providers/annuaire.js";
 import { MAIRIE_FERMEE, type Resume, UPDATING } from "../tools/resume.js";
-import { FERIE, MARCHES } from "../vie/marches.js";
+import { FERIE, JOUR_FERIE, MARCHES, PAS_CE_JOUR } from "../vie/marches.js";
 import * as monuments from "../vie/monuments.js";
 import { STATIONS_974 } from "../providers/meteofrance-stations.js";
 import { INSEE } from "../places/insee.js";
@@ -158,8 +158,8 @@ function marketItems(mk: Markets | undefined, commune: string, aller: Aller): Ht
   const [label, site] = mk.mairie ? mk.mairie.texte.split(" : ") : [];
   return [
     // Not held today by an announcement of its town hall, or a public holiday: never « Marché aujourd'hui ».
-    // Its label is the site's own words, written as before (brut).
-    ...mk.liste.map((x) => html`<li>${brut(x.pas_tenu ? "Pas de marché aujourd'hui" : x.ferie ? "Marché, jour férié" : "Marché aujourd'hui")} : ${name(x)} <span class="note">${x.horaires_aujourd_hui}${x.adresse ? html`, ${x.adresse}` : ""}${by(x)}</span>${go(x)}</li>`),
+    // Its label is the site's own words, written as before (brut); the head of its text, the label's, is not said twice.
+    ...mk.liste.map((x) => html`<li>${brut(x.pas_tenu ? "Pas de marché aujourd'hui" : x.ferie ? "Marché, jour férié" : "Marché aujourd'hui")} : ${name(x)} <span class="note">${x.pas_tenu || x.ferie ? x.horaires_aujourd_hui.replace(x.pas_tenu ? PAS_CE_JOUR : JOUR_FERIE, "") : x.horaires_aujourd_hui}${x.adresse ? html`, ${x.adresse}` : ""}${by(x)}</span>${go(x)}</li>`),
     ...(mk.permanents ?? []).map((x) => html`<li>Marché permanent : ${name(x)} <span class="note">${x.horaires ?? ""}${x.horaires_aujourd_hui === "fermé aujourd'hui" || x.horaires_aujourd_hui?.startsWith(FERIE) ? html`, ${x.horaires_aujourd_hui}` : ""}${x.adresse ? html`, ${x.adresse}` : ""}${by(x)}</span>${go(x)}</li>`),
     // Held today by their source, without an hour: never « Marché aujourd'hui ».
     ...(mk.heures_non_trouvees ?? []).map((x) => html`<li>Marché sans heures : ${name(x)} <span class="note">${x.manque}${x.adresse ? html`, ${x.adresse}` : ""}</span>${go(x)}</li>`),

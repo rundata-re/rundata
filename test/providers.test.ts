@@ -53,6 +53,17 @@ describe("metar", () => {
     expect(presentWeather("+SHGR")).toBe("averses fortes (grêle)");
     expect(presentWeather("RA BR")).toBe("pluie, brume");
   });
+
+  it("names mixed precipitations, the intensity agreed in the plural", () => {
+    expect(presentWeather("-RADZ")).toBe("pluie et bruine faibles");
+    expect(presentWeather("-DZRA")).toBe("bruine et pluie faibles");
+    expect(presentWeather("+RADZ")).toBe("pluie et bruine fortes");
+    expect(presentWeather("RADZ BR")).toBe("pluie et bruine, brume");
+    expect(presentWeather("+RAGS")).toBe("pluie et grésil forts");
+    expect(presentWeather("-SHRADZ")).toBe("averses faibles (pluie et bruine)");
+    expect(presentWeather("+TSRAGR")).toBe("orage avec pluie et grêle fortes");
+    expect(presentWeather("RAXY")).toBe("RAXY");
+  });
 });
 
 describe("acspo", () => {

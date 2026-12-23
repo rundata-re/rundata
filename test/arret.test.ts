@@ -132,6 +132,25 @@ describe("the links to the stop pages from a commune's page", () => {
     expect(r.arrets_proches.every((x: { distance_m: number }) => x.distance_m >= 0)).toBe(true);
   });
 
+  it("works out a stop's nearest stops once per page, and gives each caller its own list", () => {
+    const p = station();
+    const first = transit.pagesNear(p);
+    expect(first).toHaveLength(5);
+    expect(first.map((x) => x.m)).toEqual([...first.map((x) => x.m)].sort((a, b) => a - b));
+    expect(first.some((x) => x.page.slug === p.slug)).toBe(false);
+    // A caller that changes its list changes nothing for the next.
+    first[0].m = -1;
+    first.pop();
+    const again = transit.pagesNear(p);
+    expect(again).toHaveLength(5);
+    expect(again[0].m).toBeGreaterThanOrEqual(0);
+    // Another count is its own answer: the first of the five.
+    expect(transit.pagesNear(p, 2).map((x) => x.page.slug)).toEqual(again.slice(0, 2).map((x) => x.page.slug));
+    // Another stop has its own.
+    const other = transit.pagesNear(transit.pageOfStop(findStops("mairie Le Tampon").groups[0].ids[0])!);
+    expect(other).toHaveLength(5);
+  });
+
   it("cites the page of a stop named, in `lien` and at the end of the résumé, a line's page for a line, and /bus for a place", async () => {
     const said = async (arret?: string, ligne?: string) => JSON.parse((cite("transports", await transports(arret, ligne, NOW)) as { content: { text: string }[] }).content[0].text);
     const gare = "https://rundata.re/bus/arret/saint-pierre/gare-de-saint-pierre";

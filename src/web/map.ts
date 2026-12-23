@@ -192,17 +192,20 @@ export function apart(
   markers: Marker[], widths = markers.map((m) => markSize(m)[0]), aside = 1, heights = markers.map((m) => markSize(m)[1]),
   avoid: [number, number, number][] = [], out?: number[],
 ): [number, number][] {
-  if (!out) return layout(markers, widths, aside, heights, avoid);
   // The same places give the same map: worked out once per isolate (some 100 ms for /eau's 26 sites), not per request.
-  const key = JSON.stringify([markers.map((m) => [m.lon, m.lat]), widths, heights, aside, avoid]);
+  // Without `out` too: /meteo's wind pills, all of one width over the same stations from one copy to the next, took
+  // most of the page's CPU at each view (some 400 ms, 23/12/2026).
+  const key = JSON.stringify([!!out, markers.map((m) => [m.lon, m.lat]), widths, heights, aside, avoid]);
   const known = PLACED.get(key);
   if (known) {
-    out.push(...known.out);
+    out?.push(...known.out);
     return known.at.map(([x, y]) => [x, y]);
   }
-  const at = placeAll(markers, widths, aside, heights, avoid, out);
+  const left: number[] = [];
+  const at = out ? placeAll(markers, widths, aside, heights, avoid, left) : layout(markers, widths, aside, heights, avoid);
+  out?.push(...left);
   if (PLACED.size > 20) PLACED.clear();
-  PLACED.set(key, { at: at.map(([x, y]) => [x, y]), out: [...out] });
+  PLACED.set(key, { at: at.map(([x, y]) => [x, y]), out: left });
   return at;
 }
 

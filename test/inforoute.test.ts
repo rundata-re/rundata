@@ -9,7 +9,7 @@ import { actualites } from "../src/tools/actualites.js";
 import { resume } from "../src/tools/resume.js";
 import { INSEE } from "../src/places/insee.js";
 import { pageOf } from "../src/web/places.js";
-import { INFOROUTE_OUVERTES as inforouteOuvertes, inforouteSection } from "../src/web/trafic.js";
+import { INFOROUTE_OUVERTES as inforouteOuvertes, inforouteSection, traficPage } from "../src/web/trafic.js";
 import { donnerPropositions } from "./portes-avis.js";
 import { cles } from "./contexte.js";
 
@@ -371,6 +371,41 @@ describe("the daily bulletin", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("are counted first on /trafic, before the official map and its one line, as the tools count them", async () => {
+    for (const c of [...SEPT, ...BULLETIN]) await inforoute.enregistrer(c, APRES);
+    const c = cache(APRES);
+    await c.get(actuSource.KEY, 3600, async () => ({ infos: [], prefecture: [], indisponible: [] }) as actuSource.Fil);
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    try {
+      const list = await inforoute.enVigueur(c, APRES);
+      const n = inforoute.enCoursOuProches(list, APRES).length;
+      // In progress or within 48 hours: the works to come and the permanent restrictions are not counted.
+      expect(n).toBeGreaterThan(1);
+      expect(n).toBeLessThan(list.length);
+      expect(JSON.parse((await actualites(c, undefined, "route", undefined, APRES)).content[0].text).communiques_region_en_cours).toBe(n);
+      const page = traficPage("https://rundata.re", null, APRES, undefined, list);
+      const big = page.indexOf(`<div class="now"><span class="big">${n}</span><p>annonces de la Région en cours ou dans les 48 heures`);
+      const carte = page.indexOf('<a class="btn sun" href="https://www.infotrafic.re/">');
+      expect(big).toBeGreaterThan(page.indexOf("<h1>"));
+      expect(big).toBeLessThan(carte);
+      expect(carte).toBeLessThan(page.indexOf('<p class="lead">Les bouchons et les accidents en direct'));
+      expect(carte).toBeLessThan(page.indexOf('id="h-inforoute"'));
+      expect(page).toContain('<a href="#h-inforoute">Les voir</a>');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("never count on /trafic the communiqué that says a closure is over, and say nothing when there is none", () => {
+    const deux = inforoute.enCours([ACCIDENT, FIN_ACCIDENT], MIDI);
+    expect(deux).toHaveLength(2);
+    expect(inforoute.enCoursOuProches(deux, MIDI)).toEqual([ACCIDENT]);
+    const page = traficPage("https://rundata.re", null, MIDI, undefined, deux);
+    expect(page).toContain('<div class="now"><span class="big">1</span><p>annonce de la Région en cours ou dans les 48 heures');
+    expect(page).toContain('<a href="#h-inforoute">La voir</a>');
+    expect(traficPage("https://rundata.re", null, MIDI, undefined, [])).not.toContain('<div class="now">');
   });
 });
 

@@ -53,7 +53,8 @@ describe("circulation", () => {
     // The title shared on the networks is the tab's.
     expect(page).toContain('<meta property="og:title" content="Circulation, trafic : routes, bus, médias · La Réunion (974)">');
     expect(page).toContain('<meta name="twitter:title" content="Circulation, trafic : routes, bus, médias · La Réunion (974)">');
-    expect(page).toContain("<span class=\"ident\">rundata.re</span> n'a pas la mesure des bouchons\u00a0: la Région ne la rend pas réutilisable pour l'instant.");
+    expect(page).toContain("le site de la Région\u00a0: <span class=\"ident\">rundata.re</span> n'en a pas la mesure.</p>");
+    expect(page).toContain("<span class=\"ident\">rundata.re</span> n'a pas la mesure des bouchons\u00a0: la Région ne la rend pas réutilisable pour l'instant, et aucune autre source ouverte");
     expect(page).toContain(`href="https://www.infotrafic.re/"`);
     // The month's maximum fuel prices, beside the roads.
     expect(page.replaceAll("\u00a0", " ")).toContain('<h3>Prix des carburants</h3><p>Prix maximum depuis le <span class="jm">1er octobre</span> 2026, fixés par le préfet : sans plomb 2,00 €/litre (+0,17 €) ; gazole 1,80 €/litre (+0,12 €) ; gaz 20,81 € la bouteille de 12,5 kg (+0,21 €), 18 € avec aides locales.</p>');
@@ -63,17 +64,19 @@ describe("circulation", () => {
     expect(page.match(/href="https:\/\/www\.waze\.com\/ul\?ll=-?[\d.]+,[\d.]+&amp;zoom=\d+"/g)!.length).toBeGreaterThanOrEqual(5);
     expect(page).toContain("embed.waze.com/fr/iframe?zoom=");
     // The official map first, in the band; Waze's below it, before what rundata.re reads, and named nowhere else but
-    // in the lead that says so and in the box that says why.
+    // in the box that says why.
     expect(page).toContain(`<a class="btn sun" href="https://www.infotrafic.re/">`);
     expect(page).toContain("Carte officielle ↗</a>");
     const map = page.indexOf(`<figure class="card mapcard wz">`);
     expect(page.indexOf('id="h-officiel"')).toBeLessThan(map);
     expect(map).toBeLessThan(page.indexOf('id="h-nous"'));
     const why = page.indexOf('<section aria-labelledby="h-pourquoi">');
-    const below = "Plus bas, la carte de Waze les montre aussi.";
-    expect(page).toContain(below);
     const rest = page.slice(0, map) + page.slice(page.indexOf("</figure>", map), why) + page.slice(page.indexOf("</section>", why), page.indexOf("<script>", why));
-    expect(rest.replace(below, "")).not.toMatch(/waze/i);
+    expect(rest).not.toMatch(/waze/i);
+    // One line under the official map; the year's accidents folded, a link to #accidents opens them.
+    expect(page).toContain('<p class="lead">Les bouchons et les accidents en direct sont sur la carte officielle d');
+    expect(page).not.toContain("La route du Littoral est basculée ou fermée");
+    expect(page).toMatch(/<section id="accidents" aria-labelledby="h-accidents">\s*<details class="pli"><summary><h2 id="h-accidents">Les accidents de la route en \d{4} <small>· fichier national<\/small><\/h2><\/summary>/);
   });
 
   it("gives what is open: the forest roads closed, the main ones, the buses' delays", async () => {

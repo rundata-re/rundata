@@ -2071,13 +2071,13 @@ export const DEPARTEMENT_AGENDA: Agenda = {
     // Its list gives no days since 01/12/2026: its first DEPARTEMENT_PAGES events are read (3 on 01/12), each page says
     // its days, and parseDepartement leaves out those past.
     const lus = liste.slice(0, DEPARTEMENT_PAGES);
-    // One after the other: a page that does not answer leaves its event without its place, not the others.
+    // One after the other: a page that does not answer leaves its event out, its days being on its page only, not the others.
     const fiches = new Map<string, string>();
     for (const it of lus) {
       try {
         fiches.set(it.lien, await getText(DEPARTEMENT_SOURCE.id, it.lien, DEPARTEMENT_TIMEOUT_MS, HEADERS));
       } catch (err) {
-        console.warn(`agenda departement : page ${it.lien} illisible, l'événement sans son lieu`, err instanceof Error ? err.message : err);
+        console.warn(`agenda departement : page ${it.lien} illisible, l'événement est retiré (ses jours ne sont que sur sa page)`, err instanceof Error ? err.message : err);
       }
     }
     return parseDepartement(lus, fiches, now);

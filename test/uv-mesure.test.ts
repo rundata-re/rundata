@@ -4,7 +4,7 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import { resolvePlace } from "../src/places/resolve.js";
 import * as openmeteo from "../src/providers/openmeteo.js";
 import * as uvm from "../src/providers/uv-mesure.js";
-import { previsionMeteo } from "../src/tools/prevision.js";
+import { previsionMeteo, previsionMeteoOutil } from "../src/tools/prevision.js";
 import { meteoActuelle } from "../src/tools/meteo.js";
 import { createServer } from "../src/server.js";
 import { placePage } from "../src/web/lieu-page.js";
@@ -252,6 +252,26 @@ describe("the measurement's scope, and CAMS's forecast for the place beside it",
     const mesure = sd.indice_uv_mesure.resume.slice(0, sd.indice_uv_mesure.resume.indexOf(uvm.PORTEE)).trim().replace("UV MESURÉ", "UV mesuré").replaceAll("'", "&#39;");
     expect(html).toContain(`<p>${mesure}</p><p>${uvm.PORTEE.replaceAll("'", "&#39;")}</p><p><span class="badge p">Prévision</span> Copernicus CAMS pour Saint-Denis à 12\u00a0h\u00a0: 9 (très élevé).</p>`);
     expect(html).not.toContain("PRÉVISION");
+  });
+
+  it("prevision_meteo's tool says the block once, as meteo_actuelle; the place's copy keeps it whole for the page", async () => {
+    dansLeWorker({ [uvm.KEY]: async () => state }, { solardb: SECRET });
+    const entier = body(await previsionMeteo(await cache(), "Saint-Denis", undefined, NOW));
+    const outil = body(await previsionMeteoOutil(await cache(), "Saint-Denis", undefined, NOW));
+    for (const k of ["resume", "prevision_lieu", "citation", "lien"]) {
+      expect(entier.indice_uv_mesure).toHaveProperty(k);
+      expect(outil.indice_uv_mesure).not.toHaveProperty(k);
+    }
+    // What it leaves is said elsewhere in the answer: the measurement and CAMS's forecast in `resume`, the citation in `sources`.
+    expect(outil.resume).toContain(entier.indice_uv_mesure.resume);
+    expect(outil.resume).toContain("PRÉVISION Copernicus CAMS pour Saint-Denis à 12\u00a0h\u00a0: 9 (très élevé).");
+    expect(JSON.stringify(outil.sources)).toContain(entier.indice_uv_mesure.citation);
+    expect(outil.indice_uv_mesure).toMatchObject({ nature: "mesure", mesure_a: "12:17", portee: uvm.PORTEE, incertitude: uvm.INCERTITUDE });
+    expect({ ...outil, indice_uv_mesure: undefined }).toEqual({ ...entier, indice_uv_mesure: undefined });
+    const octets = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length;
+    expect(octets(entier) - octets(outil)).toBeGreaterThan(500);
+    const far = await previsionMeteoOutil(await cache(), "Cilaos", undefined, NOW);
+    expect(far).toEqual(await previsionMeteo(await cache(), "Cilaos", undefined, NOW));
   });
 
   it("meteo_actuelle gives the measurement now, with its scope and CAMS's forecast for the place, said once", async () => {

@@ -90,7 +90,7 @@ function stationCard(s: StationAnswer): Html {
  */
 function aeroportLine(a: NonNullable<StationAnswer["aeroport"]>): Html {
   const rows = Object.entries(a.mesures).map(([k, v]) => html`<li>${LABELS[k] ?? k} : ${thin(v)}</li>`);
-  return html`<ul>${rows}</ul><p class="note">${`Observés à l'aéroport (METAR) ${leJour(a.heure_mesure)}.`}</p>`;
+  return html`<ul>${rows}</ul><p class="note">${`Relevé à l'aéroport (METAR) ${leJour(a.heure_mesure)}.`}</p>`;
 }
 
 /**

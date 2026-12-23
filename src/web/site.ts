@@ -25,7 +25,6 @@ import {
   buildCalendrier,
   buildCommune,
   buildElectricite,
-  buildHome,
   buildDechets,
   buildPlace,
   buildSea,
@@ -144,7 +143,7 @@ import { seaPage } from "./mer-page.js";
 import { vigilancePage } from "./vigilance-page.js";
 import { placePage } from "./lieu-page.js";
 import { legalPage } from "./legal-page.js";
-import { meteoPage } from "./meteo-page.js";
+import { buildMeteo, meteoPage } from "./meteo-page.js";
 import { CSS, FONT_PATH, STYLE_PATH } from "./style.js";
 import { OFFLINE_PATH, serviceWorker, SW_PATH } from "./pwa.js";
 import { meteoPath, pageOf, PAGES, PRINCIPAL } from "./places.js";
@@ -499,7 +498,7 @@ export const BUS_MAX_AGE_MS = 10 * 60_000;
 
 export const DOMAINS: Record<string, { key: string; build: (cache: Cache, now: Date) => Promise<any>; page: (origin: string, data: Cached<any> | null, now: Date, alerte?: Alerte, avec?: any) => string; waits?: ReaderWaits; /** Another page's copy the page also shows, read as it is (never built for it). */ avec?: string }> = {
   // The records of /historique's stations of reference, from its copy (block « Records »).
-  "/meteo": { key: "web:meteo", build: buildHome, page: meteoPage, avec: "web:historique" },
+  "/meteo": { key: "web:meteo", build: buildMeteo, page: meteoPage, avec: "web:historique" },
   "/volcan": { key: "web:volcan", build: buildVolcan, page: volcanPage },
   "/air": { key: "web:air", build: buildAir, page: airPage },
   "/electricite": { key: "web:electricite", build: buildElectricite, page: electricitePage },
@@ -569,7 +568,7 @@ const TILE_VIEWS: Record<string, string> = { "web:randonnees": RANDONNEES_TUILES
 const peekTile = (cache: Cache, key: string, freshAfter: number) => cache.peek<any>(TILE_VIEWS[key] ?? key, freshAfter);
 
 /** What the home page reads before it is written: its weather, the vigilance and its tiles, all at once. */
-type HomeReads = [Cached<Awaited<ReturnType<typeof buildHome>>> | null, Awaited<ReturnType<typeof vigilanceNow>>, TuilesLues];
+type HomeReads = [Cached<Awaited<ReturnType<typeof buildMeteo>>> | null, Awaited<ReturnType<typeof vigilanceNow>>, TuilesLues];
 
 /**
  * The home page's reads, started with the volcano's state (`site`) rather than after it, the tiles with the weather
@@ -582,7 +581,7 @@ function homeReads(request: Request, cache: Cache, background: Background, now: 
   // The volcano's tile reads the view the banner has just read (`volcanNow`): once in this isolate's memory, not twice.
   const peek = (k: string) => (k === "web:volcan" && volcanRead ? volcanRead.then(() => peekTile(cache, k, now.getTime() - fresh)) : peekTile(cache, k, now.getTime() - fresh));
   return Promise.all([
-    snapshot(cache, DOMAINS["/meteo"].key, () => buildHome(cache, now), background, now, waits.meteo, waits.reader),
+    snapshot(cache, DOMAINS["/meteo"].key, () => buildMeteo(cache, now), background, now, waits.meteo, waits.reader),
     vigilanceNow(cache, background, waits.vigilance, now),
     lireTuiles(cache, HOME_TILES, peek, now),
   ]);
@@ -915,7 +914,7 @@ async function pages(request: Request, cache: Cache, background: Background, now
     ecrireTuiles(cache, HOME_TILES, lues, h, now, background);
     return page(path, (live) => (live
       ? homePage(origin, h, now, alerteLue(vigilance, now))
-      : homePage(origin, null, now)), meteo, background, [rebuild(cache, DOMAINS["/meteo"].key, () => buildHome(cache, now))]);
+      : homePage(origin, null, now)), meteo, background, [rebuild(cache, DOMAINS["/meteo"].key, () => buildMeteo(cache, now))]);
   }
   // The bins' days: the bundled calendars and the day; read, the vigilance's banner and in the West the TCO's notices.
   const collecte = /^\/collecte(?:\/([a-z-]+))?\/?$/.exec(path);

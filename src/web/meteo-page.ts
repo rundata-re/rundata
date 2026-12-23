@@ -9,11 +9,11 @@ import { STATIONS_REFERENCE } from "../tools/historique.js";
 import { STATIONS_974 } from "../providers/meteofrance-stations.js";
 import { RELECTURE_MIN as METEOFRANCE_RELECTURE_MIN } from "../providers/meteofrance.js";
 import { CUMULS_LOADER, cumulsSection } from "./pluie-cumuls.js";
-import type { Cached } from "../cache.js";
+import type { Cache, Cached } from "../cache.js";
 import { SOURCE as CLIMAT } from "../providers/climat.js";
 import { localTime } from "../geo.js";
 import { a, enGrand, fr } from "../tools/format.js";
-import type { Alerte, HistoriqueAnswer, HomeData } from "./data.js";
+import { buildHome, type Alerte, type HistoriqueAnswer, type HomeData } from "./data.js";
 import { confianceExplication } from "../tools/prevision.js";
 import { brut, html } from "./html.js";
 import { islandMap, type Marker } from "./map.js";
@@ -131,6 +131,15 @@ const METEO_FAQ: Faq[] = [
   { q: "Quel temps fera-t-il demain ?", a: `C'est une prévision : voyez la page de votre commune, qui la donne sur 7 jours, à part des mesures. Pour une vigilance, seul le site de Météo-France fait foi.` },
 ];
 
+/**
+ * The copy of /meteo with its map of the stations drawn (`carte`): the same for every view of the copy, so drawn once,
+ * at the copy's build, by every builder of `web:meteo` (site.ts).
+ */
+export async function buildMeteo(cache: Cache, now = new Date()): Promise<HomeData> {
+  const d = await buildHome(cache, now);
+  return d.toutes?.length ? { ...d, carte: stationsMap(d.toutes) } : d;
+}
+
 export function meteoPage(origin: string, data: Cached<HomeData> | null, now = new Date(), alerte?: Alerte, historique?: HistoriqueAnswer): string {
   const l = withTempAll(data);
   const all = data?.value.toutes ?? [];
@@ -200,7 +209,7 @@ export function meteoPage(origin: string, data: Cached<HomeData> | null, now = n
     ${brut(ask(`I fé koman lo tan La Rényon astèr ? Gèt bann mézir an dirèk si ${url} é di amwin lèr la mézir.`,
       `Quel temps fait-il en ce moment à La Réunion ? Lis les mesures en direct sur ${url} et donne-moi l'heure des mesures.`))}
   </div>
-  ${all.length ? html`<div class="wxbox">${brut(stationsMap(all))}</div>${brut(pleinEcran({ boite: ".wxbox", carte: ".wxmap", barre: ".wxbar", panneau: [], legende: ".wxmap>figcaption" }))}` : sea(true)}
+  ${all.length ? html`<div class="wxbox">${brut(data?.value.carte ?? stationsMap(all))}</div>${brut(pleinEcran({ boite: ".wxbox", carte: ".wxmap", barre: ".wxbar", panneau: [], legende: ".wxmap>figcaption" }))}` : sea(true)}
 </div>`;
 
   const body = all.length ? html`<section id="stations" aria-labelledby="h-stations">

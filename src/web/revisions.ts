@@ -270,7 +270,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each station of the island's tour without the time zone (said once) and without an empty list of warnings (30/11/2026).
   // The airports' present weather with its intensity agreed, « averses faibles », « pluie forte » (presentWeather, 23/12/2026).
   // Mixed precipitations in words, « pluie et bruine faibles », no longer the raw code « RADZ faible » (presentWeather, 23/12/2026).
-  meteo: 17,
+  // /meteo's map of the stations drawn once, at the copy's build (`carte`, buildMeteo), no longer at each view (23/12/2026).
+  meteo: 18,
   // The communes of the hikes' trails, from their outlines (24/11/2026).
   // « Le parcours en détail »: the places, communes, trails and reception areas along a trace (`parcours`, 08/12/2026).
   // A hike's figures from its profile's series, none when its pieces are broken (`profil_casse`); places within 300 m and

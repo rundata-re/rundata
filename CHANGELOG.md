@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 23 décembre 2026
 
+- Agenda : un événement donné plus de cinq fois, comme une visite chaque jour des fêtes, figure à chacune de ses dates.
 - Marchés forains : à Saint-Paul et au Port, les marchés du vendredi se tiennent les jeudis 24/12 et 31/12, comme les mairies l'ont annoncé.
 - Page trafic : quand la vigilance n'a pas pu être lue, la page le dit avec le lien de Météo-France, au lieu de la donner verte.
 - Marchés forains : un jour férié, le marché n'est plus donné comme tenu tant que la mairie ne l'a pas dit.

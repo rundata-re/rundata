@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-23T17:42:00+04:00", texte: "Page d'un arrêt de bus\u00a0: quand le réseau ne publie que des infos trafic, les sources citent aussi son flux en direct." },
   { date: "2026-12-23T16:07:00+04:00", texte: "Actualités\u00a0: «\u00a0les fêtes\u00a0» de fin d'année ne classent plus un article en sorties, ni «\u00a0panneaux\u00a0» en coupures de courant." },
   { date: "2026-12-23T14:52:00+04:00", texte: "Actualités\u00a0: un sujet fait seulement de petits mots («\u00a0le\u00a0», «\u00a0des infos\u00a0») est dit non compris, au lieu d'un tri au hasard." },
   { date: "2026-12-23T13:07:00+04:00", texte: "Agenda\u00a0: sur chaque jour, les autres dates d'un événement sont dites une fois, et seulement celles qui suivent ce jour." },

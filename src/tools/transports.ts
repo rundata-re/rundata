@@ -1536,16 +1536,18 @@ export async function stopPageDepartures(groups: transit.StopGroup[], now: Date,
   const lines = [...new Set(all.map((p) => transit.ENDS[p.pattern]?.[0]).filter((r): r is number => r !== undefined))].map((r) => lineName(r).ligne);
   const live = [...new Set(shown.filter((d) => d.retard !== undefined || d.supprime).map((d) => d.reseau))];
   const at = [...feeds].filter(([n]) => live.includes(n)).reduce((t, [, f]) => Math.max(t, f.at), 0);
+  const alertes = [...(off?.alertes ?? []), ...alertsFor(groups, shown, feeds, now, all)].filter((a, i, l) => l.findIndex((b) => b.titre === a.titre) === i);
   return {
     desserte: desserte(groups, all),
     departs: shown.map(pageRow(now)),
     ...(off ? { aucun: off.text } : {}),
-    alertes: [...(off?.alertes ?? []), ...alertsFor(groups, shown, feeds, now, all)].filter((a, i, l) => l.findIndex((b) => b.titre === a.titre) === i),
+    alertes,
     lignes: [...new Set(lines)].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })),
     /** The networks whose departures shown come from their feed, and the feed's time (seconds since 1970). */
     direct: live.map((n) => transit.NETWORKS[n].nom),
     flux: at || undefined,
-    sources: [transit.SOURCE, ...(live.length ? [rt.SOURCE] : [])],
+    // The live feed is cited for its times and for its alerts alone, as the tool cites it.
+    sources: [transit.SOURCE, ...(live.length || alertes.length ? [rt.SOURCE] : [])],
   };
 }
 

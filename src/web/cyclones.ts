@@ -2,14 +2,14 @@
  * The cyclones' page (/cyclones): the systems of the basin, the CMRS's follow-up and the season. Moved out of
  * domains.ts as it was; the helpers common to every domain's page stay there.
  */
-import { kitAvantOrange, RADIO, suiviPhrase } from "../tools/cyclones.js";
+import { kitAvantOrange, OFFICIAL, RADIO, suiviPhrase } from "../tools/cyclones.js";
 import type { Cached } from "../cache.js";
 import { type Alerte, type CyclonesAnswer } from "./data.js";
 import { carteHtml } from "./cmrs-carte.js";
 import { ACCORD as ACCORD_TRACE } from "../providers/cmrs-trace.js";
 import { avisLe, basinMap, TRACES, TRACES_SCRIPT, TRACES_SOURCES, ZONE_SOURCE } from "./cyclones-bassin.js";
 import { brut, echappe, href as lienSur, html } from "./html.js";
-import { ask, CYCLONE_SCALE, layout, type Live, officielHtml } from "./pages.js";
+import { ask, CYCLONE_SCALE, layout, lienAdresse, type Live, officielHtml } from "./pages.js";
 import { PASSES } from "../historique/cyclones-passes.js";
 import { script } from "./scripts-declares.js";
 import * as mf from "../providers/vigilance.js";
@@ -82,6 +82,12 @@ const OFFICIEL_CYCLONE_TEXTE = mf.officiel(mf.OFFICIEL_CYCLONE);
 const resumeHtml = (resume: string) =>
   resume.endsWith(OFFICIEL_CYCLONE_TEXTE) ? echappe(resume.slice(0, -OFFICIEL_CYCLONE_TEXTE.length)) + officielHtml(mf.OFFICIEL_CYCLONE) : echappe(resume);
 
+/** The tool's sentence of a prefecture not answering, its address a link (the same words as the tool, rule 3 sexies). */
+function prefectureMuette(texte: string): string {
+  const [avant, apres] = echappe(texte).split(OFFICIAL.prefecture);
+  return apres === undefined ? avant : `${avant}${lienAdresse(OFFICIAL.prefecture, "reunion.gouv.fr", ' rel="noopener"')}${apres}`;
+}
+
 export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null, now = new Date(), alerte?: Alerte): string {
   const d = data?.value;
   const url = `${origin}/cyclones`;
@@ -113,6 +119,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
     ${official}
     ${d?.alerte_cyclonique ? html`<p class="lead"><b>${d.alerte_cyclonique}</b></p>` : ""}
     ${d?.lecture_alerte ? html`<p class="note">${d.lecture_alerte}</p>` : ""}
+    ${d?.injoignable ? html`<p class="note">${brut(prefectureMuette(d.injoignable))}</p>` : ""}
     ${d && kitAvantOrange(d.ecoles) ? html`<p class="lead"><a href="/kit-cyclone">Se préparer : le kit d'urgence du plan →</a></p>` : ""}
     ${brut(ask(`Néna in siklone pa loin La Rényon ? Gèt si ${url} é di amwin sak Météo-France é la préfektir i di.`,
       `Y a-t-il un cyclone près de La Réunion ? Lis ${url} et dis-moi ce qu'en disent Météo-France et la préfecture.`))}

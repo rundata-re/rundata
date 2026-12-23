@@ -117,7 +117,7 @@ export function calendrierPage(origin: string, data: Cached<CalendrierAnswer> | 
 <section aria-labelledby="h-cal">
   <div class="sec-h"><p class="eyebrow">L'année à La Réunion</p><h2 id="h-cal">Vacances, jours fériés, soleil</h2>
   <p>L'académie de La Réunion suit un calendrier austral : les grandes vacances tombent en décembre et janvier, pendant l'été de l'hémisphère sud.</p></div>
-  ${d ? html`<div class="three">${school}${holidays}<div class="pile">${sun}${moon}</div></div>${data ? brut(sourcesNote(d.sources, data)) : ""}` : html`<p class="card">Le calendrier se charge : rechargez la page dans quelques secondes.</p>`}
+  ${d ? html`<div class="three">${school}${holidays}<div class="pile">${sun}${moon}</div></div>${data ? brut(sourcesNote(d.sources, data)) : ""}` : brut(loading("Le calendrier", "card"))}
 </section>
 ${brut(connectorCta("calendrier", "le calendrier de l'île"))}`;
 

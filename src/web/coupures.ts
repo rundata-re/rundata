@@ -230,7 +230,7 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
         : html`<p class="lead">Les avis de coupure ${dist ? html`de ${nomDit(dist)}` : "du distributeur"} ne sont pas lus par rundata.re : voir ses avis aux abonnés ou la mairie.${lienA}</p>`}`;
 
   const list = !d
-    ? html`<p class="card">Les avis se chargent : rechargez la page dans quelques secondes.</p>`
+    ? brut(loading("Les avis", "card"))
     : x.avis.length
       ? html`${silent}<ul class="zones">${brut(x.avis.map(noticeCard).join(""))}</ul>`
       : x.muet ? ""

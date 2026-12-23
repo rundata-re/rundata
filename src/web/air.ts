@@ -251,7 +251,7 @@ export function airPage(origin: string, data: Cached<AirAnswer> | null, now = ne
 <section aria-labelledby="h-communes-air">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-communes-air">L'indice dans les 24 communes</h2>
   <p>L'indice ATMO prévu va de 1 (bon) à 6 (extrêmement mauvais). C'est le plus mauvais des sous-indices de cinq polluants : particules PM2,5 et PM10, ozone, dioxyde d'azote, dioxyde de soufre. Entre parenthèses, le polluant en cause.</p></div>
-  ${d ? html`<div class="levels">${byLevel}</div>${subs}${brut(warnings(d.avertissements))}` : html`<p class="card">L'indice se charge : rechargez la page dans quelques secondes.</p>`}
+  ${d ? html`<div class="levels">${byLevel}</div>${subs}${brut(warnings(d.avertissements))}` : brut(loading("L'indice", "card"))}
 </section>
 ${tomorrow}
 ${amateurs}

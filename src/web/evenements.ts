@@ -153,7 +153,7 @@ export function weekendPage(origin: string, data: Cached<AgendaAnswer> | null, n
     : "";
 
   const list = !d
-    ? html`<p class="card">L'agenda se charge : rechargez la page dans quelques secondes.</p>`
+    ? brut(loading("L'agenda", "card"))
     : n
       ? dayList(jours, listed, (day) => `${upper(dayName(day))}${day === w.du && w.vendredi ? " soir" : ""}${w.feries.has(day) ? ` (${w.feries.get(day)}, férié)` : ""}`, g, longsCard(longs, g, LONGS_WEEK_END), (day) => forecastLinks(where.get(day) ?? []))
       : html`<p class="card">Aucun événement trouvé dans les agendas lus pour ce week-end. Voir <a href="/evenements">les deux semaines qui viennent</a>.</p>`;
@@ -227,7 +227,7 @@ export function concertsPage(origin: string, data: Cached<AgendaAnswer> | null, 
 
   const halls = html`<p data-sortie>Les programmes des salles : ${HALLS.map(([nom, lien], i) => html`${i ? ", " : ""}<a href="${lien}" rel="noopener">${nom}</a>`)}.</p>`;
   const list = !d
-    ? html`<p class="card">L'agenda se charge : rechargez la page dans quelques secondes.</p>`
+    ? brut(loading("L'agenda", "card"))
     : n
       ? dayList(jours, rows, (day) => `${day === today ? "Aujourd'hui, " : ""}${dayName(day)}`.replace(/^\p{L}/u, (c) => c.toUpperCase()), g, longsCard(longs, g, LONGS_CONCERTS))
       : html`<div class="card"><p>Aucun concert trouvé dans les agendas lus pour les deux semaines qui viennent. Les salles annoncent leurs dates plus loin sur leur site :</p>${halls}</div>`;

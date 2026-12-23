@@ -77,7 +77,7 @@ function firesList(fires: feux.Feux | null, now: Date): Html {
 
 function trails(s: Cached<SentiersAnswer> | null | undefined): Html {
   const d = s?.value;
-  if (!d) return html`<p>L'état des sentiers se charge : <a href="/sentiers">voir les sentiers fermés</a>.</p>`;
+  if (!d) return html`<p>L'état des sentiers se charge\u00a0: <a href="/sentiers">voir les sentiers fermés</a>.</p>`;
   const closed = closedTrails(d);
   return html`<p><b>${closed}</b> sentier${closed > 1 ? "s" : ""} fermé${closed > 1 ? "s" : ""} sur ${d.suivis} suivis par l'ONF${d.carte_mise_a_jour ? html`, d'après sa carte mise à jour le ${d.carte_mise_a_jour.replace(" (ONF)", "")}` : ""}.</p>${
     d.fermes_par_commune.length ? html`<ul class="chips">${d.fermes_par_commune.map((c) => html`<li>${c.commune} (${c.sentiers_fermes.length})</li>`)}</ul>` : ""}`;

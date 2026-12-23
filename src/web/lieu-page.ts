@@ -22,6 +22,7 @@ import { CITATION as TIDE_CITATION, LABEL as TIDE_LABEL } from "../maree/calcul.
 import { farFrom, nextText, tidesNear } from "../tools/maree.js";
 import { hikesAround } from "./liens.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
+import { loading } from "./domains.js";
 import { islandMap } from "./map.js";
 import { ENCLOS, volcanBanner } from "./volcan-alerte.js";
 import { stationOf, stationPath } from "./station.js";
@@ -164,7 +165,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   const jour = data && daysApart(data.fetchedAt, now) === 0 ? d?.meteo?.temperature_depuis_minuit : undefined;
   // since(): HTML the site writes itself (the age, kept current by the page's script).
   const measured = !data
-    ? html`<p class="card">Les mesures se chargent : rechargez la page dans quelques secondes.</p>`
+    ? brut(loading("Les mesures", "card"))
     : stations.length
       ? html`<div class="two">${stations.map(stationCard)}</div>${complement ? amateurCard(complement) : ""}${jour ? brut(sinceMidnightCard(jour)) : ""}<p class="note">Mis à jour ${leAt(data.fetchedAt)} (${brut(since(data.fetchedAt, now))}).</p>`
       : html`<p class="card">Aucune mesure disponible pour le moment.</p>`;

@@ -27,7 +27,7 @@ import { slugify } from "./places.js";
 // whose alert levels do not follow the ORSEC plan.
 const WEBCAMS_ILE = "https://lareunion.site/";
 import { bathingBlock, ruleTop } from "./baignade.js";
-import { coupable } from "./domains.js";
+import { coupable, loading } from "./domains.js";
 import { adressesCoupables, anchorId, chip, connector, credits, dayMonth, deg, DESCRIPTION_MAX, icon, ISLAND, jourDe, layout, leAt, leJour, lesJours, seaName, SITE, thin } from "./pages.js";
 
 /** An outside link, opened in a new tab: the IRT's webcams and La Réunion 974 en images. */
@@ -147,7 +147,7 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
     ? html`${brut(buoysTop)}<div class="now"><p>Source\u00a0: ${candhis.SOURCE.attribution} (${candhis.SOURCE.licence}), relevée toutes les 30 minutes.</p></div>`
     : warm && cool
     ? html`<div class="now"><span class="big span">${brut(enGrand(echappe(thin(`${fourchette(fr(Math.round(cool.valeur! * 10) / 10), fr(Math.round(warm.valeur! * 10) / 10))} °C`))))}</span><p>Température de surface de la mer autour de l'île, mesurée par satellite <b>${lesJours(seen.map((b) => b.jour!))}</b>. Plus chaude à <b>${seaName(warm.nom)}</b>, plus fraîche à <b>${seaName(cool.nom)}</b>.</p></div>`
-    : html`<p class="lead">Les mesures satellite se chargent : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("Les mesures satellite"));
 
   const list = d
     // « Y aller » to a beach, not to the centre of a town listed for its coast (Saint-Denis, Le Port…). g.aller(),
@@ -157,7 +157,7 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
           ? html`<b>${thin(deg(b.valeur))}</b> <span>le ${dayMonth(b.jour!)}${b.heure ? ` à ${localTime(new Date(b.heure)).split(" ")[1]}` : ""}, à ${fr(b.distance_km!)} km</span>`
           : html`<b>—</b> <span>pas de mesure (nuages)</span>`}<a href="/meteo/${slugify(b.commune)}">Météo ${b.commune} →</a>${
         resolvePlace(b.nom)?.lieu.type === "commune" ? "" : brut(g.aller({ nom: seaName(b.nom), lat: b.lat, lon: b.lon }, "baignade"))}</li>`)}</ul><p class="note">Mis à jour ${leAt(data!.fetchedAt)}.</p><p class="sources">Sources : ${brut(credits(d.sources))}.</p>`
-    : html`<p class="card">Les mesures satellite se chargent : rechargez la page dans quelques secondes.</p>`;
+    : brut(loading("Les mesures satellite", "card"));
 
   const waves = d?.plages.filter((b) => b.houle) ?? [];
   const top = waves.length ? waves.reduce((a, b) => (b.houle!.hauteur_m > a.houle!.hauteur_m ? b : a)) : undefined;

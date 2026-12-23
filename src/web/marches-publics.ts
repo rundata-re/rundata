@@ -8,7 +8,7 @@ import type { Avis } from "../providers/marches-publics.js";
 import { acheteur, objet } from "../tools/employeurs.js";
 import { a as aCommune } from "../tools/format.js";
 import { AUCUN_APPEL_TCO, communeOf, COUVERTURE, type MarchesAnswer, ouvertsA } from "../tools/marches-publics.js";
-import { crumbBar, crumbs, lienNom, sourcesNote, warnings, webPage } from "./domains.js";
+import { crumbBar, crumbs, lienNom, loading, sourcesNote, warnings, webPage } from "./domains.js";
 import type { Alerte } from "./data.js";
 import { brut, echappe as esc, html, type Html } from "./html.js";
 import { folded, hm, layout, type Live, readAt, leAt } from "./pages.js";
@@ -121,7 +121,7 @@ export function marchesPage(origin: string, data: Cached<MarchesAnswer> | null, 
     ? html`<p>${plural(d.nombre, "avis de marché ouvert", "avis de marché ouverts")} aux réponses sur le BOAMP, dernière lecture ${readAt(d.lu ? new Date(d.lu) : data.fetchedAt, now).a}.</p>`
     : "";
   const list = !d || !data
-    ? html`<p class="card">Les avis se chargent : rechargez la page dans quelques secondes.</p>`
+    ? brut(loading("Les avis", "card"))
     : d.prochaine
       ? html`<p class="card">Les avis ne sont pas encore lus : prochaine lecture prévue à ${hm(d.prochaine)}.</p>`
       : triage

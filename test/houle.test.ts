@@ -115,12 +115,20 @@ describe("the waves in temperature_mer", () => {
     // On the coast, the beaches' webcams too, linked only, as on /mer.
     expect(r.webcams_plages).toEqual(WEBCAMS_PLAGES);
     expect(s.maintenant).toEqual({ heures: "jeudi 22/10 9\u00a0h", hauteur: "1,2 m", houle_principale: "1 m", periode_moyenne: "10 s", venant: "du sud" });
-    expect(s.jours[0]).toMatchObject({ houle_principale: expect.stringMatching(/ m$/), periode_moyenne: expect.stringMatching(/ s$/) });
-    expect(s.jours[0].periode).toBeUndefined();
-    expect(s.jours.map((d: { jour: string }) => d.jour)).toEqual(["jeudi 22/10", "vendredi 23/10", "samedi 24/10", "dimanche 25/10"]);
+    // The days and steps of 3 h as tables for the connector: the field names once, the same rows as the pages'.
+    const lignes = (t: { colonnes: string[]; lignes: unknown[][] }) => t.lignes.map((l) => Object.fromEntries(t.colonnes.map((c, i) => [c, l[i]])));
+    const jours = lignes(s.jours);
+    expect(s.jours.colonnes).toEqual(["jour", "hauteur_max", "houle_principale", "periode_moyenne", "venant"]);
+    expect(jours[0]).toMatchObject({ houle_principale: expect.stringMatching(/ m$/), periode_moyenne: expect.stringMatching(/ s$/) });
+    expect(jours.map((d) => d.jour)).toEqual(["jeudi 22/10", "vendredi 23/10", "samedi 24/10", "dimanche 25/10"]);
     // The 7 steps after the one under way, which `maintenant` says.
-    expect(s.pas_de_3h).toHaveLength(7);
-    expect(s.pas_de_3h[0].heures).not.toBe(s.maintenant.heures);
+    const pas = lignes(s.pas_de_3h);
+    expect(pas).toHaveLength(7);
+    expect(pas[0].heures).not.toBe(s.maintenant.heures);
+    // The pages read the rows as objects, as before.
+    const page = body(await temperatureMer(await withSea(), "Saint-Leu", NOW, false)).etat_de_la_mer;
+    expect(page.jours).toEqual(jours);
+    expect(page.pas_de_3h).toEqual(pas);
     expect(s.avertissements.join(" ")).toMatch(/PRÉVISION d'un modèle numérique de vagues, pas une mesure.*lagon/);
     expect(s.avertissements.join(" ")).toMatch(/vigilance vagues-submersion/);
     // Never mixed: the measurement stays the satellite's, the forecast has no temperature.
@@ -184,6 +192,8 @@ describe("the waves in temperature_mer", () => {
 
   it("go with each point of the tour of the island", async () => {
     const r = body(await temperatureMer(await withSea(), undefined, NOW));
+    // The points as a table for the connector: read back as objects.
+    r.points = r.points.lignes.map((l: unknown[]) => Object.fromEntries(r.points.colonnes.map((c: string, i: number) => [c, l[i]])));
     expect(r.points.every((p: { vagues_prevision?: string }) => /^\d+(,\d)? m /.test(p.vagues_prevision ?? ""))).toBe(true);
     expect(r.resume).toMatch(/Eau de mer, MESURÉE par satellite\u00a0: .* Vagues PRÉVUES maintenant \(modèles MFWAM de Météo-France et WAM du Centre européen \(ECMWF\), pas une mesure\) : Plage de Boucan-Canot \d/);
     expect(r.resume).toMatch(/Saint-Leu \d+(,\d)? m [^;]*houle principale[^;]*; .*Saint-Denis \d+(,\d)? m [^,;]+, période \d+ s/);

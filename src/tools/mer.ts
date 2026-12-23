@@ -156,9 +156,38 @@ export const WEBCAMS_PLAGES = {
     { plage: "Les Colimaçons", commune: "Saint-Leu", lien: "https://www.reunion.fr/organisez/webcams/webcam-colimacons-a-saint-leu/" },
   ],
   toutes: { texte: "Toutes les webcams de l'IRT, dont le volcan et Sainte-Rose", lien: "https://www.reunion.fr/organisez/webcams/" },
-  mise_a_jour: "toutes les 15 minutes",
-  site: "Île de la Réunion Tourisme (IRT)",
 };
+
+/**
+ * The shark block for the tool, without what it says twice: a pool's opening hours and what is forbidden there are in
+ * its line of `zones` word for word (23/12/2026: temperature_mer at 20 KB without a place). Its source, link and order stay.
+ */
+const requinOutil = (b: ReturnType<typeof requin.requinBlock>) =>
+  b.horaires_des_zones ? { ...b, horaires_des_zones: b.horaires_des_zones.map(({ ouverture: _o, interdit: _i, ...h }) => h) } : b;
+
+/**
+ * Rows of the same fields as a table: the field names once (`colonnes`), each row its values in that order, null where
+ * a row lacks one (the WAM model has no main swell). 23/12/2026: the 4 days and 7 steps of 3 h of a beach repeated the
+ * same five names on each of them, the most of temperature_mer's size for a place.
+ */
+export function tableau(rows: Record<string, unknown>[]) {
+  const colonnes = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  return { colonnes, lignes: rows.map((r) => colonnes.map((c) => r[c] ?? null)) };
+}
+
+/** The sea state for the tool: its days and steps of 3 h as tables, everything else as it is. */
+const etatOutil = <T extends { jours: Record<string, unknown>[]; pas_de_3h?: Record<string, unknown>[] }>(b: T) => ({
+  ...b,
+  jours: tableau(b.jours),
+  ...(b.pas_de_3h?.length ? { pas_de_3h: tableau(b.pas_de_3h) } : {}),
+});
+
+/** A list's field said once beside it when every item has the same value (`nature` of the points), else left on each. */
+function uneFois<T extends Record<string, unknown>, K extends keyof T & string>(items: T[], k: K) {
+  const v = items[0]?.[k];
+  if (items.length < 2 || v === undefined || items.some((x) => x[k] !== v)) return { items, v: undefined };
+  return { items: items.map(({ [k]: _, ...x }) => x as Omit<T, K>), v };
+}
 
 const CAVEATS = [
   "Mesure satellite de la toute première couche d'eau, sur des carrés de 2 à 4 km : " +
@@ -642,6 +671,8 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
       return r ? [`${p.lieu}\u00a0: ${r.mesure.temperature_eau} (${measuredOn(r.mesure, now)})`] : [];
     });
     const waves = points.filter((p) => p.vagues_prevision).map((p) => `${p.lieu} ${p.vagues_prevision}`);
+    // For the tool, the points' nature once when it is the same for all (« mesure_satellite »).
+    const pts = withCoraux ? uneFois(points as Record<string, unknown>[], "nature") : { items: points, v: undefined };
     return text({
       resume: [
         measured.length ? `Eau de mer, MESURÉE par satellite\u00a0: ${measured.join("\u00a0; ")}.` : "Pas de mesure satellite de l'eau pour le moment.",
@@ -650,10 +681,12 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
         // Asked about the sea, whether one may swim (24/11/2026), not only in risque_requin.
         ...(requin.regleCourte(now) ? [requin.regleCourte(now)!] : []),
       ].join(" "),
-      points,
+      ...(pts.v !== undefined ? { nature_des_points: pts.v } : {}),
+      // For the tool, a table too: the same fields on each of the six points.
+      points: withCoraux ? tableau(pts.items as Record<string, unknown>[]) : pts.items,
       ...(measuredWaves.length ? { houle_mesuree: measuredWaves } : {}),
       avertissements: [...(t ? CAVEATS : []), ...(t?.used.flatMap(staleWarning) ?? []), ...(w ? WAVE_WARNINGS : [])],
-      risque_requin: requin.requinBlock(now),
+      risque_requin: withCoraux ? requinOutil(requin.requinBlock(now)) : requin.requinBlock(now),
       ...(reef ? { coraux: reef } : {}),
       // The figures of « En courbes » on /mer, the same.
       ...(histo ? { sur_30_jours: histo } : {}),
@@ -699,7 +732,7 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
     resume: `${temperature}${buoy ? ` ${releveSaid(buoy)}` : ""} ${waves}${(m || v) && requin.regleCourte(now) ? ` ${requin.regleCourte(now)}` : ""}`,
     ...(m ? { mesure: said(m.mesure, true) } : {}),
     ...(buoy ? { houle_mesuree: buoy } : {}),
-    ...(v ? { etat_de_la_mer: v.bloc } : {}),
+    ...(v ? { etat_de_la_mer: withCoraux ? etatOutil(v.bloc) : v.bloc } : {}),
     ...(m
       ? {
           avertissements: [
@@ -710,7 +743,7 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
         }
       : {}),
     // On the coast only: a place far from the sea gets no waves and no measure near it.
-    ...(m || v ? { risque_requin: requin.requinBlock(now, r.lieu) } : {}),
+    ...(m || v ? { risque_requin: withCoraux ? requinOutil(requin.requinBlock(now, r.lieu)) : requin.requinBlock(now, r.lieu) } : {}),
     // On the coast only too: the three points of the island, the reef's first.
     ...((m || v) && reef ? { coraux: reef } : {}),
     // On the coast only too: the figures of « En courbes » on /mer near the place.

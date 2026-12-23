@@ -64,7 +64,8 @@ describe("webcams des plages", () => {
     expect(r.webcams_plages).toEqual(WEBCAMS_PLAGES);
     expect(r.webcams_plages.webcams).toEqual(PLAGES.map(([plage, commune, lien]) => ({ plage, commune, lien })));
     expect(r.webcams_plages.toutes.lien).toBe(LISTE);
-    expect(r.webcams_plages.mise_a_jour).toBe("toutes les 15 minutes");
+    // How often they change and whose site they open on, in its text once.
+    expect(r.webcams_plages.texte).toContain("toutes les 15 minutes par l'IRT (Île de La Réunion Tourisme)");
     expect(asked.some((u) => u.includes("reunion.fr") || u.includes("viewsurf"))).toBe(false);
   });
 });

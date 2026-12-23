@@ -112,11 +112,20 @@ export const META_ASN = 32934;
  *   that shape. Nothing proves they are Meta's: they are « robot probable », not « Meta ».
  * - Alibaba's (AS45102). On 04/11/2026, a Chrome from Singapore, in English, without a referer, asked about 9 000 trips
  *   that robots.txt forbids (/bus/trajet/…), counted as 8 816 « humain » visits.
+ * - Other hosting networks, from the bus pages (PAGES_BUS) over 16-22/12/2026: some 110 000 ms of CPU a day went to
+ *   Chromes and unknown robots from BytePlus (AS150436), Code200 (AS212238, AS55286), Hetzner (AS24940) and Oracle
+ *   (AS31898) with Amazon's and Alibaba's, and some 60 000 more from Google's cloud (AS43515, AS396982), Microsoft's
+ *   (AS8075), Huawei's (AS55990, AS136907), Tencent's (AS45090, AS132203), Wookra (AS62874) and EGIHosting (AS18779):
+ *   a Chrome on Windows from Google's cloud in the United States alone, 43 000 ms a day. The bus pages sent no
+ *   « affichage » signal from them. A remote desktop network that people use (AS4229) is not one of them.
  * A person behind a VPN of these networks is counted with them; over 22/10-05/11, one browser request from AWS out of 614
- * came from outside the United States. No other network without proof in the logs. They are also refused what robots.txt
- * forbids every robot, unless they come from a page of the site (robots.ts).
+ * came from outside the United States. They are also refused what robots.txt forbids every robot and the stops' pages,
+ * unless they come from a page of the site (robots.ts).
  */
-export const HEBERGEURS = [16509, 14618, 45102];
+export const HEBERGEURS = [16509, 14618, 45102, 150436, 212238, 55286, 24940, 31898, 43515, 396982, 8075, 55990, 136907, 45090, 132203, 62874, 18779];
+
+/** Whether a name visitor() gives is a fetcher it knows (a search engine, an assistant, a link preview). */
+export const fetcherConnu = (name: string) => AGENTS.some(([, n]) => n === name);
 
 /** The visitor and the audience of the team's own visits, which the figures leave out (teamVisit). */
 export const TEAM = "interne";

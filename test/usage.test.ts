@@ -273,7 +273,7 @@ describe("Page views and the data point", () => {
     // As on 30/10/2026 after the 11:30 Facebook post: Meta's checker, Chrome on Windows 10, from AS16509.
     const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
     const h = new Headers({ "user-agent": ua, "accept-language": "en-US,en;q=0.9", "sec-fetch-mode": "navigate", referer: "https://www.facebook.com/" });
-    expect(HEBERGEURS).toEqual([16509, 14618, 45102]);
+    expect(HEBERGEURS).toEqual([16509, 14618, 45102, 150436, 212238, 55286, 24940, 31898, 43515, 396982, 8075, 55990, 136907, 45090, 132203, 62874, 18779]);
     expect([visitor(ua, 16509), audience(h, 16509)]).toEqual(["navigateur", "robot probable"]);
     expect([visitor(ua, 14618), audience(h, 14618)]).toEqual(["navigateur", "robot probable"]);
     // Amazon's cloud outside the United States too, as the visit from France of 28/10 (a VPN or a hosted browser).

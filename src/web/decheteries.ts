@@ -118,6 +118,8 @@ export function decheteriesPage(origin: string, data: Cached<DechetsAnswer> | nu
   const path = "/decheteries";
   const sites = dech.sitesNow(data?.value.etats, now);
   const description = descriptionOf(data ? sites : []);
+  // All the TCO's updates too old: said once, above its sites (the tool says the same).
+  const fige = data && !data.value.absents?.includes("tco") ? dech.tcoFige(data.value.etats, now) : undefined;
   // crumbBar(), loading(), sourcesNote(), connectorCta() and the « Y aller » sheet: HTML the site writes itself.
   const band = html`${brut(crumbBar("Déchèteries"))}
 <div class="wrap intro"><div class="pitch">
@@ -125,6 +127,7 @@ export function decheteriesPage(origin: string, data: Cached<DechetsAnswer> | nu
   <h1>${H1}</h1>
   <p class="lead">${LEAD}</p>
   ${closures(data, now)}
+  ${fige ? html`<p class="note">${fige}</p>` : ""}
   ${data ? "" : brut(loading("L'état des bennes"))}
 </div></div>`.texte;
   const blocks = dech.LIVE_COMMUNES.map((c) => {

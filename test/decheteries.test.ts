@@ -10,7 +10,7 @@ import { aujourdhuiPage } from "../src/web/aujourdhui.js";
 import { communePage } from "../src/web/commune.js";
 import { anchorOf, decheteriesPage, descriptionOf, TITLE } from "../src/web/decheteries.js";
 import { pageOf } from "../src/web/places.js";
-import { CASUD_SITES, ELSEWHERE, ELSEWHERE_COMMUNES, epciOf, labelsOf, LIVE_COMMUNES, SITES, sitesNow, SURVEY, TCO_COMMUNES, wasteAsked } from "../src/vie/decheteries.js";
+import { CASUD_SITES, ELSEWHERE, ELSEWHERE_COMMUNES, epciOf, labelsOf, LIVE_COMMUNES, SITES, sitesNow, SURVEY, TCO_COMMUNES, tcoFige, wasteAsked } from "../src/vie/decheteries.js";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/tco_meteo.json", import.meta.url), "utf8"));
 // The CASUD's page read on 26/11/2026 at 08:54, its icons (SVG) cut: 960 kB down to 73.
@@ -76,6 +76,29 @@ describe("the déchèteries of the West", () => {
     expect(page).toContain('<p class="pill"><span class="dot"></span>État des bennes · déchèteries du <abbr title="Territoire de la Côte Ouest">TCO</abbr> et de la CASUD</p>');
     expect(decheteriesPage("https://rundata.re", copy, NEXT_MORNING)).toContain('<p class="pill">État des bennes · déchèteries du <abbr title="Territoire de la Côte Ouest">TCO</abbr> et de la CASUD</p>');
     expect(decheteriesPage("https://rundata.re", null, NOW)).toContain('<p class="pill">État des bennes · déchèteries du <abbr title="Territoire de la Côte Ouest">TCO</abbr> et de la CASUD</p>');
+  });
+
+  it("say once, above the TCO's sites and in the tool, since when the TCO no longer updated them, while all are too old", async () => {
+    const LINE = "Le TCO n'a plus mis à jour l'état de ses bennes depuis le 24/10 à 17:00\u00a0: à vérifier sur place.";
+    const PAGE_LINE = `<p class="note">${LINE.replaceAll("'", "&#39;")}</p>`;
+    // All over 6 hours old: the line, from the most recent update (17:00), on the page and in the tool.
+    expect(tcoFige(etats, NEXT_MORNING)).toBe(LINE);
+    const late = decheteriesPage("https://rundata.re", copy, NEXT_MORNING);
+    expect(late.split(PAGE_LINE).length - 1).toBe(1);
+    const r = body(await annuaireTool(new Cache(), "encombrants", "Le Port", NEXT_MORNING));
+    expect(r.resume.startsWith(LINE)).toBe(true);
+    expect(r.avertissements).toContain(LINE);
+    // Recent: none.
+    expect(tcoFige(etats, NOW)).toBeUndefined();
+    expect(decheteriesPage("https://rundata.re", copy, NOW)).not.toContain("plus mis à jour l&#39;état de ses bennes");
+    expect(body(await annuaireTool(new Cache(), "encombrants", "Le Port", NOW)).resume).not.toContain("plus mis à jour");
+    // One site updated again within 6 hours hides it, by itself.
+    const one = etats.map((e, i) => (i === 3 ? { ...e, maj: new Date(NEXT_MORNING.getTime() - 3600_000).toISOString() } : e));
+    expect(tcoFige(one, NEXT_MORNING)).toBeUndefined();
+    expect(decheteriesPage("https://rundata.re", { ...copy, value: { ...copy.value, etats: one } }, NEXT_MORNING)).not.toContain("plus mis à jour l&#39;état de ses bennes");
+    // The CASUD's updates never count, nor a TCO that was not read (its state unknown, said apart).
+    expect(tcoFige(etats.filter(() => false), NEXT_MORNING)).toBeUndefined();
+    expect(decheteriesPage("https://rundata.re", { ...copy, value: { ...copy.value, absents: ["tco"] } }, NEXT_MORNING)).not.toContain("plus mis à jour l&#39;état de ses bennes");
   });
 
   it("fold each commune under its name, its number of sites and its full skips, never « aucune » deduced", () => {

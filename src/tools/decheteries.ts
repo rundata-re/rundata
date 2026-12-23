@@ -88,6 +88,9 @@ export async function decheteriesAnswer(cache: Cache, quoi: string, lieu: string
   // communes without one); read only when its sites are in the answer, from the same copy as the collections'.
   const avis = par.has("tco") && live.tco ? await tcoCommuniques.communiques(cache).then((r) => r.value, () => null) : undefined;
   const closed = avis ? tcoCommuniques.running(avis, now, "decheterie", own === "tco" ? commune : undefined) : [];
+  // All the TCO's updates too old: said once, before its sites, as the page says it above them.
+  const fige = par.has("tco") && live.tco ? dech.tcoFige(live.tco.value, now) : undefined;
+  if (fige) resume = `${fige} ${resume}`;
   if (closed.length) resume = `${closed.map(tcoCommuniques.line).join("\u00a0; ")}. ${resume}`;
   const pav = bornesNear(quoi, res, commune);
   if (pav.length) {
@@ -112,6 +115,7 @@ export async function decheteriesAnswer(cache: Cache, quoi: string, lieu: string
     avertissements: [
       ...(pav.length ? [bornes.KIND_UNKNOWN] : []),
       ...closed.map((c) => `${tcoCommuniques.line(c)}\u00a0: ${c.lien}`),
+      ...(fige ? [fige] : []),
       `État des bennes rempli par les agents sur place${par.has("tco") ? ", au TCO environ toutes les 2 heures" : ""}${par.has("casud") ? ", à la CASUD en général le matin" : ""} : une mise à jour de plus de 6 h est à vérifier sur place.`,
       ...(par.has("tco") ? ["Horaires des déchèteries du TCO sur leur page, qui les dit ouvertes 7 jours sur 7."] : []),
       ...(live.tco?.stale ? [live.tco.illisible ? "Copie de secours\u00a0: le TCO répond, mais rundata.re n'arrive pas à lire ce qu'il publie." : "Copie de secours\u00a0: le TCO n'a pas répondu."] : []),

@@ -443,7 +443,7 @@ background:none;color:var(--muted);cursor:pointer}
 .tile details.plus[open]>summary::after{content:"▴"}
 /* A folded card's heading on two lines goes on under its words, not under its triangle: the triangle in a column of its own,
    drawn as the browser draws it (disclosure-closed, disclosure-open). */
-.cplie{padding:.2rem 1rem}.cplie>summary{list-style:none;display:grid;grid-template-columns:auto 1fr;column-gap:.35em;align-items:baseline}.cplie>summary::-webkit-details-marker{display:none}.cplie>summary::before{content:counter(pli,disclosure-closed)}.cplie[open]>summary::before{content:counter(pli,disclosure-open)}.cplie>summary h2{display:inline;font-size:1.1rem;line-height:1.3;margin:0}.cplie[open]>summary{margin-bottom:.5rem}
+.cplie{padding:.2rem 1rem}.cplie>summary{list-style:none;display:grid;grid-template-columns:auto 1fr;column-gap:.35em;align-items:baseline}.cplie>summary::-webkit-details-marker{display:none}.cplie>summary::before{content:counter(pli,disclosure-closed)}.cplie[open]>summary::before{content:counter(pli,disclosure-open)}.cplie>summary :is(h2,h3){display:inline;font-size:1.1rem;line-height:1.3;margin:0}.cplie[open]>summary{margin-bottom:.5rem}.pli h4{margin:.8rem 0 .3rem;font-size:1rem}
 @media (max-width:46rem){.tile.odd{grid-column:span 2}}
 /* Text made larger (150 % on a 320 or 390 px phone): one tile per row, so that a title is never cut by the tile's edge.
    In rem, which follows the root's size where a media query and the body's 17px do not: 280 px at 100 %, under the

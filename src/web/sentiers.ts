@@ -11,6 +11,8 @@ import { anchorId, ask, DESCRIPTION_MAX, FOLD_ROWS, folded, icon, layout, leAt }
 import { faqPage, texteStable, type Faq } from "./texte-stable.js";
 import * as onf from "../providers/sentiers.js";
 import * as fire from "../tools/feux.js";
+import { trailSecteur } from "../tools/sentiers.js";
+import { SECTEURS } from "../traces/secteurs.js";
 import * as feux from "../providers/feux.js";
 import { closedTrails, connectorCta, describe, etatOnf, hikeCrumbBar, hikeCrumbs, loading, onfCarte, onfDay, onfDot, onfLien, onfRead, sectorLinks, sourcesNote, warnings, webPage } from "./domains.js";
 
@@ -76,6 +78,32 @@ const SENTIERS_FAQ: Faq[] = [
   { q: "La trace GPS suffit-elle pour partir ?", a: "Non. Une trace ne remplace ni le balisage ni l'état du sentier. Vérifiez cette page le jour même : une fermeture peut tomber d'un jour à l'autre." },
 ];
 
+type Closed = SentiersAnswer["fermes_par_commune"][number]["sentiers_fermes"][number];
+
+/**
+ * The closed trails by sector, cirque or massif, in the order of the hike pages (the review of the pages of 23/12/2026:
+ * by commune, a cirque's trails were under three communes): each trail once, with its communes; its sector the one of
+ * the hike pages (tools/sentiers.ts trailSecteur), else its first point's. A cause the same for every trail of a
+ * sector is said once, on its line.
+ */
+export function closedBySecteur(d: SentiersAnswer, now: Date): { secteur: string; motif: string; sentiers: { t: Closed; communes: string[]; motif: string }[] }[] {
+  const at = new Map(d.points.map((p) => [p.nom, [p.lon, p.lat] as [number, number]]));
+  const one = new Map<string, { t: Closed; communes: string[]; motif: string; secteur: string }>();
+  for (const c of d.fermes_par_commune) {
+    for (const t of c.sentiers_fermes) {
+      const seen = one.get(t.sentier);
+      if (seen) { if (!seen.communes.includes(c.commune)) seen.communes.push(c.commune); continue; }
+      one.set(t.sentier, { t, communes: [c.commune], motif: onf.motifs(t, now).join(" · ") || "fermé", secteur: trailSecteur(t.sentier, at.get(t.sentier)) ?? "Ailleurs" });
+    }
+  }
+  const all = [...one.values()];
+  return [...SECTEURS.map((s) => s.nom), "Ailleurs"].map((secteur) => {
+    const sentiers = all.filter((x) => x.secteur === secteur);
+    const motifs = new Set(sentiers.map((x) => x.motif));
+    return { secteur, motif: sentiers.length > 1 && motifs.size === 1 ? [...motifs][0] : "", sentiers };
+  }).filter((g) => g.sentiers.length);
+}
+
 export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null, now = new Date(), alerte?: Alerte): string {
   const d = data?.value;
   const url = `${origin}/sentiers`;
@@ -92,14 +120,15 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
   const fires = firesSection(d?.feux, now);
   const burning = !!d?.feux?.detections.length;
 
-  // Each commune folded when the list is long (FOLD_ROWS): a cross on the map still leads to its trail (UNFOLD_SCRIPT).
-  const foldTrails = !!d && d.fermes_par_commune.length > 1 && d.fermes_par_commune.reduce((n, c) => n + c.sentiers_fermes.length, 0) > FOLD_ROWS;
+  // Each sector folded when the list is long (FOLD_ROWS): a cross on the map still leads to its trail (UNFOLD_SCRIPT).
+  const groups = d ? closedBySecteur(d, now) : [];
+  const foldTrails = groups.length > 1 && groups.reduce((n, g) => n + g.sentiers.length, 0) > FOLD_ROWS;
   // folded(), rowId(): HTML the site writes itself, from texts escaped here.
-  const byCommune = d
-    ? html`<ul class="zones">${d.fermes_par_commune.map((c) =>
+  const bySecteur = d
+    ? html`<ul class="zones">${groups.map((g) =>
         html`<li class="card">${brut(folded(foldTrails,
-          html`<h3>${c.commune}${foldTrails ? "\u00a0" : " "}<span class="note">${foldTrails ? "· " : ""}${c.sentiers_fermes.length}\u00a0fermé${c.sentiers_fermes.length > 1 ? "s" : ""}</span></h3>`.texte,
-          html`<ul class="rows eau">${c.sentiers_fermes.map((t) => html`<li${brut(rowId(t.sentier))}><span>${t.page ? html`<a href="${lienSur(t.page.replace(/^https:\/\/rundata\.re/, ""))}">${t.sentier}</a>` : t.sentier} <small>${onf.motifs(t, now).join(" · ") || "fermé"}</small>${t.randonnees?.length ? html`<small class="cuts">Coupe : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : ""}</span> <span class="q-mauvaise">fermé</span></li>`)}</ul>`.texte))}</li>`)}</ul>`
+          html`<h3>${g.secteur}${foldTrails ? "\u00a0" : " "}<span class="note">${foldTrails ? "· " : ""}${g.sentiers.length}\u00a0fermé${g.sentiers.length > 1 ? "s" : ""}${g.motif ? ` · ${g.motif}` : ""}</span></h3>`.texte,
+          html`<ul class="rows eau">${g.sentiers.map(({ t, communes, motif }) => html`<li${brut(rowId(t.sentier))}><span>${t.page ? html`<a href="${lienSur(t.page.replace(/^https:\/\/rundata\.re/, ""))}">${t.sentier}</a>` : t.sentier} <small>${[communes.join(", "), g.motif ? "" : motif].filter(Boolean).join(" · ")}</small>${t.randonnees?.length ? html`<small class="cuts">Coupe : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : ""}</span> <span class="q-mauvaise">fermé</span></li>`)}</ul>`.texte))}</li>`)}</ul>`
     : brut(loading("L'état des sentiers", "card"));
 
   const roads = d?.routes_forestieres_fermees.length
@@ -139,10 +168,10 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
 </div>`;
 
   const body = html`${burning ? fires : ""}<section aria-labelledby="h-fermes">
-  <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-fermes">Les sentiers fermés</h2>
+  <div class="sec-h"><p class="eyebrow">Cirque par cirque, massif par massif</p><h2 id="h-fermes">Les sentiers fermés</h2>
   <p>Les sentiers gérés par l'ONF fermés par arrêté préfectoral ou par décision de l'ONF, avec la cause et, quand elle est connue, la date de réouverture. Les autres sentiers gérés par l'ONF sont ouverts sur sa carte${d?.sans_etat ? html`\u00a0; les ${d.sans_etat} sentiers hors gestion ONF ou sans état n'ont pas d'état connu ici` : ""}.</p>
   <p>Par secteur, avec les itinéraires, les accès et la météo :</p>${brut(sectorLinks())}</div>
-  ${byCommune}
+  ${bySecteur}
   ${roads}
   ${d ? brut(warnings(d.a_savoir)) : ""}
   ${d && data ? brut(sourcesNote(d.sources, data)) : ""}

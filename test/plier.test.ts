@@ -5,8 +5,8 @@ import { buildDae } from "../src/web/data.js";
 import { NOUVEAUTES, parJour } from "../src/nouveautes.js";
 import * as col from "../src/vie/collecte.js";
 import { collectePage } from "../src/web/collecte.js";
-import type { AgendaAnswer, SentiersAnswer, SportAnswer } from "../src/web/data.js";
-import { daePage } from "../src/web/domains.js";
+import type { AgendaAnswer, EauAnswer, SentiersAnswer, SportAnswer } from "../src/web/data.js";
+import { daePage, eauPage } from "../src/web/domains.js";
 import { sportPage } from "../src/web/sport.js";
 import { sentiersPage } from "../src/web/sentiers.js";
 import { agendaPage } from "../src/web/agenda.js";
@@ -14,6 +14,7 @@ import { enfantsCommunePage } from "../src/web/enfants.js";
 import { nouveautesPage } from "../src/web/nouveautes.js";
 import { FOLD_ROWS, folded, UNFOLD_SCRIPT } from "../src/web/pages.js";
 import { pageOf } from "../src/web/places.js";
+import { CSS } from "../src/web/style.js";
 
 const O = "https://rundata.re";
 const NOW = new Date("2026-10-29T08:00:00Z");
@@ -88,17 +89,60 @@ describe("long lists folded by category, each opened with a tap", () => {
 describe("long lists folded, the second pages", () => {
   const cached = <T>(value: T) => ({ value, fetchedAt: NOW, stale: false });
 
-  it("folds each commune of /sentiers, its line saying how many are closed, a short list left open", () => {
-    const trails = (n: number, k: string) => [...Array(n)].map((_, i) => ({ sentier: `Sentier ${k}${i}`, cause: "éboulement" }));
+  it("folds each sector of /sentiers, cirque or massif, its line saying how many are closed and their common cause, a short list left open", () => {
+    // Trails the bundle does not know: their sector from their point, in the cirque of Cilaos and in the one of Salazie.
+    const at: Record<string, [number, number]> = { A: [55.475, -21.13], B: [55.515, -21.05] };
+    const trails = (n: number, k: string) => [...Array(n)].map((_, i) => ({ sentier: `Sentier ${k}${i}`, cause: i || k === "B" ? "éboulement" : "travaux" }));
     const answer = (n: number) => ({
-      resume: "", routes_forestieres_fermees: [], a_savoir: [], sources: [], suivis: 351, randonnees: [], points: [],
+      resume: "", routes_forestieres_fermees: [], a_savoir: [], sources: [], suivis: 351, randonnees: [],
+      points: ["A", "B"].flatMap((k) => [...Array(n)].map((_, i) => ({ nom: `Sentier ${k}${i}`, lon: at[k][0], lat: at[k][1] }))),
       fermes_par_commune: [{ commune: "Cilaos", sentiers_fermes: trails(n, "A") }, { commune: "Salazie", sentiers_fermes: trails(n, "B") }],
     }) as unknown as SentiersAnswer;
     const page = sentiersPage(O, cached(answer(5)), NOW);
     expect(page).toContain(`<li class="card"><details><summary><h3>Cilaos\u00a0<span class="note">· 5\u00a0fermés</span></h3></summary><ul class="rows eau">`);
-    // The map's cross leads to the trail's row, inside its commune: the common script opens it.
+    // The same cause for every trail of the sector: said once, on its line, and the rows give their commune.
+    expect(page).toContain(`<li class="card"><details><summary><h3>Salazie\u00a0<span class="note">· 5\u00a0fermés · éboulement</span></h3></summary>`);
+    expect(page).toContain(`Sentier B0 <small>Salazie</small>`);
+    expect(page).toContain(`Sentier A1 <small>Cilaos · éboulement</small>`);
+    // The map's cross leads to the trail's row, inside its sector: the common script opens it.
     expect(page).toMatch(/<details><summary><h3>Cilaos[^]*?<li class="tgt" id="t-sentier-a0">/);
     expect(sentiersPage(O, cached(answer(4)), NOW)).not.toContain("<details><summary><h3>");
+  });
+
+  it("folds /eau's beaches by coast and its communes' tap water, what asks to act first, the sites to watch out of the lead sentence", () => {
+    const site = (s: string, commune: string, q: string) => ({ site: s, commune, lon: 55.3, lat: -21.1, dernier_prelevement: "20/10/2026", qualite_dernier_prelevement: q, derniers_prelevements: [] });
+    const town = (commune: string, watch = 0) => ({ commune, reseaux: 3, analyses_6_mois: 10, non_conformes_6_mois: watch, derniere_analyse: "2026-10-01",
+      a_surveiller: [...Array(watch)].map((_, i) => ({ reseau: `R${i}`, non_conformes_6_mois: 1, non_conformites: [{ date: "01/09/2026" }] })) });
+    const value = { lu: NOW.toISOString(), a_savoir: {}, sources: [],
+      baignades: [site("Plage A", "Saint-Paul", "bonne"), site("Bassin B", "Saint-Benoît", "mauvaise"), site("Plage C", "Saint-Pierre", "bonne")],
+      communes: [town("Bras-Panon"), town("Saint-Denis"), town("Le Port", 2), town("Saint-Paul")], ne_pas_boire: { "Saint-Denis": { dit: "Eau à ne pas boire à Saint-Denis." } } } as unknown as EauAnswer;
+    const page = eauPage(O, cached(value), NOW);
+    const lead = page.slice(page.indexOf('<div class="now">'), page.indexOf("</div>", page.indexOf('<div class="now">')));
+    expect(lead).toContain("; 1 à surveiller.");
+    expect(lead).not.toContain("Bassin B");
+    // The site to watch first, to its row; every coast folded, its count on its line.
+    expect(page).toContain(`<div class="card warn"><h3>À surveiller</h3><ul class="rows eau"><li><span><a href="#b-bassin-b">Bassin B</a> <small>Saint-Benoît</small></span> <span class="q-mauvaise">mauvaise</span></li></ul></div>`);
+    expect(page).toContain(`<details class="pli"><summary><h3>Est</h3> <span class="note">1\u00a0site · 1 à surveiller</span></summary><h4>Saint-Benoît</h4>`);
+    expect(page.match(/<details class="pli"><summary><h3>(\w+)<\/h3>/g)).toEqual(["Est", "Sud", "Ouest"].map((r) => `<details class="pli"><summary><h3>${r}</h3>`));
+    // The tap water: the notice unfolded first, then the networks to watch, then the others together, nothing left out.
+    const tap = page.slice(page.indexOf('id="h-robinet"'));
+    expect(tap.indexOf("<h3>Saint-Denis</h3>")).toBeLessThan(tap.indexOf("<h3>Le Port</h3>"));
+    expect(tap).toContain('<details class="card plus cplie warn" open><summary><span><h3>Saint-Denis</h3>');
+    expect(tap).toContain('<h3>Le Port</h3> <span class="note">3 réseaux, 10 analyses en 6 mois · <b>2 réseaux à surveiller</b></span>');
+    expect(tap).toContain("<h3>Les 2 autres communes</h3>");
+    // The count on a commune's line bold in the text's colour: red only for « non conforme » inside (the charter).
+    expect(tap).toMatch(/<h3>Le Port<\/h3> <span class="note">[^<]*<b>2 réseaux à surveiller<\/b><\/span>/);
+    expect(CSS).not.toContain(".cplie .nc");
+    for (const c of ["Bras-Panon", "Saint-Paul"]) expect(tap).toContain(`<span>${c} <small>3 réseaux, 10 analyses en 6 mois · dernière le 01/10/2026</small></span> <span class="q-bonne">conformes</span>`);
+  });
+
+  it("says a trail of two communes once on /sentiers, with both communes", () => {
+    const t = { sentier: "Sentier du Taïbit", cause: "éboulement" };
+    const answer = { resume: "", routes_forestieres_fermees: [], a_savoir: [], sources: [], suivis: 351, randonnees: [], points: [{ nom: t.sentier, lon: 55.43, lat: -21.1 }],
+      fermes_par_commune: [{ commune: "Cilaos", sentiers_fermes: [t] }, { commune: "La Possession", sentiers_fermes: [t] }] } as unknown as SentiersAnswer;
+    const page = sentiersPage(O, cached(answer), NOW);
+    expect(page.match(/Sentier du Taïbit <small>/g)).toHaveLength(1);
+    expect(page).toContain("Sentier du Taïbit <small>Cilaos, La Possession · éboulement</small>");
   });
 
   it("folds the results and the standings of /sport, what is to come left open, a championship's page inside it", () => {

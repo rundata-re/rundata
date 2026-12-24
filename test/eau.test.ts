@@ -667,11 +667,13 @@ describe("qualité de l'eau", () => {
       expect(data.ne_pas_boire).toEqual({ "Saint-Denis": { dit: said, lien: avis.lien } });
       expect(data.sources.map((x) => x.source)).toContain(NOTICES.nom);
       const page = eauPage("https://rundata.re", { value: data, fetchedAt: NOW, stale: false } as never, NOW).replace(/&#39;/g, "'");
-      const card = page.slice(page.indexOf("<h3>Saint-Denis "), page.indexOf("<h3>Saint-Paul "));
+      // Its commune unfolded, the notice first; Saint-Paul, every analysis conform, among the others.
+      const card = page.slice(page.indexOf("<h3>Saint-Denis</h3>"), page.indexOf("</details>", page.indexOf("<h3>Saint-Denis</h3>")));
       expect(card).toContain(`<b>${said}</b>`);
       expect(card).toContain(`<a href="${avis.lien}" rel="noopener">L'avis complet`);
-      expect(page).toContain('<li class="card warn"><h3>Saint-Denis ');
-      expect(page).not.toContain('<li class="card warn"><h3>Saint-Paul ');
+      expect(page).toContain('<details class="card plus cplie warn" open><summary><span><h3>Saint-Denis</h3>');
+      expect(page).toMatch(/Les 2 autres communes|L'autre commune/);
+      expect(page).toContain("<span>Saint-Paul <small>");
       // The notices not read: nothing said either way, no « ne pas boire » on /eau.
       const mute = cache();
       await mute.island("avis-eau:flux", 3600, async () => { throw new Error("flux muet"); }).catch(() => undefined);

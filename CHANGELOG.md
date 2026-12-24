@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 24 décembre 2026
 
+- Eau et sentiers : la baignade repliée par côte, le robinet replié par commune, les sentiers fermés groupés par cirque ou massif.
 - Page du jour d'une commune : un marché déplacé par sa mairie cite aussi son annonce, avec sa date, dans les sources.
 - Sport : l'appel aux clubs après les matchs, les classements repliés, le Grand Raid terminé replié sous son titre.
 - Déchèteries : une page plus courte et plus légère, un seul titre par commune ; les bornes d'apport de l'Ouest s'ouvrent à la demande.

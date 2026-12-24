@@ -48,7 +48,7 @@ import { T as FERRY } from "../tools/ferries.js";
 import { BUILT as DAE_BUILT, DAES } from "../providers/dae.js";
 import { SANS_FORMATION as DAE_SANS_FORMATION, SE_FORMER as DAE_SE_FORMER } from "../tools/dae.js";
 import DAE_LIST from "../dae/liste.json" with { type: "json" };
-import { adressesCoupables, anchorId, ask, credits, dayMonth, DESCRIPTION_MAX, empty, FOLD_ROWS, folded, icon, layout, type Live, leAt, duAt, leJour, readAt, SITE, webPageLd } from "./pages.js";
+import { adressesCoupables, anchorId, ask, credits, dayMonth, DESCRIPTION_MAX, empty, FOLD_ROWS, folded, icon, layout, type Live, leAt, duAt, leJour, readAt, regionOf, REGIONS, SITE, webPageLd } from "./pages.js";
 import { pageOf, slugify } from "./places.js";
 import { cycloneWater, distributeursLus } from "./eau-cyclone.js";
 import { lues } from "../eau/distributeurs.js";
@@ -920,14 +920,37 @@ function dryLine(dry: { dit: string; lien?: string }, commune: string): string {
   return html`<p><b>${dry.dit}</b>${dry.lien ? html` <a href="${lienSur(dry.lien)}" rel="noopener">L'avis complet<span class="sr"> : ${commune}</span> →</a>` : ""}</p>`.texte;
 }
 
+/** « 8 réseaux, 29 analyses en 6 mois »: what a commune's tap water was checked on. */
+const tapCounts = (c: EauAnswer["communes"][number]) =>
+  `${c.reseaux} réseau${c.reseaux > 1 ? "x" : ""}, ${c.analyses_6_mois} analyse${c.analyses_6_mois > 1 ? "s" : ""} en 6 mois`;
+
+/**
+ * A commune with networks to watch or a « ne pas boire » notice, folded under its line (the review of the pages of
+ * 23/12/2026: the 24 communes unfolded made half of the page), how many networks to watch said on it; a notice unfolds it.
+ */
 function tapCard(c: EauAnswer["communes"][number], dry?: { dit: string; lien?: string }): string {
-  const head = html`<h3>${c.commune} <span class="note">${c.reseaux} réseau${c.reseaux > 1 ? "x" : ""}, ${c.analyses_6_mois} analyse${c.analyses_6_mois > 1 ? "s" : ""} en 6 mois</span></h3>${dry ? brut(dryLine(dry, c.commune)) : ""}`;
-  const warn = dry ? " warn" : "";
-  if (!c.a_surveiller.length) {
-    return html`<li class="card${warn}">${head}<p>${c.analyses_6_mois ? "Toutes les analyses conformes" : html`Pas d'analyse publiée`}${c.derniere_analyse ? html` (dernière le ${dayFr(c.derniere_analyse)})` : ""}.</p></li>`.texte;
-  }
-  return html`<li class="card${warn}">${head}<ul class="rows eau">${c.a_surveiller.map((r) =>
-    html`<li><span>Réseau ${r.reseau} <small>${r.quartiers ? html`${r.quartiers} · ` : ""}${(r.non_conformites ?? []).map((n, i) => html`${i ? " ; " : ""}${n.date}${n.depassements ? html` : ${n.depassements.join(", ")}` : ""}`)}</small></span> <span class="q-mauvaise">${r.non_conformes_6_mois} non conforme${r.non_conformes_6_mois > 1 ? "s" : ""}</span></li>`)}</ul></li>`.texte;
+  const watch = c.a_surveiller.length;
+  // One block beside the marker of the fold (.cplie: its second line under its text).
+  const head = html`<span><h3>${c.commune}</h3> <span class="note">${tapCounts(c)}${watch ? html` · <b>${watch} réseau${watch > 1 ? "x" : ""} à surveiller</b>` : ""}</span></span>`;
+  const body = !watch
+    ? html`<p>${c.analyses_6_mois ? "Toutes les analyses conformes" : html`Pas d'analyse publiée`}${c.derniere_analyse ? html` (dernière le ${dayFr(c.derniere_analyse)})` : ""}.</p>`
+    : html`<ul class="rows eau">${c.a_surveiller.map((r) =>
+    html`<li><span>Réseau ${r.reseau} <small>${r.quartiers ? html`${r.quartiers} · ` : ""}${(r.non_conformites ?? []).map((n, i) => html`${i ? " ; " : ""}${n.date}${n.depassements ? html` : ${n.depassements.join(", ")}` : ""}`)}</small></span> <span class="q-mauvaise">${r.non_conformes_6_mois} non conforme${r.non_conformes_6_mois > 1 ? "s" : ""}</span></li>`)}</ul>`;
+  return html`<li><details class="card plus cplie${dry ? " warn" : ""}"${dry ? brut(" open") : ""}><summary>${head}</summary>${dry ? brut(dryLine(dry, c.commune)) : ""}${body}</details></li>`.texte;
+}
+
+/** The communes whose every analysis was conform (or none published), together in one fold, each its line as before. */
+function tapQuiet(list: EauAnswer["communes"]): string {
+  if (!list.length) return "";
+  return html`<li><details class="card plus cplie"><summary><span><h3>${list.length > 1 ? `Les ${list.length} autres communes` : "L'autre commune"}</h3> <span class="note">aucune analyse non conforme en 6 mois</span></span></summary><ul class="rows eau">${list.map((c) =>
+    html`<li><span>${c.commune} <small>${tapCounts(c)}${c.derniere_analyse ? html` · dernière le ${dayFr(c.derniere_analyse)}` : ""}</small></span> <span class="q-${c.analyses_6_mois ? "bonne" : "none"}">${c.analyses_6_mois ? "conformes" : "pas d'analyse"}</span></li>`)}</ul></details></li>`.texte;
+}
+
+/** The tap water of every commune, what asks to act first: a « ne pas boire » notice, then networks to watch, each by name; the others together. */
+export function tapList(communes: EauAnswer["communes"], dry: EauAnswer["ne_pas_boire"] = {}): string {
+  const byName = (a: { commune: string }, b: { commune: string }) => a.commune.localeCompare(b.commune, "fr");
+  const act = communes.filter((c) => dry[c.commune] || c.a_surveiller.length).sort((a, b) => Number(!dry[a.commune]) - Number(!dry[b.commune]) || byName(a, b));
+  return `<ul class="zones">${act.map((c) => tapCard(c, dry[c.commune])).join("")}${tapQuiet(communes.filter((c) => !act.includes(c)).sort(byName))}</ul>`;
 }
 
 /**
@@ -961,7 +984,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
     ? brut(loading("La qualité de l'eau"))
     : bathOld
     ? html`<p>${silentBath(bathRead(d), !!d.baignades_illisible)}</p>`
-    : html`${saison ? html`<p><b>${saison}</b></p>` : ""}<div class="now"><span class="big">${good}</span><p>plage${good > 1 ? "s" : ""} et bassin${good > 1 ? "s" : ""} sur <b>${d.baignades.length}</b> contrôlés par l'ARS en bonne qualité au dernier prélèvement${saison ? " de la saison passée" : ""}${lastSample ? html` (${dayFr(lastSample)})` : ""}${notGood.length ? html` ; à surveiller : ${notGood.map((s) => s.site).join(", ")}` : ""}.</p></div>${
+    : html`${saison ? html`<p><b>${saison}</b></p>` : ""}<div class="now"><span class="big">${good}</span><p>plage${good > 1 ? "s" : ""} et bassin${good > 1 ? "s" : ""} sur <b>${d.baignades.length}</b> contrôlés par l'ARS en bonne qualité au dernier prélèvement${saison ? " de la saison passée" : ""}${lastSample ? html` (${dayFr(lastSample)})` : ""}${notGood.length ? html` ; ${notGood.length} à surveiller` : ""}.</p></div>${
       // No sample published for weeks (04/11/2026: none since 22/09): said under the count, never left to the dates alone;
       // the season's sentence above says it already.
       gap && !saison ? html`<p class="note">${gap}</p>` : ""}`;
@@ -984,10 +1007,14 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
   const sites = bathOld
     ? html`<p class="card">${silentBath(bathRead(d!), !!d!.baignades_illisible)}</p>`
     : d
-    ? html`<ul class="zones">${[...new Set(bains.map((s) => s.commune))].sort((a, b) => a.localeCompare(b, "fr")).map((c) => {
-        const mine = bains.filter((s) => s.commune === c);
-        return html`<li class="card"><h3>${c}</h3><ul class="rows eau">${mine.map((s) => brut(siteLine(s, g)))}</ul></li>`;
-      })}</ul>`
+    ? html`${notGood.length ? html`<div class="card warn"><h3>À surveiller</h3><ul class="rows eau">${notGood.map((s) =>
+        html`<li><span><a href="#${anchorId("b", s.site)}">${s.site}</a> <small>${s.commune}</small></span> <span class="q-${s.qualite_dernier_prelevement!}">${s.qualite_dernier_prelevement!}</span></li>`)}</ul></div>` : ""}<div class="plis">${
+        [...REGIONS, "Ailleurs"].map((r) => [r, bains.filter((s) => (regionOf(s.commune, 0) ?? "Ailleurs") === r)] as const).filter(([, l]) => l.length).map(([r, l]) => {
+          const watch = l.filter((s) => s.qualite_dernier_prelevement && s.qualite_dernier_prelevement !== "bonne").length;
+          // The coast's line, its count and what asks to look said on it; its communes in it as before, each a link's target (UNFOLD_SCRIPT).
+          return html`<details class="pli"><summary><h3>${r}</h3> <span class="note">${l.length}\u00a0site${l.length > 1 ? "s" : ""}${watch ? html` · ${watch} à surveiller` : ""}</span></summary>${
+            [...new Set(l.map((s) => s.commune))].sort((a, b) => a.localeCompare(b, "fr")).map((c) => html`<h4>${c}</h4><ul class="rows eau">${l.filter((s) => s.commune === c).map((s) => brut(siteLine(s, g)))}</ul>`)}</details>`;
+        })}</div>`
     : brut(loading("La qualité de l'eau", "card"));
 
   const title = "Qualité de l'eau : baignade et robinet · La Réunion (974)";
@@ -1022,7 +1049,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-robinet">L'eau du robinet</h2>
   <p>${d && !tapOld ? `${tapBad.length ? `Des analyses non conformes en 6 mois dans ${tapBad.length} commune${tapBad.length > 1 ? "s" : ""} sur ${d.communes.length}, sur un ou deux réseaux chacune.` : "Toutes les analyses des 6 derniers mois sont conformes."} ` : ""}${EAU_TEXT.robinet}</p></div>
   ${tapOld ? html`<p class="card">${silentTap(tapRead(d!), !!d!.communes_illisible)}</p>${Object.entries(d!.ne_pas_boire ?? {}).length ? html`<ul class="zones">${Object.entries(d!.ne_pas_boire!).map(([c, n]) => html`<li class="card warn"><h3>${c}</h3>${brut(dryLine(n, c))}</li>`)}</ul>` : ""}<p class="note"><a href="/coupures-eau">Les avis en cours →</a></p>` : ""}
-  ${d && !tapOld ? html`<ul class="zones">${d.communes.map((c) => brut(tapCard(c, d.ne_pas_boire?.[c.commune])))}</ul><p class="note">${tapNote("page")}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d), !!d.communes_illisible) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
+  ${d && !tapOld ? html`${brut(tapList(d.communes, d.ne_pas_boire))}<p class="note">${tapNote("page")}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d), !!d.communes_illisible) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
 </section>
 ${brut(connectorAsk("la qualité de l'eau", "Saint-Denis"))}${bains.length ? brut(g.feuille) : ""}`;
 

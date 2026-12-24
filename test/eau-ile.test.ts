@@ -216,14 +216,14 @@ describe("what the workflow writes when a source does not answer (ile.ts keep)",
     expect(shown).toContain("Plage de test");
     expect(shown).toContain("résultats des plages et bassins lus le 22/11 à 18:20.");
     expect(shown).not.toContain("ne répond plus");
-    expect(shown).toContain(`<h3>${commune.commune} <span`);
+    expect(shown).toContain(`<h3>${commune.commune}</h3> <span`);
     // One minute later: neither half shown; each source said silent since the day of its last read, not of its first failure.
     const past = page(new Date(Date.parse(before.lu) + week + 60_000).toISOString());
     expect(past).not.toContain("Plage de test");
     expect(past).not.toContain("n'a pas répondu à la dernière lecture");
     expect(past).toContain("Le site de l'ARS ne répond plus depuis le 22/11\u00a0: voir les résultats des plages et bassins sur le site de l'ARS, ou l'affichage sur place.");
     expect(past).toContain("Hub'Eau ne répond plus depuis le 22/11\u00a0: voir le site de l'ARS.");
-    expect(past).not.toContain(`<h3>${commune.commune} <span`);
+    expect(past).not.toContain(`<h3>${commune.commune}</h3> <span`);
     // A distributor's notice is no part of Hub'Eau's copy: still shown on its commune's line.
     expect(past).toContain(`<li class="card warn"><h3>${commune.commune}</h3><p><b>Eau à ne pas boire ${commune.commune} d'après un distributeur.</b>`);
     expect(tooOld(before.lu, new Date(Date.parse(before.lu) + week))).toBe(false);

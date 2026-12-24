@@ -9,7 +9,7 @@
  * are also the site's page /nouveautes and the repository's CHANGELOG.md (`npm run changelog` writes it; a test
  * checks it is up to date), so they are said once, here.
  */
-import { jourDit, localTime } from "./geo.js";
+import { jourEnLettres, localTime } from "./geo.js";
 
 export interface Outil {
   nom: string;
@@ -517,7 +517,7 @@ export function parJour(list = NOUVEAUTES): { jour: string; titre: string; texte
   for (const n of list) {
     const d = new Date(n.date);
     const jour = new Date(d.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
-    const titre = jourDit(d, DAY_FR).replace(/^\p{L}/u, (c) => c.toUpperCase());
+    const titre = jourEnLettres(d, DAY_FR).replace(/^\p{L}/u, (c) => c.toUpperCase());
     (days.get(jour) ?? days.set(jour, { jour, titre, textes: [] }).get(jour)!).textes.push(n.texte);
   }
   return [...days.values()];

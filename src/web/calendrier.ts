@@ -8,7 +8,7 @@ import { horizonDe } from "../providers/calendrier.js";
 import { ferieDit, longDate, moonOf, ordinaux, UNPUBLISHED } from "../tools/calendrier.js";
 import { a } from "../tools/format.js";
 import { type Alerte, type CalendrierAnswer } from "./data.js";
-import { daysApart, jourDit, localTime } from "../geo.js";
+import { daysApart, jourEnLettres, localTime } from "../geo.js";
 import { brut, echappe as esc, html } from "./html.js";
 import { ask, empty, icon, layout, type Live } from "./pages.js";
 import { connectorCta, crumbBar, crumbs, describe, loading, sourcesNote, webPage } from "./domains.js";
@@ -32,7 +32,7 @@ export function calendrierPage(origin: string, data: Cached<CalendrierAnswer> | 
   const f = feriesDuJour(data, now);
   const next = f?.prochains[0];
   const url = `${origin}/calendrier`;
-  const today = jourDit(now, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Indian/Reunion" });
+  const today = jourEnLettres(now, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Indian/Reunion" });
 
   // loading writes the site's notice while the copy is being made.
   const status = !d
@@ -79,7 +79,7 @@ export function calendrierPage(origin: string, data: Cached<CalendrierAnswer> | 
   // The next break: its first day and its last (the day before classes resume).
   const day = new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
   const coming = d?.annees_scolaires?.flatMap((a) => a.vacances).find((b) => b.reprise && b.reprise > day);
-  const short = (ymd: string) => jourDit(new Date(`${ymd}T12:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" });
+  const short = (ymd: string) => jourEnLettres(new Date(`${ymd}T12:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" });
   const lastDay = (ymd: string) => new Date(Date.parse(`${ymd}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const span = coming ? `${coming.debut <= day ? "vacances en cours" : "prochaines vacances"} du ${short(coming.debut)} au ${short(lastDay(coming.reprise!))}` : "";
   const description = coming

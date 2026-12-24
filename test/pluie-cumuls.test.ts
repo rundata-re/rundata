@@ -147,6 +147,59 @@ describe("/meteo's « Pluie tombée »", () => {
     }
   });
 
+  it("keeps a target below it in place while its map is drawn, when the browser does not, until the visitor's first gesture", () => {
+    const run = (hash: string, after: boolean | null) => {
+      const ev: Record<string, () => void> = {};
+      const timers: (() => void)[] = [];
+      const seen = { scrolls: [] as number[], observers: 0, behavior: "" };
+      let near: ((e: { isIntersecting: boolean }[]) => void) | undefined;
+      let resized: (() => void) | undefined;
+      const target = { top: 80, getBoundingClientRect: () => ({ top: target.top }) };
+      const cu = { hidden: true, dataset: { cumuls: "/meteo/cumuls.js" }, compareDocumentPosition: () => (after ? 4 : 2) };
+      const ctx = {
+        location: { hash },
+        scrollY: 3000,
+        document: {
+          readyState: "complete",
+          getElementById: (id: string) => (id === "pluie-tombee" ? cu : id === "communes" && after !== null ? target : null),
+          createElement: () => ({}),
+          head: { append: () => {} },
+        },
+        window: { IntersectionObserver: true, ResizeObserver: true },
+        IntersectionObserver: class { constructor(f: typeof near) { near = f; } observe() {} disconnect() {} },
+        ResizeObserver: class { constructor(f: () => void) { resized = f; seen.observers++; } observe() { resized!(); } disconnect() {} },
+        scrollBy: (o: { top: number; behavior: string }) => { seen.scrolls.push(o.top); seen.behavior = o.behavior; target.top -= o.top; },
+        addEventListener: (e: string, f: () => void) => void (ev[e] = f),
+        setTimeout: (f: () => void) => void timers.push(f),
+      };
+      runInNewContext(`var window=this;${CUMULS_LOADER}`, ctx);
+      // The scroll stands still (3 readings), the section is watched, the visitor is near it: its script is asked.
+      for (let i = 0; i < 4 && timers.length; i++) timers.shift()!();
+      near!([{ isIntersecting: true }]);
+      const grow = (moved: number) => { target.top += moved; resized?.(); };
+      return { ev, seen, target, grow };
+    };
+    // A target below it, the browser without scroll anchoring: the page follows the target, by what it moved.
+    const sans = run("#communes", true);
+    expect(sans.seen.observers).toBe(1);
+    expect(sans.seen.scrolls).toEqual([]);
+    sans.grow(160);
+    sans.grow(608);
+    expect(sans.seen.scrolls).toEqual([160, 608]);
+    expect(sans.seen.behavior).toBe("instant");
+    expect(sans.target.top).toBe(80);
+    // The browser kept it (scroll anchoring): nothing more.
+    sans.grow(0);
+    expect(sans.seen.scrolls).toHaveLength(2);
+    // After the visitor's first gesture, the page is theirs.
+    sans.ev.wheel();
+    sans.grow(300);
+    expect(sans.seen.scrolls).toHaveLength(2);
+    // No anchor, or one above it: nothing kept.
+    expect(run("", null).seen.observers).toBe(0);
+    expect(run("#communes", false).seen.observers).toBe(0);
+  });
+
   it("serves its script at its address, kept a year", async () => {
     const res = await site(new Request(`https://rundata.re${cumulsScriptPath()}`), new Cache(new MemoryStore()), () => {});
     expect(res!.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");

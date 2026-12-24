@@ -28,10 +28,10 @@ const groupes = (html: string) =>
 const tiles = (html: string) => [...html.match(/<ul class="tiles"[^>]*>(.*?)<\/ul>/s)![1].matchAll(/<li class="tile k-([a-z]+)/g)].map((m) => m[1]);
 
 describe("the feedback in the menu", () => {
-  it("opens the menu with « Donner un avis », to the form at the foot of the page, and leaves it out of a page without the form", () => {
+  it("closes the menu with « Donner un avis », to the form at the foot of the page, and leaves it out of a page without the form", () => {
     const html = homePage(O, null, NOW);
-    // First in the menu, on every page that has the form (#avis); the script closes the menu on the way.
-    expect(sheet(html)).toMatch(/^\s*<div class="wrap">\s*<p><a class="sheet-app sheet-avis" href="#avis">Donner un avis →<\/a><\/p>/);
+    // Last in the menu, after the accounts, on every page that has the form (#avis); the script closes the menu on the way.
+    expect(sheet(html)).toMatch(/<p class="social sheet-follow">.*<\/p>\s*<p><a class="sheet-app sheet-avis" href="#avis">Donner un avis →<\/a><\/p>\s*<\/div>$/s);
     expect(html).toContain('<aside class="avis wrap" id="avis"');
     expect(html).toContain(`menu.querySelectorAll('a[href^="#"]').forEach((a)=>a.addEventListener("click",()=>{menu.open=false}))`);
     // A page without the form: no link to nowhere.
@@ -41,9 +41,9 @@ describe("the feedback in the menu", () => {
 });
 
 describe("the order of the pages", () => {
-  it("puts the events, the hikes and the weather in the bar, without the vigilance, the volcano, the sea or the buses when all is quiet", () => {
+  it("puts the events, the hikes, the weather and the buses in the bar, without the vigilance, the volcano or the sea when all is quiet", () => {
     const page = meteoPage(O, null, NOW);
-    expect(bar(page)).toEqual(["agenda", "sentiers", "meteo", "communes"]);
+    expect(bar(page)).toEqual(["agenda", "sentiers", "meteo", "bus", "communes"]);
     expect(page).toContain('<a class="k-sentiers" href="/randonnees">');
     // The menu: « Communes » first, then the five groups in the validated order (04/11/2026).
     expect(menu(page)[0]).toBe("communes");
@@ -59,10 +59,10 @@ describe("the order of the pages", () => {
   });
 
   it("puts the vigilance first while it is above green, the volcano first while in alert, both when both are", () => {
-    expect(bar(meteoPage(O, null, NOW, VIGILANCE))).toEqual(["vigilance", "agenda", "sentiers", "meteo", "communes"]);
-    expect(bar(withVolcan(VOLCAN, () => meteoPage(O, null, NOW)))).toEqual(["volcan", "agenda", "sentiers", "meteo", "communes"]);
+    expect(bar(meteoPage(O, null, NOW, VIGILANCE))).toEqual(["vigilance", "agenda", "sentiers", "meteo", "bus", "communes"]);
+    expect(bar(withVolcan(VOLCAN, () => meteoPage(O, null, NOW)))).toEqual(["volcan", "agenda", "sentiers", "meteo", "bus", "communes"]);
     const both = withVolcan(VOLCAN, () => meteoPage(O, null, NOW, VIGILANCE));
-    expect(bar(both)).toEqual(["vigilance", "volcan", "agenda", "sentiers", "meteo", "communes"]);
+    expect(bar(both)).toEqual(["vigilance", "volcan", "agenda", "sentiers", "meteo", "bus", "communes"]);
     // The menu's groups stay as they are: the bar and the banners carry the alerts.
     expect(groupes(both)).toEqual(groupes(meteoPage(O, null, NOW)));
     // The home page shows the volcano's alert itself, without the banner: the bar still has it first.
@@ -149,14 +149,21 @@ describe("the order of the pages", () => {
     }
   });
 
-  it("names six networks in the bar, and takes them out of it while an urgent category joins the four others", () => {
+  it("names six networks in the bar, and takes them out of it while an urgent category joins the five others", () => {
     const top = (html: string) => [...html.match(/<nav class="follow-top"[^>]*>(.*?)<\/nav>/s)![1].matchAll(/aria-label="rundata.re sur ([^"]+)"/g)].map((m) => m[1]);
     expect(top(meteoPage(O, null, NOW))).toEqual(["Facebook", "Instagram", "Threads", "TikTok", "YouTube", "X"]);
-    // With a vigilance, five categories: the bar has no room left for the logos on wide screens (one line, 22/11/2026).
+    // With a vigilance, six categories: the bar has no room left for the logos on wide screens (one line, 22/11/2026).
     const vigilance = meteoPage(O, null, NOW, VIGILANCE);
-    expect(bar(vigilance)).toHaveLength(5);
+    expect(bar(vigilance)).toHaveLength(6);
+    // Between 62 and 75rem: « Mon IA » beside six categories, and the buses back in the menu only beside seven.
+    expect(CSS).toContain(".bar:has(.quick>:nth-child(6)) .cta-ia .ia-c{display:inline}.quick:has(>:nth-child(7)) .k-bus{display:none}}");
     // Last rule of the wide screens' media query, where the bar shows them.
-    expect(CSS).toContain(".follow-top svg{width:24px;height:24px}.bar:has(.quick>:nth-child(5)) .follow-top{display:none}}");
+    // The calm bar's five categories (the buses among them) keep the logos; a sixth takes them out.
+    expect(bar(meteoPage(O, null, NOW))).toHaveLength(5);
+    expect(CSS).toContain(".follow-top svg{width:24px;height:24px}.bar:has(.quick>:nth-child(6)) .follow-top{display:none}");
+    expect(CSS).not.toMatch(/:nth-child\([1-5]\)\) \.follow-top/);
+    // Beside the logos, « Mon IA » on the button, closing the same media query, so that the bar keeps to one line.
+    expect(CSS).toContain(".follow-top{display:none}.bar:not(:has(.quick>:nth-child(6))) .cta-ia .ia-l{display:none}.bar:not(:has(.quick>:nth-child(6))) .cta-ia .ia-c{display:inline}}");
     // The accounts stay in the menu, all eight.
     expect(sheet(vigilance).match(/aria-label="rundata.re sur /g)).toHaveLength(SOCIAL.length);
   });

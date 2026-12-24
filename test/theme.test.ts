@@ -92,9 +92,9 @@ describe("the switch « Thème sombre »", () => {
     expect(estDeclare(TETE_SCRIPT)).toBe(true);
   });
 
-  it("is at the top of the menu, after « Donner un avis », a switch named by its visible words, and its script is in the page", () => {
+  it("is at the top of the menu, after the search field, a switch named by its visible words, and its script is in the page", () => {
     const sheet = html.slice(html.indexOf('<nav class="sheet"'));
-    expect(sheet).toMatch(/^<nav class="sheet" aria-label="Catégories"><div class="wrap">\n\s*<p><a class="sheet-app sheet-avis" href="#avis">Donner un avis →<\/a><\/p>\n\s*<p class="theme-l"><button type="button" class="theme" role="switch" aria-checked="false"><span class="lune"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg><\/span>Thème sombre<span class="sw" aria-hidden="true"><\/span><\/button><\/p>/);
+    expect(sheet).toMatch(/^<nav class="sheet" aria-label="Catégories"><div class="wrap">\n\s*<div class="champ champ-menu" data-js hidden>.*?<\/div>\n\s*<p class="theme-l"><button type="button" class="theme" role="switch" aria-checked="false"><span class="lune"><svg [^>]*aria-hidden="true"[^>]*>.*?<\/svg><\/span>Thème sombre<span class="sw" aria-hidden="true"><\/span><\/button><\/p>/);
     expect(html).toContain(THEME_SCRIPT);
     // Drawn only where scripts run, 44 px tall to the touch.
     expect(CSS).toContain(".theme-l{display:none}:root[data-script] .theme-l{display:block}");

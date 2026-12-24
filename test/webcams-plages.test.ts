@@ -40,7 +40,12 @@ describe("webcams des plages", () => {
     // Once only: the old line lower on the page is gone.
     expect(html.split(`href="${LISTE}"`).length).toBe(2);
     expect(html).not.toContain("Les webcams des plages en direct");
-    expect(html).not.toMatch(/hermitage|roches-noires/);
+    // Outside the scripts: the search field's list of places names every beach.
+    // Cut on the page's own tags, without a pattern: each piece after « <script » starts in a script, to its « </script> ».
+    const horsScripts = html.split("<script").map((p, i) => (i ? p.slice(p.indexOf("</script>") + "</script>".length) : p)).join("");
+    expect(horsScripts.length).toBeLessThan(html.length);
+    expect(horsScripts).not.toContain("<script");
+    expect(horsScripts).not.toMatch(/hermitage|roches-noires/);
     expect(html).not.toMatch(/reunion\.fr[^"]*\?ref=/);
     expect(html).not.toMatch(/<(iframe|img|video)[^>]*(reunion\.fr|viewsurf)/i);
   });

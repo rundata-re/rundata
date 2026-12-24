@@ -179,6 +179,10 @@ padding:.45rem .55rem;border-radius:12px;font-size:.93rem;font-weight:600}.quick
 .quick a:hover{color:#fff;background:rgb(255 255 255/.08)}.quick a[aria-current]{color:#fff;background:rgb(255 255 255/.12)}}
 @media (min-width:62rem){.quick:has(>:nth-child(5)) .ic{display:none}}
 @media (min-width:75rem){.quick:has(>:nth-child(5)) .ic{display:block}.quick:has(>:nth-child(6)) .ic{display:none}}
+/* Between 62 and 75rem, an alert in the bar beside the five others: « Mon IA » on the button; both alerts at once: the
+buses leave the bar for the menu, so that the bar keeps to one line. */
+@media (min-width:62rem) and (max-width:74.99rem){.bar:has(.quick>:nth-child(6)) .cta-ia .ia-l{display:none}
+.bar:has(.quick>:nth-child(6)) .cta-ia .ia-c{display:inline}.quick:has(>:nth-child(7)) .k-bus{display:none}}
 .cta-ia{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem .95rem;border-radius:14px;background:var(--sun);color:var(--sun-ink);
 font:800 .95rem/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px -6px rgb(255 207 31/.55);white-space:nowrap}
 .cta-ia .ic{width:1.05rem;height:1.05rem}
@@ -221,12 +225,15 @@ border-bottom:1px solid rgb(255 255 255/.08);box-shadow:0 30px 60px -20px rgb(0 
 .sheet .wrap{padding-block:1rem 1.4rem;display:grid;gap:.9rem}
 .sheet-h{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--on-night-muted)}
 /* Six accounts in 2rem squares, their 24 px logo unchanged: in 2.4rem ones the bar ran onto a second line at every width
-   from 75rem, where it is never wider than .wrap. With a fifth category (an urgent one: the vigilance, the floods, the
-   volcano), the logos leave the bar, which kept no room for them; the accounts stay in the menu and the footer. */
+   from 75rem, where it is never wider than .wrap. The five calm categories count the buses: with a sixth (an urgent
+   one: the vigilance, the floods, the volcano), the logos leave the bar, which kept no room for them; the accounts stay in
+   the menu and the footer. Beside the logos, the button says « Mon IA »: with its whole name, the bar took about 1,190 px
+   of its 1,152 and went on two lines (24/12/2026). */
 .follow-top{display:none}
 @media (min-width:75rem){.follow-top{display:flex;gap:.1rem}.follow-top a{display:grid;place-items:center;width:2rem;height:2rem;border-radius:12px;color:var(--on-night-muted)}
 .follow-top a:hover{color:#fff;background:rgb(255 255 255/.08)}.follow-top svg{width:24px;height:24px}
-.bar:has(.quick>:nth-child(5)) .follow-top{display:none}}
+.bar:has(.quick>:nth-child(6)) .follow-top{display:none}
+.bar:not(:has(.quick>:nth-child(6))) .cta-ia .ia-l{display:none}.bar:not(:has(.quick>:nth-child(6))) .cta-ia .ia-c{display:inline}}
 .follow-top a:focus-visible,.social a:focus-visible{outline:2px solid var(--sun);outline-offset:2px;border-radius:6px}
 .sheet .social{gap:.5rem 1.4rem}.sheet .social a{color:var(--on-night);font-weight:600;text-decoration:none}.sheet .social svg{width:24px;height:24px}
 @media (max-width:30rem){.sheet .social{gap:.5rem .9rem}.sheet .social a{font-size:.95rem}.sheet .social svg{width:22px;height:22px}}

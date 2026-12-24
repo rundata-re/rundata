@@ -28,7 +28,7 @@ import * as traces from "../providers/traces.js";
 import icons from "./icons.json" with { type: "json" };
 import rubriques from "./og-rubriques.json" with { type: "json" };
 import { byUse, FIRST, type Urgent, urgentKeys, WITH_PAGE } from "./categories.js";
-import { COMMUNES, CYCLONE, type Entree, GROUPES } from "./menu.js";
+import { CHAMP, champScript, COMMUNES, CYCLONE, type Entree, GROUPES } from "./menu.js";
 import { FLAG_INNER } from "./flag.js";
 import { logo } from "./logo.js";
 import { mapCredit, NOMS_SCRIPT, ownIds, RELIEF_SCRIPT } from "./map.js";
@@ -569,6 +569,21 @@ const withHook = (band: string, path: string, volcan?: boolean, own?: string, te
   return under ? band.replace("</h1>", `</h1>${under}`) : band;
 };
 
+/**
+ * The field « Aller à une rubrique, une commune ou un lieu » (menu.ts), its ids from `id` (CHAMPS): above the home page's
+ * tiles, and at the top of the menu of every page. Shown with the script only: without it, the field would do nothing.
+ */
+export function champ(id: string, cls = "champ", tag: "section" | "div" = "section"): string {
+  // brut(tag): one of two fixed element names, typed above. A section on the home page, a div inside the menu's nav.
+  return [
+    html`<${brut(tag)} class="${cls}" data-js hidden><label for="${id}-q">${CHAMP.libelle}</label>`.texte,
+    html`<span class="search">${brut(icon("search"))}<input id="${id}-q" type="search" placeholder="${CHAMP.exemple}" autocomplete="off" enterkeyhint="go"></span>`.texte,
+    html`<ul class="chips" id="${id}-r" hidden></ul>`.texte,
+    html`<p class="note" id="${id}-rien" hidden>${CHAMP.rienAvant}<span id="${id}-s"></span>${CHAMP.rienApres}<a href="/mcp">${CHAMP.rienLien}</a>${CHAMP.rienFin}</p>`.texte,
+    `</${tag}>`,
+  ].join("");
+}
+
 // The menu: every category with a page, the clubs' space after the sport (once it is out), then the communes; the first
 // few also sit in the bar on wide screens. The map of every layer right after the first few, in the menu only.
 const MENU = [
@@ -589,7 +604,8 @@ function header(path: string, origin: string, u: Urgent, avis = true): string {
   // Without the ?ref= a link may carry: the clubs' space is still the page shown.
   const current = (p: string) => (inCategory(path, p.split("?")[0]) ? ' aria-current="page"' : "");
   const menu = byUse(MENU.filter((m) => m.key !== "associations" || enLigne()), u);
-  const quick = [...urgentKeys(u), ...FIRST, "communes"].map((k) => menu.find((m) => m.key === k)!)
+  // The buses in the bar too: a stop's page is what is read most from the island (about 2,600 views in 30 days, 23/12/2026).
+  const quick = [...urgentKeys(u), ...FIRST, "bus", "communes"].map((k) => menu.find((m) => m.key === k)!)
     .map((m) => html`<a class="k-${brut(m.key)}" href="${brut(m.path)}"${brut(current(m.path))}>${brut(icon(m.icon))}${m.nom}</a>`.texte).join("");
   // The menu in five groups, « Communes » above them (menu.ts); the cyclone's three pages under « Sécurité ».
   const link = (m: Entree, cls = `k-${m.key}`) => html`<a class="${brut(cls)}" href="${brut(m.path)}"${brut(current(m.path))}><span class="kb">${brut(icon(m.icon))}</span> <span class="gn">${m.nom}</span></a>`.texte;
@@ -610,17 +626,19 @@ function header(path: string, origin: string, u: Urgent, avis = true): string {
   <a class="cta-ia" href="/mcp" aria-label="Brancher mon IA"${current("/mcp")}>${icon("spark")}<span class="ia-l">Brancher mon IA</span><span class="ia-c">Mon IA</span></a>
   <details class="menu"><summary aria-label="Menu\u00a0: toutes les rubriques"><span class="g">${icon("grid")}</span><span class="x">${icon("close")}</span><span class="m" aria-hidden="true">Menu</span></summary>
     <nav class="sheet" aria-label="Catégories"><div class="wrap">
-      ${avis ? `<p><a class="sheet-app sheet-avis" href="#avis">Donner un avis →</a></p>\n      ` : ""}<p class="theme-l"><button type="button" class="theme" role="switch" aria-checked="false"><span class="lune">${icon("moon")}</span>Thème sombre<span class="sw" aria-hidden="true"></span></button></p>
+      ${champ("menu-aller", "champ champ-menu", "div")}
+      <p class="theme-l"><button type="button" class="theme" role="switch" aria-checked="false"><span class="lune">${icon("moon")}</span>Thème sombre<span class="sw" aria-hidden="true"></span></button></p>
       ${link(COMMUNES, "kcomm k-communes")}
       ${groups}
-      ${sheet.length ? `<p class="sheet-h">Suivre rundata.re</p>\n      <p class="social sheet-follow">${paired(sheet)}</p>` : ""}
       <p class="sheet-h">Le connecteur pour votre IA</p>
       ${connector(origin, "mcp-url-menu")}
       <p class="sheet-h">Sur votre téléphone</p>
       <p><a class="sheet-app" href="/application">Mettre rundata.re sur l'écran d'accueil →</a></p>
+      ${sheet.length ? `<p class="sheet-h">Suivre rundata.re</p>\n      <p class="social sheet-follow">${paired(sheet)}</p>` : ""}
+      ${avis ? `<p><a class="sheet-app sheet-avis" href="#avis">Donner un avis →</a></p>` : ""}
     </div></nav>
   </details>
-</div></header>`;
+</div></header>${script(champScript(enLigne()))}`;
 }
 
 // Pages outside a section that show the picture of the nearest one, rather than the site's: the cyclone alert's, the

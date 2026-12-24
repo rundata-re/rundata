@@ -64,7 +64,7 @@ export function localTime(d: Date): string {
  * A day as Intl writes it in French, the first of a month said « 1er », as it is read: « vendredi 1er janvier 2027 »,
  * « 1er novembre », never « 1 janvier ». `f`: the format, or its options (fr-FR).
  */
-export function jourDit(d: Date, f: Intl.DateTimeFormat | Intl.DateTimeFormatOptions): string {
+export function jourEnLettres(d: Date, f: Intl.DateTimeFormat | Intl.DateTimeFormatOptions): string {
   const s = f instanceof Intl.DateTimeFormat ? f.format(d) : d.toLocaleDateString("fr-FR", f);
   return s.replace(/(?<![\d,])1(?=[ \u00a0](?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)(?!\p{L}))/u, "1er");
 }

@@ -7,7 +7,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Cache } from "../cache.js";
-import { jourDit, localTime } from "../geo.js";
+import { jourEnLettres, localTime } from "../geo.js";
 import { type ActualitesAnswer, type VolcanAnswer, VOLCAN_ETAT } from "./data.js";
 import { fenetre } from "./map.js";
 import { brut, echappe, href, html } from "./html.js";
@@ -88,7 +88,7 @@ async function read(cache: Cache, now: Date): Promise<VolcanAlerte | undefined> 
 // --- The words, the validated ---------------------------------------------------------------------------------------
 
 // « 24 octobre », of a day « 2026-10-24 ».
-const day = (jour: string) => jourDit(new Date(`${jour}T12:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" });
+const day = (jour: string) => jourEnLettres(new Date(`${jour}T12:00:00Z`), { day: "numeric", month: "long", timeZone: "UTC" });
 // The release dated, never « depuis le … »: we know what the last release read says, not that the alert still holds;
 // the day and its month never apart.
 const dated = (a: VolcanAlerte) => (a.communique ? `communiqué du ${day(a.communique.jour).replace(" ", "\u00a0")}` : "");

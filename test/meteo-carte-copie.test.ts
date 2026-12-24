@@ -46,4 +46,23 @@ describe("/meteo's map of the stations, drawn at the copy's build rather than at
     expect(src).not.toMatch(/\bbuildHome\(/);
     expect(src).toContain('"/meteo": { key: "web:meteo", build: buildMeteo,');
   });
+
+  // A module graph of its own, the Worker's whole: its import is slow on a loaded machine.
+  it("has each of its inline scripts allowed by the page's header in an isolate that never drew a map", async () => {
+    const d = await buildMeteo(await cache(), NOW);
+    // The isolate that serves the visit: the Worker loaded, nothing drawn, the map read from the copy.
+    vi.resetModules();
+    await import("../src/worker.js");
+    const { meteoPage: page } = await import("../src/web/meteo-page.js");
+    const { enTetes, scriptsEnLigne } = await import("../src/web/securite.js");
+    const scripts = scriptsEnLigne(d.carte!);
+    // « Valeurs », the zoom, the marks' size in the full screen.
+    expect(scripts).toHaveLength(3);
+    const html = page(ORIGIN, { value: d, fetchedAt: NOW, stale: false }, NOW);
+    const csp = (await enTetes(html))["content-security-policy"];
+    for (const s of scriptsEnLigne(html)) {
+      const h = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))).toString("base64");
+      expect(csp, s.slice(0, 60)).toContain(`'sha256-${h}'`);
+    }
+  }, 60_000);
 });

@@ -413,7 +413,7 @@ try{navigator.clipboard.writeText(a.dataset.copie||new URL(a.href).searchParams.
  * A folded category (`folded`) opened by a link to it or to one of its rows: the browsers that open it themselves
  * (Chrome, Safari 26 at least) are not all, nor a link to the card that holds it, a commune's on a map.
  */
-export const UNFOLD_SCRIPT = `(()=>{const unfold=()=>{const t=location.hash&&document.getElementById(location.hash.slice(1));const d=t&&(t.closest("details")||t.querySelector(":scope>details"));if(d)d.open=true};unfold();addEventListener("hashchange",unfold)})();`;
+export const UNFOLD_SCRIPT = `(()=>{const unfold=()=>{const t=location.hash&&document.getElementById(location.hash.slice(1));const d=t&&(t.closest("details")||t.querySelector(":scope>details"));if(d&&!d.open){d.open=true;if(d.contains(t)&&d!==t)t.scrollIntoView()}};unfold();addEventListener("hashchange",unfold)})();`;
 
 /**
  * « Aller au contenu »: the focus to the first thing read in the main landmark, the vigilance's or the volcano's band as

@@ -25,19 +25,21 @@ const count = (html: string, re: RegExp) => html.match(re)?.length ?? 0;
  * opened, the address it reads, and what it listens to.
  */
 function follow(hash: string, target: { inside?: boolean; holds?: boolean } | null, id = hash.slice(1)) {
-  const d = { open: false };
+  const seen = { scrolled: 0 };
   const location = { hash };
-  const el = target && {
+  const el: { closest(s: string): unknown; querySelector(s: string): unknown; scrollIntoView(): void } | null = target && {
     closest: (s: string) => (s === "details" && target.inside ? d : null),
     querySelector: (s: string) => (s === ":scope>details" && target.holds ? d : null),
+    scrollIntoView: () => void seen.scrolled++,
   };
+  const d = { open: false, contains: (x: unknown) => x === el && !!target?.inside };
   const heard: Record<string, () => void> = {};
   runInNewContext(UNFOLD_SCRIPT, {
     location,
     document: { getElementById: (x: string) => (x === id ? el : null) },
     addEventListener: (event: string, f: () => void) => (heard[event] = f),
   });
-  return { d, location, heard };
+  return { d, location, heard, seen };
 }
 
 describe("long lists folded by category, each opened with a tap", () => {
@@ -56,6 +58,19 @@ describe("long lists folded by category, each opened with a tap", () => {
     later.location.hash = "#lieu-3";
     later.heard.hashchange!();
     expect(later.d.open).toBe(true);
+  });
+
+  it("goes down to a heading it opened in a closed fold, and leaves the reading point alone otherwise", () => {
+    // A heading inside the fold (« Comment lire cette page », a question): opened, then shown.
+    expect(follow("#h-lire", { inside: true }).seen.scrolled).toBe(1);
+    // The card that holds the fold: the browser already went there.
+    expect(follow("#c-saint-pierre", { holds: true }).seen.scrolled).toBe(0);
+    // A fold already open: nothing moves.
+    const open = follow("", { inside: true }, "h-faq");
+    open.d.open = true;
+    open.location.hash = "#h-faq";
+    open.heard.hashchange!();
+    expect(open.seen.scrolled).toBe(0);
   });
 
   it("folds each kind of a commune's places for children, « Aires de jeux · 11 », a short list left open", () => {

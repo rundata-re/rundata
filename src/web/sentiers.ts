@@ -71,9 +71,12 @@ const sentiersLire = (suivis?: number, sansEtat?: number, randonnees?: number) =
 <li>${randonnees ? `les traces GPS des sentiers et des ${randonnees} grands itinéraires` : "les traces GPS des sentiers et des grands itinéraires"}, avec leur dénivelé d'après l'IGN ;</li>
 <li>la météo de chaque secteur.</li></ul>`;
 
+/** Said by the list of closed trails, not only in its FAQ folded at the end: a safety rule stays in sight. */
+const FERME_INTERDIT = "Un sentier fermé l'est pour un danger constaté, et y entrer est interdit.";
+
 const SENTIERS_FAQ: Faq[] = [
   { q: "Un sentier n'est pas dans la liste : est-il ouvert ?", a: "S'il est géré par l'ONF et absent de la liste, la carte de l'ONF le donne ouvert. S'il n'est pas géré par l'ONF, rundata.re ne connaît pas son état : renseignez-vous auprès de la commune ou du Parc national. Dans tous les cas, la météo du jour et le balisage sur place comptent aussi." },
-  { q: "Je peux passer quand même, avec prudence ?", a: "Non. Un sentier fermé l'est pour un danger constaté, et y entrer est interdit." },
+  { q: "Je peux passer quand même, avec prudence ?", a: `Non. ${FERME_INTERDIT}` },
   { q: "Quand va-t-il rouvrir ?", a: "Quand l'ONF annonce une date ou une année, la page la donne, par exemple « Réouverture 2026 ». Sans annonce, la page n'en donne pas. « Pas de réouverture prévue à court terme » est la formule de l'ONF." },
   { q: "La trace GPS suffit-elle pour partir ?", a: "Non. Une trace ne remplace ni le balisage ni l'état du sentier. Vérifiez cette page le jour même : une fermeture peut tomber d'un jour à l'autre." },
 ];
@@ -170,6 +173,7 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
   const body = html`${burning ? fires : ""}<section aria-labelledby="h-fermes">
   <div class="sec-h"><p class="eyebrow">Cirque par cirque, massif par massif</p><h2 id="h-fermes">Les sentiers fermés</h2>
   <p>Les sentiers gérés par l'ONF fermés par arrêté préfectoral ou par décision de l'ONF, avec la cause et, quand elle est connue, la date de réouverture. Les autres sentiers gérés par l'ONF sont ouverts sur sa carte${d?.sans_etat ? html`\u00a0; les ${d.sans_etat} sentiers hors gestion ONF ou sans état n'ont pas d'état connu ici` : ""}.</p>
+  <p><b>${FERME_INTERDIT}</b></p>
   <p>Par secteur, avec les itinéraires, les accès et la météo :</p>${brut(sectorLinks())}</div>
   ${bySecteur}
   ${roads}

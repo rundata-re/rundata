@@ -243,5 +243,5 @@ ${sea(false) ? html`<section id="mer" aria-labelledby="h-mer"><div class="sec-h"
   // the questions, which the FAQPage below says.
   return layout(origin, { title, description, path: "/meteo", jsonld: [...jsonld, faqPage(METEO_FAQ)], alerte, iaAside: true }, band.texte, html`${body}
 ${brut(recordsSection(historique))}
-${brut(texteStable(meteoLire(), METEO_FAQ, all.length > 0))}${all.length ? "" : brut(`\n${WEATHER_NOTES}`)}`.texte);
+${brut(texteStable(meteoLire(), METEO_FAQ))}${all.length ? "" : brut(`\n${WEATHER_NOTES}`)}`.texte);
 }

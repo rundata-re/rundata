@@ -1,6 +1,6 @@
 /**
  * The stable text of a head page (/coupures-eau, /bus, /sentiers, /meteo, /carburants, /secheresse, the communes):
- * « Comment lire cette page », then « Questions fréquentes », after the page's data. The validated words
+ * « Comment lire cette page », then « Questions fréquentes », after the page's data, in one fold. The validated words
  * (wording validated on 14/11/2026): how to read the page, where each figure comes from and how often it is
  * read, what rundata.re brings together that no source shows alone, and the questions people ask, with their answer.
  * The figures in it (how many distributors, networks, trails) come from the data at render: a sentence whose figure is
@@ -39,29 +39,18 @@ const texte = (html: string) =>
     .trim();
 
 /**
- * The two sections: `lire`, the HTML of « Comment lire cette page », then the questions, each an <h3> and its answer.
- * `plie`: each section folded under its title, its words still in the page (a page whose data comes first: /meteo,
- * the UX review of 23/12/2026); a link to one of its titles or questions opens it (meteo-carte.ts LISTE_STATIONS_JS).
+ * One fold at the end of <main>, closed: « Comment lire cette page », then « Questions fréquentes », each a heading of its
+ * own inside it, each question a heading under the second (UX review of 23/12/2026, form decided on 24/12:
+ * the data first, the method a tap away). Its words stay in the HTML served, read by the search engines and by a search in
+ * the page; a link to #h-lire, #h-faq or a question opens it (UNFOLD_SCRIPT, in every page).
  */
-export function texteStable(lire: string, faq: Faq[], plie = false): string {
+export function texteStable(lire: string, faq: Faq[]): string {
   // `lire`, each answer and each note are HTML the site writes, their texts escaped where they are built.
-  const lireCard = html`<div class="card lire">${brut(lire)}</div>`;
-  const faqCard = html`<div class="card faq">${faq.map((f) => html`<h3${f.id ? html` id="${f.id}"` : ""}>${f.q}</h3><p>${brut(f.a)}</p>${f.note ? html`<p class="note">${brut(f.note)}</p>` : ""}`)}</div>`;
-  if (plie) {
-    return html`<section aria-labelledby="h-lire">
-  <details class="pli"><summary><h2 id="h-lire">Comment lire cette page</h2></summary>${lireCard}</details>
-</section>
-<section aria-labelledby="h-faq">
-  <details class="pli"><summary><h2 id="h-faq">Questions fréquentes</h2></summary>${faqCard}</details>
-</section>`.texte;
-  }
-  return html`<section aria-labelledby="h-lire">
-  <div class="sec-h"><h2 id="h-lire">Comment lire cette page</h2></div>
-  ${lireCard}
-</section>
-<section aria-labelledby="h-faq">
-  <div class="sec-h"><h2 id="h-faq">Questions fréquentes</h2></div>
-  ${faqCard}
+  return html`<section aria-labelledby="h-lire-faq">
+  <details class="pli"><summary><h2 id="h-lire-faq">Comment lire cette page et questions fréquentes</h2></summary>
+  <div class="card lire"><h3 id="h-lire">Comment lire cette page</h3>${brut(lire)}</div>
+  <div class="card faq"><h3 id="h-faq">Questions fréquentes</h3>${faq.map((f) => html`<h4${f.id ? html` id="${f.id}"` : ""}>${f.q}</h4><p>${brut(f.a)}</p>${f.note ? html`<p class="note">${brut(f.note)}</p>` : ""}`)}</div>
+  </details>
 </section>`.texte;
 }
 

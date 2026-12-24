@@ -126,6 +126,40 @@ export function raised(v: mf.Vigilance) {
 }
 
 /**
+ * The vigilance above green said whole, never cut: one item per colour and phenomenon, worst first, with its zones
+ * (« jaune fortes pluies / orages (Est, Sud) »). Every land zone and nothing else is « jaune fortes chaleurs sur toute
+ * l'île », every coastal zone « toutes les côtes ». Read by the banner of every page and by the other tools' warning
+ * (24/12/2026 : the banner kept three zones of four and ended « …. »). `cotes: "comptees"`, the banner's: coasts that
+ * are not all counted (« 4 zones côtières »), as its line on a phone does, never their names in brackets within
+ * brackets (16 lines at 390 px with 7 coasts of 8); the tools keep their names.
+ */
+export function vigilanceDite(r: ReturnType<typeof raised>, cotes: "nommees" | "comptees" = "nommees"): string[] {
+  const groups = new Map<string, { titre: string; zones: string[] }>();
+  for (const x of r) {
+    const key = `${x.max}|${x.phenomene}`;
+    const g = groups.get(key) ?? groups.set(key, { titre: `${x.couleur_max} ${x.phenomene.toLowerCase()}`, zones: [] }).get(key)!;
+    if (!g.zones.includes(x.zone)) g.zones.push(x.zone);
+  }
+  // The zones in Météo-France's order (Nord, Est, Sud-Est, Sud, Ouest, then the coasts), not the bulletin's.
+  const order = Object.values(mf.ZONES);
+  const rang = (z: string) => (order.includes(z) ? order.indexOf(z) : order.length);
+  return [...groups.values()].map(({ titre, zones: seen }) => {
+    const zones = [...seen].sort((a, b) => rang(a) - rang(b));
+    // raised() gives the zones by their names.
+    const landNames = LAND_ZONES.map((z) => mf.ZONES[z]);
+    const coastNames = COAST_ZONES.map((z) => mf.ZONES[z]);
+    const land = zones.filter((z) => landNames.includes(z));
+    const coast = zones.filter((z) => coastNames.includes(z));
+    const other = zones.filter((z) => !land.includes(z) && !coast.includes(z));
+    const allLand = land.length === landNames.length;
+    const allCoast = coast.length === coastNames.length;
+    if (allLand && !coast.length && !other.length) return `${titre} sur toute l'île`;
+    const said = [...(allLand ? ["toute l'île"] : land.map((z) => z.split(" :")[0])), ...(allCoast ? ["toutes les côtes"] : !coast.length ? [] : cotes === "comptees" ? [`${coast.length} ${coast.length > 1 ? "zones côtières" : "zone côtière"}`] : coast), ...other];
+    return `${titre} (${said.join(", ")})`;
+  });
+}
+
+/**
  * Sentences for the other tools' warnings: empty when nothing is above green. Never throws (the vigilance is a
  * bonus there), and only asks Météo-France when its key is configured. `officiel`: where Météo-France says it, the
  * cyclone's page while a cyclone alert is among them.
@@ -140,10 +174,8 @@ export async function vigilanceWarnings(cache: Cache, now = new Date()): Promise
     if (alert) out.push(`${c} Voir vigilance_meteo et les consignes de la préfecture.`);
     const r = raised(v);
     if (r.length) {
-      const list = r.slice(0, 4).map((x) => `${x.couleur_max} ${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})`);
-      // The others counted, never « …. »: an ellipsis then a full stop.
-      const more = r.length - list.length;
-      out.push(`Vigilance Météo-France en cours : ${list.join(", ")}${more ? ` et ${more} ${more > 1 ? "autres vigilances" : "autre vigilance"}` : ""}. Détails avec vigilance_meteo.`);
+      // Said whole, as on the banner of every page: never cut, never « …. ».
+      out.push(`Vigilance Météo-France en cours : ${vigilanceDite(r).join(", ")}. Détails avec vigilance_meteo.`);
     }
     return out.length ? { lignes: out, officiel: mf.officiel(alert ? mf.OFFICIEL_CYCLONE : mf.OFFICIEL_VIGILANCE) } : { lignes: [] };
   } catch (err) {

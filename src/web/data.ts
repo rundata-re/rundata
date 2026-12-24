@@ -49,7 +49,7 @@ import * as prefecture from "../providers/prefecture.js";
 import type { Cyclone } from "../providers/prefecture.js";
 import type { ReleveEntree } from "../providers/prefecture-copie.js";
 import { ecoles, type ecolesBlock } from "../tools/ecoles.js";
-import { cyclone, cycloneLevel, cycloneNow, cycloneOn, raised } from "../tools/vigilance.js";
+import { cyclone, cycloneLevel, cycloneNow, cycloneOn, raised, vigilanceDite } from "../tools/vigilance.js";
 import { COMMUNES as BIKE_COMMUNES, velosLibreService } from "../tools/velos.js";
 import { bornesRecharge, count as countPoints, lastChange, stationRow } from "../tools/bornes.js";
 import { ile, type Ile } from "../eau/ile.js";
@@ -2296,12 +2296,11 @@ export function alerteOf(v: mf.Vigilance, now: Date): Alerte | undefined {
   }
   const r = raised(v);
   if (!r.length) return undefined;
-  const list = r.slice(0, 3).map((x) => `${x.couleur_max} ${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})`);
   // The worst colour's phenomena and zones, each once.
   const worst = r.filter((x) => x.max === r[0].max);
   const once = (xs: string[]) => [...new Set(xs)];
   const court = { couleur: r[0].couleur_max, phenomenes: once(worst.map((x) => x.phenomene)), zones: once(worst.map((x) => x.zone)) };
-  return { couleur: r[0].max, texte: `Vigilance Météo-France : ${list.join(", ")}${r.length > 3 ? "…" : ""}.`, court };
+  return { couleur: r[0].max, texte: `Vigilance Météo-France : ${vigilanceDite(r, "comptees").join(", ")}.`, court };
 }
 
 // The last vigilance kept is served however old while Météo-France is late or fails: the tile and the banner say when

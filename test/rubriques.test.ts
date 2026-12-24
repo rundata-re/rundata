@@ -37,7 +37,7 @@ describe("each section's name", () => {
 
   // « 974 » once in the <title>, not stuck to the end of the H1 (17/12/2026).
   it("writes the H1 as a sentence, without « 974 » at its end", () => {
-    expect(between(decheteriesPage(O, null, NOW), "<h1>", "</h1>")).toBe(`<h1>Les déchèteries de l&#39;île, et les bennes en direct dans l&#39;Ouest, au Tampon et à Saint-Joseph</h1>`);
+    expect(between(decheteriesPage(O, null, NOW), "<h1>", "</h1>")).toBe(`<h1>Les déchèteries de l&#39;île</h1>`);
     expect(between(marchesPage(O, null, NOW), "<h1>", "</h1>")).toBe(`<h1>Marchés publics à La Réunion</h1>`);
   });
 });

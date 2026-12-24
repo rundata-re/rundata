@@ -204,29 +204,6 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? man
  */
 const cheminLien = (path: string) => html`<a href="${lienSur(path)}" aria-label="${`rundata.re${path}`}">rundata.re${brut(cheminTexte(path))}</a>`;
 
-/** « 29/10/2026 ». */
-const jma = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-
-/**
- * The commune's historic monuments (vie/monuments.ts), bundled: each name leads to its notice on POP, the ministry's
- * platform. Folded, but for a few: Saint-Denis has more than 60. A commune with none says so, after the base.
- */
-export function monumentsCard(nom: string): string {
-  return carteMonuments(nom).texte;
-}
-function carteMonuments(nom: string): Html {
-  const list = monuments.ofCommune(nom);
-  const base = "la base Mérimée du ministère de la Culture";
-  if (!list.length) return html`<div class="card"><h3>Monuments historiques</h3><p>Aucun monument historique ${aCommune(nom)} dans ${base}.</p></div>`;
-  const item = (m: monuments.Monument) => {
-    // A monument on two communes says the other one.
-    const aussi = monuments.autres(m, nom);
-    const note = [monuments.protege(m), m.adresse, aussi.length ? `aussi ${aussi.map(aCommune).join(", ")}` : ""].filter(Boolean).join(" · ");
-    return html`<li><a href="${lienSur(monuments.notice(m))}" rel="noopener"${brut(fenetre(monuments.notice(m)))}>${m.nom}</a> <span class="note">${note}</span></li>`;
-  };
-  return html`<div class="card"><details${list.length <= 5 ? " open" : ""}><summary><h3>Monuments historiques</h3> <span class="note">${plural(list.length, "classé ou inscrit", "classés ou inscrits")}</span></summary><ul class="plain">${list.map(item)}</ul><p class="note">D'après ${base}, liste du ${jma(monuments.FICHIER_DU)}\u00a0: chaque nom mène à sa notice.</p></details></div>`;
-}
-
 // `sr`: words after the title's link for screen readers only (« à Saint-Paul »), when the page links the same title elsewhere.
 const card = (ic: string, title: string, body: Html, href?: string, cls = "", sr = "") =>
   html`<div class="card${cls}">${brut(icon(ic))}<h3>${href ? html`<a href="${href}">${title}${sr ? html`<span class="sr"> ${sr}</span>` : ""}</a>` : title}</h3>${body}</div>`;
@@ -342,6 +319,10 @@ export function aujourdhuiPage(origin: string, p: PlacePage, r: Resume, at: Cach
   const missing =
     html`${old.length ? html`<p class="note">Pas de copie récente pour : ${links(old)}. Ces pages les donnent à jour.</p>` : ""}${updating.length ? html`<p class="note">${links(updating)}. Se met à jour : rechargez la page dans quelques minutes.</p>` : ""}`;
 
+  // The commune's historic monuments on its fiche (/communes/<slug>#patrimoine), a line here: the day's page keeps the day
+  // (review of the pages of 23/12/2026: the list made 57 % of the words of Saint-Denis's day).
+  const nMonuments = monuments.ofCommune(p.nom).length;
+  const heritage = nMonuments ? `${nMonuments > 1 ? `Les ${nMonuments} monuments historiques` : "Le monument historique"} ${deCommune(p.nom)}` : "";
   const title = titleOf(p);
   const description = descriptionOf(p, r);
   const trail = {
@@ -377,12 +358,10 @@ ${cuts || events ? html`<section aria-labelledby="h-eau-sorties"><div class="sec
 <section aria-labelledby="h-pratique"><div class="sec-h"><h2 id="h-pratique">Vie pratique</h2></div>
   <div class="card"><ul class="plain">${practical}</ul></div>
 </section>
-<section aria-labelledby="h-patrimoine"><div class="sec-h"><h2 id="h-patrimoine">Patrimoine</h2></div>
-  ${carteMonuments(p.nom)}
-</section>
 <section>${missing}
+  ${heritage ? html`<p class="note"><a href="/communes/${p.slug}#patrimoine">${heritage}</a>, sur la fiche de la commune.</p>` : ""}
   <p class="note"><a href="/communes/${p.slug}">${FICHE(p)}</a></p>
-  <p class="sources">Sources : ${brut(credits([...r.sources, credit(monuments.SOURCE)]))}.</p>
+  <p class="sources">Sources : ${brut(credits([...r.sources, ...(heritage ? [credit(monuments.SOURCE)] : [])]))}.</p>
 </section>
 ${brut(connectorCta("resume_du_jour", `la journée ${deCommune(p.nom)}`))}`.texte;
   return layout(origin, { title, description, path, jsonld: [trail, webPage(origin, path, title, description, at)], alerte, iaAside: true }, band.texte, g.ligne + (body.includes('class="aller"') ? body + ALLER : body));

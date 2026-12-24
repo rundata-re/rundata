@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-24T08:03:00+04:00", texte: "Monuments historiques\u00a0: la liste d'une commune passe sur sa fiche, repliée\u00a0; la page de sa journée garde la journée et un lien vers eux." },
   { date: "2026-12-24T05:12:00+04:00", texte: "Le menu commence par la recherche de l'accueil\u00a0: une rubrique, une commune ou un lieu en quelques lettres. Bus rejoint la barre." },
   { date: "2026-12-24T04:58:00+04:00", texte: "Sur téléphone, le haut des pages prend moins de place\u00a0: la première donnée apparaît plus haut." },
   { date: "2026-12-24T02:17:00+04:00", texte: "Page trafic et outil actualites\u00a0: la fin d'un accident sous un autre titre retire l'annonce de la même route et du même échangeur." },

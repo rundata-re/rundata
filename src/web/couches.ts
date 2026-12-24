@@ -190,7 +190,7 @@ export function enfantsCouche(id: string, source: enfants.Lieu["source"], list: 
 
 /**
  * The historic monuments of the base Mérimée that have a point (all but two), each leading to the monuments of its
- * commune on its day's page; one on two communes, to the first one's. A place near them, not the building: for 10
+ * commune on its fiche; one on two communes, to the first one's. A place near them, not the building: for 10
  * monuments drawn at random, the base's points stood 40 to 400 m from their geocoded address (8 found).
  */
 export function monumentsCouche(list: monuments.Monument[], du: string): CoucheJson {
@@ -204,7 +204,7 @@ export function monumentsCouche(list: monuments.Monument[], du: string): CoucheJ
       nature: "fixe",
       precision: "lieu",
       heure: du,
-      lien: `/aujourdhui/${slugify(noms[0])}#h-patrimoine`,
+      lien: `/communes/${slugify(noms[0])}#patrimoine`,
       infos: { type: monuments.protege(m), ...(m.adresse && { adresse: m.adresse }), notice: monuments.notice(m) },
     };
   });

@@ -3,7 +3,8 @@ import { chiffres, inventaire } from "../src/chiffres.js";
 import { INSEE } from "../src/places/insee.js";
 import { toutesLesSources } from "../src/server.js";
 import { resume } from "../src/tools/resume.js";
-import { aujourdhuiPage, monumentsCard } from "../src/web/aujourdhui.js";
+import { aujourdhuiPage } from "../src/web/aujourdhui.js";
+import { communePage } from "../src/web/commune.js";
 import { chiffresPage } from "../src/web/chiffres.js";
 import { monumentsCouche } from "../src/web/couches.js";
 import { homePage } from "../src/web/home.js";
@@ -53,24 +54,35 @@ describe("the historic monuments (vie/monuments.ts)", () => {
   });
 });
 
-describe("a commune's monuments on its day's page", () => {
-  it("lists them folded, each to its notice, the other commune said", () => {
-    const html = monumentsCard("Saint-Denis");
-    expect(html).toMatch(/^<div class="card"><details><summary><h3>Monuments historiques<\/h3> <span class="note">\d+ classés ou inscrits<\/span><\/summary>/);
-    expect(html).toContain('<a href="https://pop.culture.gouv.fr/notice/merimee/PA97400026" rel="noopener">Lazarets de la Grande Chaloupe</a> <span class="note">inscrit · 19e s. · aussi à La Possession</span>');
-    expect(html).toContain("D'après la base Mérimée du ministère de la Culture, liste du 29/10/2026 : chaque nom mène à sa notice.");
+describe("a commune's monuments on its fiche, a line on its day's page", () => {
+  const fiche = (slug: string) => communePage("https://rundata.re", pageOf(slug)!, { place: null, commune: null }, NOW);
+  const section = (slug: string) => fiche(slug).replace(/[\u00a0\u202f]/g, " ").match(/<section id="patrimoine".*?<\/section>/s)?.[0];
+
+  it("lists them folded whole on the fiche, each to its notice, the other commune said, the base credited", () => {
+    const html = section("saint-denis")!;
+    expect(html).toMatch(/^<section id="patrimoine" aria-labelledby="h-patrimoine"><details class="card plus cplie"><summary><h2 id="h-patrimoine">Monuments historiques à Saint-Denis <span class="note">\d+<\/span><\/h2><\/summary>/);
+    expect(html).toContain('<a href="https://pop.culture.gouv.fr/notice/merimee/PA97400026" rel="noopener">Lazarets de la Grande Chaloupe</a> <span class="note">inscrit · 19e s. · aussi à La Possession</span>');
+    expect(html).toMatch(/<p>\d+ monuments classés ou inscrits, d'après la base Mérimée du ministère de la Culture, liste du 29\/10\/2026 : chaque nom mène à sa notice\.<\/p>/);
+    // Its source said with the page's others, at its end.
+    expect(fiche("saint-denis")).toContain("Immeubles protégés au titre des Monuments historiques (base Mérimée) (Licence Ouverte Etalab 2.0)");
+    expect(section("cilaos")).toContain("<p>Un monument classé ou inscrit, d'après la base Mérimée du ministère de la Culture, liste du 29/10/2026 : chaque nom mène à sa notice.</p>");
+    // None in the base: nothing on the fiche.
+    expect(section("les-trois-bassins")).toBeUndefined();
   });
 
-  it("opens a short list, and says when the base has none", () => {
-    expect(monumentsCard("Cilaos")).toContain('<details open><summary><h3>Monuments historiques</h3> <span class="note">1 classé ou inscrit</span>');
-    expect(monumentsCard("Les Trois-Bassins")).toBe('<div class="card"><h3>Monuments historiques</h3><p>Aucun monument historique aux Trois-Bassins dans la base Mérimée du ministère de la Culture.</p></div>');
-  });
-
-  it("comes after the practical life, its source credited", () => {
-    const p = pageOf("saint-pierre")!;
+  it("is a line on the day's page, to the fiche's list, no more the list", () => {
+    const p = pageOf("saint-denis")!;
     const html = aujourdhuiPage("https://rundata.re", p, resume(p, {}, NOW), null);
-    expect(html.indexOf('id="h-patrimoine"')).toBeGreaterThan(html.indexOf('id="h-pratique"'));
-    expect(html).toContain("Immeubles protégés au titre des Monuments historiques (base Mérimée) (Licence Ouverte Etalab 2.0)");
+    const n = ofCommune("Saint-Denis").length;
+    expect(html).toContain(`<p class="note"><a href="/communes/saint-denis#patrimoine">Les ${n} monuments historiques de Saint-Denis</a>, sur la fiche de la commune.</p>`);
+    expect(html).not.toContain('id="h-patrimoine"');
+    expect(html).not.toContain("pop.culture.gouv.fr");
+    const cilaos = pageOf("cilaos")!;
+    expect(aujourdhuiPage("https://rundata.re", cilaos, resume(cilaos, {}, NOW), null)).toContain(">Le monument historique de Cilaos</a>");
+    const none = pageOf("les-trois-bassins")!;
+    const without = aujourdhuiPage("https://rundata.re", none, resume(none, {}, NOW), null);
+    expect(without).not.toContain("#patrimoine");
+    expect(without).not.toContain("base Mérimée");
   });
 });
 
@@ -82,7 +94,7 @@ describe("the monuments' layer of /carte", () => {
     expect(j.precision).toBe("lieu");
     expect(j.objets.every((o) => o.precision === "lieu")).toBe(true);
     const l = j.objets.find((o) => o.nom === "Lazarets de la Grande Chaloupe")!;
-    expect([l.commune, l.lien]).toEqual(["Saint-Denis, La Possession", "/aujourdhui/saint-denis#h-patrimoine"]);
+    expect([l.commune, l.lien]).toEqual(["Saint-Denis, La Possession", "/communes/saint-denis#patrimoine"]);
     expect(l.infos).toEqual({ type: "inscrit · 19e s.", notice: "https://pop.culture.gouv.fr/notice/merimee/PA97400026" });
   });
 });

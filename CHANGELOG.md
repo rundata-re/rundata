@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 24 décembre 2026
 
+- Monuments historiques : la liste d'une commune passe sur sa fiche, repliée ; la page de sa journée garde la journée et un lien vers eux.
 - Le menu commence par la recherche de l'accueil : une rubrique, une commune ou un lieu en quelques lettres. Bus rejoint la barre.
 - Sur téléphone, le haut des pages prend moins de place : la première donnée apparaît plus haut.
 - Page trafic et outil actualites : la fin d'un accident sous un autre titre retire l'annonce de la même route et du même échangeur.

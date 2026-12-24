@@ -21,6 +21,7 @@ import * as creches from "../vie/creches.js";
 import { epciDit, offreDite, SEUIL } from "../tools/creches.js";
 import * as parcoursup from "../vie/parcoursup.js";
 import * as decouvrir from "../vie/decouvrir.js";
+import * as monuments from "../vie/monuments.js";
 import * as enfants from "../vie/enfants.js";
 import * as collecte from "../vie/collecte.js";
 import * as dech from "../vie/decheteries.js";
@@ -44,8 +45,8 @@ import { volcanLive } from "./volcan.js";
 import { aq } from "./air.js";
 import { calendrierLive } from "./calendrier.js";
 import { communePath as enfantsPath, enfantsLive } from "./enfants.js";
-import { islandMap, laterMap } from "./map.js";
-import { brut, echappe, html, type Html } from "./html.js";
+import { fenetre, islandMap, laterMap } from "./map.js";
+import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { communeNames, SURVOL_SCRIPT } from "./carte-communes.js";
 import { ask, connector, credits, cycloneVg, dayMonth, deg, lesJours, empty, hm, icon, ISLAND, layout, type Live, lue, metres, officielLive, readAt, seaName, SITE, thin, vg, leJour, jourDit } from "./pages.js";
 import { coastal, PAGES, type PlacePage } from "./places.js";
@@ -364,6 +365,28 @@ function discover(p: PlacePage): { live: Live; more: string } | undefined {
       rest.length ? html`<details class="plus"><summary>${rest.length === 1 ? "Un autre lieu" : `Les ${rest.length} autres lieux`}</summary><ul class="rows lieux cols">${rest.map(lieuLi)}</ul></details>` : ""}${
       html`<p class="note">Liste du SIT de La Réunion, mise à jour chaque semaine (version du ${dayMonth(decouvrir.LISTE_DU)}). Horaires et visites\u00a0: à demander au lieu.</p>`}`.texte,
   };
+}
+
+/**
+ * The commune's historic monuments (vie/monuments.ts), bundled, folded whole like the schools: each name leads to its
+ * notice on POP, the ministry's platform; Saint-Denis has more than 60. #patrimoine opens it (pages.ts), from the day's
+ * page and the map's layer. A commune with none: nothing (moved from the day's page, review of the pages of 23/12/2026).
+ */
+function heritage(p: PlacePage): Html | "" {
+  const list = monuments.ofCommune(p.nom);
+  if (!list.length) return "";
+  const item = (m: monuments.Monument) => {
+    // A monument on two communes says the other one.
+    const aussi = monuments.autres(m, p.nom);
+    const note = [monuments.protege(m), m.adresse, aussi.length ? `aussi ${aussi.map(aCommune).join(", ")}` : ""].filter(Boolean).join(" · ");
+    return html`<li><a href="${lienSur(monuments.notice(m))}" rel="noopener"${brut(fenetre(monuments.notice(m)))}>${m.nom}</a> <span class="note">${note}</span></li>`;
+  };
+  return html`<section id="patrimoine" aria-labelledby="h-patrimoine"><details class="card plus cplie"><summary><h2 id="h-patrimoine">Monuments historiques ${aCommune(p.nom)} <span class="note">${list.length}</span></h2></summary>
+  <p>${list.length > 1 ? `${list.length} monuments classés ou inscrits` : "Un monument classé ou inscrit"}, d'après la base Mérimée du ministère de la Culture, liste du ${monuments.FICHIER_DU.split("-").reverse().join("/")}\u00a0: chaque nom mène à sa notice.</p>
+  <ul class="plain">${list.map(item)}</ul>
+  <p class="sources">Source\u00a0: ${brut(credits([credit(monuments.SOURCE)]))}.</p>
+</details></section>
+`;
 }
 
 /** The places to go with children (vie/enfants.ts): how many, and of which kinds. */
@@ -946,7 +969,7 @@ ${brut(texteDe(p))}${habiter.length ? html`<section aria-labelledby="h-habiter">
   <p>Des chiffres publiés une fois par an, par trimestre, par mois ou par semaine, chacun avec sa date.</p></div>
   <ul class="tiles" aria-label="Habiter ${aCommune(p.nom)}">${habiter.map((t) => brut(tile(t)))}</ul>
 </section>
-` : ""}${schools(p)}${doctors(p)}${votesSummary(p)}${brut(texteStable(COMMUNE_LIRE, faq))}
+` : ""}${schools(p)}${doctors(p)}${votesSummary(p)}${heritage(p)}${brut(texteStable(COMMUNE_LIRE, faq))}
 <section aria-labelledby="h-ile">
   <h2 id="h-ile">Et pour toute l'île</h2>
   <ul class="tiles" aria-label="Toute l'île">${island.map((t) => brut(tile(t)))}</ul>

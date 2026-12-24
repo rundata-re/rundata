@@ -268,7 +268,7 @@ export const CATEGORIES: Category[] = [
     nom: "Patrimoine",
     icon: "history",
     tools: [],
-    about: "Les monuments historiques de chaque commune, classés ou inscrits, d'après la base Mérimée du ministère de la Culture : sur la page du jour de la commune et sur la carte.",
+    about: "Les monuments historiques de chaque commune, classés ou inscrits, d'après la base Mérimée du ministère de la Culture : sur la fiche de la commune et sur la carte.",
     horsAccueil: true,
   },
 ];

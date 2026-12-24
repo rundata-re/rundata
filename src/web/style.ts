@@ -604,6 +604,8 @@ ${["sortie", "routes", "sentiers", "volcan", "mer", "velos", "meteo", "air"].map
 .duo{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start}
 @media (min-width:58rem){.duo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .duo .chat{box-shadow:var(--shadow);border:1px solid var(--line)}
+/* The home page's way to /mcp, beside its sample exchange. */
+.ia-carte{display:grid;gap:.8rem;align-content:center;align-self:stretch}.ia-carte p{margin:0}.ia-suite{font-weight:700}
 @media (max-width:40rem){.corps{gap:2.8rem}.sec-h p:not(.eyebrow){font-size:.98rem}}
 .facts{display:flex;flex-wrap:wrap;gap:.5rem}
 .facts span{font-size:.92rem;padding:.35rem .85rem;border-radius:999px;background:var(--surface);border:1px solid var(--line)}

@@ -13,6 +13,7 @@ import { historiquePage } from "../src/web/historique.js";
 import { agendaEvents, eventSummary, agendaPage } from "../src/web/agenda.js";
 import { agendaEnd, dernierJour } from "../src/web/fiches.js";
 import { feuxPage } from "../src/web/feux.js";
+import { connecteurPage } from "../src/web/connecteur.js";
 import { homePage } from "../src/web/home.js";
 import og from "../src/web/og.json" with { type: "json" };
 import rubriques from "../src/web/og-rubriques.json" with { type: "json" };
@@ -59,7 +60,11 @@ describe("search engines", () => {
   });
 
   it("find no ?maj= address in the pages: the time is added on the click, to a link they do not follow", () => {
-    for (const html of [homePage(O, null, NOW), meteoPage(O, null, NOW), placePage(O, pageOf("cilaos")!, null, NOW), agendaPage(O, null, NOW)]) {
+    // The home page sends to /mcp, which has its buttons: none of its own, and no ?maj= either.
+    const home = homePage(O, null, NOW);
+    expect(home).not.toContain("maj%3D");
+    expect(home).not.toMatch(/\?maj=\d/);
+    for (const html of [connecteurPage(O), meteoPage(O, null, NOW), placePage(O, pageOf("cilaos")!, null, NOW), agendaPage(O, null, NOW)]) {
       expect(html).not.toContain("maj%3D");
       expect(html).not.toMatch(/\?maj=\d/);
       const links = html.match(/<a href="https:\/\/(chatgpt\.com\/\?|claude\.ai\/new\?)[^>]*>/g)!;

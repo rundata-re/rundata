@@ -12,6 +12,7 @@ import * as feux from "../src/providers/feux.js";
 import { alerteOf, buildHome, buildPlace, buildSea, type SeaData, snapshot, withoutForecast } from "../src/web/data.js";
 import * as coraux from "../src/providers/coraux.js";
 import { buildSatellites, SATELLITES } from "../src/tools/mer.js";
+import { connecteurPage } from "../src/web/connecteur.js";
 import { homePage } from "../src/web/home.js";
 import { communesPage } from "../src/web/commune.js";
 import { VERSION } from "../src/server.js";
@@ -404,8 +405,8 @@ describe("home page", () => {
     expect(page).toMatch(/<a class="k-velos" href="\/velos"><span class="kb">/);
   });
 
-  it("tells ChatGPT users how to refresh the list of tools it keeps", () => {
-    const page = homePage("https://rundata.re", null, NOW);
+  it("tells ChatGPT users how to refresh the list of tools it keeps, on /mcp, where the home page leads", () => {
+    const page = connecteurPage("https://rundata.re");
     for (const words of ["<b>Des outils manquent ?</b>", "<b>Paramètres → Intégrations → Plugins</b>", "<b>Actualiser les outils</b>", "<b>Supprimer l'application</b>"]) expect(page).toContain(words);
   });
 

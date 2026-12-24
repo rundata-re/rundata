@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coastText, vigilanceMeteo, vigilanceWarnings } from "../src/tools/vigilance.js";
+import { alerteOf } from "../src/web/data.js";
 import { unzip } from "../src/zip.js";
 import { meteoFrance } from "./contexte.js";
 
@@ -103,19 +104,61 @@ describe("waves-submersion on several coasts", () => {
     expect(b.vagues_submersion.map((c: { zone: string }) => c.zone)).toHaveLength(3);
   });
 
-  it("in the other tools' warning: four zones named at most, the others counted, one full stop", async () => {
+  it("in the other tools' warning: every zone named, each colour and phenomenon once, never cut", async () => {
     const v = await swell();
     v.zones["VIGI974-57"] = { 9: [{ couleur: 2, debut: "2026-10-22T12:02:24Z" }] };
     v.zones["VIGI974-58"] = { 9: [{ couleur: 2, debut: "2026-10-22T12:02:24Z" }] };
     const store = new MemoryStore();
     await store.put(mf.KEY, { value: v, fetchedAt: NOW.getTime() });
     const w = await vigilanceWarnings(new Cache(store, () => NOW.getTime()), NOW);
-    expect(w.lignes).toHaveLength(1);
-    const line = w.lignes[0];
-    expect(line.startsWith("Vigilance Météo-France en cours : orange vagues - submersion (Zone côtière de la Pointe au Sel au Cap Chevron (Saint-Joseph)), jaune")).toBe(true);
-    expect(line.match(/vagues - submersion \(Zone côtière/g)).toHaveLength(4);
-    expect(line).toMatch(/\) et 1 autre vigilance\. Détails avec vigilance_meteo\.$/);
-    expect(line).not.toContain("…");
+    expect(w.lignes).toEqual([
+      "Vigilance Météo-France en cours : orange vagues - submersion (Zone côtière de la Pointe au Sel au Cap Chevron (Saint-Joseph)), jaune vagues - submersion (Zone côtière du Cap Chevron (Saint-Joseph) à la Pointe de la Table, Zone côtière de la Pointe des Aigrettes à la Pointe au Sel, Zone côtière de la Pointe des Galets à la Pointe des Aigrettes, Zone côtière du Cap Bernard à la Pointe des Galets). Détails avec vigilance_meteo.",
+    ]);
     expect(w.officiel).toBe("Consulter le site officiel de Météo-France : https://vigilance.meteofrance.fr/fr/la-reunion");
+    // The banner counts the coasts that are not all in it: no names in brackets within brackets.
+    expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : orange vagues - submersion (1 zone côtière), jaune vagues - submersion (4 zones côtières).");
+  });
+
+  it("the banner with 3 phenomena on 7 coasts of 8: the coasts counted, the land zones named, short enough for 3 lines at 390 px", async () => {
+    const v = await swell();
+    for (const z of Object.keys(v.zones)) v.zones[z] = {};
+    const p = (couleur: number) => [{ couleur, debut: "2026-10-22T03:00:00Z" }];
+    const coasts = Object.keys(mf.ZONES).filter((k) => mf.ZONES[k].startsWith("Zone côtière"));
+    for (const z of coasts.slice(1)) v.zones[z] = { 9: p(3), 1: p(2), 12: p(2) };
+    for (const z of ["VIGI974-11", "VIGI974-12", "VIGI974-14"]) v.zones[z] = { 1: p(2), 12: p(2) };
+    const texte = alerteOf(v, NOW)!.texte;
+    expect(texte).toBe(
+      "Vigilance Météo-France : orange vagues - submersion (7 zones côtières), jaune vents forts (Nord, Est, Sud, 7 zones côtières), jaune fortes pluies / orages (Nord, Est, Sud, 7 zones côtières).",
+    );
+    expect(texte.length).toBeLessThanOrEqual(200);
+    expect(texte).not.toMatch(/\([^)]*\(/);
+    // The tools keep every coast's name.
+    const store = new MemoryStore();
+    await store.put(mf.KEY, { value: v, fetchedAt: NOW.getTime() });
+    const [line] = (await vigilanceWarnings(new Cache(store, () => NOW.getTime()), NOW)).lignes;
+    for (const z of coasts.slice(1)) expect(line).toContain(mf.ZONES[z]);
+  });
+
+  it("one phenomenon on the 5 land zones: « sur toute l'île », the same on the banner and in the other tools (bulletin of 24/12/2026 07:01)", async () => {
+    const v = await swell();
+    const heat = { 6: [{ couleur: 2, debut: "2026-10-22T03:00:00Z" }] };
+    for (const z of Object.keys(v.zones)) v.zones[z] = {};
+    for (const z of ["VIGI974-11", "VIGI974-12", "VIGI974-13", "VIGI974-14", "VIGI974-15"]) v.zones[z] = structuredClone(heat);
+    const warn = async () => {
+      const store = new MemoryStore();
+      await store.put(mf.KEY, { value: v, fetchedAt: NOW.getTime() });
+      return (await vigilanceWarnings(new Cache(store, () => NOW.getTime()), NOW)).lignes;
+    };
+    expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : jaune fortes chaleurs sur toute l'île.");
+    expect(await warn()).toEqual(["Vigilance Météo-France en cours : jaune fortes chaleurs sur toute l'île. Détails avec vigilance_meteo."]);
+    // Four land zones of five: named, none dropped, no « … ».
+    v.zones["VIGI974-13"] = {};
+    expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : jaune fortes chaleurs (Nord, Est, Sud, Ouest).");
+    // Another phenomenon beside it, and every coast: each said once, worst first.
+    v.zones["VIGI974-13"] = structuredClone(heat);
+    for (const z of Object.keys(mf.ZONES).filter((k) => mf.ZONES[k].startsWith("Zone côtière"))) v.zones[z] = { 9: [{ couleur: 3, debut: "2026-10-22T03:00:00Z" }] };
+    expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : orange vagues - submersion (toutes les côtes), jaune fortes chaleurs sur toute l'île.");
+    expect(await warn()).toEqual(["Vigilance Météo-France en cours : orange vagues - submersion (toutes les côtes), jaune fortes chaleurs sur toute l'île. Détails avec vigilance_meteo."]);
+    expect(alerteOf(v, NOW)?.texte).not.toContain("…");
   });
 });

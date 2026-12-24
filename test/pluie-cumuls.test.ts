@@ -1,4 +1,4 @@
-import { Script } from "node:vm";
+import { runInNewContext, Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as meteofrance from "../src/providers/meteofrance.js";
@@ -96,6 +96,55 @@ describe("/meteo's « Pluie tombée »", () => {
     // Both scripts are valid JavaScript.
     expect(() => new Script(js)).not.toThrow();
     expect(() => new Script(CUMULS_LOADER)).not.toThrow();
+  });
+
+  it("opened on an anchor below it, asks nothing near it until the page is loaded and the scroll has stopped", () => {
+    const run = (hash: string, after: boolean | null) => {
+      const ev: Record<string, () => void> = {};
+      const timers: (() => void)[] = [];
+      const seen = { observed: 0, scripts: 0 };
+      const cu = { hidden: true, dataset: { cumuls: "/meteo/cumuls.js" }, compareDocumentPosition: () => (after ? 4 : 2) };
+      const ctx = {
+        location: { hash },
+        scrollY: 0,
+        document: {
+          readyState: "interactive",
+          getElementById: (id: string) => (id === "pluie-tombee" ? cu : id === "h-faq" && after !== null ? {} : null),
+          createElement: () => ({}),
+          head: { append: () => void seen.scripts++ },
+        },
+        window: { IntersectionObserver: true },
+        IntersectionObserver: class { observe() { seen.observed++; } disconnect() {} },
+        addEventListener: (e: string, f: () => void) => void (ev[e] = f),
+        setTimeout: (f: () => void) => void timers.push(f),
+      };
+      runInNewContext(`var window=this;${CUMULS_LOADER}`, ctx);
+      const tick = (y: number) => { ctx.scrollY = y; timers.shift()!(); };
+      return { ctx, cu, ev, seen, tick };
+    };
+    // No anchor: watched at once, as before.
+    const plain = run("", null);
+    expect(plain.cu.hidden).toBe(false);
+    expect(plain.seen.observed).toBe(1);
+    // An anchor below it: nothing before the page's load, nothing while the scroll moves, then watched once it stood still.
+    const low = run("#h-faq", true);
+    expect(low.seen.observed).toBe(0);
+    low.ev.load();
+    for (const y of [400, 2000, 6000, 8675]) low.tick(y);
+    expect(low.seen.observed).toBe(0);
+    low.tick(8675);
+    low.tick(8675);
+    expect(low.seen.observed).toBe(0);
+    low.tick(8675);
+    expect(low.seen.observed).toBe(1);
+    expect(low.seen.scripts).toBe(0);
+    // An anchor above it, or one the page does not have: watched as soon as the page is loaded.
+    for (const [hash, after] of [["#h-faq", false], ["#nulle-part", null]] as const) {
+      const r = run(hash, after);
+      expect(r.seen.observed).toBe(0);
+      r.ev.load();
+      expect(r.seen.observed).toBe(1);
+    }
   });
 
   it("serves its script at its address, kept a year", async () => {

@@ -942,7 +942,7 @@ overflow-x:auto;scroll-snap-type:x mandatory}
 .ligne{display:none}
 @media (max-width:599.98px){
 [data-court]>.wrap,[data-court]>.card{display:none}
-[data-court]>.ligne{display:flex;align-items:center;gap:.45rem;padding:.5rem 16px;color:inherit;font-size:.95rem;font-weight:700;line-height:1.3;text-decoration:none}
+[data-court]>.ligne{display:flex;align-items:center;gap:.45rem;margin:0;padding:.5rem 16px;color:inherit;font-size:.95rem;font-weight:700;line-height:1.3;text-decoration:none}
 .ligne .txt{flex:1;min-width:0}.ligne .nw{white-space:nowrap}
 .volcan-une[data-court]{padding:0;max-width:none}
 .volcan-une>.ligne{background:#8c2410;color:#fff}}

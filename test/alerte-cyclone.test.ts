@@ -119,7 +119,7 @@ describe("the pré-alerte has no colour", () => {
     const a = alerteOf(pre, NOW);
     expect(a).toMatchObject({ couleur: 2, neutre: true });
     const html = vigilancePage("https://rundata.re", { value: pre, fetchedAt: NOW, stale: false }, NOW, a);
-    expect(html).toContain('<div class="alerte vg vgpre" role="status">');
+    expect(html).toContain('<div class="alerte vg vgpre" data-court role="status"><p class="ligne">');
     expect(html).not.toMatch(/class="[^"]*\bvg2\b[^"]*">(?:⚠ )?[^<]*pr[ée]-alerte/i);
     // An orange alert keeps its colour; a yellow vigilance for rain too.
     expect(alerteOf(bulletin([[8, "2026-10-24T06:00:00"]]), NOW)?.neutre).toBeUndefined();

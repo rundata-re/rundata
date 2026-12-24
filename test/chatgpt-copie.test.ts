@@ -25,7 +25,7 @@ function page(link: { href: string; dataset: Record<string, string> }, opts: { c
 }
 
 const OK = "Question copiée : collez-la dans ChatGPT si elle n'y est pas.";
-const NON = "Si la question n'est pas dans ChatGPT, recopiez-la ci-dessous.";
+const NON = "Si la question n'est pas dans ChatGPT, recopiez\u2011la ci-dessous.";
 const ask = (href: string) => ({ href, dataset: { copie: "", ok: OK, non: NON } });
 const Q = "Que se passe-t-il en ce moment à La Réunion ? Lis https://rundata.re/?maj=19h40";
 
@@ -64,7 +64,7 @@ describe("the links that copy, in the pages", () => {
     const html = homePage(O, null, NOW);
     const chatgpt = html.match(/<a href="https:\/\/chatgpt\.com\/\?hints=search[^>]*>/g)!;
     expect(chatgpt.length).toBeGreaterThanOrEqual(2);
-    for (const a of chatgpt) expect(a).toContain(`data-copie="" data-ok="Question copiée : collez-la dans ChatGPT si elle n&#39;y est pas." data-non="Si la question n&#39;est pas dans ChatGPT, recopiez-la ci-dessous."`);
+    for (const a of chatgpt) expect(a).toContain(`data-copie="" data-ok="Question copiée : collez-la dans ChatGPT si elle n&#39;y est pas." data-non="Si la question n&#39;est pas dans ChatGPT, recopiez\u2011la ci-dessous."`);
     for (const a of html.match(/<a href="https:\/\/claude\.ai\/new[^>]*>/g)!) expect(a).not.toContain("data-copie");
     expect(html).toMatch(/Claude <svg[^]*?<\/svg><\/a><\/p><p class="copie" role="status" lang="fr" hidden><\/p><p class="askq">/);
   });

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 24 décembre 2026
 
+- Sur téléphone, le haut des pages prend moins de place : la première donnée apparaît plus haut.
 - Page trafic et outil actualites : la fin d'un accident sous un autre titre retire l'annonce de la même route et du même échangeur.
 - Fiche de chaque commune : « en ce moment » d'abord (météo, vigilance, eau), la présentation ensuite, les écoles repliées.
 - Le bas des pages tient sur un écran de téléphone : votre IA, l'avis, les sources et les liens du pied se déplient d'un geste.

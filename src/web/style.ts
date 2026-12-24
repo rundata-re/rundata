@@ -786,6 +786,13 @@ border-radius:6px;padding:.2rem .5rem;background:var(--warn-bg);color:var(--lave
 .crumbs ol{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.3rem}
 .crumbs li+li::before{content:"› ";content:"› " / "";opacity:.6}
 .band .crumbs a{color:var(--on-night-muted)}
+/* On a phone, the page's head in fewer lines, so that its first figure comes up on the first screen (about 450 px
+   before it at 390 px, 23/12/2026): the pill becomes one plain line under the breadcrumb, without its capitals or its
+   frame, in --on-night (--on-night-muted fell to 4.3:1 on the photo's light parts), and an address in it is not broken
+   after its dot (« infotrafic. » then « re » alone); less space around the title; the title and the sentence under it a little smaller. */
+@media (max-width:47.99rem){.crumbs{padding-top:1.2rem}.intro{padding-block-start:.5rem;gap:1.6rem}.pitch{gap:.75rem}
+.pitch>.pill{background:none;border:0;padding:0;border-radius:0;text-transform:none;letter-spacing:0;font-size:.88rem;font-weight:600;color:var(--on-night)}.pitch>.pill wbr{display:none}
+.pitch>h1{font-size:clamp(1.9rem,8.4vw,2.2rem)}.pitch>.hook{font-size:1rem;font-weight:500;margin-top:-.3rem}}
 .now{display:flex;align-items:flex-end;gap:.5rem 1.2rem;flex-wrap:wrap}
 /* A band's big figure (« 24,2 °C », 2.8 em wide): at most 28 % of the screen's width when 3.5rem is more, so that on a
    320 px phone with the text at 200 % it is no longer 315 px wide in a 288 px column; the same as before at 100 and 150 %,

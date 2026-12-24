@@ -584,13 +584,15 @@ const busFaq = (): Faq[] => [
  */
 export function linesList(): string {
   const all = [...linePages().values()];
-  return html`<section aria-labelledby="h-lignes"><div class="sec-h"><h2 id="h-lignes">Les lignes</h2>
-  <p>Les arrêts de chaque ligne dans l'ordre, dans chaque sens, et ses départs du jour.</p></div>
+  // Folded whole: the networks' lists, folded each, took a phone's screen below the stations. No count in its summary:
+  // these are the lines with a page, fewer than all the lines the top of /bus counts.
+  return html`<section aria-labelledby="h-lignes"><details class="pli"><summary><h2 id="h-lignes">Les lignes</h2></summary>
+  <p>Les arrêts de chaque ligne dans l'ordre, dans chaque sens, et ses départs du jour.</p>
   ${LINE_NETWORKS.map((net) => {
     const mine = all.filter((p) => p.reseau === net);
     return html`<details class="card lignes"><summary><h3>${transit.NETWORKS[net]?.nom ?? net}</h3> <span class="note">${mine.length} lignes</span></summary><ul class="rows cols lieux">${mine.map((p) => html`<li><a href="${LINE_PATH}/${p.slug}">Ligne ${p.ligne}</a>${p.nom ? html`<small>${p.nom}</small>` : ""}</li>`)}</ul></details>`;
   })}
-</section>`.texte;
+</details></section>`.texte;
 }
 
 /** A network's information line and site under its name on /bus, as the tool gives them (CONTACTS). */
@@ -641,8 +643,8 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
     <p class="pill"><span class="dot"></span>Horaires du jour</p>
     <h1>Les prochains bus et cars à La Réunion</h1>
     ${status}
-    ${brut(stopSearch())}
     ${brut(arretsAutour())}
+    ${brut(stopSearch())}
     ${brut(ask(`Kansa i pas lo prochin bis la gar Sin-Pyèr ? Gèt si ${url} é di amwin.`,
       `Quand passe le prochain bus à la gare routière de Saint-Pierre ? Lis ${url} et dis-le-moi.`))}
   </div>
@@ -653,9 +655,11 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
   <p>D'un arrêt, d'une commune ou d'un lieu à un autre, tous réseaux confondus, d'après les horaires prévus.</p></div>
   ${brut(journeyForm({}, nowAsked(now).jour))}</section>
 <section aria-labelledby="h-gares">
-  <div class="sec-h"><p class="eyebrow">En ce moment</p><h2 id="h-gares">Prochains départs dans les gares routières</h2>
-  <p>Toutes les lignes qui partent de chaque gare, tous réseaux confondus, au plus trois départs par ligne et par direction.</p></div>
+  <p class="eyebrow">En ce moment</p>
+  <details class="pli"><summary><h2 id="h-gares">Prochains départs dans les gares routières${d?.gares.length ? html` <small>· ${d.gares.length}\u00a0gares</small>` : ""}</h2></summary>
+  <p>Toutes les lignes qui partent de chaque gare, tous réseaux confondus, au plus trois départs par ligne et par direction.</p>
   ${gares}
+  </details>
   ${d ? html`<p class="sources">Sources : ${brut(credits(d.sources))}.</p>` : ""}
   ${brut(lienJeux())}
 </section>

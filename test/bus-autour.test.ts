@@ -5,6 +5,7 @@ import * as transit from "../src/providers/transit.js";
 import { searchPage } from "../src/web/arret.js";
 import { estDeclare } from "../src/web/scripts-declares.js";
 import { ARRETS_AUTOUR, ARRETS_LISTE, arretsAutour, arretsListe, SCRIPT } from "../src/web/arrets-autour.js";
+import type { BusData } from "../src/web/data.js";
 import { busPage } from "../src/web/domains.js";
 import { site } from "../src/web/site.js";
 
@@ -20,6 +21,39 @@ describe("« Arrêts autour de moi » on /bus", () => {
       expect(html).toContain(`<div class="autour" id="arrets-autour" hidden><button type="button" class="btn sun" id="arrets-autour-btn">Arrêts autour de moi</button>`);
       expect(html).toContain("Votre position ne quitte pas votre appareil.");
     }
+  });
+
+  // Review of the pages of 23/12/2026: at 390 px the button was below the fold, under the stop search, and the stations'
+  // departures and the lines took most of the page's 18 screens, unfolded.
+  it("is in the first screen of /bus, before the stop search; the stations' departures and the lines folded, nothing taken away", () => {
+    const depart = (heure: string, ligne: string) => ({ heure, dans_min: 10, ligne, direction: "St-Denis", reseau: "Car Jaune", arret: "Gare" });
+    const d: BusData = {
+      gares: [
+        { commune: "Saint-Pierre", arrets: [], departs: [depart("08:10", "O2")], complet_min: 180 },
+        { commune: "Le Tampon", arrets: [], departs: [depart("08:20", "S3")], complet_min: 180 },
+      ],
+      reseaux: [{ nom: "Car Jaune", lignes: 20, exploitant: "Région Réunion" }],
+      sources: [],
+    } as unknown as BusData;
+    const html = busPage(O, { value: d, fetchedAt: NOW, stale: false }, NOW);
+    const at = (s: string) => {
+      const i = html.indexOf(s);
+      expect(i, s).toBeGreaterThan(-1);
+      return i;
+    };
+    const intro = html.slice(at('<div class="wrap intro">'), at('<figure class="card mapcard">'));
+    expect(intro.indexOf('<div class="now">')).toBeLessThan(intro.indexOf('id="arrets-autour"'));
+    expect(intro.indexOf('id="arrets-autour"')).toBeLessThan(intro.indexOf("<form"));
+    expect(html).toContain('<details class="pli"><summary><h2 id="h-gares">Prochains départs dans les gares routières <small>· 2\u00a0gares</small></h2></summary>');
+    expect(html).toContain('<details class="pli"><summary><h2 id="h-lignes">Les lignes</h2></summary>');
+    expect(html).not.toMatch(/<details class="pli" open/);
+    // Each station with its departures, and each network's lines, still there inside its fold.
+    const gares = html.slice(at('id="h-gares"'), at('<p class="sources">'));
+    expect(gares.match(/<li class="card"><h3>Gare /g)).toHaveLength(2);
+    expect(gares).toContain("<b>O2</b>");
+    const lignes = html.slice(at('id="h-lignes"'));
+    expect(lignes.indexOf('<details class="card lignes">')).toBeGreaterThan(-1);
+    expect(lignes.indexOf('<details class="card lignes">')).toBeLessThan(lignes.indexOf("</details></section>"));
   });
 
   it("lists every stop page, with where it stands", () => {

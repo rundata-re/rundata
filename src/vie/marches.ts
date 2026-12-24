@@ -286,8 +286,20 @@ export interface Annonce {
   lien: string;
   /** The day of the announcement: « 07/12/2026 ». */
   du: string;
+  /** Its town hall: « Ville de Saint-Joseph ». */
+  organisme: string;
 }
-const annonceDe = (c: Changement): Annonce => ({ d_apres: `${c.organisme}, annonce du ${dayMonthYear(c.annonce)}`, lien: c.url, du: dayMonthYear(c.annonce) });
+const annonceDe = (c: Changement): Annonce => ({ d_apres: `${c.organisme}, annonce du ${dayMonthYear(c.annonce)}`, lien: c.url, du: dayMonthYear(c.annonce), organisme: c.organisme });
+
+/** An announcement as a source of the list « Sources »: its town hall, its day and its page, under the licence of the market's page. */
+export const sourceAnnonce = (a: Annonce, page: SourceInfo): SourceInfo => ({
+  id: `${page.id}_annonce`,
+  nom: `${a.organisme} : annonce du ${a.du}`,
+  organisme: a.organisme,
+  licence: page.licence,
+  attribution: a.organisme,
+  url: a.lien,
+});
 
 /** What a market says on a day when it is not held at its usual hours: a change announced, or a public holiday. */
 export interface Exception {

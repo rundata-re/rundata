@@ -121,6 +121,23 @@ describe("a change of day announced by the town hall", () => {
     expect(html).toMatch(/<li>Marché aujourd'hui : <a href="[^"]*Modification-exceptionnelle-des"/);
   });
 
+  it("cites the announcement among the sources, with its day, beside the market's page, in the tool and on /aujourdhui", () => {
+    const sj = pageOf("saint-joseph")!;
+    for (const day of ["2026-12-24", "2026-12-25"]) {
+      const r = resume(sj, {} as never, at(day));
+      const names = r.sources.map((s) => s.source);
+      expect(names).toContain("Ville de Saint-Joseph : annonce du 07/12/2026");
+      // The page still gives the market's place and usual hours.
+      expect(names).toContain("Mairie de Saint-Joseph : « Marché forain du Sud Sauvage », page du 05/01/2018");
+      expect(names.filter((n) => n.startsWith("Ville de Saint-Joseph : annonce"))).toHaveLength(1);
+      const html = aujourdhuiPage("https://rundata.re", sj, r, null);
+      expect(html).toContain("Ville de Saint-Joseph : annonce du 07/12/2026 (Information publique de la commune");
+    }
+    // Once the announcement is over, the market's page alone.
+    const after = resume(sj, {} as never, at("2027-01-08")).sources.map((s) => s.source);
+    expect(after.some((n) => n.includes("annonce du"))).toBe(false);
+  });
+
   it("is « Pas de marché aujourd'hui » on Friday 25/12, in the summary and on /aujourdhui, and not counted among the day's markets", () => {
     const sj = pageOf("saint-joseph")!;
     const r = resume(sj, {} as never, at("2026-12-25"));

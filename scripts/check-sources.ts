@@ -2,8 +2,8 @@
  * The daily check of the sources through rundata.re (src/bin/check-sources.ts): `npx tsx scripts/check-sources.ts
  * [origin]`. Run every morning by .github/workflows/sources.yml. A point that fails is checked once more a minute
  * later; what still fails is printed, written to the job's summary, and fails the job: the failure is the alert.
- * A problem that a breakdown of scripts/pannes-amont.json covers (upstream, known, said on the site, dated, 7 days at
- * most) is a warning instead, in the summary too, and does not fail the job; so is an answer whose size follows the
+ * A problem that a breakdown of scripts/pannes-amont.json covers (upstream, known, said on the site, dated from its
+ * first day, 7 days at most from its last review) is a warning instead, in the summary too, and does not fail the job; so is an answer whose size follows the
  * day's data, past its cap but within its margin (SUIT_LES_DONNEES).
  */
 import { appendFileSync, readFileSync } from "node:fs";
@@ -74,7 +74,7 @@ const summary = (echecs.length
   taillesSummary(tailles);
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
-for (const { probleme: p, panne: e } of connus) console.log(`::warning::${p.point} : ${p.motif} (panne amont connue depuis le ${e.depuis}, jusqu'au ${e.jusqu_au})`);
+for (const { probleme: p, panne: e } of connus) console.log(`::warning::${p.point} : ${p.motif} (panne amont connue depuis le ${e.depuis}${e.revue_le ? `, revue le ${e.revue_le}` : ""}, jusqu'au ${e.jusqu_au})`);
 for (const p of tailles) console.log(`::warning::${p.point} : ${p.motif}`);
 for (const p of echecs) console.error(`::error::${p.point} : ${p.motif}`);
 if (echecs.length) process.exitCode = 1;

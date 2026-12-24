@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "point": "volcan_seismes",
+    "motif": "copie de secours de « Caméras de l'Observatoire volcanologique du Piton de la Fournaise (OVPF-IPGP) »",
+    "depuis": "2026-12-18",
+    "revue_le": "2026-12-24",
+    "jusqu_au": "2026-12-31",
+    "pourquoi": "ipgp.fr ne répond plus depuis le 18/12 : l'outil le dit, avec l'heure de sa dernière lecture, et /volcan date la dernière image de la caméra."
+  },
+  {
+    "point": "volcan_seismes",
+    "motif": "copie de secours de « Bulletin préliminaire d'activité de l'Observatoire volcanologique du Piton de la Fournaise (OVPF-IPGP) »",
+    "depuis": "2026-12-18",
+    "revue_le": "2026-12-24",
+    "jusqu_au": "2026-12-31",
+    "pourquoi": "ipgp.fr ne répond plus depuis le 18/12 : l'outil le dit, avec l'heure de sa dernière lecture, et /volcan date la dernière image de la caméra."
+  }
+]

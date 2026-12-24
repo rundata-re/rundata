@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-24T09:12:00+04:00", texte: "Fiches sentier\u00a0: la méthode (trace GPX, sources, aires d'accueil) est dite une fois sur /randonnees, les consignes restent sur chaque fiche." },
   { date: "2026-12-24T08:44:00+04:00", texte: "Météo, bus, sentiers, eau, carburants, sécheresse, communes\u00a0: «\u00a0Comment lire cette page\u00a0» et les questions fréquentes, en bas dans un pli." },
   { date: "2026-12-24T08:41:00+04:00", texte: "Eau et sentiers\u00a0: la baignade repliée par côte, le robinet replié par commune, les sentiers fermés groupés par cirque ou massif." },
   { date: "2026-12-24T08:36:00+04:00", texte: "Page du jour d'une commune\u00a0: un marché déplacé par sa mairie cite aussi son annonce, avec sa date, dans les sources." },

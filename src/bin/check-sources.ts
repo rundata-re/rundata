@@ -459,13 +459,18 @@ export function checkPage(c: PageCheck, status: number, cacheControl: string, ht
  * A breakdown of a source, upstream of rundata.re, already known and said on the site (scripts/pannes-amont.json): a
  * problem it covers is a warning, written in the job's summary, and does not fail the check. Each entry is dated and
  * lasts 7 days at most (`depuis` to `jusqu_au`, days of La Réunion): past it, the problem fails again until the entry
- * is reviewed. Any other problem still fails the check: the failure stays the alert.
+ * is reviewed. A breakdown longer than that keeps its real first day in `depuis`, said in the warning, and counts its
+ * 7 days from `revue_le`, the day it was last checked to be still upstream (ipgp.fr silent from 18/12/2026: the check
+ * red every morning for it alone). Any other problem still fails the check: the failure stays the alert.
  */
 export interface PanneConnue {
   point: string;
   /** The start of the problem's motif it covers, « production d'il y a » for « production d'il y a 62,1 h (seuil 3 h) ». */
   motif: string;
+  /** The breakdown's first day. */
   depuis: string;
+  /** The day it was last checked to be still upstream, when after `depuis`: its 7 days count from it. */
+  revue_le?: string;
   jusqu_au: string;
   pourquoi: string;
 }
@@ -479,9 +484,11 @@ const daysBetween = (a: string, b: string) => (Date.parse(`${b}T00:00:00Z`) - Da
 /** What is wrong with an entry of the list itself; undefined when it can be used. */
 function entreeFausse(e: PanneConnue): string | undefined {
   if (!e.point || !e.motif || !e.pourquoi) return "point, motif ou pourquoi manquant";
-  if (!DAY.test(e.depuis) || !DAY.test(e.jusqu_au) || Number.isNaN(Date.parse(e.depuis)) || Number.isNaN(Date.parse(e.jusqu_au))) return "dates illisibles (AAAA-MM-JJ)";
-  const span = daysBetween(e.depuis, e.jusqu_au);
-  if (span < 0) return "jusqu_au avant depuis";
+  const days = [e.depuis, e.jusqu_au, ...(e.revue_le === undefined ? [] : [e.revue_le])];
+  if (days.some((d) => typeof d !== "string" || !DAY.test(d) || Number.isNaN(Date.parse(d)))) return "dates illisibles (AAAA-MM-JJ)";
+  if (e.revue_le !== undefined && e.revue_le < e.depuis) return "revue_le avant depuis";
+  const span = daysBetween(e.revue_le ?? e.depuis, e.jusqu_au);
+  if (span < 0) return e.revue_le === undefined ? "jusqu_au avant depuis" : "jusqu_au avant revue_le";
   if (span > PANNE_MAX_JOURS) return `plus de ${PANNE_MAX_JOURS} jours (${span})`;
   return undefined;
 }
@@ -514,6 +521,6 @@ export function trierPannes(problems: Probleme[], pannes: PanneConnue[], now: Da
 export const pannesSummary = (connus: { probleme: Probleme; panne: PanneConnue }[]) =>
   connus.length
     ? `\n### Pannes amont connues : ${connus.length} avertissement(s), sans échec\n\n| Point | Motif | Depuis | Jusqu'au | Pourquoi |\n|---|---|---|---|---|\n${connus
-        .map(({ probleme: p, panne: e }) => `| ${p.point} | ${p.motif.replace(/\|/g, "/")} | ${e.depuis} | ${e.jusqu_au} | ${e.pourquoi.replace(/\|/g, "/")} |`)
+        .map(({ probleme: p, panne: e }) => `| ${p.point} | ${p.motif.replace(/\|/g, "/")} | ${e.depuis} | ${e.jusqu_au}${e.revue_le ? ` (revue le ${e.revue_le})` : ""} | ${e.pourquoi.replace(/\|/g, "/")} |`)
         .join("\n")}\n`
     : "";

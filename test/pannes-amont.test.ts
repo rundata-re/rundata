@@ -13,6 +13,31 @@ describe("the known breakdowns upstream of the check of the sources", () => {
     expect(trierPannes([], LISTE, new Date("2026-11-23T03:11:00Z")).echecs).toEqual([]);
   });
 
+  it("covers, from its first day in force, the problem each entry of the list is written for", () => {
+    for (const e of LISTE) {
+      const jour = new Date(`${e.revue_le ?? e.depuis}T12:00:00+04:00`);
+      const p = { point: e.point, motif: `${e.motif}, lue le 18/12 17:02, il y a 134,2 h (seuil 6 h)` };
+      expect(trierPannes([p], LISTE, jour).connus.map((c) => c.panne), e.motif).toContain(e);
+    }
+  });
+
+  // ipgp.fr silent from 18/12/2026: a breakdown longer than 7 days says its real first day, reviewed every week.
+  it("says the real first day of a longer breakdown, its 7 days counted from its last review", () => {
+    const COPIE = { point: "volcan_seismes", motif: "copie de secours de « Caméras de l'OVPF », lue le 18/12 17:02, il y a 134,2 h (seuil 6 h)" };
+    const IPGP: PanneConnue = { point: "volcan_seismes", motif: "copie de secours de « Caméras de l'OVPF »", depuis: "2026-12-18", revue_le: "2026-12-24", jusqu_au: "2026-12-31", pourquoi: "ipgp.fr ne répond plus." };
+    const r = trierPannes([COPIE], [IPGP], new Date("2026-12-24T03:11:00Z"));
+    expect(r.echecs).toEqual([]);
+    expect(pannesSummary(r.connus)).toContain("| volcan_seismes | copie de secours de « Caméras de l'OVPF », lue le 18/12 17:02, il y a 134,2 h (seuil 6 h) | 2026-12-18 | 2026-12-31 (revue le 2026-12-24) | ipgp.fr ne répond plus. |");
+    // Past its last day, red again, to be reviewed.
+    expect(trierPannes([COPIE], [IPGP], new Date("2026-12-31T20:00:00Z")).echecs[0].motif).toContain("panne amont connue jusqu'au 2026-12-31 seulement : à revoir");
+    // More than 7 days after the review, a review before the first day, or a review unreadable: the entry fails, covering nothing.
+    const faux = trierPannes([COPIE], [{ ...IPGP, jusqu_au: "2027-01-01" }, { ...IPGP, revue_le: "2026-12-17" }, { ...IPGP, revue_le: "24/12" }], new Date("2026-12-24T03:11:00Z"));
+    expect(faux.connus).toEqual([]);
+    expect(faux.echecs.map((p) => p.motif)).toEqual(["entrée « volcan_seismes » : plus de 7 jours (8)", "entrée « volcan_seismes » : revue_le avant depuis", "entrée « volcan_seismes » : dates illisibles (AAAA-MM-JJ)", COPIE.motif]);
+    // Without a review, its 7 days still count from its first day.
+    expect(trierPannes([COPIE], [{ ...IPGP, revue_le: undefined }], new Date("2026-12-24T03:11:00Z")).echecs[0].motif).toBe("entrée « volcan_seismes » : plus de 7 jours (13)");
+  });
+
   it("makes a warning of the problem it covers while in force, and fails every other", () => {
     const autre = { point: "qualite_air", motif: "mesure d'il y a 5 h (seuil 3 h)" };
     const http = { point: "electricite", motif: "HTTP 500" };

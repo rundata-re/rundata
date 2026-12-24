@@ -577,7 +577,11 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
   // (annonce du 07/12/2026) »), said after « d'après le » as the others.
   const by = (m: marches.Lieu & marches.Exception) =>
     m.annonce ? `site de la mairie ${de(m.commune)} (annonce du ${m.annonce.du})` : m.source === marches.OSM ? undefined : `site de la mairie ${de(m.commune)}${m.source.date ? ` (page du ${marches.dayMonthYear(m.source.date)})` : ""}`;
-  const marketSources = [...new Set([...markets, ...noHours, ...allWeek, ...noDays].map((m) => m.source))];
+  // A market moved by an announcement keeps its page, which gives its place and usual hours, and cites the announcement,
+  // which gives its day: both with their date, as the line of the market says « annonce du 07/12/2026 ».
+  const listed = [...markets, ...noHours, ...allWeek, ...noDays];
+  const announced = markets.flatMap((m) => (m.annonce ? [marches.sourceAnnonce(m.annonce, m.source)] : []));
+  const marketSources = [...new Map([...listed.map((m) => m.source), ...announced].map((s) => [s.nom, s])).values()];
   // The prices of another month are not this month's; an order read before its 1st is not in force yet.
   const fuel = l.trafic?.value.carburants;
   const inForce = fuel && phases(fuel, now).vigueur;

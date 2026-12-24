@@ -167,10 +167,16 @@ export const cumulsSection = (): string => `<section id="pluie-tombee" aria-labe
  * high (24/12/2026: #h-faq at 604 px from the top at 390 px instead of 80). There, the section waits for the page to be
  * loaded and the scroll to have stopped (3 readings of 150 ms) before it watches for the visitor. A target just below it:
  * the map is then drawn above the screen, and the browser keeps the target in place (scroll anchoring).
+ * A browser without scroll anchoring (overflow-anchor:none, Safari likely) left it there: #communes and #h-mer stopped
+ * about 850 px too low (24/12/2026). So once the page has scrolled to such a target, the section keeps it where it was
+ * while its map is drawn: at each change of the section's size, the page scrolls by what the target moved, nothing when
+ * the browser already kept it. It stops at the visitor's first gesture (wheel, touch, key, click) or after 15 s.
  */
-export const CUMULS_LOADER = `const cu=document.getElementById("pluie-tombee");if(cu){cu.hidden=false;const go=()=>{const s=document.createElement("script");s.src=cu.dataset.cumuls;document.head.append(s)};
+export const CUMULS_LOADER = `const cu=document.getElementById("pluie-tombee");if(cu){cu.hidden=false;let vise=null;
+const garde=(t)=>{if(!("ResizeObserver"in window))return;const y0=t.getBoundingClientRect().top;let on=true;const ro=new ResizeObserver(()=>{if(!on)return;const d=t.getBoundingClientRect().top-y0;if(Math.abs(d)>1)scrollBy({top:d,behavior:"instant"})}),off=()=>{on=false;ro.disconnect()};ro.observe(cu);for(const e of["wheel","touchstart","keydown","mousedown"])addEventListener(e,off,{once:true,passive:true});setTimeout(off,15e3)};
+const go=()=>{if(vise)garde(vise);const s=document.createElement("script");s.src=cu.dataset.cumuls;document.head.append(s)};
 const watch=()=>{if("IntersectionObserver"in window){const io=new IntersectionObserver((e)=>{if(e.some((x)=>x.isIntersecting)){io.disconnect();go()}},{rootMargin:"400px"});io.observe(cu)}else go()};
-const after=()=>{let t=null;try{t=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch(e){}if(!t||!(cu.compareDocumentPosition(t)&4))return watch();let y=-1,n=0;const still=()=>{if(scrollY===y){if(++n>=3)return watch()}else{y=scrollY;n=0}setTimeout(still,150)};still()};
+const after=()=>{let t=null;try{t=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch(e){}if(!t||!(cu.compareDocumentPosition(t)&4))return watch();vise=t;let y=-1,n=0;const still=()=>{if(scrollY===y){if(++n>=3)return watch()}else{y=scrollY;n=0}setTimeout(still,150)};still()};
 if(!location.hash)watch();else if(document.readyState==="complete")after();else addEventListener("load",after,{once:true})}`;
 
 const cumulsJs = () => `(()=>{const cu=document.getElementById("pluie-tombee");cu.querySelector("figure").innerHTML=${inScript(figure())};const sel=document.getElementById("cu-l"),t=cu.querySelector(".cu-t"),nt=cu.querySelector(".cu-n"),cr=cu.querySelector(".cu-r"),cv=cu.querySelector("canvas"),mk=cu.querySelector(".cu-mk");

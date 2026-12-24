@@ -522,8 +522,8 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   const amLegend = amateurs.length ? `<span class="amlg">Contour pointillé\u00a0: station amateur.</span>` : "";
   return `<figure class="card mapcard airmap wxmap"><div class="wxbar">${tabs}<div class="wxchk">${values}${box}</div>${pluvio}${zoomButtons(FOND, "ile")}</div>` +
     // Before the map: the class set before its marks are read (set after, the page took 15 % longer to be ready).
-    `${script(VALEURS_JS)}` +
-    map + ZOOM_SCRIPT + script(MARQUES_JS + FIN_SCRIPT) + bubble + `<figcaption class="note">${replay}${legend}${amLegend}<a class="wx-k" href="${CARTE_METEO}">${echappe(TOUTES_LES_COUCHES)}</a></figcaption></figure>`;
+    VALEURS_TAG +
+    map + ZOOM_SCRIPT + MARQUES_TAG + bubble + `<figcaption class="note">${replay}${legend}${amLegend}<a class="wx-k" href="${CARTE_METEO}">${echappe(TOUTES_LES_COUCHES)}</a></figcaption></figure>`;
 }
 
 /** The key of /meteo's map for the zoom's buttons and its fine relief's layer (`rf-w`). */
@@ -571,6 +571,15 @@ const set=()=>{if(!b.checked&&!made)make();f.classList.toggle("sansv",!b.checked
 let left=false;try{left=localStorage.getItem("wx-valeurs")==="0"}catch(e){}
 if(left){b.checked=false;f.classList.add("vatt");const later=()=>setTimeout(()=>{f.classList.remove("vatt");set()});if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",later);else later()}
 b.addEventListener("change",()=>{set();try{localStorage.setItem("wx-valeurs",b.checked?"1":"0")}catch(e){}})})();`;
+
+/**
+ * The map's two scripts, declared to the page's policy when the module loads, as ZOOM_SCRIPT is: the map is drawn at the
+ * copy's build and kept in it, and the isolate that serves a visit has often never drawn one, so never declared them.
+ * Their hashes were then missing from the header, and the browser blocked them (24/12/2026: « Valeurs » did nothing, an
+ * unticked choice kept was ignored, and the marks lost their size in the full screen, 3 loads out of 4).
+ */
+const VALEURS_TAG = script(VALEURS_JS);
+const MARQUES_TAG = script(MARQUES_JS + FIN_SCRIPT);
 
 /** Under the stations' map, the way to /carte, its view of the weather now: the same rain and stations, the others to tick. */
 export const TOUTES_LES_COUCHES = "La météo avec les rivières, les sentiers et le volcan, sur une seule carte →";

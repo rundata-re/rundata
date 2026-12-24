@@ -18,28 +18,30 @@ describe("who makes rundata.re, the connector's page, the legal notice, the 404 
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("tells on the home page's ChatGPT tab to name rundata.re in the question, the @ menu as the other way", async () => {
-    const page = await (await handle(get("/", BROWSER), new Cache())).text();
+  it("tells on the connector's ChatGPT tab to name rundata.re in the question, the @ menu as the other way", async () => {
+    const page = await (await handle(get("/mcp", BROWSER), new Cache())).text();
     expect(page).toContain("Ensuite, dans une conversation (appli comprise), nommez <span class=\"ident\">rundata.re</span> dans la question, par exemple <b>«\u00a0Avec <span class=\"ident\">rundata.re</span>\u00a0: il fait combien à Cilaos en ce moment\u00a0?\u00a0»</b>, ou tapez <b>@</b> et choisissez <span class=\"ident\">rundata.re</span>. Sinon, ChatGPT peut répondre avec sa propre météo, sans station ni heure de mesure. Testé avec l'offre ChatGPT Go.");
   });
 
-  it("sends Claude's users to its directory's card first, the custom connector as the other way on /mcp only", async () => {
+  it("sends Claude's users to its directory's card first, the custom connector as the other way, on /mcp", async () => {
     const FICHE = "https://claude.ai/directory/rundata-re";
     const AUTRE = "<p><b>Autre façon\u00a0:</b> <b>Personnaliser → Connecteurs → + → Ajouter un connecteur personnalisé</b>, avec l'adresse ci-dessus (sur l'offre gratuite, un seul connecteur personnalisé).</p>";
+    // The steps are on /mcp only: the home page leads there (its short card).
     const home = await (await handle(get("/", BROWSER), new Cache())).text();
-    const tab = home.slice(home.indexOf('<div class="tab t-claude">'), home.indexOf('<p class="tab t-gemini">'));
-    expect(tab).toBe(`<div class="tab t-claude"><p><b>Toutes les offres, y compris la gratuite.</b> <span class="ident">rundata.re</span> est disponible dans l'annuaire des connecteurs de Claude\u00a0: ouvrez <a href="${FICHE}">sa fiche</a>, puis <b>Connecter</b>. Il marche ensuite aussi dans l'appli iPhone et Android.</p></div>\n        `);
+    expect(home).not.toContain('class="tab t-claude"');
+    expect(home).toContain('<a href="/mcp">Brancher mon IA →</a>');
     const mcp = await (await handle(get("/mcp", BROWSER), new Cache())).text();
     expect(mcp).toContain(`<div class="card"><h3>Claude</h3><p><b>Offre\u00a0:</b> toutes, y compris la gratuite.</p><p><b>Où\u00a0:</b> <span class="ident">rundata.re</span> est disponible dans l'annuaire des connecteurs de Claude\u00a0: <a href="${FICHE}">ouvrez sa fiche</a>, puis <b>Connecter</b>.</p>${AUTRE}</div>`);
     // The steps: the card first, then the address.
     const step = mcp.slice(mcp.indexOf('<div class="tab t-claude">'), mcp.indexOf('<p class="tab t-gemini">'));
+    expect(step).toContain(`<div class="tab t-claude"><p><b>Toutes les offres, y compris la gratuite.</b> <span class="ident">rundata.re</span> est disponible dans l'annuaire des connecteurs de Claude\u00a0: ouvrez <a href="${FICHE}">sa fiche</a>, puis <b>Connecter</b>. Il marche ensuite aussi dans l'appli iPhone et Android.</p>`);
     expect(step.indexOf(FICHE)).toBeGreaterThan(0);
     expect(step.indexOf(AUTRE)).toBeGreaterThan(step.indexOf(FICHE));
     const about = await (await handle(get("/a-propos", BROWSER), new Cache())).text();
     expect(about).toContain("pour les habitants et pour leurs assistants IA. Il est aussi disponible dans l'annuaire des connecteurs de Claude.</p>");
     // Available in the directory, nothing more.
     const card = mcp.slice(mcp.indexOf("<h3>Claude</h3>"), mcp.indexOf("<h3>ChatGPT</h3>"));
-    for (const said of [tab, card, step]) expect(said).not.toMatch(/officiel|certifié|vérifié|recommandé|partenaire/i);
+    for (const said of [card, step]) expect(said).not.toMatch(/officiel|certifié|vérifié|recommandé|partenaire/i);
   });
 
   it("shows a browser at /mcp how to add the connector, and keeps the endpoint for the MCP clients", async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { connecteurPage } from "../src/web/connecteur.js";
 import { connectSteps, homePage } from "../src/web/home.js";
 import { COPIE_SCRIPT } from "../src/web/pages.js";
 
@@ -61,7 +62,7 @@ describe("the ChatGPT buttons on a phone", () => {
 
 describe("the links that copy, in the pages", () => {
   it("are ChatGPT's « Domann out IA » buttons, not Claude's, each followed by its line", () => {
-    const html = homePage(O, null, NOW);
+    const html = connecteurPage(O);
     const chatgpt = html.match(/<a href="https:\/\/chatgpt\.com\/\?hints=search[^>]*>/g)!;
     expect(chatgpt.length).toBeGreaterThanOrEqual(2);
     for (const a of chatgpt) expect(a).toContain(`data-copie="" data-ok="Question copiée : collez-la dans ChatGPT si elle n&#39;y est pas." data-non="Si la question n&#39;est pas dans ChatGPT, recopiez\u2011la ci-dessous."`);

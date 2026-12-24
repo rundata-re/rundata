@@ -52,7 +52,7 @@ export function connecteurPage(origin: string, alerte?: Alerte): string {
 <section aria-labelledby="h-brancher">
   <div class="sec-h"><p class="eyebrow">Pas à pas</p><h2 id="h-brancher">Brancher le connecteur, en 2 minutes</h2>
   <p>Il suit le protocole ouvert MCP (Model Context Protocol), compris par la plupart des assistants IA.</p></div>
-  ${connectSteps(origin, true)}
+  ${connectSteps(origin)}
 </section>
 <section style="max-width:44rem;display:grid;gap:1rem" aria-labelledby="h-savoir">
   <h2 id="h-savoir">Bon à savoir</h2>

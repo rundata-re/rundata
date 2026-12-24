@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Jeudi 24 décembre 2026
 
+- Sport : l'appel aux clubs après les matchs, les classements repliés, le Grand Raid terminé replié sous son titre.
 - Déchèteries : une page plus courte et plus légère, un seul titre par commune ; les bornes d'apport de l'Ouest s'ouvrent à la demande.
 - L'accueil est plus court : « Branché en 2 minutes » tient en une carte ; les étapes pour brancher votre IA sont sur Brancher mon IA.
 - Monuments historiques : la liste d'une commune passe sur sa fiche, repliée ; la page de sa journée garde la journée et un lien vers eux.

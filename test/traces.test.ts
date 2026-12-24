@@ -337,16 +337,58 @@ describe("traces GPS", () => {
     const sables = named("RF05 - Pas des Sables PK 17500 m sur RF Volcan");
     expect(sables).toHaveLength(1);
     expect(aires.along([[sables[0].lon, sables[0].lat]], 0.3).map((x) => x.nom)).toContain("RF05 - Pas des Sables PK 17500 m sur RF Volcan");
-    // The page says the tool's words on the codes under its areas, the same text.
+    // The tool says its words on the codes with its areas; the page says its own areas, and the words on the codes once
+    // for every page, on /randonnees, with the same map's date.
     expect(AIRES_A_SAVOIR).toMatch(/^Aires d'accueil de l'ONF, sous le nom que leur donne sa carte des sentiers \(mise à jour le \d\d\/\d\d\/\d{4}\), codes compris : « RF » désigne une route forestière, et « pk » le point kilométrique sur cette route\./);
     const c = cache();
     const page = await (await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges", BOT), c)).text();
     const sec = page.slice(page.indexOf('<section aria-labelledby="h-parcours">'), page.indexOf("</section>", page.indexOf('aria-labelledby="h-parcours"')));
-    // Spaces as read (« \s » takes the no-break ones the page puts before « : » too).
-    expect(sec.replace(/\s/g, " ")).toContain(`<p class="note soft">${echappe(AIRES_A_SAVOIR)}</p>`.replace(/\s/g, " "));
-    expect(sec.indexOf("note soft\">Aires d&#39;accueil")).toBeGreaterThan(sec.indexOf("Aires d&#39;accueil de l&#39;ONF à moins de 300 m"));
+    expect(sec.replace(/\s/g, " ")).toContain("Aires d&#39;accueil de l&#39;ONF à moins de 300 m");
+    expect(page).not.toContain("codes compris");
+    const date = /mise à jour le (\d\d\/\d\d\/\d{4})/.exec(AIRES_A_SAVOIR)![1];
+    const hub = (await (await handle(new Request("https://rundata.re/randonnees", BOT), c)).text()).replace(/\s/g, " ").replace(/&#39;/g, "'");
+    expect(hub).toContain(`Les aires d'accueil portent le nom que leur donne la carte des sentiers de l'ONF (mise à jour le ${date}), codes compris : « RF » désigne une route forestière`);
     const b = body(await sentiersRandonnee(c, sentier("le-bloc-piton-des-neiges")!.nom, NOW));
     expect(b.aires_accueil.a_savoir).toBe(AIRES_A_SAVOIR);
+  });
+
+  it("says its method once, on /randonnees, and keeps on each page its own figures, one line of sources and every safety rule", async () => {
+    // 24/12/2026: three paragraphs the same on every page (the GPX, the communes and places, the reception areas' codes)
+    // weighed more than each page's own words; they are said once on /randonnees, the safety rules stay on each page.
+    const c = cache();
+    const words = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
+    const text = (h: string) => words(h.slice(h.indexOf("<main"), h.indexOf("</main>")));
+    const SECURITE = [
+      "Un sentier fermé l'est par arrêté préfectoral ou décision de l'ONF : s'y engager est interdit et dangereux, même avec une trace.",
+      "Vérifier la vigilance météo avant de partir : par fortes pluies, les ravines montent vite et la préfecture ferme d'autres sentiers.",
+      "Une trace ne remplace ni le balisage ni une carte. Urgence en montagne : 112.",
+    ];
+    for (const [path, sources] of [
+      ["/sentiers/le-bloc-piton-des-neiges", "Sources : carte des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr."],
+      ["/randonnees/sentier-du-piton-des-neiges", "Sources : itinéraire relevé par les contributeurs d'OpenStreetMap, état des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr."],
+    ] as const) {
+      const page = await (await handle(new Request(`https://rundata.re${path}`, BOT), c)).text();
+      const t = text(page);
+      expect(t, path).toContain("Le parcours en détail");
+      for (const gone of ["La trace GPX s'ouvre", "Communes : contours", "codes compris", "RGE ALTI"]) expect(t, `${path} : ${gone}`).not.toContain(gone);
+      expect(t, path).toContain(`${sources} Comment lire une fiche →`);
+      expect(page.match(/<a href="\/randonnees#lire-fiche">Comment lire une fiche →<\/a>/g), path).toHaveLength(1);
+      for (const rule of SECURITE) expect(t, `${path} : ${rule}`).toContain(rule);
+      // A hike may cross closed trails: said on its page, in a whole sentence, before the safety rules.
+      const croise = "Cet itinéraire peut emprunter des sentiers fermés : voir leur état ci-dessus.";
+      if (path.startsWith("/randonnees/")) expect(t.indexOf(croise), path).toBeGreaterThan(-1);
+      if (path.startsWith("/randonnees/")) expect(t.indexOf(croise), path).toBeLessThan(t.indexOf(SECURITE[0]));
+      else expect(t, path).not.toContain(croise);
+    }
+    const hub = await (await handle(new Request("https://rundata.re/randonnees", BOT), c)).text();
+    const main = hub.slice(hub.indexOf("<main"), hub.indexOf("</main>"));
+    expect(main).toContain('<section aria-labelledby="lire-fiche">');
+    // Folded (closed) with its title in the summary: the fiches' #lire-fiche link opens it (UNFOLD_SCRIPT, as for #h-lire).
+    expect(main).toContain('<details class="pli"><summary><h2 id="lire-fiche">Comment lire une fiche sentier</h2></summary>');
+    const bloc = words(main.slice(main.indexOf('aria-labelledby="lire-fiche"')));
+    for (const said of ["La trace GPX est celle de l'ONF, à pleine résolution.", "modèle de terrain de l'IGN (RGE ALTI)", "Les fiches d'itinéraire suivent la trace complète", "situés à moins de 300 m de la trace et à moins de 150 m de son altitude.", "se renseigner auprès de l'ONF."]) {
+      expect(bloc, said).toContain(said);
+    }
   });
 
   it("gives each open trail around a place, or found by its length, the climb and descent of its page, from the trace its page read", async () => {

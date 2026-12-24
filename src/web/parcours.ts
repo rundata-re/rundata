@@ -5,10 +5,11 @@
  * IGN's altitudes, the gazetteer and the ONF's map, never written by hand: in December 2026, two trails' pages shared
  * 92 % of their words, about 30 words of each being its own, and search engines left most of them out of their index.
  * The words were reviewed for the site on 08/12/2026. A sentence whose data is missing is left out, never filled with a guess.
+ * Where its communes, places and reception areas come from is said once, on /randonnees#lire-fiche, not on each page
+ * (24/12/2026: the same method on every page weighed more than each page's own words).
  */
 import { de, enumeration, nombre } from "../tools/format.js";
-import { AIRES_KM, AUTOUR_KM, LIEUX_ALT_M, LIEUX_KM, type Parcours } from "../tools/parcours.js";
-import { AIRES_A_SAVOIR } from "../tools/sentiers.js";
+import { AIRES_KM, AUTOUR_KM, type Parcours } from "../tools/parcours.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { PAGES } from "./places.js";
 
@@ -144,11 +145,11 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
       : html`<p>Aucun autre sentier suivi par l'ONF à moins de ${AUTOUR_KM} km de la trace.</p>`;
   }
   const airesDit = pc.aires.length
-    ? html`<p>${pc.aires.length > 1 ? "Aires d'accueil de l'ONF" : "Aire d'accueil de l'ONF"} à moins de ${nombre(AIRES_KM * 1000)} m : ${brut(enumeration(pc.aires.map((x) => html`${x.nom} (${loin(x.km)})`.texte)))}.</p><p class="note soft">${AIRES_A_SAVOIR}</p>`
+    ? html`<p>${pc.aires.length > 1 ? "Aires d'accueil de l'ONF" : "Aire d'accueil de l'ONF"} à moins de ${nombre(AIRES_KM * 1000)} m : ${brut(enumeration(pc.aires.map((x) => html`${x.nom} (${loin(x.km)})`.texte)))}.</p>`
     : "";
   const lieuxP = [communes, lieux].filter(Boolean).join(" ");
   return html`<section aria-labelledby="h-parcours"><div class="sec-h"><p class="eyebrow">D'après la trace, l'IGN et l'ONF</p><h2 id="h-parcours">Le parcours en détail</h2></div>
-  <div class="card">${profil ? html`<p>${profil}</p>` : ""}${lieuxP ? html`<p>${brut(lieuxP)}</p><p class="note soft">Communes : contours de geo.api.gouv.fr. Lieux : lieux-dits d'OpenStreetMap et de l'IGN à moins de ${nombre(LIEUX_KM * 1000)} m de la trace et de ${LIEUX_ALT_M} m de son altitude.</p>` : ""}${onf ? html`<p>${onf}</p>` : ""}${autour}${airesDit}</div></section>`;
+  <div class="card">${profil ? html`<p>${profil}</p>` : ""}${lieuxP ? html`<p>${brut(lieuxP)}</p>` : ""}${onf ? html`<p>${onf}</p>` : ""}${autour}${airesDit}</div></section>`;
 }
 
 // ---------------------------------------------------------------- a trail's title and description

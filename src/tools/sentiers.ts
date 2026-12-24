@@ -493,7 +493,10 @@ export function airesBlock(list: (aires.Aire & { distance_km?: number })[], ou: 
 }
 
 /** The validated words on the ONF's reception areas: said by the tool (airesBlock) and under them on a trail's page (web/parcours.ts). */
-export const AIRES_A_SAVOIR = `Aires d'accueil de l'ONF, sous le nom que leur donne sa carte des sentiers${aires.MISE_A_JOUR ? ` (mise à jour le ${day(aires.MISE_A_JOUR)})` : ""}, codes compris : « RF » désigne une route forestière, et « pk » le point kilométrique sur cette route. La carte ne dit pas ce qu'on trouve sur chaque aire, ni ce qu'on a le droit d'y faire (camper, faire du feu) : se renseigner auprès de l'ONF.`;
+/** The day the ONF's map of reception areas bundled here was updated, « 20/05/2026 »; undefined when it does not say. */
+export const AIRES_MISE_A_JOUR = aires.MISE_A_JOUR ? day(aires.MISE_A_JOUR) : undefined;
+
+export const AIRES_A_SAVOIR = `Aires d'accueil de l'ONF, sous le nom que leur donne sa carte des sentiers${AIRES_MISE_A_JOUR ? ` (mise à jour le ${AIRES_MISE_A_JOUR})` : ""}, codes compris : « RF » désigne une route forestière, et « pk » le point kilométrique sur cette route. La carte ne dit pas ce qu'on trouve sur chaque aire, ni ce qu'on a le droit d'y faire (camper, faire du feu) : se renseigner auprès de l'ONF.`;
 
 // A walk for a family, or a canyon, around a place that is not a commune nor a cirque: this close to it, the nearest first.
 const FAMILLE_KM = 10;

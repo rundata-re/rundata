@@ -26,7 +26,8 @@ import { PERIMEE_MIN, perimeeTexte } from "../tools/electricite.js";
 import { copieAncienne, copieAncienneCourte, VOIR_COURANT, VOIR_EAU } from "../tools/copie-ancienne.js";
 import { casse } from "../tools/casse.js";
 import { a, de, delai, entreGuillemets, enumeration, fr, heure, heuresDites, nombre } from "../tools/format.js";
-import { climb, relief } from "../tools/sentiers.js";
+import { AIRES_MISE_A_JOUR, climb, relief } from "../tools/sentiers.js";
+import { LIEUX_ALT_M, LIEUX_KM } from "../tools/parcours.js";
 import { COMMUNES as BIKE_COMMUNES } from "../tools/velos.js";
 import { lienJeux } from "./transport-donnees.js";
 import { OUVERT_ONF, ROAD_NEAR_M, type ActualitesAnswer, type AgendaAnswer, type Alerte, type BorneStation, type BornesAnswer, type BusData, type GareNow, type CoupuresAnswer, lusLe, type DaeAnswer, type EauAnswer, type ElectriciteAnswer, type Enclos, type HikeCard, type RandonneesAnswer, type SecheresseAnswer, type SentiersAnswer, type TraceAnswer, type TrailItem, type VeloStation, type VelosAnswer } from "./data.js";
@@ -1178,6 +1179,23 @@ const dataOf = (x: { k: string; km: number; dplus?: number; dmoins?: number; bou
   const dp = climb(x);
   return html`data-k="${x.k}" data-km="${x.km}"${dp != null ? html` data-dp="${dp}"` : ""}${etat !== "o" ? html` data-e="${etat}"` : ""}${x.boucle ? html` data-b="1"` : ""}`;
 };
+/**
+ * How to read a trail's or a hike's page, said once here for all of them (24/12/2026): each page keeps its own figures,
+ * its safety rules and one line of sources that leads here (#lire-fiche). Folded, so the hub stays short; that link opens it
+ * (UNFOLD_SCRIPT, in every page). The map's date and the distances are the data's.
+ */
+const LIRE_FICHE = html`<section aria-labelledby="lire-fiche">
+  <details class="pli"><summary><h2 id="lire-fiche">Comment lire une fiche sentier</h2></summary>
+  <div class="card lire">
+  <p>Chaque fiche reprend un sentier tel que l'ONF le trace sur sa carte des sentiers, avec l'état que l'ONF publie, tronçon par tronçon, et la date de cette carte. Un sentier fermé l'est par arrêté préfectoral ou décision de l'ONF\u00a0: s'y engager est interdit et dangereux, même avec une trace.</p>
+  <p>La trace GPX est celle de l'ONF, à pleine résolution. Elle s'ouvre dans les applications de randonnée et les montres GPS. Altitudes, dénivelés et profil viennent du modèle de terrain de l'IGN (RGE ALTI).</p>
+  <p>Les fiches d'itinéraire suivent la trace complète relevée par les contributeurs d'OpenStreetMap, pas celle de l'ONF. Un itinéraire peut emprunter des sentiers fermés\u00a0: la fiche donne l'état de chaque sentier traversé, d'après la carte de l'ONF.</p>
+  <p>Les communes traversées viennent des contours de geo.api.gouv.fr. Les lieux cités en chemin sont les lieux-dits d'OpenStreetMap et de l'IGN situés à moins de ${nombre(LIEUX_KM * 1000)}\u00a0m de la trace et à moins de ${nombre(LIEUX_ALT_M)}\u00a0m de son altitude.</p>
+  <p>Les aires d'accueil portent le nom que leur donne la carte des sentiers de l'ONF${AIRES_MISE_A_JOUR ? ` (mise à jour le ${AIRES_MISE_A_JOUR})` : ""}, codes compris\u00a0: «\u00a0RF\u00a0» désigne une route forestière, et «\u00a0pk\u00a0» le point kilométrique sur cette route. La carte ne dit pas ce qu'on trouve sur chaque aire, ni ce qu'on a le droit d'y faire (camper, faire du feu)\u00a0: se renseigner auprès de l'ONF.</p>
+  </div>
+  </details>
+</section>`;
+
 /** « +412 m », and the descent beside it when the trace goes down more than it climbs: « +0 m · −1 131 m ». */
 const upDown = (x: { dplus: number; dmoins?: number }) => `+${meters(x.dplus)}${(x.dmoins ?? 0) > x.dplus ? ` · −${meters(x.dmoins!)}` : ""}`;
 
@@ -1320,6 +1338,7 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
   const body = html`${hautsBlock(d?.hauts)}${routes}
 ${trails}
 ${safety}
+${LIRE_FICHE}
 ${brut(connectorCta("sentiers_randonnee", "la randonnée"))}
 ${brut(script(FILTER_SCRIPT))}`;
   return layout(origin, { title, description, path: "/randonnees", hook: randoHook(d?.carte_mise_a_jour), jsonld: [crumbs(origin, "Randonnée", "/randonnees"), webPage(origin, "/randonnees", title, description, data), ...list], alerte }, band.texte, etatOnf(body.texte));
@@ -1473,6 +1492,13 @@ export function traceDescription(d: TraceAnswer, nom: string, where: string, sho
   return `${cut}…`;
 }
 
+/**
+ * Where a trail's or a hike's page gets its figures, in one line, and how to read it on /randonnees (#lire-fiche): the
+ * method once for every page, not repeated on each (24/12/2026). The safety rules stay on each page, whole.
+ */
+const FICHE_SOURCES_SENTIER = "Sources\u00a0: carte des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr.";
+const FICHE_SOURCES_RANDONNEE = "Sources\u00a0: itinéraire relevé par les contributeurs d'OpenStreetMap, état des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr.";
+
 /** `summit`: the summit the trace reaches, when the page its link leads to tells the morning's cloud sea (site.ts). */
 export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: string, nom: string, data: Cached<TraceAnswer> | null, now = new Date(), alerte?: Alerte, summit?: Summit): string {
   const d = data?.value;
@@ -1596,10 +1622,11 @@ ${d ? parcoursSection(kind, d) : ""}
 ${stateBlock}
 <section aria-labelledby="h-savoir">
   <div class="sec-h"><h2 id="h-savoir">Avant de partir</h2>
-  <p>La trace GPX s'ouvre dans les applications de randonnée et les montres GPS. ${kind === "sentier" ? html`C'est le sentier tel que l'ONF le trace sur sa carte, à pleine résolution.` : html`C'est l'itinéraire complet tel que les contributeurs d'OpenStreetMap l'ont relevé ; il peut emprunter des sentiers fermés : voir leur état ci-dessus.`} Altitudes, dénivelés et profil : modèle de terrain de l'IGN (RGE ALTI).</p>
+  <p>${kind === "sentier" ? FICHE_SOURCES_SENTIER : FICHE_SOURCES_RANDONNEE} <a href="/randonnees#lire-fiche">Comment lire une fiche →</a></p>
   ${others}
   ${brut(weatherForTrace((d?.lignes ?? []).flatMap((l) => l.points)))}
   ${brut(cloudSeaLink(summit))}</div>
+  ${kind === "randonnee" ? html`<p>Cet itinéraire peut emprunter des sentiers fermés\u00a0: voir leur état ci-dessus.</p>` : ""}
   ${brut(warnings([
     "Un sentier fermé l'est par arrêté préfectoral ou décision de l'ONF : s'y engager est interdit et dangereux, même avec une trace.",
     "Vérifier la vigilance météo avant de partir : par fortes pluies, les ravines montent vite et la préfecture ferme d'autres sentiers.",

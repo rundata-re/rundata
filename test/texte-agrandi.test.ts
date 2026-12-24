@@ -113,7 +113,7 @@ describe("a 320 px phone, the text at 100 to 200 %", () => {
 
   it("lets the header scroll away on a screen less than 30 em tall", () => {
     // 254 px at 200 %: 45 % of a 568 px screen, 32 % of an 800 px one.
-    expect(CSS).toContain("@media (max-height:29.99em){header.top{position:relative}}");
+    expect(CSS).toContain("@media (max-height:29.99em){header.top{position:relative}");
     // Relative, not static: the menu's sheet is placed under the header (top:100%).
     expect(CSS).toContain(".sheet{position:absolute;left:0;right:0;top:100%;");
     expect(568 / 30).toBeLessThan(16 * 1.19);

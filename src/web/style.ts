@@ -168,7 +168,7 @@ border-bottom:1px solid rgb(255 255 255/.07);color:var(--on-night)}
 /* A screen less than 30 em tall (568 px from 119 % text, 800 px from 167 %): the header scrolls away with the page
    rather than staying on top, where at 200 % it is 254 px tall, a third to almost half of the screen. In em, so that it
    follows the text size the reader chose; relative, as the menu's sheet is placed under it. */
-@media (max-height:29.99em){header.top{position:relative}}
+@media (max-height:29.99em){header.top{position:relative}html{scroll-padding-top:.5rem}:is(.tgt,.stations li.stv,.sttools .stp,html #alertes-precedentes){scroll-margin-top:0}}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;min-height:3.6rem;padding-block:.45rem}
 .brand{display:flex;align-items:center;gap:.6rem;font:800 1.2rem/1 Bricolage,system-ui,sans-serif;color:inherit;text-decoration:none;letter-spacing:-.02em;margin-right:auto}
 .brand .tld{color:var(--sun)}
@@ -871,7 +871,7 @@ ${sombre(`.cumap{--cu0:#284972;--cu1:#405a9d;--cu2:#6469c3;--cu3:#8c79e0}`)}
 :is(.stz>.stations,#sta>.stations) .ar{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}:is(.stz>.stations,#sta>.stations) .dr{fill:#2456b8}
 :is(.stz>.stations,#sta>.stations) .pl.wet{background:#2456b8;border-color:#2456b8;color:#fff}:is(.stz>.stations,#sta>.stations) .pl.wet .dr{fill:#fff}
 .sttri{display:grid;gap:.3rem}.sttri .tabs{gap:.3rem}.sttri .tabs button{min-height:44px}
-.stgroupes{display:grid;gap:.6rem}details.stz>summary h3{display:inline;font-size:1.05rem;margin:0}.stzn{color:var(--muted);font-size:.9rem}details.stz[open]>.stations{margin-top:.6rem}.sttools :is(.stp,.stpn){flex-basis:100%;margin:0}.sttools .stp{scroll-margin-top:5.5rem}.stations li .stvd{display:block;font-size:.9rem;color:var(--muted)}
+.stgroupes{display:grid;gap:.6rem}details.stz>summary h3{display:inline;font-size:1.05rem;margin:0}.stzn{color:var(--muted);font-size:.9rem}details.stz[open]>.stations{margin-top:.6rem}.sttools :is(.stp,.stpn){flex-basis:100%;margin:0}.sttools .stp{scroll-margin-top:5.5rem}.sttools #stpm{display:block}.sttools #stpm:not(:empty){margin-top:.3rem}.stations li .stvd{display:block;font-size:.9rem;color:var(--muted)}
 .wxmap .vgrad{display:inline-block;width:4.5rem;height:.6rem;border-radius:.3rem;background:linear-gradient(90deg,#2a6a9a,#248c78,#d6a828,#de7028,#c8301c);vertical-align:middle}
 .wxmap .wgrad{background:linear-gradient(90deg,#4668b0,#2e96ac 17%,#4aaa62 33%,#deb83e 50%,#de702e 75%,#b22c48)}
 /* The square before the sentence of the zones the radars see badly: their light veil over a pale ground, like the

@@ -552,7 +552,18 @@ describe("the page /meteo with every station", () => {
     // The station found marked like a link's target, still with no motion when the reader asks for none.
     expect(CSS).toContain(".stations li.stv{scroll-margin-top:5.5rem;animation:tgt 2.4s ease-out}");
     // The message brought into view under the sticky header; said again in the station's row when both do not fit.
-    expect(CSS).toContain(".sttools .stp{scroll-margin-top:5.5rem}.stations li .stvd{display:block;font-size:.9rem;color:var(--muted)}");
+    expect(CSS).toContain(".sttools .stp{scroll-margin-top:5.5rem}");
+    expect(CSS).toContain(".stations li .stvd{display:block;font-size:.9rem;color:var(--muted)}");
+    // The message « La plus proche : X, à N km » on its own line under the button, a little space once it says something.
+    expect(CSS).toContain(".sttools #stpm{display:block}.sttools #stpm:not(:empty){margin-top:.3rem}");
+    // A phone on its side (under 30em high): the header no longer sticks, so no room kept for it above a target.
+    expect(CSS).toContain("@media (max-height:29.99em){header.top{position:relative}html{scroll-padding-top:.5rem}:is(.tgt,.stations li.stv,.sttools .stp,html #alertes-precedentes){scroll-margin-top:0}}");
+    // The page rule for the previous alerts on /volcan (one id) comes later in the sheet: the phone-on-its-side rule must still win, by coming after it or by weighing more.
+    const couche = CSS.indexOf("@media (max-height:29.99em){");
+    const alertes = CSS.lastIndexOf("#alertes-precedentes{scroll-margin-top");
+    const cibles = /@media \(max-height:29\.99em\)\{[^@]*?:is\(([^)]*)\)\{scroll-margin-top:0\}/.exec(CSS)?.[1] ?? "";
+    expect(alertes).toBeGreaterThan(-1);
+    expect(couche > alertes || cibles.split(",").includes("html #alertes-precedentes")).toBe(true);
     expect(CSS).toContain("@media (prefers-reduced-motion:reduce){.tgt:target,.stations li.stv{animation:none;box-shadow:0 0 0 3px var(--accent)}}");
     expect(html).toContain(`<span id="sttri">Trier par</span>`);
     expect(html.split(METEO_SCRIPT)).toHaveLength(2);

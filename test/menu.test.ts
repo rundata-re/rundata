@@ -11,6 +11,7 @@ import { esc } from "../src/web/map.js";
 import { BAR_LEFT_OUT, layout, SOCIAL } from "../src/web/pages.js";
 import { meteoPage } from "../src/web/meteo-page.js";
 import { CSS, STYLE_PATH } from "../src/web/style.js";
+import { vigilancePage } from "../src/web/vigilance-page.js";
 import { type VolcanAlerte, withVolcan } from "../src/web/volcan-alerte.js";
 
 const O = "https://rundata.re";
@@ -212,6 +213,16 @@ describe("the alerts on a phone", () => {
     expect(home).toContain('<span class="txt">Météo-France : vigilance orange pluies-orages <span class="nw">· Est</span></span>');
     expect(CSS).toContain(".ligne .nw{white-space:nowrap}");
     expect(CSS).toContain(".volcan-une[data-court]{padding:0;max-width:none}");
+  });
+
+  it("on /vigilance too below 600 px: the line in place of the long sentence, without a link to the page itself", () => {
+    const page = vigilancePage(O, null, NOW, VIGILANCE);
+    expect(page).toContain('<div class="alerte vg vg3" data-court role="status"><p class="ligne"><span aria-hidden="true">⚠</span><span class="txt">Météo-France : vigilance orange pluies-orages <span class="nw">· Est</span></span></p><div class="wrap">');
+    expect(page).not.toContain('class="ligne" href="/vigilance"');
+    // The long sentence stays for wider screens, without « Voir la vigilance zone par zone ».
+    expect(page).toContain("<span>⚠ Vigilance Météo-France : orange fortes pluies / orages (Est).</span>");
+    expect(page).not.toContain("Voir la vigilance zone par zone");
+    expect(CSS).toContain("[data-court]>.ligne{display:flex;align-items:center;gap:.45rem;margin:0;");
   });
 
   it("say the vigilance's colour, two phenomena at most by their short names, and the zones named, counted or whole", () => {

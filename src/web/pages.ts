@@ -351,12 +351,15 @@ interface Head {
  * stays on wider screens, and on the page the line would lead to. `after`: said after it, free to break (the time of a
  * vigilance kept).
  */
-export function ligne(href: string, picto: string, text: string, after?: string): string {
+export function ligne(href: string | undefined, picto: string, text: string, after?: string): string {
   // The last part (the zones, « Enclos interdit ») kept whole: on two lines, the line breaks before its « · ».
   const i = text.lastIndexOf(" · ");
   const said = i < 0 ? html`${text}` : html`${text.slice(0, i)} <span class="nw">· ${text.slice(i + 3)}</span>`;
+  const inner = html`${picto ? html`<span aria-hidden="true">${brut(picto)}</span>` : ""}<span class="txt">${said}${after ? html` · ${after}` : ""}</span>`;
+  // No `href`: the page the line would lead to, its detail right below; the line without a link or an arrow.
+  if (!href) return html`<p class="ligne">${inner}</p>`.texte;
   // `href` and `picto` are the site's own (a path, a sign).
-  return html`<a class="ligne" href="${brut(href)}">${picto ? html`<span aria-hidden="true">${brut(picto)}</span>` : ""}<span class="txt">${said}${after ? html` · ${after}` : ""}</span><span aria-hidden="true">→</span></a>`.texte;
+  return html`<a class="ligne" href="${brut(href)}">${inner}<span aria-hidden="true">→</span></a>`.texte;
 }
 
 // The words of the line, the validated ones: the phenomena by a short name, two at most; the zones named while one or two,
@@ -386,7 +389,9 @@ function banner(a: Alerte | undefined, path: string): string {
   const schools = a.ecoles && path !== "/ecoles-cyclone" ? ` <a href="/ecoles-cyclone">Écoles fermées →</a>` : "";
   // After « Voir la vigilance zone par zone → », where Météo-France says it: the cyclone's page for the cyclone alert.
   const official = ` ${officielHtml("cyclone" in a.court ? mf.OFFICIEL_CYCLONE : mf.OFFICIEL_VIGILANCE)}`;
-  const short = path === "/vigilance" ? "" : ligne("/vigilance", "⚠", vigilanceLigne(a), a.lue) + (a.ecoles && path !== "/ecoles-cyclone" ? ligne("/ecoles-cyclone", "", "Écoles et crèches fermées") : "");
+  // On /vigilance too (24/12/2026 : the sentence took 5 to 7 lines at 390 px from 3 phenomena on): its detail zone by zone
+  // is right below, so the line leads nowhere.
+  const short = ligne(path === "/vigilance" ? undefined : "/vigilance", "⚠", vigilanceLigne(a), a.lue) + (a.ecoles && path !== "/ecoles-cyclone" ? ligne("/ecoles-cyclone", "", "Écoles et crèches fermées") : "");
   // `short`, `schools`, `more` and `official`: HTML the site writes itself.
   return html`<div class="alerte vg ${a.neutre ? "vgpre" : html`vg${a.couleur}`}"${short ? " data-court" : ""} role="status">${brut(short)}<div class="wrap"><span>⚠ ${a.texte}${a.lue ? html` · ${a.lue}` : ""}</span>${brut(schools)}${brut(more)}${brut(official)}</div></div>`.texte;
 }

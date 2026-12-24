@@ -460,7 +460,7 @@ describe("the page /meteo with every station", () => {
     expect(() => new Function(js)).not.toThrow();
     // The FAQ's question, with its anchor, in the page and its FAQPage.
     const p = page(ALL);
-    expect(p).toContain(`<h3 id="h-zones-roses">Comment sont calculées les zones roses de la pluie\u00a0?</h3><p>Les zones roses estiment la pluie de l'heure affichée autour des pluviomètres de Météo-France, et des stations amateur quand la case «\u00a0Stations amateur\u00a0» est cochée. Chaque pluviomètre compte jusqu'à 5\u00a0km`);
+    expect(p).toContain(`<h4 id="h-zones-roses">Comment sont calculées les zones roses de la pluie\u00a0?</h4><p>Les zones roses estiment la pluie de l'heure affichée autour des pluviomètres de Météo-France, et des stations amateur quand la case «\u00a0Stations amateur\u00a0» est cochée. Chaque pluviomètre compte jusqu'à 5\u00a0km`);
     expect(p).toContain(`C'est une estimation, qui peut se tromper\u00a0:`);
     expect(PLUVIO_ANCRE).toBe("h-zones-roses");
     expect(p).toContain(`"name":"Comment sont calculées les zones roses de la pluie\u00a0?"`);
@@ -568,8 +568,9 @@ describe("the page /meteo with every station", () => {
     expect(html).toContain(`<span id="sttri">Trier par</span>`);
     expect(html.split(METEO_SCRIPT)).toHaveLength(2);
     // « Comment lire cette page » and the questions folded, their words still in the page.
-    expect(html).toContain(`<details class="pli"><summary><h2 id="h-lire">Comment lire cette page</h2></summary>`);
-    expect(html).toContain(`<details class="pli"><summary><h2 id="h-faq">Questions fréquentes</h2></summary>`);
+    expect(html).toContain(`<details class="pli"><summary><h2 id="h-lire-faq">Comment lire cette page et questions fréquentes</h2></summary>`);
+    expect(html).toContain(`<h3 id="h-lire">Comment lire cette page</h3>`);
+    expect(html).toContain(`<h3 id="h-faq">Questions fréquentes</h3>`);
     // On a wide screen, the text on the left stays at the top, whatever the caption under the map holds during a replay.
     expect(html).toContain(`<div class="wrap intro haut">`);
     expect(CSS).toContain(`@media (min-width:58rem){.intro{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.intro.haut{align-items:start}}`);

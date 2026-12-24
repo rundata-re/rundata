@@ -391,7 +391,7 @@ text-decoration:none;background:var(--sun);color:var(--sun-ink);box-shadow:var(-
 .askq{font-size:.85rem;font-style:italic;color:var(--muted);max-width:34rem}
 .ia{display:grid;gap:1rem;padding-block:1.5rem 1rem;min-width:0}.ia>.cta{margin:0}
 .ia-ligne{margin-top:1.4rem;font-weight:600}
-.lire,.faq{display:grid;gap:.6rem;max-width:46rem}.faq h3{margin-top:.6rem}.faq h3:first-child{margin-top:0}
+.lire,.faq{display:grid;gap:.6rem;max-width:46rem}.faq h3{margin-top:.6rem}.faq h3:first-child{margin-top:0}.faq h4{margin:.6rem 0 0;font-size:1rem;font-weight:700}
 .askn{font-size:.85rem;color:var(--muted);max-width:34rem}
 .copie{font-size:.9rem;font-weight:700;max-width:34rem}
 .band .askq,.band .askn{color:var(--on-night-muted)}

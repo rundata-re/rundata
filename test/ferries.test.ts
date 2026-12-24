@@ -19,8 +19,8 @@ describe("the boat to Mauritius", () => {
 
   it("say it in /bus's questions, with the day it was checked and no link, and in its FAQPage", () => {
     const html = busPage("https://rundata.re", null, NOW);
-    const s = html.slice(html.indexOf('<h3 id="h-bateau">'));
-    expect(s).toMatch(/^<h3 id="h-bateau">Et le bateau pour Maurice\s\?<\/h3><p>Aucun bateau régulier/);
+    const s = html.slice(html.indexOf('<h4 id="h-bateau">'));
+    expect(s).toMatch(/^<h4 id="h-bateau">Et le bateau pour Maurice\s\?<\/h4><p>Aucun bateau régulier/);
     expect(s).toContain(`<p class="note">Vérifié le 24/10/2026.</p>`);
     expect(s.slice(0, s.indexOf("</section>"))).not.toContain("href");
     expect(html).toMatch(/"@type":"Question","name":"Et le bateau pour Maurice\s\?","acceptedAnswer":\{"@type":"Answer","text":"Aucun bateau régulier/);

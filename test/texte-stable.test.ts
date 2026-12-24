@@ -15,7 +15,7 @@ const mainOf = (html: string) => html.slice(html.indexOf("<main"), html.indexOf(
 const ldOf = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].flatMap((m) => [JSON.parse(m[1])].flat());
 
 describe("the stable text of the head pages", () => {
-  it("shows every question of a page's FAQPage in a visible <h3>, /meteo with its stations too", async () => {
+  it("shows every question of a page's FAQPage in a heading of its fold, /meteo with its stations too", async () => {
     const cache = new Cache(new MemoryStore());
     // /meteo as it nearly always is: with stations (an empty copy shows its other page).
     const st = { nom: "Saint-Denis-Gillot", source: "meteofrance", lon: 55.52, lat: -20.89, altitude_m: 10, time: new Date(Date.now() - 6 * 60_000).toISOString(), stale: false, temperature: 25 } as StationNow;
@@ -25,13 +25,13 @@ describe("the stable text of the head pages", () => {
       if (path === "/meteo") expect(html, path).toContain('<section id="stations" aria-labelledby="h-stations">');
       const faq = ldOf(html).find((x) => x["@type"] === "FAQPage");
       expect(faq, path).toBeDefined();
-      const h3 = [...mainOf(html).matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => sansBalises(m[1]).replace(/&#39;/g, "'").replace(/[\s\u00a0\u202f]+/g, " ").trim());
+      const h4 = [...mainOf(html).matchAll(/<h4[^>]*>([\s\S]*?)<\/h4>/g)].map((m) => sansBalises(m[1]).replace(/&#39;/g, "'").replace(/[\s\u00a0\u202f]+/g, " ").trim());
       for (const q of faq.mainEntity as { name: string }[]) {
         const name = q.name.replace(/[\s\u00a0\u202f]+/g, " ").trim();
-        expect(h3, `${path} : ${name}`).toContain(name);
+        expect(h4, `${path} : ${name}`).toContain(name);
       }
       // Never a question in a hidden heading.
-      expect(mainOf(html), path).not.toMatch(/<h3[^>]*hidden/);
+      expect(mainOf(html), path).not.toMatch(/<h[34][^>]*hidden/);
     }
   });
 
@@ -39,15 +39,29 @@ describe("the stable text of the head pages", () => {
     for (const path of HEAD_PAGES) {
       const html = await get(path);
       const main = mainOf(html);
-      expect(main, path).toContain('<h2 id="h-lire">Comment lire cette page</h2>');
-      expect(main, path).toContain('<h2 id="h-faq">Questions fréquentes</h2>');
+      // One fold, closed, its title the summary's; both anchors kept on their headings inside it.
+      expect(main, path).toContain('<details class="pli"><summary><h2 id="h-lire-faq">Comment lire cette page et questions fréquentes</h2></summary>');
+      expect(main.match(/<details class="pli"><summary><h2 id="h-lire-faq">/g), path).toHaveLength(1);
+      expect(main, path).toContain('<div class="card lire"><h3 id="h-lire">Comment lire cette page</h3>');
+      expect(main, path).toContain('<div class="card faq"><h3 id="h-faq">Questions fréquentes</h3>');
+      expect(main, path).not.toMatch(/<details class="pli" open/);
       const faq = ldOf(html).find((x) => x["@type"] === "FAQPage");
       expect(faq, path).toBeDefined();
-      const questions = [...main.matchAll(/<div class="card faq">([\s\S]*?)<\/div>/g)].flatMap((m) => [...m[1].matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((x) => x[1]));
+      const questions = [...main.matchAll(/<div class="card faq">([\s\S]*?)<\/div>/g)].flatMap((m) => [...m[1].matchAll(/<h4[^>]*>([^<]*)<\/h4>/g)].map((x) => x[1]));
       expect(questions.length, path).toBeGreaterThanOrEqual(3);
       // The same questions, as the page writes them (its no-break spaces too).
       expect(faq.mainEntity.map((q: { name: string }) => q.name.replace(/[\s\u00a0\u202f]+/g, " ")), path).toEqual(questions.map((q) => q.replace(/&#39;/g, "'").replace(/[\s\u00a0\u202f]+/g, " ")));
     }
+  });
+
+  it("keeps a safety rule of the folded questions in sight, by the data, on /sentiers", async () => {
+    const main = mainOf(await get("/sentiers")).replace(/&#39;/g, "'");
+    const fold = main.indexOf('<section aria-labelledby="h-lire-faq">');
+    const rule = "Un sentier fermé l'est pour un danger constaté, et y entrer est interdit.";
+    expect(fold).toBeGreaterThan(-1);
+    // Once in the list of closed trails, once in its answer in the fold.
+    expect(main.slice(0, fold)).toContain(`<p><b>${rule}</b></p>`);
+    expect(main.slice(fold)).toContain(`Non. ${rule}`);
   });
 
   it("moves both blocks about the assistants out of <main>, into one aside after it, and keeps one line with the page's question", async () => {
@@ -109,7 +123,7 @@ describe("the stable text of the head pages", () => {
   it("writes the JSON-LD's answers as text, without the links' tags", () => {
     const ld = faqPage([{ q: "Q ?", a: 'Voir <a href="/x">la page X</a> &amp; plus.' }]) as { mainEntity: { acceptedAnswer: { text: string } }[] };
     expect(ld.mainEntity[0].acceptedAnswer.text).toBe("Voir la page X & plus.");
-    expect(texteStable("<p>L</p>", [{ q: "Q ?", a: "R.", id: "h-q", note: "Vérifié." }])).toContain('<h3 id="h-q">Q ?</h3><p>R.</p><p class="note">Vérifié.</p>');
+    expect(texteStable("<p>L</p>", [{ q: "Q ?", a: "R.", id: "h-q", note: "Vérifié." }])).toContain('<h4 id="h-q">Q ?</h4><p>R.</p><p class="note">Vérifié.</p>');
   });
 
   it("never leaves a < in the text taken from HTML, whatever the HTML", () => {

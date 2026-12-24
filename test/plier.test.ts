@@ -102,6 +102,13 @@ describe("long lists folded by category, each opened with a tap", () => {
 });
 
 describe("long lists folded, the second pages", () => {
+  it("keeps the sentence under a fold's line apart from the block after it, a list keeping its own space", () => {
+    // Seen on /bus (24/12/2026): « Toutes les lignes qui partent de chaque gare… » touched the first station's card.
+    expect(CSS).toContain("details.pli>p+:not(p){margin-top:.8rem}");
+    // A list after the sentence keeps its own .6rem: « details.pli .rows » weighs more, wherever it is declared.
+    expect(CSS).toContain("details.pli .rows{margin-top:.6rem}");
+  });
+
   const cached = <T>(value: T) => ({ value, fetchedAt: NOW, stale: false });
 
   it("folds each sector of /sentiers, cirque or massif, its line saying how many are closed and their common cause, a short list left open", () => {
@@ -175,7 +182,7 @@ describe("long lists folded, the second pages", () => {
     const one = sportPage(O, cached({ ...answer, classements: [table("Handball, D1 masculine")] }), NOW);
     expect(one).toContain(`<li class="card"><h3><a href="https://example.org/22" rel="noopener">Handball, D1 masculine</a></h3>`);
     // The standings folded under their title, with how many championships.
-    expect(page).toContain(`<section aria-labelledby="h-class">\n  <details class="pli"><summary><h2 id="h-class">Classements</h2> <span class="note">2 championnats régionaux</span></summary>`);
+    expect(page).toContain(`<section aria-labelledby="h-class">\n  <details class="pli"><summary><h2 id="h-class">Classements</h2> <span class="note">·\u00a02\u00a0championnats\u00a0régionaux</span></summary>`);
   });
 
   it("folds a Grand Raid whose every course is over on /sport, and leaves one still to run or running open", () => {
@@ -183,7 +190,7 @@ describe("long lists folded, the second pages", () => {
     const raid = (statut: string) => ({ resume: "", non_couvert: "", sources: [], a_venir: [], resultats: [], classements: [],
       grand_raid: { edition: "Grand Raid de la Réunion 2026", dates: "du jeudi 15/10 au dimanche 18/10", courses: [course("terminée"), course(statut)], lien: "https://example.org/gr" } }) as unknown as SportAnswer;
     const over = sportPage(O, cached(raid("terminée")), NOW);
-    expect(over).toContain(`<details class="pli"><summary><h2 id="h-raid">Grand Raid de la Réunion 2026</h2> <span class="note">du jeudi 15/10 au dimanche 18/10 · terminé</span></summary>`);
+    expect(over).toContain(`<details class="pli"><summary><h2 id="h-raid">Grand Raid de la Réunion 2026</h2> <span class="note">·\u00a0du jeudi 15/10 au dimanche 18/10 · terminé</span></summary>`);
     // Its podiums inside, as before.
     expect(over).toMatch(/<summary><h2 id="h-raid">[^]*?<li>1\. A 23:00:00<\/li>[^]*?<\/details>/);
     for (const statut of ["en cours", "à venir"]) {

@@ -60,7 +60,7 @@ describe("a commune's monuments on its fiche, a line on its day's page", () => {
 
   it("lists them folded whole on the fiche, each to its notice, the other commune said, the base credited", () => {
     const html = section("saint-denis")!;
-    expect(html).toMatch(/^<section id="patrimoine" aria-labelledby="h-patrimoine"><details class="card plus cplie"><summary><h2 id="h-patrimoine">Monuments historiques à Saint-Denis <span class="note">\d+<\/span><\/h2><\/summary>/);
+    expect(html).toMatch(/^<section id="patrimoine" aria-labelledby="h-patrimoine"><details class="card plus cplie"><summary><h2 id="h-patrimoine">Monuments historiques <span class="nw">à Saint-Denis<\/span> <span class="note">· \d+<\/span><\/h2><\/summary>/);
     expect(html).toContain('<a href="https://pop.culture.gouv.fr/notice/merimee/PA97400026" rel="noopener">Lazarets de la Grande Chaloupe</a> <span class="note">inscrit · 19e s. · aussi à La Possession</span>');
     expect(html).toMatch(/<p>\d+ monuments classés ou inscrits, d'après la base Mérimée du ministère de la Culture, liste du 29\/10\/2026 : chaque nom mène à sa notice\.<\/p>/);
     // Its source said with the page's others, at its end.

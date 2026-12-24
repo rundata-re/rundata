@@ -115,6 +115,23 @@ describe("long lists folded, the second pages", () => {
     // One championship: as it was, its name the link.
     const one = sportPage(O, cached({ ...answer, classements: [table("Handball, D1 masculine")] }), NOW);
     expect(one).toContain(`<li class="card"><h3><a href="https://example.org/22" rel="noopener">Handball, D1 masculine</a></h3>`);
+    // The standings folded under their title, with how many championships.
+    expect(page).toContain(`<section aria-labelledby="h-class">\n  <details class="pli"><summary><h2 id="h-class">Classements</h2> <span class="note">2 championnats régionaux</span></summary>`);
+  });
+
+  it("folds a Grand Raid whose every course is over on /sport, and leaves one still to run or running open", () => {
+    const course = (statut: string) => ({ course: "Diagonale des Fous (175\u00a0km, 10\u202f150\u00a0m D+)", depart: "jeudi 15/10 à 22:00, Saint-Pierre", statut, podium: ["1. A 23:00:00"] });
+    const raid = (statut: string) => ({ resume: "", non_couvert: "", sources: [], a_venir: [], resultats: [], classements: [],
+      grand_raid: { edition: "Grand Raid de la Réunion 2026", dates: "du jeudi 15/10 au dimanche 18/10", courses: [course("terminée"), course(statut)], lien: "https://example.org/gr" } }) as unknown as SportAnswer;
+    const over = sportPage(O, cached(raid("terminée")), NOW);
+    expect(over).toContain(`<details class="pli"><summary><h2 id="h-raid">Grand Raid de la Réunion 2026</h2> <span class="note">du jeudi 15/10 au dimanche 18/10 · terminé</span></summary>`);
+    // Its podiums inside, as before.
+    expect(over).toMatch(/<summary><h2 id="h-raid">[^]*?<li>1\. A 23:00:00<\/li>[^]*?<\/details>/);
+    for (const statut of ["en cours", "à venir"]) {
+      const open = sportPage(O, cached(raid(statut)), NOW);
+      expect(open).toContain(`<div class="sec-h"><p class="eyebrow">du jeudi 15/10 au dimanche 18/10</p><h2 id="h-raid">Grand Raid de la Réunion 2026</h2>`);
+      expect(open).not.toContain(`<summary><h2 id="h-raid">`);
+    }
   });
 
   it("opens today and tomorrow on /evenements, folds the days after, and a genre opens the days that keep an event", () => {

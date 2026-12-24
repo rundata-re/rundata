@@ -794,18 +794,18 @@ describe("the clubs' box of /sport", () => {
   const answer = { resume: "", non_couvert: "", sources: [], classements: [], a_venir: [match] } as unknown as SportAnswer;
   afterEach(() => ouvrir(true));
 
-  it("comes under the introduction, before the first section, with the form as its button, and keeps the line at the bottom", () => {
+  it("comes after what the page gives, before what it does not cover, with the form as its button, and keeps the line under the matches", () => {
     const page = sportPage("https://rundata.re", { value: answer, fetchedAt: NOW, stale: false }, NOW);
     const box = page.indexOf(`<aside class="card clubs" aria-labelledby="h-clubs">`);
-    expect(box).toBeGreaterThan(page.indexOf("<h1>"));
-    expect(box).toBeLessThan(page.indexOf(`<section aria-labelledby="h-venir">`));
+    // The review of the pages of 23/12/2026: the call came before the content; now after the matches, the results, the standings and the Grand Raid.
+    expect(box).toBeGreaterThan(page.indexOf(`<section aria-labelledby="h-venir">`));
+    for (const h of ["h-res", "h-class", "h-raid"]) if (page.includes(`aria-labelledby="${h}"`)) expect(box).toBeGreaterThan(page.indexOf(`aria-labelledby="${h}"`));
+    expect(box).toBeLessThan(page.indexOf(`<section aria-labelledby="h-src">`));
     expect(page).toContain(`<h2 id="h-clubs">Votre club ou votre association organise un match, un tournoi, une course\u00a0?</h2>`);
     expect(page).toContain(`<p>Proposez-le en 2\u00a0minutes, sans compte\u00a0: après relecture, il s'affiche avec le nom de votre club.</p>`);
     expect(page).toContain(`<a class="btn sun" href="/associations/proposer?ref=sport">Proposer un événement</a> <a href="/associations?ref=sport">Votre club a déjà un agenda en ligne\u00a0?</a>`);
-    // In the introduction too, before the next matches, seen on a phone without scrolling.
-    const top = page.indexOf(`<p class="clubs-top"><a href="/associations/proposer?ref=sport-entete">Votre club organise un événement\u00a0? Proposez-le →</a></p>`);
-    expect(top).toBeGreaterThan(page.indexOf("<h1>"));
-    expect(top).toBeLessThan(page.indexOf("Le prochain rendez-vous"));
+    // No call left in the introduction.
+    expect(page).not.toContain("clubs-top");
     expect(page).toContain(`<a href="/associations?ref=site">Votre club ou votre association n'y est pas\u00a0? Faites connaître vos événements</a>`);
   });
 

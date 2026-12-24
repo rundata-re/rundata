@@ -2,7 +2,6 @@
  * The sport page (/sport): the island's matches, results and agendas, by sport. Moved out of domains.ts as it was; the
  * helpers common to every domain's page stay there.
  */
-import { enLigne } from "./associations-drapeau.js";
 import { adresseTexte } from "./adresse.js";
 import { ACCUEILS } from "../providers/agenda.js";
 import type { Cached } from "../cache.js";
@@ -99,14 +98,29 @@ export function sportPage(origin: string, data: Cached<SportAnswer> | null, now 
       })}</ul>`
     : "";
 
+  // An edition whose every course is over is folded under its title (the review of the pages of 23/12/2026: in
+  // December, the October edition was the longest block of the page); its podiums inside, as before.
+  const raidOver = !!d?.grand_raid?.courses.length && d.grand_raid.courses.every((c) => c.statut === "terminée");
   const raid = d?.grand_raid
-    ? html`<section aria-labelledby="h-raid">
-  <div class="sec-h"><p class="eyebrow">${d.grand_raid.dates}</p><h2 id="h-raid">${d.grand_raid.edition}</h2>
-  <p>Les cinq courses, leurs partants, arrivants et abandons, et les podiums publiés par l'organisateur. Pendant la course, le connecteur donne qui est en tête et combien sont encore en course.</p></div>
-  <ul class="zones">${d.grand_raid.courses.map((c) =>
+    ? (() => {
+        const g = d.grand_raid;
+        const what = html`<p>Les cinq courses, leurs partants, arrivants et abandons, et les podiums publiés par l'organisateur. Pendant la course, le connecteur donne qui est en tête et combien sont encore en course.</p>`;
+        const courses = html`<ul class="zones">${g.courses.map((c) =>
     html`<li class="card"><h3>${c.course} <span class="note">${c.statut}</span></h3><p class="note">Départ ${c.depart}${c.partants ? html` · ${c.partants} partants` : ""}${c.arrives ? html`, ${c.arrives} arrivés` : ""}${c.abandons ? html`, ${c.abandons} abandons` : ""}${c.en_course ? html`, ${c.en_course} en course` : ""}</p>${c.podium ? html`<ul class="plain">${c.podium.map((p) => html`<li>${p}</li>`)}</ul>` : ""}${c.podium_femmes ? html`<p class="note">Femmes : ${c.podium_femmes.map((p, i) => html`${i ? " ; " : ""}${p}`)}</p>` : ""}</li>`)}</ul>
-  <p class="note"><a href="${lienSur(d.grand_raid.lien)}" rel="noopener">Tous les classements sur Livetrail</a></p>
+  <p class="note"><a href="${lienSur(g.lien)}" rel="noopener">Tous les classements sur Livetrail</a></p>`;
+        return raidOver
+          ? html`<section aria-labelledby="h-raid">
+  <details class="pli"><summary><h2 id="h-raid">${g.edition}</h2> <span class="note">${g.dates} · terminé</span></summary>
+  ${what}
+  ${courses}
+  </details>
 </section>`
+          : html`<section aria-labelledby="h-raid">
+  <div class="sec-h"><p class="eyebrow">${g.dates}</p><h2 id="h-raid">${g.edition}</h2>
+  ${what}</div>
+  ${courses}
+</section>`;
+      })()
     : "";
 
 
@@ -119,15 +133,14 @@ export function sportPage(origin: string, data: Cached<SportAnswer> | null, now 
     <p class="pill"><span class="dot"></span>Calendriers et résultats officiels</p>
     <h1>Le sport à La Réunion</h1>
     ${status}
-    ${enLigne() ? html`<p class="clubs-top"><a href="/associations/proposer?ref=sport-entete">Votre club organise un événement\u00a0? Proposez-le →</a></p>` : ""}
     ${brut(ask(`Kosa néna konm match sé wikenn la ? Gèt si ${url} é di amwin.`,
       `Quels matchs et quelles compétitions ce week-end à La Réunion ? Lis ${url} et dis-le-moi.`))}
   </div>
   ${next}
 </div>`;
 
-  const body = html`${brut(clubsBox())}
-<section aria-labelledby="h-venir">
+  // The clubs' call after what the page gives (the review of the pages of 23/12/2026: it came before the content).
+  const body = html`<section aria-labelledby="h-venir">
   <div class="sec-h"><p class="eyebrow">Quinze prochains jours</p><h2 id="h-venir">À venir</h2>
   <p>Les matchs des championnats régionaux de handball (D1) et de volley (R1) et le calendrier de la Ligue du sport automobile. Heures de La Réunion.</p></div>
   ${d ? (d.a_venir?.length ? bySport(d.a_venir, false) : html`<p class="card">Aucun rendez-vous trouvé dans les quinze prochains jours.</p>`) : brut(loading("Le calendrier", "card"))}
@@ -145,10 +158,12 @@ ${d?.resultats?.length ? html`<section aria-labelledby="h-res">
   ${bySport(d.resultats, true, true)}
 </section>` : ""}
 ${standings ? html`<section aria-labelledby="h-class">
-  <div class="sec-h"><p class="eyebrow">Championnats régionaux</p><h2 id="h-class">Classements</h2></div>
+  <details class="pli"><summary><h2 id="h-class">Classements</h2> <span class="note">${d!.classements.length > 1 ? `${d!.classements.length} championnats régionaux` : "championnat régional"}</span></summary>
   ${standings}
+  </details>
 </section>` : ""}
 ${raid}
+${brut(clubsBox())}
 <section aria-labelledby="h-src">
   <div class="sec-h"><h2 id="h-src">Ce qui n'est pas couvert</h2><p>${d ? d.non_couvert : ""}</p></div>
   ${d && data ? brut(sourcesNote(d.sources, data)) : ""}

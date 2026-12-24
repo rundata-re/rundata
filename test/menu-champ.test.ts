@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { ouvrir } from "../src/web/associations-drapeau.js";
 import { CATEGORIES, WITH_PAGE } from "../src/web/categories.js";
@@ -60,6 +61,54 @@ describe("the home page's field « Aller à une rubrique, une commune ou un lieu
     );
     expect(section).not.toContain("2 000");
     expect(page).toContain(`<script>${champScript(true)}</script>`);
+  });
+
+  it("opens the menu on every page, the same field under its own ids, one script for both", () => {
+    const meteo = meteoPage(O, null, NOW);
+    const sheet = meteo.slice(meteo.indexOf('<nav class="sheet"'), meteo.indexOf("</nav>", meteo.indexOf('<nav class="sheet"')));
+    expect(sheet).toMatch(/^<nav class="sheet" aria-label="Catégories"><div class="wrap">\n\s*<div class="champ champ-menu" data-js hidden><label for="menu-aller-q">/);
+    for (const id of ["menu-aller-q", "menu-aller-r", "menu-aller-rien", "menu-aller-s"]) expect(sheet).toContain(`id="${id}"`);
+    expect(meteo.split(`<script>${champScript(true)}</script>`).length).toBe(2);
+    // The home page: both fields, still one script.
+    expect(page.split(`<script>${champScript(true)}</script>`).length).toBe(2);
+    expect(page).toContain('id="menu-aller-q"');
+  });
+
+  it("answers in the home page's field, the script being in the page before that field", () => {
+    // The script comes after the bar, the home page's field further down: run while the page still loads, the fields
+    // only there once it has loaded.
+    expect(page.indexOf(`<script>${champScript(true)}</script>`)).toBeLessThan(page.indexOf('id="aller-q"'));
+    type El = { id: string; value: string; hidden: boolean; textContent: string; href: string; kids: El[]; on: Record<string, () => void> };
+    const el = (id: string): El => ({ id, value: "", hidden: true, textContent: "", href: "", kids: [], on: {} });
+    const fields = new Map(["aller", "menu-aller"].flatMap((p) => ["-q", "-r", "-rien", "-s"].map((x) => [p + x, el(p + x)])));
+    let loaded = false;
+    let ready: (() => void) | undefined;
+    const document = {
+      get readyState() { return loaded ? "interactive" : "loading"; },
+      addEventListener: (type: string, f: () => void) => { if (type === "DOMContentLoaded") ready = f; },
+      getElementById: (id: string) => (loaded ? fields.get(id) ?? null : null),
+      createElement: () => ({ ...el(""), append(this: El, k: El) { this.kids.push(k); } }),
+    };
+    for (const f of fields.values()) Object.assign(f, {
+      addEventListener(this: El, type: string, h: () => void) { this.on[type] = h; },
+      replaceChildren(this: El, ...k: El[]) { this.kids = k; },
+    });
+    runInNewContext(champScript(true), { document });
+    expect(ready).toBeTypeOf("function");
+    loaded = true;
+    ready!();
+    const type = (id: string, text: string) => { const q = fields.get(`${id}-q`)!; q.value = text; q.on.input(); };
+    type("aller", "cil");
+    const r = fields.get("aller-r")!;
+    expect(r.hidden).toBe(false);
+    expect(r.kids.map((li) => li.kids[0].textContent)).toContain("Cilaos");
+    type("aller", "zzqx");
+    expect(r.hidden).toBe(true);
+    expect(fields.get("aller-rien")!.hidden).toBe(false);
+    expect(fields.get("aller-s")!.textContent).toBe("zzqx");
+    // The menu's field answers too.
+    type("menu-aller", "cil");
+    expect(fields.get("menu-aller-r")!.kids.length).toBeGreaterThan(0);
   });
 
   it("writes its two pure functions into the script as they are, the list as a safe literal", () => {

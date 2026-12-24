@@ -28,8 +28,6 @@ import { antennesLive } from "./antennes.js";
 import { emploiLive, type EmploiAnswer } from "./emploi.js";
 import { marchesLive, type MarchesAnswer } from "./marches-publics.js";
 import { pecheLive } from "./peche.js";
-import { enLigne } from "./associations-drapeau.js";
-import { CHAMP, champScript } from "./menu.js";
 import { esc, fenetre, islandMap, type Marker } from "./map.js";
 import { brut, href as lienSur, html, type Html } from "./html.js";
 import { accueilCarte } from "./accueil-carte.js";
@@ -65,8 +63,8 @@ import {
   vigilanceLive,
   windText,
   withTemp,
+  champ,
 } from "./pages.js";
-import { script } from "./scripts-declares.js";
 import { ACCUEIL, NOTE_ACCUEIL } from "../providers/accueils-medias.js";
 
 /** The last copy of each category page, as the home page found it; null or missing when there is none yet. */
@@ -235,21 +233,6 @@ function chatDemo(h: HomeLive | null, now: Date): Html {
 export function sky(now: Date): "nuit" | "aube" | "jour" | "soir" {
   const h = (now.getUTCHours() + 4) % 24;
   return h < 5 || h >= 19 ? "nuit" : h < 7 ? "aube" : h < 17 ? "jour" : "soir";
-}
-
-/**
- * The field « Aller à une rubrique, une commune ou un lieu », above the tiles (the mock-up, the validated words, approved
- * by the user on 04/11/2026): it leads to a page, from the names alone, in the browser (menu.ts). Shown with the script
- * only: without it, the field would do nothing.
- */
-function champ(): Html {
-  return html`${[
-    html`<section class="champ" data-js hidden><label for="aller-q">${CHAMP.libelle}</label>`,
-    html`<span class="search">${brut(icon("search"))}<input id="aller-q" type="search" placeholder="${CHAMP.exemple}" autocomplete="off" enterkeyhint="go"></span>`,
-    html`<ul class="chips" id="aller-r" hidden></ul>`,
-    html`<p class="note" id="aller-rien" hidden>${CHAMP.rienAvant}<span id="aller-s"></span>${CHAMP.rienApres}<a href="/mcp">${CHAMP.rienLien}</a>${CHAMP.rienFin}</p>`,
-    html`</section>${brut(script(champScript(enLigne())))}`,
-  ]}`;
 }
 
 /**
@@ -447,7 +430,7 @@ export function homePage(origin: string, h: HomeLive | null, now = new Date(), a
   </div>
   ${carte != null ? brut(carte) : heroMap(h)}
 </div></div>`.texte;
-  const body = html`${champ()}
+  const body = html`${brut(champ("aller"))}
 ${tiles(live, u, happening(h, now))}
 ${assistant(origin, h, now)}
 <section id="communes" aria-labelledby="h-communes">

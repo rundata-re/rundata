@@ -55,6 +55,9 @@ export const CYCLONE = [
   { nom: "école fermée ?", path: "/ecoles-cyclone" },
 ];
 
+/** The ids' prefixes of the field: the home page's, above the tiles, and the menu's, at its top on every page. */
+export const CHAMPS = ["aller", "menu-aller"];
+
 /** The field's words, the validated ones (04/11/2026). */
 export const CHAMP = {
   libelle: "Aller à une rubrique, une commune ou un lieu",
@@ -134,14 +137,16 @@ export function cibles(avecAssociations: boolean): [string, string, string[]][] 
 }
 
 /**
- * The field's script: on each key, the pages whose name or other words start with what is typed (at the start of any
- * of their words), eight at most, as links; none, the validated sentence with the connector's link. The words typed are
+ * The field's script, for each field of the page (CHAMPS): on each key, the pages whose name or other words start with
+ * what is typed (at the start of any of their words), eight at most, as links; none, the validated sentence with the connector's link. The words typed are
  * set as text, never as markup.
  */
 export function champScript(avecAssociations: boolean): string {
   return `(()=>{const D=${inScript(cibles(avecAssociations))},n=${norm},f=${trouve};` +
-    `const q=document.getElementById("aller-q"),r=document.getElementById("aller-r"),v=document.getElementById("aller-rien"),s=document.getElementById("aller-s");if(!q)return;` +
+    // Written after the bar, before the home page's own field: it waits for the whole page when it comes first.
+    `const go=()=>{for(const p of ${inScript(CHAMPS)}){const g=(x)=>document.getElementById(p+x);const q=g("-q"),r=g("-r"),v=g("-rien"),s=g("-s");if(!q)continue;` +
     `q.addEventListener("input",()=>{const t=n(q.value);const m=f(D,t);` +
     `r.replaceChildren(...m.map((x)=>{const li=document.createElement("li"),l=document.createElement("a");l.href=x[1];l.textContent=x[0];li.append(l);return li}));` +
-    `r.hidden=!m.length;v.hidden=!t||!!m.length;if(t&&!m.length)s.textContent=q.value.trim()})})();`;
+    `r.hidden=!m.length;v.hidden=!t||!!m.length;if(t&&!m.length)s.textContent=q.value.trim()})}};` +
+    `if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go,{once:true});else go()})();`;
 }

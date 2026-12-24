@@ -1043,7 +1043,7 @@ export function lienAdresse(href: string, text: string, attrs = ""): string {
 export function ask(kreol: string, francais: string): string {
   const a = (href: string, name: string, page?: string) =>
     `<a href="${href}" target="_blank" rel="nofollow noopener"${page ? html` data-maj="${page}"`.texte : ""}` +
-    `${name === "ChatGPT" ? copies("", "Question copiée : collez-la dans ChatGPT si elle n'y est pas.", "Si la question n'est pas dans ChatGPT, recopiez-la ci-dessous.") : ""}>${name} ${EXTERNAL}</a>`;
+    `${name === "ChatGPT" ? copies("", "Question copiée : collez-la dans ChatGPT si elle n'y est pas.", "Si la question n'est pas dans ChatGPT, recopiez\u2011la ci-dessous.") : ""}>${name} ${EXTERNAL}</a>`;
   // The language not shown in a <template> (its words are not the page's text for the search engines), copied into the
   // page by the script when chosen (SCRIPT, askl).
   const block = (l: string, title: string, question: string, hidden: boolean) => {

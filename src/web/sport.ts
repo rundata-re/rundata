@@ -110,7 +110,7 @@ export function sportPage(origin: string, data: Cached<SportAnswer> | null, now 
   <p class="note"><a href="${lienSur(g.lien)}" rel="noopener">Tous les classements sur Livetrail</a></p>`;
         return raidOver
           ? html`<section aria-labelledby="h-raid">
-  <details class="pli"><summary><h2 id="h-raid">${g.edition}</h2> <span class="note">${g.dates} · terminé</span></summary>
+  <details class="pli"><summary><h2 id="h-raid">${g.edition}</h2> <span class="note">·\u00a0${g.dates} · terminé</span></summary>
   ${what}
   ${courses}
   </details>
@@ -158,7 +158,7 @@ ${d?.resultats?.length ? html`<section aria-labelledby="h-res">
   ${bySport(d.resultats, true, true)}
 </section>` : ""}
 ${standings ? html`<section aria-labelledby="h-class">
-  <details class="pli"><summary><h2 id="h-class">Classements</h2> <span class="note">${d!.classements.length > 1 ? `${d!.classements.length} championnats régionaux` : "championnat régional"}</span></summary>
+  <details class="pli"><summary><h2 id="h-class">Classements</h2> <span class="note">·\u00a0${d!.classements.length > 1 ? `${d!.classements.length}\u00a0championnats\u00a0régionaux` : "championnat\u00a0régional"}</span></summary>
   ${standings}
   </details>
 </section>` : ""}

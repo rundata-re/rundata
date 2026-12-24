@@ -381,7 +381,7 @@ function heritage(p: PlacePage): Html | "" {
     const note = [monuments.protege(m), m.adresse, aussi.length ? `aussi ${aussi.map(aCommune).join(", ")}` : ""].filter(Boolean).join(" · ");
     return html`<li><a href="${lienSur(monuments.notice(m))}" rel="noopener"${brut(fenetre(monuments.notice(m)))}>${m.nom}</a> <span class="note">${note}</span></li>`;
   };
-  return html`<section id="patrimoine" aria-labelledby="h-patrimoine"><details class="card plus cplie"><summary><h2 id="h-patrimoine">Monuments historiques ${aCommune(p.nom)} <span class="note">${list.length}</span></h2></summary>
+  return html`<section id="patrimoine" aria-labelledby="h-patrimoine"><details class="card plus cplie"><summary><h2 id="h-patrimoine">Monuments historiques <span class="nw">${aCommune(p.nom)}</span>\u00a0<span class="note">·\u00a0${list.length}</span></h2></summary>
   <p>${list.length > 1 ? `${list.length} monuments classés ou inscrits` : "Un monument classé ou inscrit"}, d'après la base Mérimée du ministère de la Culture, liste du ${monuments.FICHIER_DU.split("-").reverse().join("/")}\u00a0: chaque nom mène à sa notice.</p>
   <ul class="plain">${list.map(item)}</ul>
   <p class="sources">Source\u00a0: ${brut(credits([credit(monuments.SOURCE)]))}.</p>
@@ -407,7 +407,7 @@ function schools(p: PlacePage): Html | "" {
     return of.length ? html`<li class="card" data-k><details><summary><h3>${k.court[0].toUpperCase() + k.court.slice(1)} <span class="note">${of.length}</span></h3></summary><ul class="rows eau">${of.map((e) => brut(schoolLi(e)))}</ul></details></li>` : "";
   });
   // Folded whole (review of the pages of 23/12/2026: half the page's words), its title the summary; #ecoles opens it (pages.ts).
-  return html`<section id="ecoles" aria-labelledby="h-ecoles"><details class="card plus cplie"><summary><h2 id="h-ecoles">Écoles, collèges et lycées ${aCommune(p.nom)} <span class="note">${list.length}</span></h2></summary>
+  return html`<section id="ecoles" aria-labelledby="h-ecoles"><details class="card plus cplie"><summary><h2 id="h-ecoles">Écoles, collèges et lycées <span class="nw">${aCommune(p.nom)}</span>\u00a0<span class="note">·\u00a0${list.length}</span></h2></summary>
   <p>${`${ecoles.KINDS.map((k) => [k.type, list.filter((e) => e.type === k.type).length] as const).filter(([, n]) => n).map(([t, n]) => ecoles.counted(t, n)).join(", ")}, publics et privés, avec la cantine, l'internat ou l'ULIS quand l'établissement les déclare.`}</p>
   <ul class="zones top">${cards}</ul>
   <p class="note">${`Le secteur d'une adresse est fixé par la mairie pour l'école et par le Département pour le collège\u00a0: l'établissement le plus proche n'est pas forcément celui du secteur. Annuaire de l'Éducation nationale, lu le ${dayMonth(ecoles.BUILT)}.`}</p>

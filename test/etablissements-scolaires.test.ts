@@ -7,7 +7,7 @@ import { byName, communeIn, ecolesAnswer, SCHOOL } from "../src/tools/etablissem
 import * as ecoles from "../src/vie/ecoles.js";
 import * as ips from "../src/vie/ips.js";
 import { communePage } from "../src/web/commune.js";
-import { pageOf } from "../src/web/places.js";
+import { PAGES, pageOf } from "../src/web/places.js";
 import { CSS } from "../src/web/style.js";
 import { fichiers } from "./contexte.js";
 
@@ -172,16 +172,37 @@ describe("a commune's page", () => {
     const html = communePage("https://rundata.re", pageOf("cilaos")!, { place: null }, NOW);
     expect(html).toContain('<section id="ecoles" aria-labelledby="h-ecoles">');
     // Folded whole, its title and its count the summary (half of a commune page's words, review of the pages of 23/12/2026).
-    expect(html).toContain('<details class="card plus cplie"><summary><h2 id="h-ecoles">Écoles, collèges et lycées à Cilaos <span class="note">6</span></h2></summary>');
+    expect(html).toContain('<details class="card plus cplie"><summary><h2 id="h-ecoles">Écoles, collèges et lycées <span class="nw">à Cilaos</span>\u00a0<span class="note">·\u00a06</span></h2></summary>');
     expect(html).toContain("5 écoles, 1 collège, publics et privés, avec la cantine, l&#39;internat ou l&#39;<abbr title=\"unité localisée pour l&#39;inclusion scolaire\">ULIS</abbr> quand l&#39;établissement les déclare.");
     expect(html).toContain('<h3>Écoles <span class="note">5</span></h3>');
     expect(html).toContain('<a href="tel:0262317075">02 62 31 70 75</a>');
     expect(html).toContain("l&#39;établissement le plus proche n&#39;est pas forcément celui du secteur");
     expect(html).toContain("Annuaire de l&#39;éducation du ministère de l&#39;Éducation nationale (Licence Ouverte Etalab 2.0)");
   })
-  it("folds them under a heading whose second line goes on under its words, not under its triangle (390 px)", () => {
-    expect(CSS).toContain(".cplie>summary{list-style:none;display:grid;grid-template-columns:auto 1fr;");
-    expect(CSS).toContain(".cplie>summary::-webkit-details-marker{display:none}.cplie>summary::before{content:counter(pli,disclosure-closed)}.cplie[open]>summary::before{content:counter(pli,disclosure-open)}");
+  it("keeps a commune's name whole in the folded titles of its schools and monuments, never cut at its hyphen (Saint-|Paul at 390 px)", () => {
+    const communes = PAGES.filter((p) => p.commune);
+    expect(communes).toHaveLength(24);
+    let seen = 0;
+    for (const p of communes) {
+      const html = communePage("https://rundata.re", p, { place: null }, NOW);
+      for (const id of ["h-ecoles", "h-patrimoine"]) {
+        const h2 = html.match(new RegExp(`<h2 id="${id}">(.*?)</h2>`))?.[1];
+        if (!h2) continue;
+        seen++;
+        const name = h2.match(/<span class="nw">([^<]*)<\/span>/)?.[1];
+        expect(name, `${p.nom} ${id}`).toMatch(/^(à|au|aux) /);
+        expect(name!.replace(/&#39;/g, "'"), `${p.nom} ${id}`).toContain(p.nom.replace(/^(L'|Le |La |Les )/, ""));
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(24);
+  });
+  it("folds them under a heading drawn as the long pages' folds: its grey ▸ after its words, ▾ open, a second line under its words (390 px)", () => {
+    expect(CSS).toContain(".cplie>summary{list-style:none;display:block;cursor:pointer;min-height:44px}.cplie>summary .nw{white-space:nowrap}");
+    expect(CSS).toContain(".cplie{padding:.2rem 1.3rem}");
+    expect(CSS).toContain('.cplie>summary::after{content:"\\a0▸";color:var(--muted)}.cplie[open]>summary::after{content:"\\a0▾"}');
+    // The same marks as details.pli's.
+    expect(CSS).toContain('details.pli>summary::after{content:"\\a0▸";color:var(--muted)}details.pli[open]>summary::after{content:"\\a0▾"}');
+    expect(CSS).not.toContain("counter(pli,disclosure");
   });
 });
 

@@ -160,9 +160,18 @@ export const cumulsSection = (): string => `<section id="pluie-tombee" aria-labe
   <figure class="card mapcard cumap"></figure>
 </section>`;
 
-/** The inline part, in /meteo's page: shows the section, and asks its script when the visitor comes near it. */
+/**
+ * The inline part, in /meteo's page: shows the section, and asks its script when the visitor comes near it.
+ * A page opened on an anchor below it (#h-faq, #h-zones-roses, a link from elsewhere): the browser's smooth scroll passed
+ * near the section on its way down, its map was drawn then, 670 px above the target, and the scroll stopped that much too
+ * high (24/12/2026: #h-faq at 604 px from the top at 390 px instead of 80). There, the section waits for the page to be
+ * loaded and the scroll to have stopped (3 readings of 150 ms) before it watches for the visitor. A target just below it:
+ * the map is then drawn above the screen, and the browser keeps the target in place (scroll anchoring).
+ */
 export const CUMULS_LOADER = `const cu=document.getElementById("pluie-tombee");if(cu){cu.hidden=false;const go=()=>{const s=document.createElement("script");s.src=cu.dataset.cumuls;document.head.append(s)};
-if("IntersectionObserver"in window){const io=new IntersectionObserver((e)=>{if(e.some((x)=>x.isIntersecting)){io.disconnect();go()}},{rootMargin:"400px"});io.observe(cu)}else go()}`;
+const watch=()=>{if("IntersectionObserver"in window){const io=new IntersectionObserver((e)=>{if(e.some((x)=>x.isIntersecting)){io.disconnect();go()}},{rootMargin:"400px"});io.observe(cu)}else go()};
+const after=()=>{let t=null;try{t=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch(e){}if(!t||!(cu.compareDocumentPosition(t)&4))return watch();let y=-1,n=0;const still=()=>{if(scrollY===y){if(++n>=3)return watch()}else{y=scrollY;n=0}setTimeout(still,150)};still()};
+if(!location.hash)watch();else if(document.readyState==="complete")after();else addEventListener("load",after,{once:true})}`;
 
 const cumulsJs = () => `(()=>{const cu=document.getElementById("pluie-tombee");cu.querySelector("figure").innerHTML=${inScript(figure())};const sel=document.getElementById("cu-l"),t=cu.querySelector(".cu-t"),nt=cu.querySelector(".cu-n"),cr=cu.querySelector(".cu-r"),cv=cu.querySelector("canvas"),mk=cu.querySelector(".cu-mk");
 const averse=${averse},somme=${somme},pluvio=${pluvio},heuresPluvio=${heuresPluvio},autour=${autour},phrases=${phrases};

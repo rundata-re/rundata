@@ -243,7 +243,7 @@ describe("the déchèteries outside the TCO, from the ADEME's directory", () => 
   it("are on the page, a block per commune, and on the commune's page", () => {
     const page = decheteriesPage("https://rundata.re", copy, NOW);
     for (const c of ELSEWHERE_COMMUNES) expect(page).toContain(`<section id="${anchorOf(c)}"`);
-    expect(page).toContain('<p class="nom">Déchèterie Saint-Pierre Palama</p><p>2 Chemin Palama</p>');
+    expect(page).toContain('<p class="dech-nom">Déchèterie Saint-Pierre Palama</p><p>2 Chemin Palama</p>');
     // One title per commune, none per déchèterie nor per district: 21 communes, plus the two sections' own.
     const corps = page.slice(page.indexOf('<div class="plis">'), page.indexOf("Les jours de collecte de votre rue"));
     expect(corps).not.toContain("<h3");
@@ -298,7 +298,7 @@ describe("the CASUD's state of the déchèteries", () => {
     const both = { value: { etats: [...etats, ...read], sources: [] }, fetchedAt: AT, stale: false };
     const html = decheteriesPage("https://rundata.re", both, AT);
     for (const id of ["le-tampon", "saint-joseph"]) expect(html).toContain(`<section id="${id}"`);
-    expect(html).toContain('<p class="nom"><a href="https://tri-casud.re/meteo-des-dechets#decheterie-des-gregues" rel="noopener">Déchèterie des Grègues</a></p><p>rue de la Station de Transit</p><p>Horaires\u00a0: du lundi au samedi de 8\u00a0h à 12\u00a0h et de 14\u00a0h à 17\u00a0h, sauf les jours fériés.</p>');
+    expect(html).toContain('<p class="dech-nom"><a href="https://tri-casud.re/meteo-des-dechets#decheterie-des-gregues" rel="noopener">Déchèterie des Grègues</a></p><p>rue de la Station de Transit</p><p>Horaires\u00a0: du lundi au samedi de 8\u00a0h à 12\u00a0h et de 14\u00a0h à 17\u00a0h, sauf les jours fériés.</p>');
     expect(html).toContain("<p><b>Benne pleine :</b> journaux et revues.</p>");
     const unread = decheteriesPage("https://rundata.re", { ...copy, value: { etats, absents: ["casud" as const], sources: [] } }, NOW);
     expect(unread.match(/État des bennes non disponible pour le moment\./g)).toHaveLength(CASUD_SITES.length);

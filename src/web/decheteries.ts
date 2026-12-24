@@ -54,7 +54,7 @@ function siteCard(s: dech.SiteNow, g: Porte, unread = false): Html {
   const go = g.aller({ nom: s.nom, lat: s.lat, lon: s.lon, adresse: s.adresse ? `${s.adresse}, ${s.commune}` : undefined, ou: s.commune });
   const hours = s.horaires ? html`<p>Horaires\u00a0: ${s.horaires}.</p>` : "";
   // icon(), go (the « Y aller » button): HTML the site writes itself.
-  return html`<div class="card">${brut(icon("pin"))}<p class="nom"><a href="${lienSur(s.lien)}" rel="noopener">${s.nom}</a></p>${s.adresse ? html`<p>${s.adresse}</p>` : ""}${hours}${go ? html`<p>${brut(go)}</p>` : ""}${state}</div>`;
+  return html`<div class="card">${brut(icon("pin"))}<p class="dech-nom"><a href="${lienSur(s.lien)}" rel="noopener">${s.nom}</a></p>${s.adresse ? html`<p>${s.adresse}</p>` : ""}${hours}${go ? html`<p>${brut(go)}</p>` : ""}${state}</div>`;
 }
 
 /** The TCO's notices that close a déchèterie, running now, with their communes; their feed not read, said. */
@@ -69,7 +69,7 @@ function elsewhereCard(s: dech.Elsewhere, g: Porte): Html {
   // The link put in by a function: a « $ » in the name or the address is never read as a pattern.
   const hours = dech.hoursOf(s).replace(s.epci.nom, () => html`<a href="${lienSur(s.epci.site)}" rel="noopener">${s.epci.nom}</a>`.texte);
   // icon(), go, hours: HTML the site writes itself, from the ADEME's directory bundled with the site, as on main.
-  return html`<div class="card">${brut(icon("pin"))}<p class="nom">${s.nom}</p>${s.adresse ? html`<p>${s.adresse}</p>` : ""}${go ? html`<p>${brut(go)}</p>` : ""}<p class="note">${brut(hours.charAt(0).toUpperCase() + hours.slice(1))}.</p></div>`;
+  return html`<div class="card">${brut(icon("pin"))}<p class="dech-nom">${s.nom}</p>${s.adresse ? html`<p>${s.adresse}</p>` : ""}${go ? html`<p>${brut(go)}</p>` : ""}<p class="note">${brut(hours.charAt(0).toUpperCase() + hours.slice(1))}.</p></div>`;
 }
 
 /**

@@ -106,7 +106,7 @@ import { buildMerHistorique, KEY as MER_HISTORIQUE_KEY, merHistoriquePage, PATH 
 import { carburantsPage } from "./carburants.js";
 import { collectePage, communeOf } from "./collecte.js";
 import * as tcoCommuniques from "../providers/tco-communiques.js";
-import { decheteriesPage } from "./decheteries.js";
+import { decheteriesPage, pointsFile } from "./decheteries.js";
 import { alertePage } from "./alerte-cyclone.js";
 import { kitPage } from "./kit-cyclone.js";
 import { pechePage } from "./peche.js";
@@ -687,7 +687,7 @@ export function proche(path: string): string | undefined {
 export async function site(request: Request, cache: Cache, background: Background, now = new Date()): Promise<Response | null> {
   // Nothing of the moment in them: answered before the volcano's state is read.
   const file = new URL(request.url).pathname;
-  const style = stylesheet(file) ?? allerScript(file) ?? rejeuFile(file) ?? curseurFile(file) ?? cumulsFile(file) ?? chiffresFile(file) ?? fichesFile(file) ?? couvertureFile(file) ?? ogFile(file) ?? imageFile(file);
+  const style = stylesheet(file) ?? allerScript(file) ?? rejeuFile(file) ?? curseurFile(file) ?? cumulsFile(file) ?? chiffresFile(file) ?? fichesFile(file) ?? couvertureFile(file) ?? pointsFile(file) ?? ogFile(file) ?? imageFile(file);
   if (style) return style;
   // The private page of an internal trial, behind its secret link: nothing else read, and the site's 404 without it,
   // never kept nor indexed (web/uv-moufia.ts).

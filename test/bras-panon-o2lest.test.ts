@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { CIREST, distributeur, RELEVES } from "../src/eau/distributeurs.js";
-import { coupuresEau } from "../src/tools/coupures.js";
+import { coupuresEau, muetPour } from "../src/tools/coupures.js";
 import { communeFaq } from "../src/web/commune-texte.js";
 import { buildCoupures } from "../src/web/data.js";
-import { coupuresCommunePage, eauFaq } from "../src/web/coupures.js";
+import { coupuresCommunePage, eauFaq, waterLive } from "../src/web/coupures.js";
 import { pageOf } from "../src/web/places.js";
 
 // Bras-Panon: O2LEST succeeds runéo on 01/01/2027 (runéo's flash info of 18/12/2026). Nothing changes before that day,
@@ -65,5 +65,19 @@ describe("Bras-Panon's distributor, from runéo to O2LEST on 01/01/2027", () => 
     expect(eauFaq("Bras-Panon", undefined, AVANT)[0].a).toBe("Runéo, d'après l'ARS.");
     expect(plain(communeFaq("Bras-Panon", "bras-panon", [], APRES)[0].a)).toMatch(/^O2LEST depuis le 1er janvier 2027, d'après runéo\. Les avis de coupure sont sur/);
     expect(plain(communeFaq("Bras-Panon", "bras-panon", [], AVANT)[0].a)).toMatch(/^runéo, d'après le contrôle sanitaire de l'ARS\./);
+  });
+
+  it("says it on the commune page's water tile, and takes the silent feed of the distributor of that hour", async () => {
+    vide();
+    const c = new Cache(new MemoryStore(), () => AVANT.getTime());
+    const coupures = { value: await buildCoupures(c, AVANT), fetchedAt: AVANT };
+    const p = pageOf("bras-panon")!;
+    expect(waterLive(p, { coupures }, AVANT)!.detail).toContain("distributeur runéo");
+    expect(waterLive(p, { coupures }, APRES)!.detail).toContain("distributeur O2LEST");
+    const runeo = { site: "https://www.runeo.re/", de: "de runéo" };
+    const cirest = { site: CIREST.site, de: "de la CIREST" };
+    expect(muetPour([runeo], "Bras-Panon", undefined, AVANT)).toBe(runeo);
+    expect(muetPour([runeo], "Bras-Panon", undefined, APRES)).toBeUndefined();
+    expect(muetPour([cirest], "Bras-Panon", undefined, APRES)).toBe(cirest);
   });
 });

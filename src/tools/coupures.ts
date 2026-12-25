@@ -207,8 +207,8 @@ export function muets(c: Cached<notices.Flux[]>, now: Date): FluxMuet[] {
  * (« pas d'avis de coupure récent ou à venir à Saint-Pierre »), never « Ce qui suit peut avoir changé » with nothing
  * after it (24/11/2026); some, « ces avis », wherever they are said.
  */
-export function muetPour<T extends { site: string; texte?: string; court?: string; de?: string; lu_a?: string; illisible?: true }>(list: T[] | undefined, commune: string, avis?: number): T | undefined {
-  const site = distributeur(commune)?.site;
+export function muetPour<T extends { site: string; texte?: string; court?: string; de?: string; lu_a?: string; illisible?: true }>(list: T[] | undefined, commune: string, avis?: number, now: Date = new Date()): T | undefined {
+  const site = distributeur(commune, now)?.site;
   if (!site || !list) return undefined;
   const host = new URL(site).hostname;
   const f = list.find((x) => new URL(x.site).hostname === host);
@@ -387,7 +387,7 @@ export async function coupuresEau(cache: Cache, lieu: string | undefined, now = 
   // A distributor's own site, linked only (SITES_DISTRIBUTEURS): what the commune's page links.
   const siteDist = unread ? SITES_DISTRIBUTEURS[unread.nom] : undefined;
   // Its feed did not answer at the last read: its notices kept said so, or its read said failed, never « aucun avis ».
-  const mute = dist?.avis ? muetPour(silent, commune, mine.length) : undefined;
+  const mute = dist?.avis ? muetPour(silent, commune, mine.length, now) : undefined;
   // The résumé names the distributor (`where`): the ARS credited beside the notices.
   const named = covered && !mine.length && !mute;
   // The notices the résumé lists: every one but the one not to drink the water, said before them.

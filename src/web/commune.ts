@@ -812,7 +812,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
     { icon: "thermo", nom: "Météo", href: `/meteo/${p.slug}`, sr: aCommune(p.nom), live: w },
     { icon: "alert", nom: "Vigilance", href: "/vigilance", live: vigilance(p, l.vigilance, now) },
     // The measure, the vigilance and the water first, as on /aujourdhui (review of the pages of 23/12/2026: « l'essentiel d'abord »).
-    { icon: "drop", nom: "Eau", href: `/coupures-eau/${p.slug}`, live: waterLive(p, { coupures: l.coupures ?? null, secheresse: l.secheresse, eau: l.eau }) },
+    { icon: "drop", nom: "Eau", href: `/coupures-eau/${p.slug}`, live: waterLive(p, { coupures: l.coupures ?? null, secheresse: l.secheresse, eau: l.eau }, now) },
     { icon: "air", nom: "Air", href: "/air", live: air(p, l.air, now) },
     ...(coastal(p) ? [{ icon: "wave", nom: "Mer", href: "/mer", live: sea(p, l.mer, l.place, now) }] : []),
     { icon: "bus", nom: "Bus", href: "/bus", ...bus, full: !!bus.more },

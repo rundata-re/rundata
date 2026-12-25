@@ -14,6 +14,7 @@ import { noteLecture } from "../lectures.js";
 import type { Observation, Reading, Station } from "../types.js";
 import { download, held, session, type Session } from "./mf-auth.js";
 import { kmh, SOURCE, STATIONS_974, VEILLE, type Veille } from "./meteofrance-stations.js";
+import { isoCourt } from "../iso-court.js";
 
 export { SOURCE, VEILLE, type Veille } from "./meteofrance-stations.js";
 
@@ -116,9 +117,7 @@ export function observation(row: Row, rain1h: number | null): Observation | null
   return { station: { ...s, variables: readings.map((r) => r.variable) }, time: new Date(row.time), readings };
 }
 
-function iso(ms: number) {
-  return new Date(ms).toISOString().replace(".000Z", "Z");
-}
+const iso = isoCourt;
 
 // Re-read every two minutes while the slot fills up; once final, a copy taken after that point stays good.
 const slotFresh = (start: number, now: number) => Math.max(RECHECK_SECONDS, (now - start - FINAL_AFTER_MS) / 1000);

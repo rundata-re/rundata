@@ -47,8 +47,17 @@ async function inTime<T>(work: Promise<T>, ms: number): Promise<T | typeof LATE>
 
 /** "2026-10-23" in Réunion time. */
 export function localDate(d: Date): string {
-  return new Date(d.getTime() + REUNION_OFFSET_MS).toISOString().slice(0, 10);
+  // Asked for the same few hours over and over while a forecast is told (each day filters every hour by its date).
+  const t = d.getTime();
+  let s = LOCAL_DATES.get(t);
+  if (s === undefined) {
+    s = new Date(t + REUNION_OFFSET_MS).toISOString().slice(0, 10);
+    if (LOCAL_DATES.size >= 2000) LOCAL_DATES.clear();
+    LOCAL_DATES.set(t, s);
+  }
+  return s;
 }
+const LOCAL_DATES = new Map<number, string>();
 
 export function localHour(d: Date): number {
   return new Date(d.getTime() + REUNION_OFFSET_MS).getUTCHours();

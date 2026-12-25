@@ -253,12 +253,20 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
     const steps = uvSteps(jour, max);
     return steps.length ? html`<p class="uvh">Par 3\u00a0h : ${steps.map((x, i) => html`${i ? "\u00a0; " : ""}<span>${x}</span>`)}</p>` : "";
   };
+  // The days' UV indexes from two forecasts (Météo-France's, then CAMS's): each day says whose, as the tool does.
+  // In the value's own brackets, « 10 (très élevé, Météo-France) », never two side by side. The source with its closing
+  // bracket never breaks (.day .nw): a 124 px card cut it into « Météo- / France) » or left « CAMS) » alone.
+  const withSource = (v: string, src: string) => {
+    const head = v.endsWith(")") ? `${v.slice(0, -1)}, ` : `${v} (`;
+    return html`${head}<span class="nw">${`${src})`}</span>`;
+  };
+  const uvMixed = new Set((f?.jours ?? []).filter((j) => j.indice_uv_max).map((j) => j.source_uv)).size > 1;
   const range = (lo?: string, hi?: string) => (lo && hi ? fourchette(lo.replace(/ °C$/, "°"), hi.replace(/ °C$/, "°"), " / ") : "—");
   const forecast = f?.jours?.length
     ? html`<section aria-labelledby="h-prev"><div class="hb"><h2 id="h-prev">Prévision météo ${p.nom}</h2><span class="badge p">Prévision, pas une mesure</span></div><ul class="days">${
       f.jours.map((j) => html`<li class="card day"><h3>${j.jour}</h3>${j.periode ? html`<p>${j.periode}</p>` : ""}<p class="range">${range(j.temperature_min, j.temperature_max)}</p><p>${
         j.ciel_en_journee ?? "—"}</p><p>Pluie : ${thin(j.pluie ?? "—")}</p><p>Rafales : ${thin(j.rafales_max ?? "—")}</p>${
-        j.indice_uv_max ? html`<p>UV : ${j.indice_uv_max}</p>` : ""}${uvLine(j.jour, j.indice_uv_max)}${
+        j.indice_uv_max ? html`<p>UV : ${uvMixed && j.source_uv ? withSource(j.indice_uv_max, j.source_uv) : j.indice_uv_max}</p>` : ""}${uvLine(j.jour, j.indice_uv_max)}${
         j.confiance ? html`<p>Confiance : <b>${j.confiance}</b></p>${whyNot(j.confiance_pourquoi)}` : ""}</li>`)}</ul>${
       confidenceNote ? html`<p class="note">Plus l'échéance est lointaine, moins la prévision est sûre : <a href="/meteo#${CONFIANCE_ANCRE}">comment rundata.re l'indique →</a></p>` : ""}<p class="note">${
       f.modele ? `Modèle ${f.modele.nom}, maille de ${fr(f.modele.maille_km)} km${f.modele.run_du_modele ? `, calcul du ${f.modele.run_du_modele.replace(" ", " à ")}` : ""}. ` : ""}Un modèle ne voit pas tous les microclimats de l'île. Cyclone, fortes pluies : seule compte la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a>.</p></section>`

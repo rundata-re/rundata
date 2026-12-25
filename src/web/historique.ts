@@ -7,6 +7,7 @@ import { SOURCE_HORAIRE } from "../providers/climat.js";
 import { a, fr, nombre } from "../tools/format.js";
 import { TODAY } from "../tools/historique.js";
 import { type Alerte, type HistoriqueAnswer, type HourlyAnswer } from "./data.js";
+import type { Bulletins } from "../tools/historique.js";
 import { GRAPHES_SCRIPT, graphes } from "./historique-graphes.js";
 import { brut, echappe, html } from "./html.js";
 import { islandMap } from "./map.js";
@@ -113,6 +114,7 @@ ${d?.heures ? brut(hourlySection(d.heures)) : d?.heures_non_lues ? brut(hourlyUn
 <section aria-labelledby="h-archive">
   <div class="sec-h"><p class="eyebrow">Toute l'archive</p><h2 id="h-archive">N'importe quel jour depuis 1900</h2>
   <p>Avec le connecteur, votre IA lit les mesures quotidiennes de chacune des 249 stations Météo-France que l'île a connues, de la première année de chacune jusqu'à hier : « il a plu combien en janvier 2018 à Cilaos ? », « il faisait combien le jour de mes 20 ans au Tampon ? », « record de chaleur à Saint-Denis ? », « il fait plus chaud qu'avant ? ». Les normales sont les moyennes 1991-2020 de chaque station.</p></div>
+  ${d?.bulletin_climatique ? brut(bulletinNote(d.bulletin_climatique)) : ""}
   ${d ? html`<ul class="plain note">${d.a_savoir.map((x) => html`<li>${brut(pageNote(x))}</li>`)}</ul>` : ""}
   ${d && data ? brut(sourcesNote(d.sources, data)) : ""}
 </section>
@@ -122,6 +124,32 @@ ${brut(connectorCta("historique_meteo", "l'historique météo"))}`;
 }
 
 const METEO_LINK = "\u0000meteo\u0000";
+
+/**
+ * Météo-France's monthly climate bulletins, the ones historique_meteo gives for the same period, each a PDF. Two or three
+ * months are said once, « les bulletins climatiques de Météo-France d'août, septembre et octobre 2026 », each month its
+ * link; the latest one, given for a period not published yet, says why, as the tool does.
+ */
+export function bulletinNote(b: Bulletins): string {
+  const link = (m: { lien: string }, text: string) => html`<a href="${m.lien}" rel="noopener">${text}</a>`;
+  let pdfs = html``;
+  if (b.mois.length === 1) {
+    const why = b.plus_recent ? ", publié trois à quatre semaines après la fin du mois" : "";
+    pdfs = html`${link(b.mois[0], `le bulletin climatique de Météo-France pour ${b.mois[0].mois}`)} (PDF${why}), et `;
+  } else if (b.mois.length) {
+    // The year once per run of months of the same year: « décembre 2025, janvier et février 2026 ».
+    const [name0] = b.mois[0].mois.split(" ");
+    const of = /^[aeiouéèêâ]/i.test(name0) ? "d'" : "de ";
+    const parts = b.mois.map((m, i) => {
+      const [name, year] = m.mois.split(" ");
+      const next = b.mois[i + 1]?.mois.split(" ")[1];
+      const sep = i === 0 ? "" : i === b.mois.length - 1 ? " et " : ", ";
+      return html`${sep}${link(m, next === year ? name : `${name} ${year}`)}`;
+    });
+    pdfs = html`les bulletins climatiques de Météo-France ${of}${parts} (PDF), et `;
+  }
+  return html`<p>Le bilan de chaque mois, avec ses faits marquants\u00a0: ${pdfs}<a href="${b.tous}" rel="noopener">tous les bulletins depuis 2004</a>.</p>`.texte;
+}
 
 /**
  * A note of the tool as the page says it: the tool's words for an assistant (meteo_actuelle, prevision_meteo,

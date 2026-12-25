@@ -70,7 +70,8 @@ const SHORT: Record<string, string> = {
   openmeteo_houle: "Open-Meteo (modèle de vagues WAM de l'ECMWF)",
   openmeteo_houle_mf: "Open-Meteo (modèle de vagues MFWAM de Météo-France, Copernicus Marine)",
   cams_uv: "Copernicus (CAMS), via Open-Meteo",
-  meteofrance_uv: "Météo-France (indice UV prévu)",
+  // Named once with the forecast of the same producer: « d'après Météo-France, Open-Meteo… », never Météo-France twice (25/12/2026).
+  meteofrance_uv: "Météo-France",
   solardb_uv: "ENERGY-Lab (Université de La Réunion), SolarDB",
   nasa_omi_ozone: "NASA (satellite Aura, OMI)",
   refmar: "SHOM (REFMAR)",

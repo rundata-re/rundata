@@ -220,7 +220,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The hours of the daily load said « vers midi … ou dans l'après-midi quand Météo-France publie plus tard » in `a_savoir` (01/12/2026).
   // Saint-Denis's hours carry CAMS's estimated UV of the days gone, its source named « Indice UV du modèle… » (07/12/2026).
   // Notre copie de l'archive horaire ou des records qui ne se relit pas à la construction : dit sur /historique et /meteo, jamais tu (23/12/2026).
-  historique: 11,
+  // Le bulletin climatique mensuel de Météo-France (PDF) lié, le même dans historique_meteo et sur /historique (25/12/2026).
+  historique: 12,
   // A place said with its article (« Mesures les plus proches du Maïdo », « PRÉVISION … pour le Piton de la Fournaise »).
   // Its sea answer reads the waves of the west and the south from MFWAM, with the main swell (tools/mer.ts).
   // Its sea sentence: the satellite's pass first (« passage de cette nuit à 01:39 »), else « moyenne d'hier, 06/11 ».

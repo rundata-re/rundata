@@ -7,10 +7,11 @@ import * as arome from "../src/providers/arome.js";
 import * as ensemble from "../src/providers/ensemble.js";
 import * as openmeteo from "../src/providers/openmeteo.js";
 import * as uv from "../src/providers/uv.js";
+import * as uvMf from "../src/providers/uv-mf.js";
 import { readTiff } from "../src/tiff.js";
 import { UpstreamError } from "../src/types.js";
 import { AROME_WAIT_MS, MAXIMALES_AROME, previsionMeteo } from "../src/tools/prevision.js";
-import { meteoFrance } from "./contexte.js";
+import { dansLeWorker, horsWorker, meteoFrance } from "./contexte.js";
 
 // Grids recorded from the AROME outre-mer run of 21/10/2026 18:00 UTC: the step starting 22/10 08:00 UTC
 // (12:00 in Réunion), and the run's first hour for the terrain height.
@@ -389,5 +390,30 @@ describe("the run list", () => {
       /^arome: liste des calculs \(GetCapabilities\) : The operation was aborted due to timeout$/,
     );
     errors.mockRestore();
+  });
+});
+
+describe("prevision_meteo with Météo-France's UV index", () => {
+  afterEach(() => horsWorker());
+
+  it("gives the day's highest from Météo-France when its copy has the day, the 3-hour steps from CAMS, each with its source", async () => {
+    meteoFrance({ token: "test" });
+    noNetwork();
+    // A copy of Météo-France's index over the island: 11.4 everywhere today (22/10), nothing tomorrow.
+    const copie: uvMf.Copie = { calcul: "2026-10-22T00:00:00Z", lu: "2026-10-22T08:30:00.000Z", lat1: -20.8, lon1: 55.15, pas: 0.025, ni: 31, nj: 27,
+      jours: { "2026-10-22": new Array(31 * 27).fill(114) } };
+    dansLeWorker({ [uvMf.KV_KEY]: copie });
+    const r = body(await previsionMeteo(await offlineCache(), "Cilaos", undefined, NOW));
+    expect(r.jours[0]).toMatchObject({ indice_uv_max: "11 (extrême)", source_uv: "Météo-France" });
+    // Tomorrow, which the copy lacks: CAMS's, said as such.
+    expect(r.jours[1].source_uv).toBe("Copernicus CAMS");
+    for (const s of r.pas_de_3h as { indice_uv?: string; source_uv?: string }[]) if (s.indice_uv) expect(s.source_uv).toBe("Copernicus CAMS");
+    const w = r.avertissements.join(" ");
+    expect(w).toMatch(/Indice UV maximal prévu aujourd'hui et demain : PRÉVISION de Météo-France/);
+    expect(w).toMatch(/Les autres jours et chaque créneau de 3\u00a0h \(le plus fort de ses heures\)\u00a0: PRÉVISION du service européen Copernicus/);
+    const sources = r.sources.map((s: { source: string }) => s.source);
+    expect(sources).toContain(uvMf.SOURCE.nom);
+    expect(sources).toContain(uv.SOURCE.nom);
+    expect(JSON.stringify(r.sources)).toContain("Licence Ouverte Etalab 2.0");
   });
 });

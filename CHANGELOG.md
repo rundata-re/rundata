@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Vendredi 25 décembre 2026
 
+- Météo : l'indice UV maximal prévu aujourd'hui et demain vient de Météo-France, sur une grille fine de 2,5 km.
 - Météo : avec le texte agrandi sur téléphone, les records des stations tiennent dans l'écran, et l'altitude n'est plus redite après un nom.
 
 ## Jeudi 24 décembre 2026

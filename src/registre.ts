@@ -29,6 +29,7 @@ import { FROM_MINUTE as TRACE_FROM, QUIET_MINUTES as TRACE_EVERY } from "./provi
 import { REFRESH_EVERY as AIR_EVERY, REFRESH_OFFSET as AIR_OFFSET } from "./providers/air-mesures.js";
 import { FIRST_HOUR as HS_FIRST, REFRESH_OFFSET as HS_OFFSET } from "./providers/sites-hs.js";
 import { FIRST_HOUR as CPF_FIRST, REFRESH_OFFSET as CPF_OFFSET } from "./providers/cpf.js";
+import { FIRST_HOUR as UV_MF_FIRST, REFRESH_OFFSET as UV_MF_OFFSET } from "./providers/uv-mf.js";
 import { REFRESH_EVERY as CAPTEURS_EVERY, REFRESH_OFFSET as CAPTEURS_OFFSET, SOCIAL_MAX } from "./providers/capteurs.js";
 import { REFRESH_EVERY as MARCHES_EVERY, REFRESH_OFFSET as MARCHES_OFFSET, TEXTES_OFFSET as MARCHES_TEXTES_OFFSET } from "./providers/marches-publics.js";
 import { EVENEMENT_MINUTES as EMPLOI_FICHE_EVERY, REFRESH_EVERY as EMPLOI_EVERY, REFRESH_OFFSET as EMPLOI_OFFSET } from "./providers/emploi.js";
@@ -500,6 +501,23 @@ const SCHEDULED: Entry[] = [
     run: { subrequests: 4, kvReads: 1, kvWrites: 1, cpuMs: 60, memoryMb: 10 },
     from: ["src/providers/cpf.ts"],
     basis: "estimé",
+  },
+  // The copy read from KV, Météo-France's GRIB2 file of the run of 0 h UTC (3.2 Mo), the copy written (about 6 Ko): 3.
+  // Once a day: from 08:20 UTC, every 30 minutes while the file is not out (a 404: 1 subrequest and the copy's read each
+  // time), then the copy's read at most, none once the isolate knows the run is read. CPU measured in Node, cold, a pass
+  // that unpacks tomorrow's field (the usual one):
+  // 80 to 106 ms, of which about 45 to unpack, on a loaded machine (25/12/2026); twice the unpacking once, the first
+  // run read. Memory: the file and a buffer of 3 Mo for the samples.
+  {
+    id: "uv:meteofrance",
+    queue: "indice UV de Météo-France",
+    trigger: "planifiée",
+    what: "indice UV de Météo-France : le fichier GRIB2 du calcul de 0 h UTC (3,2 Mo), l'indice de demain sur l'île écrit dans KV une fois par jour",
+    every: 24 * 60,
+    offset: UV_MF_FIRST * 60 + UV_MF_OFFSET,
+    run: { subrequests: 3, kvReads: 1, kvWrites: 1, cpuMs: 120, memoryMb: 12 },
+    from: ["src/providers/uv-mf.ts"],
+    basis: "mesuré",
   },
   // The copy read from KV, one request to Sensor.Community for the whole island, the copy written when its sensors
   // changed or an hour after: 3. Its answer is a list of a few sensors at most (none on 29/10/2026).
@@ -1086,8 +1104,9 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   // copied 7 days.
   fiche_terrain: { subrequests: 38, cpuMs: 100, file: "terrain", basis: "estimé" },
   // Its forecast of a cell kept in KV until the model's next run (providers/openmeteo.ts): KV reads and writes in
-  // ISLAND_READS, one write per cell asked and per run, so 4 a day per cell at most.
-  prevision_meteo: { subrequests: 20, cpuMs: 100, file: "prevision", what: "l'outil prevision_meteo\u00a0: la prévision de chaque maille d'Open-Meteo gardée dans KV jusqu'au calcul suivant du modèle (toutes les 6 h), une écriture par maille demandée et par calcul, 4 par jour et par maille au plus" },
+  // ISLAND_READS, one write per cell asked and per run, so 4 a day per cell at most. And 1 for Météo-France's UV index,
+  // its copy read from KV (providers/uv-mf.ts, 25/12/2026).
+  prevision_meteo: { subrequests: 21, cpuMs: 100, file: "prevision", what: "l'outil prevision_meteo\u00a0: la prévision de chaque maille d'Open-Meteo gardée dans KV jusqu'au calcul suivant du modèle (toutes les 6 h), une écriture par maille demandée et par calcul, 4 par jour et par maille au plus" },
   qualite_eau: { subrequests: 15, cpuMs: 90, file: "eau" },
   // 14, and 5 from the code for the corals' grid, as /mer; 7 for the figures of 30 days: the buoys' series from KV, and
   // the satellite's 30 days off four beaches once a day (four requests, the cache read and write).
@@ -1203,8 +1222,9 @@ export const ISLAND_READS: Record<string, number> = {
   "/": 5, "/communes/*": 4, "/meteo": 4, "/meteo/*": 4,
   cyclones: 3, "/cyclones": 3, "/ecoles-cyclone": 2,
   "/feux": 2, sentiers_randonnee: 2, "/sentiers": 2, "/sentiers/*": 3, "/randonnees": 2, "/randonnees/*": 2, vigilance_meteo: 2,
-  // The UV index, and Open-Meteo's forecast of each place's cell (providers/openmeteo.ts): six for the tour of the island.
-  prevision_meteo: 7,
+  // The UV index (CAMS's, and Météo-France's copy, providers/uv-mf.ts), and Open-Meteo's forecast of each place's cell
+  // (providers/openmeteo.ts): six for the tour of the island.
+  prevision_meteo: 8,
   // The UV index forecast of the hour under way (providers/uv.ts).
   meteo_actuelle: 1,
   "web:crues": 3, crues_rivieres: 3, "/crues": 3,

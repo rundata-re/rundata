@@ -221,6 +221,11 @@ describe("traces GPS", () => {
     expect(routesNamed("GR R2").map((r) => r.slug)).toEqual(["gr-r2"]);
   });
 
+  it("finds a hike by its name in the singular or the plural, with or without « Boucle des » (« Margosier », 12/12/2026)", () => {
+    for (const q of ["Margosier", "Margosiers", "Boucle des Margosiers", "boucle du margosier"]) expect(routesNamed(q).map((r) => r.nom), q).toEqual(["Boucle des Margosiers"]);
+    expect(routesNamed("la trace du Piton des Neiges").map((r) => r.nom)).toEqual(["Sentier du Piton des Neiges"]);
+  });
+
   it("names the closed trails of a hike", async () => {
     const r2 = RANDONNEES.find((r) => r.slug === "gr-r2")!;
     // One of its trails closed on the ONF's map: none was in the map of 24/10, and the state was never checked.

@@ -13,7 +13,7 @@ const copy = <T>(value: T) => ({ value, fetchedAt: NOW, stale: false });
 
 describe("the UV advice", () => {
   it("gives the hours of La Réunion, around its solar noon, and no hours to the WHO", () => {
-    const w = uvWarnings(copy([]))[0];
+    const w = uvWarnings(copy([]), { mf: false, cams: true })[0];
     expect(w).toContain("de 10 h à 14 h environ à La Réunion");
     expect(w).toContain("l'OMS, qui ne fixe pas d'heures");
     expect(w).not.toMatch(/11 h|15 h/);

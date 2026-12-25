@@ -6,7 +6,7 @@ import { tapNote } from "../src/tools/eau.js";
 import { enumeration } from "../src/tools/format.js";
 import { avisLus } from "../src/web/coupures.js";
 import { buildCoupures } from "../src/web/data.js";
-import { couvertureCourte } from "../src/web/domains.js";
+import { coupuresPage, couvertureCourte } from "../src/web/domains.js";
 import { distributeursLus } from "../src/web/eau-cyclone.js";
 
 // The communes whose notices are read, and the distributors read, follow the hour of the page or answer they are
@@ -58,5 +58,22 @@ describe("the communes and distributors read, at the hour of the page", () => {
     expect(couvertureCourte(apres.page.couverture, APRES)).toContain(`>${lues(APRES).length} communes</a>`);
     expect(tapNote("page", AVANT)).toContain(`(${enumeration(lues(AVANT))})`);
     expect(tapNote("outil", APRES)).toContain(`(${enumeration(lues(APRES))})`);
+  });
+});
+
+describe("the island map of /coupures-eau, at the hour of the page", () => {
+  // Bras-Panon read through runéo until 31/12, through the CIREST from 01/01 at 00:00 (RELEVES): runéo silent, the
+  // commune is said silent on a page drawn before that midnight, and no longer on a page drawn from it.
+  const value = (now: Date) => ({
+    communes_suivies: ["Bras-Panon"], avis: [], ne_pas_boire: [],
+    injoignable: [{ site: "https://www.runeo.re/", de: "runéo", texte: "Le site runéo n'a pas répondu." }],
+    resume: "", couverture: "", a_savoir: "", sources: [], avis_lus_le: now.toISOString(),
+  });
+  const map = (now: Date) => coupuresPage("https://rundata.re", { value: value(now) as never, fetchedAt: now.getTime(), stale: false }, now);
+  const said = (html: string) => html.match(/aria-label="Bras-Panon : ([^"]*)"/)?.[1] ?? "";
+
+  it("judges Bras-Panon silent or not from the now it is given", () => {
+    expect(said(map(AVANT))).toBe("site sans réponse à la dernière lecture, voir le détail");
+    expect(said(map(APRES))).toBe("aucun avis en cours (site lu), voir le détail");
   });
 });

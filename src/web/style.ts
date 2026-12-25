@@ -337,6 +337,21 @@ border:1px solid rgb(255 255 255/.12)}
 
 .corps{display:grid;gap:clamp(3.5rem,8vw,6rem);padding-block:clamp(2.5rem,6vw,4.5rem)}
 section{display:grid;gap:1.4rem;min-width:0}
+/* The home page's sections under its hero: laid out and painted only when they near the screen, so the hero's map is
+   drawn sooner (its relief is the page's LCP). On a phone at 390 px, slow 4G and CPU x 4, 25/12/2026: main thread
+   before the LCP 1.40 s → 1.15 s, LCP median of 8 2.55 s → 2.34 s at density 3 (none at 2.625). The padding, taken
+   back by the margin, keeps in the section what a tile draws outside its box (focus ring, most of the hover shadow),
+   which the containment would cut: across, no wider than the page's narrowest gutter (.5rem), else the page scrolls
+   sideways (8 px at 320 and 390 px with 1.5rem), 1.5rem once the page has margins (76rem); down, less than half the
+   gap between sections (2.8rem), so that no section's padding covers the tiles of the one before it, where a tap would
+   go to the wrong box. The scroll margin keeps « Voir l'île » landing where it did. The sizes: each section's height
+   at 390 and 1280 px, until it is drawn once. */
+.loin{content-visibility:auto;contain-intrinsic-size:auto 900px;padding:1.25rem .5rem;margin:-1.25rem -.5rem;scroll-margin-top:-1.25rem}
+#en-ce-moment.loin{contain-intrinsic-size:auto 4700px}
+@media (min-width:46rem){.loin{contain-intrinsic-size:auto 500px}#en-ce-moment.loin{contain-intrinsic-size:auto 3000px}}
+@media (min-width:76rem){.loin{padding-inline:1.5rem;margin-inline:-1.5rem}}
+/* Once the page has loaded, or from the start on a visit that arrives at an anchor, a reload or a return: all drawn (LOIN_SCRIPT, home.ts). */
+[data-dessine] .loin{content-visibility:visible}
 .sec-h{display:grid;gap:.5rem;max-width:44rem}
 .eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
 ${sombre(".eyebrow{color:var(--lave)}")}

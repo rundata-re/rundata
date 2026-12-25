@@ -902,6 +902,7 @@ ${sombre(`.cumap{--cu0:#284972;--cu1:#405a9d;--cu2:#6469c3;--cu3:#8c79e0}`)}
 :is(.stz>.stations,#sta>.stations) .pls{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:auto;padding-top:.45rem}
 :is(.stz>.stations,#sta>.stations) .pl{display:inline-flex;padding:.12rem .5rem;border:1px solid var(--line);border-radius:99px;background:var(--surface-2);color:var(--ink);font-size:.8rem;white-space:nowrap}
 :is(.stz>.stations,#sta>.stations) .pl>span{display:inline-flex;align-items:center;gap:.22rem}:is(.stz>.stations,#sta>.stations) .pl svg{width:.85rem;height:.85rem}
+:is(.stz>.stations,#sta>.stations) .pl.six{white-space:normal;max-width:100%;border-radius:.6rem}:is(.stz>.stations,#sta>.stations) .pl.six>span{flex-wrap:wrap;row-gap:0}:is(.stz>.stations,#sta>.stations) .pl.six .nw{display:inline-flex;align-items:center;gap:.22rem;white-space:nowrap}
 :is(.stz>.stations,#sta>.stations) .ar{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}:is(.stz>.stations,#sta>.stations) .dr{fill:#2456b8}
 :is(.stz>.stations,#sta>.stations) .pl.wet{background:#2456b8;border-color:#2456b8;color:#fff}:is(.stz>.stations,#sta>.stations) .pl.wet .dr{fill:#fff}
 .sttri{display:grid;gap:.3rem}.sttri .tabs{gap:.3rem}.sttri .tabs button{min-height:44px}

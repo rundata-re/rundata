@@ -48,7 +48,7 @@ import { communePath as enfantsPath, enfantsLive } from "./enfants.js";
 import { fenetre, islandMap, laterMap } from "./map.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { communeNames, SURVOL_SCRIPT } from "./carte-communes.js";
-import { ask, connector, credits, cycloneVg, dayMonth, deg, lesJours, empty, hm, icon, ISLAND, layout, type Live, lue, metres, nomDitAltitude, officielLive, readAt, seaName, SITE, thin, vg, leJour, jourDit } from "./pages.js";
+import { ask, connector, credits, cycloneVg, dayMonth, deg, lesJours, empty, hm, icon, ISLAND, layout, type Live, lue, metres, nomDitAltitude, entreParentheses, officielLive, readAt, seaName, SITE, thin, vg, leJour, jourDit } from "./pages.js";
 import { coastal, PAGES, type PlacePage } from "./places.js";
 import { LINE as BAIGNADE_LINE } from "./baignade.js";
 import { RSS_HINT, rssLink, rssPath, rssTitle } from "./rss.js";
@@ -177,7 +177,7 @@ function weather(p: PlacePage, data: Cached<PlaceData> | null, now: Date): Live 
   return {
     valeur: echappe(thin(s.mesures.temperature!)),
     // What makes it speak less well for the commune, as the tools say it in full: « 249 m plus haut », « autre versant\u00a0: est ».
-    detail: html`station ${s.station}${communeDite(s, p.nom) ? html` ${a(communeDite(s, p.nom)!)}` : ""} (${[...(nomDitAltitude(s.station) ? [] : [metres(s.altitude_m)]), ...(s.distance_km != null ? [`à ${fr(s.distance_km)} km`] : []), ...ecartsCourts(s)].join(", ")}), mesuré ${leJour(s.heure_mesure)}${
+    detail: html`station ${s.station}${communeDite(s, p.nom) ? html` ${a(communeDite(s, p.nom)!)}` : ""}${entreParentheses(communeDite(s, p.nom) || s.station, [...(nomDitAltitude(s.station) ? [] : [metres(s.altitude_m)]), ...(s.distance_km != null ? [`à ${fr(s.distance_km)} km`] : []), ...ecartsCourts(s)])}, mesuré ${leJour(s.heure_mesure)}${
       f?.temperature_min && f.temperature_max ? html` · prévision ${f.jour.toLowerCase()}${f.periode ? html` ${f.periode}` : ""} : ${thin(fourchette(f.temperature_min, f.temperature_max))}` : ""}`.texte,
   };
 }

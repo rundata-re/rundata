@@ -249,6 +249,12 @@ export const metres = (m: number) => thin(`${m.toLocaleString("fr-FR")} m`);
 export const nomDitAltitude = (nom: string) => /\(\d[\d\s]*m\)$/.test(nom.trim());
 /** The altitude said after a station's name, « · 351 m », or nothing when its name says it already. */
 export const apresNom = (nom: string, m: number, avant = " · ", apres = "") => (nomDitAltitude(nom) ? "" : `${avant}${metres(m)}${apres}`);
+/**
+ * What is said of a station after the words that name it, « (21 m, à 5,9 km) », or after a comma when they end with a
+ * parenthesis of their own, « Le Guillaume (850 m), à 6,1 km », « Saint-Pierre Pierrefonds (aéroport), 21 m »: never two
+ * parentheses side by side. Nothing when there is nothing to say.
+ */
+export const entreParentheses = (avant: string, dits: string[]) => (!dits.length ? "" : avant.trim().endsWith(")") ? `, ${dits.join(", ")}` : ` (${dits.join(", ")})`);
 
 // Line icons, 24×24, drawn in the text colour.
 const ICON: Record<string, string> = {

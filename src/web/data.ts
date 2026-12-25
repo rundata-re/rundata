@@ -687,7 +687,7 @@ export interface VelosAnswer {
   sources: Credit[];
 }
 
-export const buildVelos = async (cache: Cache) => needed<VelosAnswer>(await velosLibreService(cache, undefined, new Date(), true), "velos");
+export const buildVelos = async (cache: Cache, now = new Date()) => needed<VelosAnswer>(await velosLibreService(cache, undefined, now, true), "velos");
 
 /** A gauge as the tool gives it (tools/crues.ts, levelRow). */
 export interface CruesStation {
@@ -1474,10 +1474,11 @@ export type { CourantAnswer };
 /**
  * The power cuts relayed by the mairies: only the scheduled event builds it, into KV (web/partagees.ts). A question
  * builds it only where there is no copy (tools/resume.ts `cron`), once for all (cache.ts `claim`): it reads the mairies.
+ * The notices kept from the copy before are judged young at `now`, the build's hour, never the clock's.
  */
-export const buildCourant = async (cache?: Cache): Promise<CourantAnswer> => {
+export const buildCourant = async (cache?: Cache, now = new Date()): Promise<CourantAnswer> => {
   if (cache && !isScheduled() && !(await cache.claim("web:courant"))) throw new Error("web:courant : lecture déjà en cours ailleurs, pas de copie à servir");
-  return courantCopy(cache && (await cache.peek<CourantAnswer>("web:courant").catch(() => undefined)));
+  return courantCopy(cache && (await cache.peek<CourantAnswer>("web:courant").catch(() => undefined)), now);
 };
 
 export interface SportAnswer {

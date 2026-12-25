@@ -173,7 +173,7 @@ function copiesOf(commune: PlacePage, place: PlacePage): Record<Part, Copy | und
       : undefined,
     // Only the mairies that relay EDF's notices: elsewhere nothing is said, rather than the same « we do not know » each day.
     courant: followed(commune.nom)
-      ? { key: "web:courant", build: (cache) => buildCourant(cache), max: 6 * H, nom: "coupures d'électricité relayées par la mairie", outil: "electricite", page: "/electricite#coupures", cron: true }
+      ? { key: "web:courant", build: buildCourant, max: 6 * H, nom: "coupures d'électricité relayées par la mairie", outil: "electricite", page: "/electricite#coupures", cron: true }
       : undefined,
     // The communes of the volcano: the Enclos and the RN2 of the lava flows (Sainte-Rose, Saint-Philippe), the road of
     // the volcano (Le Tampon), the south flank (Saint-Joseph). Elsewhere the volcano is not the day's news.

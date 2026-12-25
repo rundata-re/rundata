@@ -107,13 +107,13 @@ describe("the sources of a page", () => {
     }, now);
     const block = html.slice(html.indexOf('<div class="wrap fin-sources"'), html.indexOf("<footer"));
     expect(block).toContain("Prévision des vagues du modèle WAM du Centre européen (ECMWF), via Open-Meteo (CC BY 4.0");
-    expect(block).toContain("Séismes localisés par l&#39;Observatoire volcanologique du Piton de la Fournaise (OVPF-IPGP) (CC BY 4.0)");
+    expect(block).toContain("Séismes localisés par l&#39;Observatoire volcanologique du Piton de la Fournaise (OVPF-IPGP)\u00a0— CC BY 4.0");
     // A producer's name may go to the next line before its inner capital (nomsCoupables).
     expect(block).toContain("cartographiés dans Open<wbr>Street<wbr>Map (ODbL 1.0)");
-    expect(block).toContain("(EDF SEI) (Licence Ouverte Etalab 2.0)");
+    expect(block).toContain("(EDF SEI)\u00a0— Licence Ouverte Etalab 2.0");
     // Named with the other sources of its licence, the licence written once.
     expect(block).toContain("Restrictions d&#39;eau en cas de sécheresse (Vigi<wbr>Eau, arrêtés préfectoraux), ");
-    expect(block.slice(0, block.indexOf("</p>")).split("(Licence Ouverte Etalab 2.0)").length).toBe(2);
+    expect(block.slice(0, block.indexOf("</p>")).split("Licence Ouverte Etalab 2.0").length).toBe(2);
     // The island's map beside the commune's name: its contours, its relief, its roads and the names of the communes.
     expect(block).toContain(`<p class="sources">Carte : contours des communes de geo.api.gouv.fr, relief, photographies aériennes, routes et noms de lieux de l'IGN (RGE ALTI, couche Photographies aériennes de la Géoplateforme, BD TOPO), sous Licence Ouverte Etalab 2.0.</p>`);
     expect(html.slice(html.indexOf("<footer"))).not.toContain("<h3>Sources</h3>");

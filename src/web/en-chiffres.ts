@@ -313,7 +313,8 @@ export const dessine = (
   // des données affichées ?? », 38,6 mm in 24 h and 36,6 mm in 7 days at Le Baril). The archive's days run from 10 h to
   // 10 h the next day; the hourly rain after its last one is added when the 24 hours hold all of it, and the window is
   // then said from its start, « depuis le 25/11 à 10 h » (« en 7 jours » only when it is exactly 7 days). Otherwise
-  // the archive's 7 days alone, said by their dates: where they stop.
+  // the archive's 7 days alone, said by their dates: where they stop. Either may go to the next line between its words,
+  // never inside its date or its hour: whole, it ran out of its chip at 320 px with the text at 200 %.
   const veille = loc(new Date(Date.parse(D.lu) - 86400_000).toISOString()).slice(0, 10);
   const avant = j != null && j.au !== veille;
   const jEnd = j ? Date.parse(j.au) + 30 * 3600_000 : 0;
@@ -327,8 +328,9 @@ export const dessine = (
   const r7j = j ? sum(j.rr.slice(-7)) : null;
   const r7 = r7j != null && joint ? r7j + after! : r7j;
   const debut = j ? new Date(jEnd - 7 * 86400_000).toISOString() : "";
-  const dates = j ? `du ${dj(new Date(Date.parse(j.au) - 6 * 86400_000).toISOString())} au ${dj(j.au)}` : "";
-  const in7 = !j ? "" : joint ? (gap === 0 ? " en 7 jours" : ` <span class="nw">depuis le ${jm(debut)} à 10\u00a0h</span>`) : ` <span class="nw">${dates}</span>`;
+  const debutJ = j ? dj(new Date(Date.parse(j.au) - 6 * 86400_000).toISOString()) : "";
+  const dates = j ? `du ${debutJ} au ${dj(j.au)}` : "";
+  const in7 = !j ? "" : joint ? (gap === 0 ? " en 7 jours" : ` depuis le <span class="nw">${jm(debut)}</span> <span class="nw">à 10\u00a0h</span>`) : ` du <span class="nw">${debutJ}</span> au <span class="nw">${dj(j.au)}</span>`;
   if (r24 != null || r7 != null)
     chips.push(["pluie", D.figures[2][1], r24 != null ? `${mm(r24)} en 24\u00a0h` : `${mm(r7)}${in7}`, (r24 != null && r7 != null ? `${mm(r7)}${in7}` : "") + (norm7 != null && r7 != null ? ` · d'habitude ≈ ${fr(norm7, 0)}\u00a0mm` : ""),
       `<b>${r7 != null ? `${mm(r7)} ${joint ? `du ${jm(debut)} à 10\u00a0h au ${jm(h!.end)} à ${hh(h!.end)}` : dates}` : `${mm(r24)} en 24\u00a0h, jusqu'à ${hh(h!.end)} le ${jm(h!.end)}`}</b><br>${who}<br>` +

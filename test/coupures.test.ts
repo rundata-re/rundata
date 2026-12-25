@@ -320,7 +320,7 @@ describe("coupures d'eau", () => {
     // Its sources: each distributor named once (in its terms), the ARS's licence once.
     const sources = html.slice(html.indexOf('<p class="sources">'));
     expect(sources.slice(0, sources.indexOf("</p>")).split("Eaux de La Possession")).toHaveLength(2);
-    expect(sources).toContain("contrôle sanitaire des eaux distribuées (Hub&#39;Eau) (Licence Ouverte Etalab 2.0)");
+    expect(sources).toContain("contrôle sanitaire des eaux distribuées (Hub&#39;Eau)\u00a0— Licence Ouverte Etalab 2.0");
     expect(sources).not.toContain("Licence Ouverte 2.0 (");
     const block = html.slice(html.indexOf("<h3>Derniers avis publiés"));
     expect(block.slice(0, block.indexOf("</ul>"))).toContain(past.lien ? `<a href="${past.lien}" rel="noopener">` : past.titre.slice(0, 10));

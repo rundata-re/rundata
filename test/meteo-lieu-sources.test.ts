@@ -52,7 +52,7 @@ describe("the sources of a place's weather page", () => {
     expect(end.match(/<p class="sources">Sources : /g)).toHaveLength(1);
     const text = said(end);
     // Each licence written once, for the sources of the three blocks.
-    expect(text).toContain(`Stations Météo-France (mesures toutes les 6 minutes), Prévisions du modèle AROME outre-mer (Météo-France), ${climat.SOURCE.nom}, ${traces.SOURCES.ign.nom} (${LO})`);
+    expect(text).toContain(`Stations Météo-France (mesures toutes les 6 minutes), Prévisions du modèle AROME outre-mer (Météo-France), ${climat.SOURCE.nom}, ${traces.SOURCES.ign.nom}\u00a0— ${LO}`);
     expect(text).toContain(`Prévision des vagues du modèle WAM du Centre européen (ECMWF), via Open-Meteo, Prévisions du modèle IFS du Centre européen (ECMWF), via Open-Meteo (${OM})`);
     expect(text.split("API Open-Meteo gratuite")).toHaveLength(2);
     expect(text).toContain("Température de surface de la mer par satellite (Domaine public (NOAA))");

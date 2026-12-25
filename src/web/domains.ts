@@ -1870,7 +1870,7 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
     const [fill, say] = dry.includes(c) ? [WATER_CUT.dry, NE_PAS_BOIRE()]
       : d!.avis.some((n) => n.communes.includes(c)) ? [WATER_CUT.avis, "avis en cours"]
       // Its feed silent, nothing kept: not known, never « aucun avis » (rule 3 ter).
-      : muetPour(d!.injoignable, c) ? muetPour(d!.injoignable, c)!.illisible ? (unread.add(c), [WATER_CUT.muet, lower(ILLISIBLE_LU)]) : (mute.add(c), [WATER_CUT.muet, lower(SANS_REPONSE_LUE)])
+      : muetPour(d!.injoignable, c, undefined, now) ? muetPour(d!.injoignable, c, undefined, now)!.illisible ? (unread.add(c), [WATER_CUT.muet, lower(ILLISIBLE_LU)]) : (mute.add(c), [WATER_CUT.muet, lower(SANS_REPONSE_LUE)])
       : [WATER_CUT.calme, lower(CALME)];
     fills[nm] = fill;
     // Each followed commune leads to its own page of notices.

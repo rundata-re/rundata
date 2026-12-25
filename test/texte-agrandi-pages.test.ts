@@ -40,6 +40,21 @@ describe("larger text on a narrow screen, on the pages of facts and of search", 
     expect(CSS).toContain(".tv .nw{white-space:nowrap;overflow-wrap:normal;font-size:min(1em,12.5cqi)}");
   });
 
+  it("puts a station's records in one column when the text is larger, in rem, and keeps two at 100 % on a 320 px phone", () => {
+    // Two boxes side by side in a station's card, each figure on one line: at 200 % on a 390 px phone the page was 428 px wide.
+    expect(CSS).toContain(".records>li{grid-row:span 3;grid-template-rows:subgrid;row-gap:.3rem;align-content:start;padding:1rem;container:records/inline-size}");
+    // In one column, the line « mesures depuis 1953 » may wrap and the figure is smaller: at 200 % on a 320 px phone
+    // they still reached 359 and 325 px for 305.
+    const rule = CSS.match(/@container records \(max-width:([\d.]+)rem\)\{\.records ul\{grid-template-columns:minmax\(0,1fr\)\}\.records>li>p span\{white-space:normal\}\.records ul b\{font-size:1\.2rem\}\}/);
+    expect(rule).not.toBeNull();
+    // A card's content is 239 px wide on a 320 px phone at 100 % (two columns kept), 293 px on a 390 px phone at 150 %.
+    const rem = Number(rule![1]);
+    expect(rem * 16).toBeLessThan(239);
+    expect(rem * 24).toBeGreaterThan(293);
+    // After the two columns' rule, which it overrides at the same specificity.
+    expect(CSS.indexOf("@container records")).toBeGreaterThan(CSS.indexOf(".records ul{list-style:none;"));
+  });
+
   it("never lets the closed menu or an address in the connector's steps widen the page", () => {
     expect(CSS).toContain(".menu:not([open])>.sheet{display:none}");
     expect(CSS).toContain(".tab a{font-weight:600;overflow-wrap:anywhere}");

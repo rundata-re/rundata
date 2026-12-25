@@ -18,7 +18,7 @@ import { ZOOM_SCRIPT, zoomButtons } from "./carte-zoom.js";
 import { echappe } from "./html.js";
 import { apart, FIN_SCRIPT, H, islandMap, KM, nameWithShown, project, W } from "./map.js";
 import { CLASSES, PATH as PLUIE_RADAR } from "./pluie-radar.js";
-import { chip, deg, metres, shortName, stationId, thin, leAt, duAt } from "./pages.js";
+import { apresNom, chip, deg, shortName, stationId, thin, leAt, duAt } from "./pages.js";
 import { STOPS } from "./style.js";
 import { hash } from "./pwa.js";
 import { PREMIER_JOUR } from "./radar-semaine.js";
@@ -248,7 +248,7 @@ function station(s: StationNow, named: boolean, rain: number | undefined, hour: 
     v: ventText(s),
   };
   const has = Object.entries(v).filter(([, x]) => x).map(([k]) => ` has-${k}`).join("");
-  const place = `${shortName(s.nom)} · ${metres(s.altitude_m)}`;
+  const place = `${shortName(s.nom)}${apresNom(s.nom, s.altitude_m)}`;
   const figure = {
     t: tFigure(s, named),
     p: rain != null && rain > 0 && rainSaid(rain, named) ? rainFigure(rain) : undefined,

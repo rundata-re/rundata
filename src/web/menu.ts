@@ -142,6 +142,13 @@ export function cibles(avecAssociations: boolean): [string, string, string[]][] 
  * set as text, never as markup.
  */
 export function champScript(avecAssociations: boolean): string {
+  // The same for every page of an isolate, for each value of the flag: built once (its targets normalized at each page
+  // were a seventh of a trip page's CPU).
+  return (champ[String(avecAssociations)] ??= construitChamp(avecAssociations));
+}
+const champ: Record<string, string> = {};
+
+function construitChamp(avecAssociations: boolean): string {
   return `(()=>{const D=${inScript(cibles(avecAssociations))},n=${norm},f=${trouve};` +
     // Written after the bar, before the home page's own field: it waits for the whole page when it comes first.
     `const go=()=>{for(const p of ${inScript(CHAMPS)}){const g=(x)=>document.getElementById(p+x);const q=g("-q"),r=g("-r"),v=g("-rien"),s=g("-s");if(!q)continue;` +

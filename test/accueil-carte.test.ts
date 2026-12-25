@@ -90,8 +90,24 @@ describe("the home page's island", () => {
     // The outing's title said once and whole to a screen reader, its cut only shown: on a phone as on a wide screen.
     for (const name of ["tel", "large"]) {
       expect(/data-k="sortie" data-h="sortie" aria-label="([^"]*)"/.exec(layout(html, name))![1])
-        .toBe("Aujourd&#39;hui · 19:00\u00a0: Concert au kiosque du front de mer, Le Tampon, à\u00a019:00, d&#39;après son agenda en ligne, voir le détail");
+        .toBe("Aujourd&#39;hui · 19:00\u00a0: Concert au kiosque du front de mer, Le Tampon, d&#39;après son agenda en ligne, voir le détail");
     }
+    // Each fact said once: the hour on the label, a venue or commune the title names, a commune the label shows.
+    const said = (e: Record<string, unknown>) => /data-k="sortie" data-h="sortie" aria-label="([^"]*)"/.exec(layout(accueilCarte({ ...live, agenda: cached({ evenements: [e] }) }, NOW)!, "tel"))![1];
+    expect(said({ titre: "Visite guidée de la Maison Carrère", date: "2026-11-10T14:00", lieu: "Maison Carrère, 22 rue de Paris", commune: "Saint-Denis" }))
+      .toBe("Aujourd&#39;hui · 14:00\u00a0: Visite guidée de la Maison Carrère, Saint-Denis, d&#39;après son agenda en ligne, voir le détail");
+    expect(said({ titre: "Marché nocturne de Saint-Pierre", date: "2026-11-10T19:00", lieu: "Front de mer", commune: "Saint-Pierre" }))
+      .toBe("Aujourd&#39;hui · 19:00\u00a0: Marché nocturne de Saint-Pierre, Front de mer, d&#39;après son agenda en ligne, voir le détail");
+    expect(said({ titre: "Exposition de peinture", date: "2026-11-10", lieu: "Médiathèque", commune: "Le Tampon" }))
+      .toBe("Aujourd&#39;hui · Le Tampon\u00a0: Exposition de peinture, Médiathèque, d&#39;après son agenda en ligne, voir le détail");
+    // A whole name only: a commune at the start of a longer word stays; one the title names whole goes.
+    expect(said({ titre: "Le Portail des familles", date: "2026-11-10T15:00", commune: "Le Port" }))
+      .toBe("Aujourd&#39;hui · 15:00\u00a0: Le Portail des familles, Le Port, d&#39;après son agenda en ligne, voir le détail");
+    expect(said({ titre: "Fête des lentilles de Cilaos", date: "2026-11-10T15:00", lieu: "Stade", commune: "Cilaos" }))
+      .toBe("Aujourd&#39;hui · 15:00\u00a0: Fête des lentilles de Cilaos, Stade, d&#39;après son agenda en ligne, voir le détail");
+    // The bubble still shows them all.
+    expect(/data-k="sortie"[^>]* data-td="([^"]*)"/.exec(layout(accueilCarte({ ...live, agenda: cached({ evenements: [{ titre: "Visite guidée de la Maison Carrère", date: "2026-11-10T14:00", lieu: "Maison Carrère", commune: "Saint-Denis" }] }) }, NOW)!, "tel"))![1])
+      .toBe("Maison Carrère, Saint-Denis, à\u00a014:00, d&#39;après son agenda en ligne");
     // The agenda named when the copy gives its source.
     const port = sujets({ agenda: cached({ evenements: [(live.agenda as unknown as { value: { evenements: unknown[] } }).value.evenements[1]] }) }, NOW)[0];
     expect(port.tip.detail).toBe("Le Port, à\u00a019:30, d'après l'agenda de la commune du Port");

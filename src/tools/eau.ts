@@ -393,10 +393,10 @@ const NB = "\u00a0";
  * for the tool, which shows a commune's « ne pas boire » notice itself, and for the /eau page, which shows none
  * (web/domains.ts, with a link to /coupures-eau after it).
  */
-export function tapNote(where: "outil" | "page"): string {
+export function tapNote(where: "outil" | "page", now: Date = new Date()): string {
   const taken = where === "outil"
-    ? `Il est repris pour les communes dont rundata.re lit les avis (${enumeration(lues())})${NB}: dans cette réponse quand une commune est demandée, et par l'outil coupures_eau.`
-    : `Il est repris sur la page des coupures d'eau pour les communes dont rundata.re lit les avis (${enumeration(lues())}).`;
+    ? `Il est repris pour les communes dont rundata.re lit les avis (${enumeration(lues(now))})${NB}: dans cette réponse quand une commune est demandée, et par l'outil coupures_eau.`
+    : `Il est repris sur la page des coupures d'eau pour les communes dont rundata.re lit les avis (${enumeration(lues(now))}).`;
   return `Analyses du contrôle sanitaire de l'ARS, publiées un à deux mois après le prélèvement. Un avis temporaire «${NB}ne pas boire l'eau${NB}» (après de fortes pluies, une panne de chloration…) est publié par le distributeur, la mairie ou l'ARS. ${taken} Pour les autres communes, un avis peut être en cours sans apparaître ici${NB}: voir la mairie ou le distributeur.`;
 }
 
@@ -404,20 +404,22 @@ const SEUILS =
   "euils par prélèvement (germes pour 100 mL) : bonne jusqu'à 100 entérocoques et 100 E. coli, " +
   "mauvaise au-delà de 370 entérocoques ou 1 000 E. coli. Après de fortes pluies, l'eau est souvent polluée pendant un à trois jours (ravines, rejets).";
 
-export const COMMON = {
-  eau_du_robinet: tapNote("outil"),
-  eau_de_baignade: `Prélèvement toutes les deux semaines environ\u00a0; s${SEUILS}`,
-};
+/** What every answer says, the communes read at `now`'s hour in its tap note (tapNote). */
+export const commonAt = (now: Date) => ({
+  eau_du_robinet: tapNote("outil", now),
+  eau_de_baignade: BAIGNADE,
+});
+const BAIGNADE = `Prélèvement toutes les deux semaines environ\u00a0; s${SEUILS}`;
 
 /** The bathing note, without « toutes les deux semaines » when no sample was published for weeks (sansPrelevement). */
-export const noteBaignade = (enRetard: boolean) => (enRetard ? `S${SEUILS}` : COMMON.eau_de_baignade);
+export const noteBaignade = (enRetard: boolean) => (enRetard ? `S${SEUILS}` : BAIGNADE);
 
 export async function qualiteEau(cache: Cache, lieu: string | undefined, sujet?: Sujet, now = new Date()) {
   if (!lieu?.trim()) {
     return text({
       resume: "Préciser une commune, un quartier, une plage ou un bassin : la qualité de l'eau du robinet dépend du réseau, celle de la baignade du site.",
       sites_de_baignade_controles: baignades.SITES.map((s) => `${s.nom} (${s.commune})`),
-      ...COMMON,
+      ...commonAt(now),
       risque_requin: requin.requinBlock(now),
       sources: credits([potable.SOURCE, baignades.SOURCE, requin.SOURCE]),
     });
@@ -479,7 +481,7 @@ export async function qualiteEau(cache: Cache, lieu: string | undefined, sujet?:
     ...parts,
     indisponible: failed.length ? failed.map((f) => (f === "robinet" ? "eau du robinet" : "eau de baignade")) : undefined,
     a_savoir: {
-      ...(wanted.includes("robinet") ? { eau_du_robinet: COMMON.eau_du_robinet, ...apresCyclone(now) } : {}),
+      ...(wanted.includes("robinet") ? { eau_du_robinet: tapNote("outil", now), ...apresCyclone(now) } : {}),
       ...(wanted.includes("baignade") ? { eau_de_baignade: noteBaignade(!!(parts.baignade as { sites?: { prelevements_en_retard?: string }[] } | undefined)?.sites?.some((r) => r.prelevements_en_retard)) } : {}),
     },
     ...(sea ? { risque_requin: requin.requinBlock(now, res.lieu) } : {}),

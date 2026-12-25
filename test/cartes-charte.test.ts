@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import bundle from "../src/dae/dae.json" with { type: "json" };
 import enfantsListe from "../src/vie/enfants.json" with { type: "json" };
-import { COMMON } from "../src/tools/eau.js";
+import { commonAt } from "../src/tools/eau.js";
 import { communePage } from "../src/web/commune.js";
 import { coupuresCommunePage } from "../src/web/coupures.js";
 import { buildDae, type EauAnswer, type HistoriqueAnswer, type SeaData } from "../src/web/data.js";
@@ -21,6 +21,8 @@ import { pageOf } from "../src/web/places.js";
 // The charter of the maps (wording validated on 31/10/2026): the same kind of map, the same look.
 const ORIGIN = "https://rundata.re";
 const NOW = new Date("2026-10-24T06:00:00Z");
+/** What every answer of qualite_eau says, at NOW's hour. */
+const COMMON = commonAt(NOW);
 // The day the bundled list of defibrillators was rebuilt (scripts/build-dae.py): « 05/11 ».
 const DAE_LUE = bundle.construit.slice(5).split("-").reverse().join("/");
 // The day the bundled list of the places for children was rebuilt (scripts/build-enfants.py).

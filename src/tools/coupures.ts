@@ -158,11 +158,12 @@ export const ARS_COUPURE = "https://www.lareunion.ars.sante.fr/system/files/2024
  */
 export const AFTER_CUT = "D'après l'ARS La Réunion, quand l'eau revient au robinet après une coupure, elle peut être impropre à la consommation pendant plusieurs heures\u00a0: ne pas la boire ni s'en servir pour préparer les repas, préférer l'eau en bouteille, et la garder pour la toilette, les WC et le ménage. Quand un avis dit de ne pas boire l'eau, suivre les consignes de cet avis.";
 
-const COMMON = {
+/** What every answer says, the communes read at `now`'s hour (a distributor that changes at midnight, src/eau/distributeurs.ts). */
+const commonAt = (now: Date) => ({
   // Worded for the site: never « pas de coupure » where the sources say nothing.
-  couverture: `Avis lus pour ${enumeration(lues())} (Dionéo, runéo, Eaux de La Possession, La Créole, la CIREST pour ses six communes, CISE Réunion par la ville de Sainte-Marie et par la commune des Avirons, Derichebourg Aqua OI par la commune de Saint-Leu, Sudéau par la commune de Saint-Philippe, par la ville du Tampon et par la ville de Saint-Joseph, la SPL Sources et Eaux par la ville de Petite-Île, la ville de Cilaos, La Créole aussi par la ville de Trois-Bassins)\u00a0: une coupure que ces sources n'annoncent pas n'apparaît pas ici. Ailleurs, voir la mairie ou le distributeur.`,
+  couverture: `Avis lus pour ${enumeration(lues(now))} (Dionéo, runéo, Eaux de La Possession, La Créole, la CIREST pour ses six communes, CISE Réunion par la ville de Sainte-Marie et par la commune des Avirons, Derichebourg Aqua OI par la commune de Saint-Leu, Sudéau par la commune de Saint-Philippe, par la ville du Tampon et par la ville de Saint-Joseph, la SPL Sources et Eaux par la ville de Petite-Île, la ville de Cilaos, La Créole aussi par la ville de Trois-Bassins)\u00a0: une coupure que ces sources n'annoncent pas n'apparaît pas ici. Ailleurs, voir la mairie ou le distributeur.`,
   a_savoir: `${AFTER_CUT} Source\u00a0: le dépliant «\u00a0Coupure d'eau\u00a0» de l'ARS La Réunion, ${ARS_COUPURE}. La conformité de l'eau du robinet d'après les analyses de l'ARS : qualite_eau.`,
-};
+});
 
 // A title that says the water is cut or disturbed, whether or not its hours were read (« fermeture préventive de la
 // distribution », Salazie, 22/10/2026; « lavage réservoir », La Créole).
@@ -315,14 +316,14 @@ export async function coupuresEau(cache: Cache, lieu: string | undefined, now = 
     return { ...text({ erreur: "Les avis des distributeurs d'eau ne répondent pas pour le moment.", consulter: notices.SOURCE.url }), isError: true };
   }
   const live = current(all, now);
-  const common = { ...COMMON, ...apresCyclone(now), sources: credits([notices.SOURCE]) };
+  const common = { ...commonAt(now), ...apresCyclone(now), sources: credits([notices.SOURCE]) };
   // The scheduled event has not read them for a while: said first (tools/copie-ancienne.ts). Not in the pages' copy,
   // which say it at each view from its own hour.
   const ancienne = complet ? undefined : copieAncienne("eau", readAt, now, "outil");
   const avertissement = ancienne && `${ancienne} ${VOIR_EAU}`;
 
   if (!lieu?.trim()) {
-    const dry = lues().map((c) => doNotDrink(all, c) && c).filter(Boolean) as string[];
+    const dry = lues(now).map((c) => doNotDrink(all, c) && c).filter(Boolean) as string[];
     // A notice that still says not to drink the water is told however old it is, as on a commune's answer: the pages
     // cut from this one (the commune's water, its day) would otherwise say no notice where the water is not to be drunk.
     const stillDry = new Set(all.filter((n) => n.communes.some((c) => doNotDrink(all, c) === n)));

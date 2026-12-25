@@ -138,7 +138,7 @@ export function waterLive(p: PlacePage, w: WaterCopies, now: Date = new Date()):
 }
 
 /** Whether the notices of a commune's distributor are read. */
-export const avisLus = (commune: string) => !!distributeur(commune)?.avis;
+export const avisLus = (commune: string, now: Date = new Date()) => !!distributeur(commune, now)?.avis;
 
 /**
  * Sainte-Suzanne's orders allowing runéo's works (providers/arretes-travaux.ts), under the notices: never counted as one,

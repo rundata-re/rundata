@@ -44,6 +44,8 @@ describe("the long words on a phone", () => {
     expect(CSS).toContain(".big{font:800 clamp(min(3.5rem,28vw),11vw,6rem)/.9 Bricolage");
     expect(CSS).toContain("footer.foot .wrap{display:grid;gap:1.5rem;grid-template-columns:minmax(0,1fr)}");
     expect(CSS).toContain("footer.foot .brand{color:var(--on-night);margin-bottom:.8rem;font-size:min(1.2rem,9vw)}");
+    // The header's name too: 308 px in 305 before the title font has come (its fallback is wider), at 200 % on 320 px.
+    expect(CSS).toContain(".brand{display:flex;align-items:center;gap:.6rem;font:800 min(1.2rem,9vw)/1 Bricolage,system-ui,sans-serif;");
     // From 58rem the footer keeps its two columns, the later rule winning.
     const i = CSS.indexOf("footer.foot .wrap{display:grid"), j = CSS.indexOf("@media (min-width:58rem){footer.foot .wrap{grid-template-columns:1fr 1.6fr}}");
     expect(i).toBeGreaterThan(-1);

@@ -23,7 +23,7 @@ import { alerteVolcan } from "./volcan-alerte.js";
 import { closedTrails } from "./domains.js";
 import { brut, href as lienSur, html, type Html } from "./html.js";
 import { islandMap, type Marker, project, reliefDefs } from "./map.js";
-import { chip, deg, hm, leAt, metres, shortName, stationId, thin, withTemp } from "./pages.js";
+import { apresNom, chip, deg, hm, leAt, shortName, stationId, thin, withTemp } from "./pages.js";
 
 // ---------------------------------------------------------------- geometry, in map units
 
@@ -1062,7 +1062,7 @@ function tempMarkers(h: HomeLive, now: Date): Marker[] {
   return trois(h.meteo).map((s) => ({
     lon: s.lon, lat: s.lat, label: `${Math.round(s.temperature!)}°`, say: `${Math.round(s.temperature!)} °C`, name: shortName(s.nom), quiet: true,
     color: chip(s.temperature!), round: true, href: `/meteo#${stationId(s.nom)}`, subject: "meteo",
-    tip: { place: `${shortName(s.nom)} · ${metres(s.altitude_m)}`, value: thin(deg(s.temperature!)), detail: `mesurée ${when(s.time, now)}${by(s)}` },
+    tip: { place: `${shortName(s.nom)}${apresNom(s.nom, s.altitude_m)}`, value: thin(deg(s.temperature!)), detail: `mesurée ${when(s.time, now)}${by(s)}` },
   }));
 }
 

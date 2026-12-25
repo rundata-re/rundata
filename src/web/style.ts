@@ -170,7 +170,7 @@ border-bottom:1px solid rgb(255 255 255/.07);color:var(--on-night)}
    follows the text size the reader chose; relative, as the menu's sheet is placed under it. */
 @media (max-height:29.99em){header.top{position:relative}html{scroll-padding-top:.5rem}:is(.tgt,.stations li.stv,.sttools .stp,html #alertes-precedentes){scroll-margin-top:0}}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;min-height:3.6rem;padding-block:.45rem}
-.brand{display:flex;align-items:center;gap:.6rem;font:800 1.2rem/1 Bricolage,system-ui,sans-serif;color:inherit;text-decoration:none;letter-spacing:-.02em;margin-right:auto}
+.brand{display:flex;align-items:center;gap:.6rem;font:800 min(1.2rem,9vw)/1 Bricolage,system-ui,sans-serif;color:inherit;text-decoration:none;letter-spacing:-.02em;margin-right:auto}
 .brand .tld{color:var(--sun)}
 .logo{width:1.55rem;height:1.55rem;flex:none}
 .quick{display:none}
@@ -346,6 +346,8 @@ ${sombre(".eyebrow{color:var(--lave)}")}
 /* A lead set in a white card (« Les retards des bus se chargent » on /trafic): the page's grey, not the band's, read 1.75:1 there.
    :where() keeps the weight of .lead alone, so the volcano's red card keeps its white lead. */
 :where(.card:not(.mapcard)) .lead{color:var(--muted)}:where(.card:not(.mapcard)) .lead b{color:var(--ink)}
+/* A commune's own text sits on the page, out of the night band: the page's grey, not the band's (4,5:1 and more in both themes). */
+.en-bref .lead{color:var(--muted)}.en-bref .lead b{color:var(--ink)}
 /* On the band's night, its own grey: --muted is the grey of a white page. */
 .band .note{color:var(--on-night-muted)}
 .sources{margin:0 0 .3rem;font-size:.75rem;line-height:1.35;color:var(--muted)}

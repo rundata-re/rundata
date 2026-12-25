@@ -48,7 +48,7 @@ import { communePath as enfantsPath, enfantsLive } from "./enfants.js";
 import { fenetre, islandMap, laterMap } from "./map.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { communeNames, SURVOL_SCRIPT } from "./carte-communes.js";
-import { ask, connector, credits, cycloneVg, dayMonth, deg, lesJours, empty, hm, icon, ISLAND, layout, type Live, lue, metres, officielLive, readAt, seaName, SITE, thin, vg, leJour, jourDit } from "./pages.js";
+import { ask, connector, credits, cycloneVg, dayMonth, deg, lesJours, empty, hm, icon, ISLAND, layout, type Live, lue, metres, nomDitAltitude, officielLive, readAt, seaName, SITE, thin, vg, leJour, jourDit } from "./pages.js";
 import { coastal, PAGES, type PlacePage } from "./places.js";
 import { LINE as BAIGNADE_LINE } from "./baignade.js";
 import { RSS_HINT, rssLink, rssPath, rssTitle } from "./rss.js";
@@ -159,7 +159,10 @@ function tile(t: Tile, span: number[] = []): string {
       ? html`<p class="tq">« ${t.question} »</p>`
       // No copy at all: the read is under way (a copy with nothing to show says so, `vide`).
       : html`<p class="td all">Se met à jour : rechargez la page dans quelques secondes.</p>`;
-  const foot = t.foot ?? (t.href ? `<span class="go" aria-hidden="true">Voir →</span>` : "");
+  // A foot that is only the tile's own link again (« Les voir → », « Chercher ma rue → »): still there for a finger and the
+  // mouse, out of the Tab order and unsaid, since the title's link leads there already (one stop a tile, not two).
+  const same = t.href && t.foot?.match(/^<a href="([^"]+)">[^<]*<\/a>$/)?.[1] === t.href;
+  const foot = same ? t.foot!.replace(/^<a /, '<a tabindex="-1" aria-hidden="true" ') : (t.foot ?? (t.href ? `<span class="go" aria-hidden="true">Voir →</span>` : ""));
   return html`<li class="tile${t.wide ? " wide" : ""}"${brut(spanStyle(span))}>${brut(icon(t.icon))}${head}${body}${brut(t.more ?? "")}${foot ? html`<p class="tf"><span></span>${brut(foot)}</p>` : ""}</li>`.texte;
 }
 
@@ -174,7 +177,7 @@ function weather(p: PlacePage, data: Cached<PlaceData> | null, now: Date): Live 
   return {
     valeur: echappe(thin(s.mesures.temperature!)),
     // What makes it speak less well for the commune, as the tools say it in full: « 249 m plus haut », « autre versant\u00a0: est ».
-    detail: html`station ${s.station}${communeDite(s, p.nom) ? html` ${a(communeDite(s, p.nom)!)}` : ""} (${[metres(s.altitude_m), ...(s.distance_km != null ? [`à ${fr(s.distance_km)} km`] : []), ...ecartsCourts(s)].join(", ")}), mesuré ${leJour(s.heure_mesure)}${
+    detail: html`station ${s.station}${communeDite(s, p.nom) ? html` ${a(communeDite(s, p.nom)!)}` : ""} (${[...(nomDitAltitude(s.station) ? [] : [metres(s.altitude_m)]), ...(s.distance_km != null ? [`à ${fr(s.distance_km)} km`] : []), ...ecartsCourts(s)].join(", ")}), mesuré ${leJour(s.heure_mesure)}${
       f?.temperature_min && f.temperature_max ? html` · prévision ${f.jour.toLowerCase()}${f.periode ? html` ${f.periode}` : ""} : ${thin(fourchette(f.temperature_min, f.temperature_max))}` : ""}`.texte,
   };
 }
@@ -764,7 +767,7 @@ function sunTimes(p: PlacePage, calendrier: Cached<CalendrierAnswer> | null | un
  */
 const texteDe = (p: PlacePage) => {
   const t = TEXTES[p.slug];
-  return t ? html`<section aria-labelledby="h-commune">
+  return t ? html`<section class="en-bref" aria-labelledby="h-commune">
   <div class="sec-h"><h2 id="h-commune">${p.nom} en bref</h2></div>
   <p class="lead">${t[0]}</p>
   <details class="plus"><summary>Ce que rassemble cette page</summary><p class="lead">${t[1]}</p></details>

@@ -12,6 +12,7 @@ import { current, cyclone, cycloneHead, cycloneOn, feminine, islandGreen, NONE_I
 import type { Alerte } from "./data.js";
 import { brut, echappe, html, type Html } from "./html.js";
 import { slugify } from "./places.js";
+import { adresseCoupable } from "./adresse.js";
 import { coupable, lienNom } from "./domains.js";
 import { connector, cycloneVg, ISLAND, LAND, layout, leAt, officielHtml, SITE, vg } from "./pages.js";
 
@@ -137,7 +138,7 @@ ${suivi}
 <section aria-labelledby="h-couleurs">
   <div class="sec-h"><p class="eyebrow">Bon à savoir</p><h2 id="h-couleurs">Comprendre les couleurs</h2></div>
   <div class="card"><h3>Vigilance météo (fortes pluies, orages, vent, vagues)</h3>${SCALE}</div>
-  <p class="note">Cette page reprend telle quelle la vigilance publiée par Météo-France (API DPVigilance, Licence Ouverte), lue toutes les 5 minutes. En cas de doute, seuls font foi ${brut(lienNom(mf.SOURCE.url, "vigilance.meteofrance.fr"))}, ${brut(lienNom("https://meteofrance.re/fr", "meteofrance.re"))} et la préfecture.</p>
+  <p class="note">Cette page reprend telle quelle la vigilance publiée par Météo-France (API DPVigilance, Licence Ouverte), lue toutes les 5 minutes. En cas de doute, seuls font foi ${brut(adresseCoupable("vigilance.meteofrance.fr"))}, ${brut(lienNom("https://meteofrance.re/fr", "meteofrance.re"))} et la préfecture.</p>
 </section>`;
   return layout(origin, { title, description, path: "/vigilance", jsonld, alerte, vert: !!v && !alerte && islandGreen(v, now) }, band.texte, body.texte);
 }

@@ -95,6 +95,11 @@ describe("the points of the maps, with a mouse and with a finger", () => {
     // Échap and a click elsewhere close it; Tab goes into it from its point.
     expect(POINTS_SCRIPT).toContain(`if(on&&!tip.contains(e.target)&&!on.contains(e.target))hide()`);
     expect(POINTS_SCRIPT).toContain(`e.preventDefault();tip.querySelector("a").focus()`);
+    // Not a commune's, whose one link leads where the commune does: Tab goes on to the next commune (it went commune,
+    // link, commune again, 72 stops on /coupures-eau), the link still there for a finger and the mouse.
+    expect(POINTS_SCRIPT).toContain(`const alone=(a,ln)=>a.matches(".zn")&&ln.length===1;`);
+    expect(POINTS_SCRIPT).toContain(`if(alone(a,out))v.tabIndex=-1;return out};`);
+    expect(POINTS_SCRIPT).toContain(`tip.classList.contains("lien")&&!alone(on,tip.querySelectorAll("a"))){e.preventDefault();tip.querySelector("a").focus()}`);
     const withSite = enfants.TYPES.flatMap((t) => enfants.inCommune("Saint-Denis").filter((l) => l.type === t.type)).findIndex((l) => l.site);
     expect(withSite).toBeGreaterThanOrEqual(0);
     expect(commune).toMatch(new RegExp(`<li id="lieu-${withSite}" class="tgt" data-i="${withSite}" data-t="[a-z_]+" data-site="https?://`));

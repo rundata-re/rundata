@@ -4,6 +4,7 @@ import { COMMUNES, communePage } from "../src/web/commune.js";
 import { TEXTES } from "../src/web/communes-textes.js";
 import type { CommuneData } from "../src/web/data.js";
 import * as ecoles from "../src/vie/ecoles.js";
+import { CSS } from "../src/web/style.js";
 
 const ORIGIN = "https://rundata.re";
 const NOW = new Date("2026-11-20T06:00:00Z");
@@ -15,9 +16,29 @@ const live = { place: null, commune: { value: { sources: [] }, fetchedAt: NOW, s
 const ABBR = /<abbr title="[^"<>]*">([^<]*)<\/abbr>/g;
 const plain = (html: string) => html.replace(ABBR, "$1").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 /** The commune's own block, after « en ce moment » (review of the pages of 23/12/2026: the first screen was an encyclopedia's). */
-const under = (page: string) => page.match(/<section aria-labelledby="h-commune">(.*?)<\/section>/s)![1];
+const under = (page: string) => page.match(/<section class="en-bref" aria-labelledby="h-commune">(.*?)<\/section>/s)![1];
+
+// WCAG 1.4.3 contrast, from the theme's colours as style.ts writes them.
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const ratio = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
 
 describe("a commune's own text", () => {
+  it("is in the page's grey, not the night band's, readable in both themes", () => {
+    // It sits on the page since « en ce moment » came first: the band's grey on the light page read 1.55:1.
+    expect(CSS).toContain(".en-bref .lead{color:var(--muted)}.en-bref .lead b{color:var(--ink)}");
+    const themes = new Set([...CSS.matchAll(/--bg:(#[0-9a-f]{6});[^}]*?--muted:(#[0-9a-f]{6});/g)].map(([, bg, muted]) => `${bg} ${muted}`));
+    expect(themes.size).toBe(2);
+    for (const [bg, muted] of [...themes].map((t) => t.split(" "))) expect(ratio(muted, bg)).toBeGreaterThan(4.5);
+    // The rule weighs more than .lead alone, written before it.
+    expect(CSS.indexOf(".lead{font-size:1.14rem;color:var(--on-night-muted)")).toBeLessThan(CSS.indexOf(".en-bref .lead{"));
+  });
+
   it("follows « en ce moment » on each of the 24 pages, word for word, what the page gathers folded", () => {
     expect(Object.keys(TEXTES).sort()).toEqual(COMMUNES.map((c) => c.slug).sort());
     for (const [slug, [qui, page]] of Object.entries(TEXTES)) {

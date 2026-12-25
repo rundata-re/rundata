@@ -53,7 +53,9 @@ import {
   LOBEHUB,
   merLive,
   meteoLive,
+  apresNom,
   metres,
+  nomDitAltitude,
   since,
   placeLinks,
   shortName,
@@ -164,8 +166,9 @@ export function demos(h: HomeLive | null, now: Date): Demo[] {
       call: html`meteo_actuelle(lieu: "${where}")`.texte,
       // The site's own words, written as they are: « l'aéroport » keeps its apostrophe.
       answer: html`${[
-        html`${thin(deg(s.temperature!))}, mesurés ${leAt(s.time)} (${brut(since(s.time, now))}) par ${brut(by)} ${s.nom}, `,
-        html`à ${metres(s.altitude_m)} d'altitude.${windText(s) ? html` ${thin(windText(s)!.replace(/^vent/, "Vent"))}.` : ""}`,
+        // A name that carries its altitude (« Bois-de-Nèfles (350 m) ») is not followed by it again.
+        html`${thin(deg(s.temperature!))}, mesurés ${leAt(s.time)} (${brut(since(s.time, now))}) par ${brut(by)} ${s.nom}`,
+        html`${nomDitAltitude(s.nom) ? "" : html`, à ${metres(s.altitude_m)} d'altitude`}.${windText(s) ? html` ${thin(windText(s)!.replace(/^vent/, "Vent"))}.` : ""}`,
       ]}`.texte,
     });
   }
@@ -252,7 +255,7 @@ function heroMap(h: HomeLive | null): Html {
   const markers: Marker[] = l.map((s) => ({
     lon: s.lon, lat: s.lat, label: `${Math.round(s.temperature!)}°`, say: `${Math.round(s.temperature!)} °C`, name: shortName(s.nom),
     color: chip(s.temperature!), round: true, href: `/meteo#${stationId(s.nom)}`,
-    tip: { place: `${shortName(s.nom)} · ${metres(s.altitude_m)}`, value: thin(deg(s.temperature!)), detail: `mesurée ${leAt(s.time)}${by(s)}` },
+    tip: { place: `${shortName(s.nom)}${apresNom(s.nom, s.altitude_m)}`, value: thin(deg(s.temperature!)), detail: `mesurée ${leAt(s.time)}${by(s)}` },
   }));
   // The bubble of the marker hovered, tapped or focused, filled and placed by the page's script; hidden without it.
   const bubble = html`<a class="mtip" data-mtip hidden aria-hidden="true" tabindex="-1" href="/meteo"><span class="mt-p"></span><b class="mt-v"></b><span class="mt-d"></span><span class="mt-go">Voir le détail →</span></a>`;

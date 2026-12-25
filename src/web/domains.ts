@@ -231,8 +231,8 @@ const COUPURES_FAQ: Faq[] = [
  * The coverage line of /coupures-eau without its list of communes, which the page writes once, at its foot
  * (cycloneWater(), « Avis lus : … ») : the number of communes, and a link to that list.
  */
-export function couvertureCourte(couverture: string): string {
-  const read = lues();
+export function couvertureCourte(couverture: string, now: Date = new Date()): string {
+  const read = lues(now);
   const list = enumeration(read);
   if (!couverture.includes(list)) return echappe(couverture);
   const [before, after] = couverture.split(list);
@@ -1050,7 +1050,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-robinet">L'eau du robinet</h2>
   <p>${d && !tapOld ? `${tapBad.length ? `Des analyses non conformes en 6 mois dans ${tapBad.length} commune${tapBad.length > 1 ? "s" : ""} sur ${d.communes.length}, sur un ou deux réseaux chacune.` : "Toutes les analyses des 6 derniers mois sont conformes."} ` : ""}${EAU_TEXT.robinet}</p></div>
   ${tapOld ? html`<p class="card">${silentTap(tapRead(d!), !!d!.communes_illisible)}</p>${Object.entries(d!.ne_pas_boire ?? {}).length ? html`<ul class="zones">${Object.entries(d!.ne_pas_boire!).map(([c, n]) => html`<li class="card warn"><h3>${c}</h3>${brut(dryLine(n, c))}</li>`)}</ul>` : ""}<p class="note"><a href="/coupures-eau">Les avis en cours →</a></p>` : ""}
-  ${d && !tapOld ? html`${brut(tapList(d.communes, d.ne_pas_boire))}<p class="note">${tapNote("page")}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d), !!d.communes_illisible) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
+  ${d && !tapOld ? html`${brut(tapList(d.communes, d.ne_pas_boire))}<p class="note">${tapNote("page", now)}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d), !!d.communes_illisible) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
 </section>
 ${brut(connectorAsk("la qualité de l'eau", "Saint-Denis"))}${bains.length ? brut(g.feuille) : ""}`;
 
@@ -1927,13 +1927,13 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
   // couvertureCourte(): the coverage as the site writes it, its links included.
   const body = html`<section aria-labelledby="h-coupures-eau">
   <div class="sec-h"><p class="eyebrow">Récents ou à venir</p><h2 id="h-coupures-eau">Les avis</h2>
-  <p>${d ? brut(couvertureCourte(d.couverture)) : ""}</p></div>
+  <p>${d ? brut(couvertureCourte(d.couverture, now)) : ""}</p></div>
   ${list}
   ${d ? brut(afterCutNote) : ""}
   ${d && data ? brut(sourcesNote(d.sources, data)) : ""}
 </section>
 ${brut(cyclone.lead ? cyclone.html : "")}
-${brut(texteStable(COUPURES_LIRE(distributeursLus()), COUPURES_FAQ))}
+${brut(texteStable(COUPURES_LIRE(distributeursLus(now)), COUPURES_FAQ))}
 ${brut(connectorAsk("les coupures d'eau", "Saint-Denis"))}
 ${brut(cyclone.lead ? "" : cyclone.html)}`;
 

@@ -9,7 +9,7 @@ import { resume } from "../src/tools/resume.js";
 import * as dech from "../src/vie/decheteries.js";
 import { ZONES } from "../src/eau/requin.js";
 import { ORSEC } from "../src/tools/ecoles.js";
-import { COMMON } from "../src/tools/eau.js";
+import { commonAt } from "../src/tools/eau.js";
 import { unzip } from "../src/zip.js";
 import { permis, retire } from "../src/web/aller.js";
 import { stopPage } from "../src/web/arret.js";
@@ -29,6 +29,8 @@ import { pageOf } from "../src/web/places.js";
 const O = "https://rundata.re";
 // Friday 30/10/2026, 08:00 at La Réunion.
 const NOW = new Date("2026-10-30T04:00:00Z");
+/** What every answer of qualite_eau says, at NOW's hour. */
+const COMMON = commonAt(NOW);
 const fixture = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url));
 const cached = <T>(value: T) => ({ value, fetchedAt: NOW, stale: false });
 const buttons = (html: string) => [...html.matchAll(/class="aller"[^>]*aria-label="Y aller : ([^"]+)"/g)].map((m) => m[1]);

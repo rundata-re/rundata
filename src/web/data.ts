@@ -55,7 +55,7 @@ import { bornesRecharge, count as countPoints, lastChange, stationRow } from "..
 import { ile, type Ile } from "../eau/ile.js";
 import * as baignadesSource from "../providers/baignades.js";
 import * as eauPotableSource from "../providers/eaupotable.js";
-import { COMMON as EAU_COMMON } from "../tools/eau.js";
+import { commonAt as eauCommon } from "../tools/eau.js";
 import { credits, entreGuillemets } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
@@ -760,7 +760,7 @@ export async function buildBornes(cache: Cache, now = new Date()): Promise<Borne
 }
 
 export type EauAnswer = Ile & {
-  a_savoir: typeof EAU_COMMON;
+  a_savoir: ReturnType<typeof eauCommon>;
   sources: Credit[];
   /**
    * The distributors' « ne pas boire » notices in force, by commune, in coupures_eau's words (drySaid, 23/11/2026):
@@ -782,7 +782,7 @@ export async function buildEau(cache: Cache, now = new Date()): Promise<EauAnswe
   }) : [];
   return {
     ...value,
-    a_savoir: EAU_COMMON,
+    a_savoir: eauCommon(now),
     sources: credits([eauPotableSource.SOURCE, baignadesSource.SOURCE, ...(dry.length ? [AVIS_EAU] : [])]),
     ...(avis ? { ne_pas_boire: Object.fromEntries(dry) } : {}),
   };
@@ -1463,9 +1463,9 @@ export async function buildCoupures(cache: Cache, now = new Date()): Promise<Cou
     }
   } catch {
     // The tool's answer stands without them: the page then shows the notices in force only.
-    return { ...a, communes_suivies: lues(), ...(arretes && { arretes_sainte_suzanne: arretes }) };
+    return { ...a, communes_suivies: lues(now), ...(arretes && { arretes_sainte_suzanne: arretes }) };
   }
-  return { ...a, communes_suivies: lues(), derniers_avis: derniers, plus_ancien_avis: oldest, ...(arretes && { arretes_sainte_suzanne: arretes }) };
+  return { ...a, communes_suivies: lues(now), derniers_avis: derniers, plus_ancien_avis: oldest, ...(arretes && { arretes_sainte_suzanne: arretes }) };
 }
 
 export type { CourantAnswer };

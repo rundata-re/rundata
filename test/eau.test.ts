@@ -6,7 +6,7 @@ import { networkName } from "../src/providers/eaupotable.js";
 import { SOURCE } from "../src/eau/requin.js";
 import { CONSIGNE } from "../src/eau/cyclone.js";
 import { sourceRevision } from "../src/web/revisions.js";
-import { bathSentences, COMMON, saisonSansPrelevement, noteBaignade, qualiteEau, sansPrelevement, siteNamed, sujetOf, tapNote, tapSentence } from "../src/tools/eau.js";
+import { bathSentences, commonAt, saisonSansPrelevement, noteBaignade, qualiteEau, sansPrelevement, siteNamed, sujetOf, tapNote, tapSentence } from "../src/tools/eau.js";
 import { distributeur } from "../src/eau/distributeurs.js";
 import { KV_KEY, gather } from "../src/eau/ile.js";
 import { withLectures } from "../src/lectures.js";
@@ -27,6 +27,8 @@ import { dansLeWorker, horsWorker } from "./contexte.js";
 // analyses date from late August (tap) and mid-September (bathing).
 const fixture = (f: string, enc: BufferEncoding = "utf8") => readFileSync(new URL(`./fixtures/eau/${f}`, import.meta.url), enc);
 const NOW = new Date("2026-10-24T04:00:00Z");
+/** What every answer of qualite_eau says, at NOW's hour. */
+const COMMON = commonAt(NOW);
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
 const cache = () => new Cache(new MemoryStore(), () => NOW.getTime());
 

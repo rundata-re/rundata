@@ -19,7 +19,7 @@ const EAUDUROBINET = "https://www.eaudurobinet.re/";
 const COMMUNES = PAGES.filter((p) => p.commune).map((p) => p.nom);
 
 /** How many distributors' notices are read, each counted once (CISE Réunion through the CIREST and Sainte-Marie). */
-export const distributeursLus = () => new Set(COMMUNES.map((c) => distributeur(c)).filter((d) => d?.avis).map((d) => d!.nom)).size;
+export const distributeursLus = (now: Date = new Date()) => new Set(COMMUNES.map((c) => distributeur(c, now)).filter((d) => d?.avis).map((d) => d!.nom)).size;
 
 /** Whose notices are read for a commune, in a sentence. */
 export function coverageLine(commune: string, now: Date = new Date()): string {

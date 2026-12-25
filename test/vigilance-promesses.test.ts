@@ -4,6 +4,7 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coastText, vigilanceMeteo, vigilanceWarnings } from "../src/tools/vigilance.js";
 import { alerteOf } from "../src/web/data.js";
+import { homePage } from "../src/web/home.js";
 import { vigilanceLive } from "../src/web/pages.js";
 import { unzip } from "../src/zip.js";
 import { meteoFrance } from "./contexte.js";
@@ -133,8 +134,13 @@ describe("waves-submersion on several coasts", () => {
     );
     expect(texte.length).toBeLessThanOrEqual(200);
     expect(texte).not.toMatch(/\([^)]*\(/);
-    // The home page's tile too: the coasts counted.
-    expect(vigilanceLive({ value: v, fetchedAt: NOW, stale: false }, NOW)!.detail).toMatch(/^orange vagues - submersion \(7 zones côtières\), jaune vents forts \(Nord, Est, Sud, 7 zones côtières\), jaune fortes pluies \/ orages \(Nord, Est, Sud, 7 zones côtières\)\. <a /);
+    // The home page's tile too: the coasts counted, the badge's colour (orange) said by the badge alone, the others in
+    // the words; too long for half a phone's row, the whole row.
+    const tile = vigilanceLive({ value: v, fetchedAt: NOW, stale: false }, NOW)!;
+    expect(tile.valeur).toContain(">orange<");
+    expect(tile.detail).toMatch(/^Vagues - submersion \(7 zones côtières\), jaune vents forts \(Nord, Est, Sud, 7 zones côtières\), jaune fortes pluies \/ orages \(Nord, Est, Sud, 7 zones côtières\)\. <a /);
+    expect(tile.large).toBe(true);
+    expect(phoneRow(homePage("https://rundata.re", { meteo: null, vigilance: { value: v, fetchedAt: NOW, stale: false } }, NOW, alerteOf(v, NOW)))).toEqual({ first: "vigilance large", slots: "even" });
     // The tools keep every coast's name.
     const store = new MemoryStore();
     await store.put(mf.KEY, { value: v, fetchedAt: NOW.getTime() });
@@ -154,8 +160,13 @@ describe("waves-submersion on several coasts", () => {
     };
     expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : jaune fortes chaleurs sur toute l'île.");
     // The home page's tile says the banner's words, then Météo-France's link (25/12/2026 : « fortes chaleurs (Nord)…. »).
-    const tile = () => vigilanceLive({ value: v, fetchedAt: NOW, stale: false }, NOW)!.detail;
-    expect(tile()).toMatch(/^jaune fortes chaleurs sur toute l&#39;île\. <a /);
+    const tile = () => vigilanceLive({ value: v, fetchedAt: NOW, stale: false }, NOW)!;
+    // Its colour said once, by its badge (25/12/2026 : « jaune » then « jaune fortes chaleurs »), on half a phone's row.
+    expect(tile().valeur).toContain(">jaune<");
+    expect(tile().detail).toMatch(/^Fortes chaleurs sur toute l&#39;île\. <a /);
+    expect(tile().detail).not.toMatch(/jaune/i);
+    expect(tile().large).toBeUndefined();
+    expect(phoneRow(homePage("https://rundata.re", { meteo: null, vigilance: { value: v, fetchedAt: NOW, stale: false } }, NOW, alerteOf(v, NOW)))).toEqual({ first: "vigilance", slots: "even" });
     expect(await warn()).toEqual(["Vigilance Météo-France en cours : jaune fortes chaleurs sur toute l'île. Détails avec vigilance_meteo."]);
     // Four land zones of five: named, none dropped, no « … ».
     v.zones["VIGI974-13"] = {};
@@ -166,7 +177,15 @@ describe("waves-submersion on several coasts", () => {
     expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : orange vagues - submersion (toutes les côtes), jaune fortes chaleurs sur toute l'île.");
     expect(await warn()).toEqual(["Vigilance Météo-France en cours : orange vagues - submersion (toutes les côtes), jaune fortes chaleurs sur toute l'île. Détails avec vigilance_meteo."]);
     expect(alerteOf(v, NOW)?.texte).not.toContain("…");
-    expect(tile()).toMatch(/^orange vagues - submersion \(toutes les côtes\), jaune fortes chaleurs sur toute l&#39;île\. <a /);
-    expect(tile()).not.toContain("…");
+    expect(tile().detail).toMatch(/^Vagues - submersion \(toutes les côtes\), jaune fortes chaleurs sur toute l&#39;île\. <a /);
+    expect(tile().detail).not.toContain("…");
   });
 });
+
+/** The home page's tiles with a page on a phone's two columns: the first one's key and whether it is long, and whether
+ * their places (two for a long one or the odd one out) fill whole rows. */
+function phoneRow(home: string): { first: string; slots: "even" | "odd" } {
+  const tiles = [...home.matchAll(/<li class="tile k-([a-z-]+)([^"]*)"/g)].filter((m) => !/\bwide\b/.test(m[2]));
+  const slots = tiles.reduce((n, m) => n + (/\b(large|odd)\b/.test(m[2]) ? 2 : 1), 0);
+  return { first: `${tiles[0][1]}${/\blarge\b/.test(tiles[0][2]) ? " large" : ""}`, slots: slots % 2 ? "odd" : "even" };
+}

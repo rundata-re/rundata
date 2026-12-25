@@ -262,7 +262,7 @@ function heroMap(h: HomeLive | null): Html {
   ]}`;
 }
 
-function tile(c: Category, l: Live | undefined, odd = false): string {
+function tile(c: Category, l: Live | undefined, odd = false, large = false): string {
   const name = c.path ? `<h3><a href="${c.path}">${esc(c.nom)}</a></h3>` : `<h3>${esc(c.nom)}</h3>`;
   const now = l?.vide
     ? `<p class="td all">${l.detail}</p>`
@@ -274,12 +274,28 @@ function tile(c: Category, l: Live | undefined, odd = false): string {
       : `<p class="td all">Se met à jour : rechargez la page dans quelques secondes.</p>`;
   const more = c.path ? `<span class="go" aria-hidden="true">→</span>` : "";
   const foot = c.path ? "" : `<a class="tl" href="#assistant">Demandez à votre IA →</a>`;
-  return `<li class="tile k-${c.key}${c.path ? "" : " wide"}${odd ? " odd" : ""}"><div class="th"><span class="kb">${icon(c.icon)}</span>${name}${more}</div>${now}` +
+  return `<li class="tile k-${c.key}${c.path ? "" : " wide"}${odd ? " odd" : ""}${large ? " large" : ""}"><div class="th"><span class="kb">${icon(c.icon)}</span>${name}${more}</div>${now}` +
     `<p class="ta">${esc(c.about)}</p>${foot}</li>`;
 }
 
 // On a phone the tiles go two by two: an odd one out at the end of those with a page takes the whole row.
 const PAGED = CATEGORIES.filter((c) => c.path).length;
+
+/**
+ * Each tile's place on a phone's two columns: a long one (`large`, the vigilance with many zones) takes the whole row
+ * when it starts one (it is first while in force), and the odd one out at the end of those with a page is counted after
+ * it, so that no tile is left beside a hole.
+ */
+function phoneRows(all: Category[], live: Record<string, Live | undefined>): { c: Category; odd: boolean; large: boolean }[] {
+  let slots = 0;
+  const rows = all.map((c, i) => {
+    const large = i < PAGED && !!live[c.key]?.large && slots % 2 === 0;
+    if (i < PAGED) slots += large ? 2 : 1;
+    return { c, odd: false, large };
+  });
+  if (slots % 2 === 1 && PAGED && !rows[PAGED - 1].large) rows[PAGED - 1].odd = true;
+  return rows;
+}
 
 const NOW_MAX = 5;
 const NOW_HOURS = 6;
@@ -328,7 +344,7 @@ function tiles(live: Record<string, Live | undefined>, u: Urgent, news: Html | "
     <h2 id="h-ile">L'île en ce moment</h2>
     <p>Une page par sujet, mise à jour en continu. Chaque donnée vient d'un organisme public ou d'un projet ouvert, avec son heure et sa source.</p></div>
   ${news}
-  <ul class="tiles" aria-label="Catégories">${all.map((c, i) => brut(tile(c, live[c.key], i === PAGED - 1 && PAGED % 2 === 1)))}</ul>
+  <ul class="tiles" aria-label="Catégories">${phoneRows(all, live).map(({ c, odd, large }) => brut(tile(c, live[c.key], odd, large)))}</ul>
 </section>`;
 }
 

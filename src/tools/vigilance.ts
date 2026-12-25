@@ -131,13 +131,16 @@ export function raised(v: mf.Vigilance) {
  * l'île », every coastal zone « toutes les côtes ». Read by the banner of every page and by the other tools' warning
  * (24/12/2026 : the banner kept three zones of four and ended « …. »). `cotes: "comptees"`, the banner's: coasts that
  * are not all counted (« 4 zones côtières »), as its line on a phone does, never their names in brackets within
- * brackets (16 lines at 390 px with 7 coasts of 8); the tools keep their names.
+ * brackets (16 lines at 390 px with 7 coasts of 8); the tools keep their names. `pastille`, the home page's tile: the
+ * colour its badge already says is not said again (« Fortes chaleurs sur toute l'île » beside « jaune », 25/12/2026),
+ * the others are; the first word then takes a capital.
  */
-export function vigilanceDite(r: ReturnType<typeof raised>, cotes: "nommees" | "comptees" = "nommees"): string[] {
+export function vigilanceDite(r: ReturnType<typeof raised>, cotes: "nommees" | "comptees" = "nommees", pastille?: number): string[] {
   const groups = new Map<string, { titre: string; zones: string[] }>();
   for (const x of r) {
     const key = `${x.max}|${x.phenomene}`;
-    const g = groups.get(key) ?? groups.set(key, { titre: `${x.couleur_max} ${x.phenomene.toLowerCase()}`, zones: [] }).get(key)!;
+    const titre = x.max === pastille ? x.phenomene.toLowerCase() : `${x.couleur_max} ${x.phenomene.toLowerCase()}`;
+    const g = groups.get(key) ?? groups.set(key, { titre, zones: [] }).get(key)!;
     if (!g.zones.includes(x.zone)) g.zones.push(x.zone);
   }
   // The zones in Météo-France's order (Nord, Est, Sud-Est, Sud, Ouest, then the coasts), not the bulletin's.
@@ -156,7 +159,7 @@ export function vigilanceDite(r: ReturnType<typeof raised>, cotes: "nommees" | "
     if (allLand && !coast.length && !other.length) return `${titre} sur toute l'île`;
     const said = [...(allLand ? ["toute l'île"] : land.map((z) => z.split(" :")[0])), ...(allCoast ? ["toutes les côtes"] : !coast.length ? [] : cotes === "comptees" ? [`${coast.length} ${coast.length > 1 ? "zones côtières" : "zone côtière"}`] : coast), ...other];
     return `${titre} (${said.join(", ")})`;
-  });
+  }).map((t, i) => (i || pastille === undefined ? t : t.charAt(0).toUpperCase() + t.slice(1)));
 }
 
 /**

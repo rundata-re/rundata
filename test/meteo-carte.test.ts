@@ -107,7 +107,7 @@ describe("the wind and the commune of a station", () => {
     expect(windPill(PLUVIO)).toBe("");
     expect(rainPill(PLAINE)).toContain(`<span class="pl wet" title="${esc("2,4 mm de pluie dans l'heure")}">`);
     expect(rainPill(GILLOT)).toContain(`<span class="sr">${esc("pas de pluie mesurée depuis 1 h")}</span>`);
-    expect(rainPill({ ...GILLOT, pluie_1h: undefined, pluie_6min: 0.2 })).toContain(esc("0,2 mm de pluie en 6 min"));
+    expect(rainPill({ ...GILLOT, pluie_1h: undefined, pluie_6min: 0.2 })).toContain(esc("0,2\u202fmm de pluie ces 6 dernières minutes"));
     expect(rainPill(BALISE)).toBe("");
   });
 
@@ -411,7 +411,7 @@ describe("the map of every station on /meteo", () => {
     expect(six).toContain(`<label for="wxl-p">Pluie</label>`);
     expect(six).not.toContain("Pluie 6");
     expect(six).toContain("4 pluviomètres, pluie des 6 dernières minutes seulement, en mm, la plus récente le 22/10 à 09:18 : l'heure complète n'est pas encore disponible.");
-    expect(six).toContain(`data-tvp="${esc("2,4 mm en 6 min")}"`);
+    expect(six).toContain(`data-tvp="${esc("2,4\u202fmm ces 6 dernières minutes")}"`);
   });
 });
 
@@ -437,9 +437,9 @@ describe("the page /meteo with every station", () => {
     // Every gauge of the newest time dry: nothing, even with rain an hour before.
     expect(stationsMap([GILLOT, PLUVIO])).not.toContain("data-pz=");
     expect(stationsMap([GILLOT, { ...PLAINE, time: "2026-10-22T04:18:00Z" }])).not.toContain("pz-now");
-    // The two boxes, on the rain's tab only; none without a rain gauge.
+    // The two boxes, on the rain's tab only; there without a rain gauge too, the radar's layer being always there.
     expect(html).toContain(`<div class="wxchk wxpv" data-js hidden><label class="amchk"><input type="checkbox" id="wx-rd" checked> Radar</label><label class="amchk"><input type="checkbox" id="wx-pv" checked> Pluviomètres</label></div>`);
-    expect(stationsMap([BALISE])).not.toContain("wx-rd");
+    expect(stationsMap([BALISE])).toContain("wx-rd");
     expect(CSS).toContain(".wxpv{justify-content:flex-start}.wxmap:not(:has(#wxl-p:checked)) .wxpv{display:none}");
     expect(CSS).toContain(".wxmap:not(.rj-g):has(#wx-rd:not(:checked)) :is(.l-p [data-pluie],.l-p .flux,[data-radar],.lg-p .gp){display:none}");
     expect(CSS).toContain(".wxmap.rj-g:has(#wx-pv:not(:checked)) .l-p :is([data-pluie],.flux){display:none}");

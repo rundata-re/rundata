@@ -68,8 +68,13 @@ export function rainPill(s: StationNow): string {
   const v = s.pluie_1h ?? s.pluie_6min;
   if (v == null) return "";
   const hour = s.pluie_1h != null;
-  const said = thin(v > 0 ? `${fr(v)} mm de pluie ${hour ? "dans l'heure" : "en 6\u202fmin"}` : `pas de pluie mesurée ${hour ? "depuis 1\u202fh" : "en 6\u202fmin"}`);
-  return `<span class="pl${v > 0 ? " wet" : ""}" title="${echappe(said)}"><span aria-hidden="true"><svg class="dr" viewBox="0 0 16 16"><path d="M8 2C6 5 4 7.5 4 10a4 4 0 0 0 8 0c0-2.5-2-5-4-8z"/></svg>${thin(`${fr(v)} mm`)}</span><span class="sr">${echappe(said)}</span></span>`;
+  // Without its full hour, its last 6 minutes said in the pill too, never read as an hour beside the others (25/12/2026).
+  const said = thin(v > 0 ? `${fr(v)} mm de pluie ${hour ? "dans l'heure" : "ces 6 dernières minutes"}` : `pas de pluie mesurée ${hour ? "depuis 1\u202fh" : "ces 6 dernières minutes"}`);
+  const drop = `<svg class="dr" viewBox="0 0 16 16"><path d="M8 2C6 5 4 7.5 4 10a4 4 0 0 0 8 0c0-2.5-2-5-4-8z"/></svg>`;
+  // Without the hour, the pill goes to the line after its comma (.pl.six): the drop and the figure stay together, and a
+  // card of 171 px holds it (« 0,4 mm, 6 dernières minutes » on one line went 54 px past it).
+  const seen = hour ? `${drop}${thin(`${fr(v)} mm`)}` : `<span class="nw">${drop}${thin(`${fr(v)} mm,`)}</span> 6 dernières minutes`;
+  return `<span class="pl${v > 0 ? " wet" : ""}${hour ? "" : " six"}" title="${echappe(said)}"><span aria-hidden="true">${seen}</span><span class="sr">${echappe(said)}</span></span>`;
 }
 
 /** « vent d'est 12 km/h, rafales 20 km/h ». */
@@ -237,21 +242,23 @@ export function pointsData(s: StationNow, rain: number | undefined): string {
  * hidden (`has-…`). Its name for a screen reader says every measure. Out of the Tab order (islandMap's `listed`): the
  * list of the stations under the map gives each one, its measures and its link.
  */
-function station(s: StationNow, named: boolean, rain: number | undefined, hour: boolean, at: Placed): string {
+function station(s: StationNow, named: boolean, rain: number | undefined, hour: boolean, at: Placed, six = false): string {
   const [x, y] = project(s.lon, s.lat);
   const [tx, ty] = at.t ?? [x, y];
   const [rx, ry] = at.p ?? [x, y];
   const span = hour ? "1\u202fh" : "6\u202fmin";
   const v = {
     t: s.temperature != null ? thin(deg(s.temperature)) : undefined,
-    p: rain == null ? undefined : rain > 0 ? thin(`${fr(rain)} mm en ${span}`) : thin(`pas de pluie mesurée en ${span}`),
+    // Over 6 minutes, said in words, never « 6 min » that reads beside « 1 h »; « heure incomplète » in an hourly map (25/12/2026).
+    p: rain == null ? undefined : !hour || six ? thin(`${rain > 0 ? `${fr(rain)} mm` : "pas de pluie mesurée"} ces 6 dernières minutes${six ? " (heure incomplète)" : ""}`)
+      : rain > 0 ? thin(`${fr(rain)} mm en ${span}`) : thin(`pas de pluie mesurée en ${span}`),
     v: ventText(s),
   };
   const has = Object.entries(v).filter(([, x]) => x).map(([k]) => ` has-${k}`).join("");
   const place = `${shortName(s.nom)}${apresNom(s.nom, s.altitude_m)}`;
   const figure = {
     t: tFigure(s, named),
-    p: rain != null && rain > 0 && rainSaid(rain, named) ? rainFigure(rain) : undefined,
+    p: !six && rain != null && rain > 0 && rainSaid(rain, named) ? rainFigure(rain) : undefined,
     v: s.vent != null ? String(s.vent) : undefined,
   };
   // One layer shown at a time: its figure, as shown, starts the name when the name does not hold it already (« 23° »
@@ -262,14 +269,14 @@ function station(s: StationNow, named: boolean, rain: number | undefined, hour: 
   );
   const shapes =
     (s.temperature != null ? dot("t", tx, ty, chip(s.temperature), figure.t) : "") +
-    (rain != null ? (rain > 0 ? dot("p", rx, ry, rainColor(rain), figure.p) : dot("p", rx, ry, RAIN_DRY, undefined, true)) : "") +
+    (rain != null ? (six ? dot("p", rx, ry, RAIN_DRY, undefined) : rain > 0 ? dot("p", rx, ry, rainColor(rain), figure.p) : dot("p", rx, ry, RAIN_DRY, undefined, true)) : "") +
     (s.vent != null ? windMark(x, y, s, at.v) : "");
   // A touch area per layer, on its dot and shown with it (hits()).
   const hit = Object.entries(at.hit).map(([l, [hx, hy, hr]]) => `<circle class="hit l-${l}" cx="${hx}" cy="${hy}" r="${hr}" style="fill:transparent;stroke:none"/>`).join("");
   const data = Object.entries(v).map(([k, x]) => (x ? ` data-tv${k}="${echappe(x)}"` : "")).join("");
   // Its marks in a group that the full screen scales about the station's place (MARQUES_JS): a mark moved off it comes
   // back towards it as it gets smaller, its tie with it.
-  return `<a class="mk${has}${s.amateur ? " am" : ""}" href="#${stationId(s.nom)}" aria-label="${echappe(said)}" data-pt="${pointsData(s, rain)}" data-tp="${echappe(place)}" data-td="mesurée ${leAt(s.time)}${echappe(by(s))}"${data} tabindex="-1">` +
+  return `<a class="mk${has}${s.amateur ? " am" : ""}" href="#${stationId(s.nom)}" aria-label="${echappe(said)}" data-pt="${six ? `p:9:${RAIN_DRY.slice(1)}` : pointsData(s, rain)}" data-tp="${echappe(place)}" data-td="mesurée ${leAt(s.time)}${echappe(by(s))}"${data} tabindex="-1">` +
     `<g class="mo" style="transform-origin:${x}px ${y}px">${hit}${shapes}</g></a>`;
 }
 
@@ -353,13 +360,17 @@ function ties(list: StationNow[], placed: [number, number][]): string {
  * what it draws raises RENDU_REVISION's `meteo` (revisions.ts), or the copies drawn before stay up to 6 hours.
  */
 export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
-  // The rain of the last hour; of the last 6 minutes where no station has the hour yet (a copy just after a restart).
-  const hour = every.some((s) => s.pluie_1h != null);
-  const mm = (s: StationNow) => (hour ? s.pluie_1h : s.pluie_6min);
   // The official networks' stations, shown; the amateur ones only once « Stations amateur » is ticked, laid out again
   // with the others in a group of their own, so that a station hidden never moves one shown (the user, 10/11/2026).
   const list = every.filter((s) => !s.amateur);
   const amateurs = every.filter((s) => s.amateur);
+  // The rain of the last hour; of the last 6 minutes where no official station has the hour yet (a copy just after a
+  // restart). Decided on the official stations only: the amateur ones always have their hour, and an hourly map whose
+  // official gauges all missed one slot of 6 minutes left the rain's tab, and the radar with it, off the map (25/12/2026).
+  const hour = list.some((s) => s.pluie_1h != null);
+  // In an hourly map, a station without its full hour keeps its last 6 minutes: said so, drawn apart, never compared with an hour.
+  const six = (s: StationNow) => hour && s.pluie_1h == null && s.pluie_6min != null;
+  const mm = (s: StationNow) => (hour ? s.pluie_1h ?? s.pluie_6min : s.pluie_6min);
   /** The marks of a set of stations, laid out together, in a group of class `cls`. */
   const marks = (list: StationNow[], cls: string): string => {
     const t = list.filter((s) => s.temperature != null);
@@ -374,7 +385,7 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
     // No rain disc with its figure covers another (four over each other in the middle of the island under the rain of
     // 31/10 at 10:23, the validated review): moved apart and tied to their place the same way (#607's rounds). The small
     // dots stay on their place.
-    const r = list.filter((s) => (mm(s) ?? 0) > 0 && rainSaid(mm(s)!, named(s)));
+    const r = list.filter((s) => !six(s) && (mm(s) ?? 0) > 0 && rainSaid(mm(s)!, named(s)));
     // Each at its own size: a disc of 4 characters is wider.
     const across = r.map((s) => 2 * discR(rainFigure(mm(s)!)));
     // The small dots stay on their place, left free (a dot half under a disc reads as a smudge, and is hard to touch).
@@ -419,10 +430,11 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
     layer("p", drawn.filter((s) => mm(s) != null), (s) => [...place(s, rainAt.get(s)), rainR(s)], rainR);
     layer("v", drawn.filter((s) => s.vent != null), (s) => [...place(s, windAt.get(s)), null], () => 24);
     return `<g class="sts ${cls}">${windTies ? `<g class="l-v wt" aria-hidden="true">${windTies}</g>` : ""}${rainTies ? `<g class="l-p wt" aria-hidden="true">${rainTies}</g>` : ""}` +
-      `${drawn.map((s) => station(s, named(s), mm(s), hour, at.get(s)!)).join("")}</g>`;
+      `${drawn.map((s) => station(s, named(s), mm(s), hour, at.get(s)!, six(s))).join("")}</g>`;
   };
   const t = list.filter((s) => s.temperature != null);
   const nRain = list.filter((s) => mm(s) != null).length;
+  const nSix = list.filter(six).length;
   const latest = list.reduce((m, s) => (s.time > m ? s.time : m), "");
   const w = list.filter((s) => s.vent != null);
   const drawn = list.filter((s) => s.temperature != null || mm(s) != null || s.vent != null);
@@ -458,7 +470,8 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   const pzWet = [...pzPts, ...pzAm].some((p) => p[2] >= PLUVIO_MM[0]);
   const fo = (l: string, canvas: string) => `<foreignObject class="l-${l}" width="${W}" height="${H}" clip-path="url(#isl-clip)">${canvas}</foreignObject>`;
   const overlay = fo("t", `<canvas class="voile" data-voile="${echappe(voile)}"${voileAm} data-alt="${echappe(altPath)}" width="1" height="1"></canvas>`) +
-    (nRain ? fo("p", `<div class="vt"><canvas class="voile" data-pluie="${PLUIE_RADAR}"${pzWet ? ` data-pz="${echappe(JSON.stringify(pzPts))}"${pzAm.length ? ` data-pz-am="${echappe(JSON.stringify(pzAm))}"` : ""}` : ""} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) : "") +
+    // The radar's layer always: it does not depend on the gauges.
+    (fo("p", `<div class="vt"><canvas class="voile" data-pluie="${PLUIE_RADAR}"${pzWet ? ` data-pz="${echappe(JSON.stringify(pzPts))}"${pzAm.length ? ` data-pz-am="${echappe(JSON.stringify(pzAm))}"` : ""}` : ""} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`)) +
     (wd.length ? fo("v", `<div class="vt"><canvas class="voile" data-vent="${echappe(vent)}"${ventAm} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) : "");
   const n = (k: number, one: string, many: string) => `${k} ${k > 1 ? many : one}`;
   // Once « Stations amateur » is ticked, each legend counts them apart, after the official ones, and dates the latest
@@ -480,11 +493,13 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
       `Température mesurée sous abri à ${t.length} des ${list.length}\u00a0stations, la plus récente ${leAt(latest)}.${tEstime("")}`,
       !!tAm && `Température mesurée sous abri à ${t.length} des ${list.length}\u00a0stations officielles, et par ${n(tAm, "station amateur", "stations amateur")}, ${NON_VERIFIEE}. La plus récente ${leAt(latestAll)}.${tEstime(COMPRISES)}`,
     ) },
-    // « Pluie » alone (the user, 01/11/2026): the legend says over how long, and the radar is in the same layer.
-    nRain && { id: "p", tab: "Pluie", legend: both(
+    // « Pluie » alone (the user, 01/11/2026): the legend says over how long, and the radar is in the same layer. Always
+    // there, the radar with it: without a gauge measured, the legend says so and the radar shows alone (25/12/2026).
+    { id: "p", tab: "Pluie", legend: (nRain ? both(
       `${n(nRain, "pluviomètre", "pluviomètres")}, ${pFin(latest)}`,
       !!pAm && `${n(nRain, "pluviomètre officiel", "pluviomètres officiels")} et ${pAm} amateur (${NON_VERIFIEE}), ${pFin(latestAll)}`,
-    ) + ` Point blanc : pas de pluie mesurée. ` +
+    ) + ` Point blanc : pas de pluie mesurée.` + (nSix ? ` Point gris : ${n(nSix, "pluviomètre", "pluviomètres")} sans l'heure complète, avec la pluie des 6 dernières minutes.` : "") + " "
+      : `Pluviomètres sans mesure${latest ? ` ${leAt(latest)}` : ""}. `) +
       // The rose zones' legend, shown once the page's script has drawn them, after the radar's: the radar's scale, above its
       // sentence, never read as the rose's (16/11/2026). With the amateur stations' rain among them once their box is
       // ticked, the legend that says so and their credit.
@@ -514,7 +529,7 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   // « Radar » and « Pluviomètres » (the user, 16/11/2026: « des options radar et pluviomètres, cochées par défaut qu'on
   // peut décocher »; the validated words), on a line of their own under the boxes, on the rain's tab only (CSS, style.ts):
   // each hides its layer and its legend, live and in the replay. Shown by the site's script, which draws both.
-  const pluvio = nRain ? `<div class="wxchk wxpv" data-js hidden><label class="amchk"><input type="checkbox" id="wx-rd" checked> Radar</label><label class="amchk"><input type="checkbox" id="wx-pv" checked> Pluviomètres</label></div>` : "";
+  const pluvio = `<div class="wxchk wxpv" data-js hidden><label class="amchk"><input type="checkbox" id="wx-rd" checked> Radar</label><label class="amchk"><input type="checkbox" id="wx-pv" checked> Pluviomètres</label></div>`;
   // The map zooms in its full screen only, its buttons in the bar there (the user, 10/11/2026: « plus de commandes comme
   // le zoom »); its relief finer there when the screen asks for it, its marks at a size of their own (MARQUES_JS).
   const map = islandMap({ under: overlay, top, peaks: true, fond: FOND, label: `Carte de La Réunion (974) : la dernière mesure de ${drawn.length} des ${list.length} stations météo, ${leAt(latest)}` })

@@ -4,6 +4,7 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import * as mf from "../src/providers/vigilance.js";
 import { coastText, vigilanceMeteo, vigilanceWarnings } from "../src/tools/vigilance.js";
 import { alerteOf } from "../src/web/data.js";
+import { vigilanceLive } from "../src/web/pages.js";
 import { unzip } from "../src/zip.js";
 import { meteoFrance } from "./contexte.js";
 
@@ -132,6 +133,8 @@ describe("waves-submersion on several coasts", () => {
     );
     expect(texte.length).toBeLessThanOrEqual(200);
     expect(texte).not.toMatch(/\([^)]*\(/);
+    // The home page's tile too: the coasts counted.
+    expect(vigilanceLive({ value: v, fetchedAt: NOW, stale: false }, NOW)!.detail).toMatch(/^orange vagues - submersion \(7 zones côtières\), jaune vents forts \(Nord, Est, Sud, 7 zones côtières\), jaune fortes pluies \/ orages \(Nord, Est, Sud, 7 zones côtières\)\. <a /);
     // The tools keep every coast's name.
     const store = new MemoryStore();
     await store.put(mf.KEY, { value: v, fetchedAt: NOW.getTime() });
@@ -150,6 +153,9 @@ describe("waves-submersion on several coasts", () => {
       return (await vigilanceWarnings(new Cache(store, () => NOW.getTime()), NOW)).lignes;
     };
     expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : jaune fortes chaleurs sur toute l'île.");
+    // The home page's tile says the banner's words, then Météo-France's link (25/12/2026 : « fortes chaleurs (Nord)…. »).
+    const tile = () => vigilanceLive({ value: v, fetchedAt: NOW, stale: false }, NOW)!.detail;
+    expect(tile()).toMatch(/^jaune fortes chaleurs sur toute l&#39;île\. <a /);
     expect(await warn()).toEqual(["Vigilance Météo-France en cours : jaune fortes chaleurs sur toute l'île. Détails avec vigilance_meteo."]);
     // Four land zones of five: named, none dropped, no « … ».
     v.zones["VIGI974-13"] = {};
@@ -160,5 +166,7 @@ describe("waves-submersion on several coasts", () => {
     expect(alerteOf(v, NOW)?.texte).toBe("Vigilance Météo-France : orange vagues - submersion (toutes les côtes), jaune fortes chaleurs sur toute l'île.");
     expect(await warn()).toEqual(["Vigilance Météo-France en cours : orange vagues - submersion (toutes les côtes), jaune fortes chaleurs sur toute l'île. Détails avec vigilance_meteo."]);
     expect(alerteOf(v, NOW)?.texte).not.toContain("…");
+    expect(tile()).toMatch(/^orange vagues - submersion \(toutes les côtes\), jaune fortes chaleurs sur toute l&#39;île\. <a /);
+    expect(tile()).not.toContain("…");
   });
 });

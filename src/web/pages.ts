@@ -18,7 +18,7 @@ import { toutesLesSources, VERSION } from "../server.js";
 import { compte } from "../producteurs.js";
 import { a, fourchette, fr } from "../tools/format.js";
 import * as mf from "../providers/vigilance.js";
-import { cyclone, cycloneHead, cycloneLevel, cycloneOn, feminine, islandGreen, NONE_ISSUED_SAID, raised } from "../tools/vigilance.js";
+import { cyclone, cycloneHead, cycloneLevel, cycloneOn, feminine, islandGreen, NONE_ISSUED_SAID, raised, vigilanceDite } from "../tools/vigilance.js";
 import type { Alerte, Credit, HomeData, StationNow } from "./data.js";
 import { vigilanceLue } from "./data.js";
 import { hasZones, ZONES_SCRIPT } from "./defilement.js";
@@ -1323,7 +1323,8 @@ export function vigilanceLive(data: Cached<mf.Vigilance> | null, now: Date): Liv
   }
   return officielLive(lue({
     valeur: vg(r[0].max),
-    detail: html`${r.slice(0, 2).map((x) => `${x.phenomene.toLowerCase()} (${x.zone.split(" :")[0]})`).join(", ") + (r.length > 2 ? "…" : "")}`.texte,
+    // The banner's words (vigilanceDite), never cut nor « …. » (25/12/2026 : « fortes chaleurs (Nord)…. » with the whole island yellow).
+    detail: html`${vigilanceDite(r, "comptees").join(", ")}`.texte,
   }, data!, now), mf.OFFICIEL_VIGILANCE);
 }
 

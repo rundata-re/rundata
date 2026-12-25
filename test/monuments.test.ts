@@ -64,7 +64,7 @@ describe("a commune's monuments on its fiche, a line on its day's page", () => {
     expect(html).toContain('<a href="https://pop.culture.gouv.fr/notice/merimee/PA97400026" rel="noopener">Lazarets de la Grande Chaloupe</a> <span class="note">inscrit · 19e s. · aussi à La Possession</span>');
     expect(html).toMatch(/<p>\d+ monuments classés ou inscrits, d'après la base Mérimée du ministère de la Culture, liste du 29\/10\/2026 : chaque nom mène à sa notice\.<\/p>/);
     // Its source said with the page's others, at its end.
-    expect(fiche("saint-denis")).toContain("Immeubles protégés au titre des Monuments historiques (base Mérimée) (Licence Ouverte Etalab 2.0)");
+    expect(fiche("saint-denis")).toContain("Immeubles protégés au titre des Monuments historiques (base Mérimée)\u00a0— Licence Ouverte Etalab 2.0");
     expect(section("cilaos")).toContain("<p>Un monument classé ou inscrit, d'après la base Mérimée du ministère de la Culture, liste du 29/10/2026 : chaque nom mène à sa notice.</p>");
     // None in the base: nothing on the fiche.
     expect(section("les-trois-bassins")).toBeUndefined();

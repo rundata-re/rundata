@@ -910,7 +910,8 @@ ${brut(script(SCRIPT + (hasZones(text) ? `\n${ZONES_SCRIPT}` : "")))}
 /**
  * A page's sources, each with its licence. A producer's name may go to the next line after its « . » or before its inner
  * capital (« Sensor.<wbr>Community », nomsCoupables), an address after each « / » or « . », a bare domain
- * after each « . » (« geo.api.gouv.fr », adressesCoupables with its second argument).
+ * after each « . » (« geo.api.gouv.fr », adressesCoupables with its second argument). Never two parentheses side by
+ * side: a licence after a name that ends with one comes after a dash.
  */
 export function credits(list: Credit[]): string {
   const seen = new Set<string>();
@@ -935,7 +936,18 @@ export function credits(list: Credit[]): string {
       said.push(c.licence);
     }
   }
-  return said.map((x) => (x === METEOR_CREDIT ? x : `${groups.get(x)!.join(", ")} (${adressesCoupables(x, true)})`)).join(" ; ");
+  // A licence after a name that ends with a parenthesis of its own comes after a dash, never as a second parenthesis
+  // beside it nor after a comma, where it would read as one more name: « …(EDF SEI) — Licence Ouverte Etalab 2.0 ». A
+  // note of the licence, after its « ; », then goes in parentheses after it, so it never reads as a source of its own.
+  return said
+    .map((x) => {
+      if (x === METEOR_CREDIT) return x;
+      const names = groups.get(x)!.join(", ");
+      if (!names.trim().endsWith(")")) return `${names} (${adressesCoupables(x, true)})`;
+      const [licence, note] = x.split(/\s;\s(.*)/s);
+      return `${names}\u00a0— ${adressesCoupables(licence, true)}${note ? ` (${adressesCoupables(note, true)})` : ""}`;
+    })
+    .join(" ; ");
 }
 
 /**

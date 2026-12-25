@@ -173,7 +173,7 @@ describe("« <Lieu> en chiffres » (the user, 10/11/2026: « oui, supprime les v
     const c = await figures();
     const pluie = (d: ReturnType<typeof draw>) => { const x = d.chips.slice(d.chips.indexOf('data-k="pluie"')); return x.slice(0, x.indexOf("</button>")); };
     const early = draw(c);
-    expect(pluie(early)).toMatch(/<span class="mk-s">[\d,]+\u00a0mm <span class="nw">du 17\/10 au 23\/10<\/span>/);
+    expect(pluie(early)).toMatch(/<span class="mk-s">[\d,]+\u00a0mm du <span class="nw">17\/10<\/span> au <span class="nw">23\/10<\/span>/);
     expect(text(pluie(early))).not.toContain("en 7 jours");
     expect(draw(c, { p: "7" }).note).toBe("Jusqu'au 23/10\u00a0: la journée d'hier est ajoutée d'habitude vers midi. Barres\u00a0: le plus bas et le plus haut de chaque jour ; en bleu, la pluie (de 10\u00a0h à 10\u00a0h le lendemain).");
     expect(draw(c, { p: "30" }).note).toMatch(/^Jusqu'au 23\/10\u00a0: la journée d'hier est ajoutée d'habitude vers midi\. Barres/);
@@ -185,6 +185,8 @@ describe("« <Lieu> en chiffres » (the user, 10/11/2026: « oui, supprime les v
     const loaded = { ...c, stations: c.stations.map((x) => (x === s ? { ...x, j } : x)) };
     // Read at 12:57, its last hour 12:00: the archive's 7 days to 25/10 10 h and the 2 hours after, said from their start.
     expect(text(pluie(draw(loaded)))).toMatch(/[\d,]+\u00a0mm depuis le 18\/10 à 10\u00a0h/);
+    // It may go to the next line between its words, never inside its date or its hour (a 320 px phone, text at 200 %).
+    expect(pluie(draw(loaded))).toContain('depuis le <span class="nw">18/10</span> <span class="nw">à 10\u00a0h</span>');
     expect(text(pluie(draw(loaded)))).not.toContain("en 7 jours");
     for (const p of ["7", "30"] as const) expect(draw(loaded, { p }).note).toMatch(/^Barres/);
     // No rain at all: « 0 mm du … au … », never « pas de pluie ».

@@ -151,7 +151,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1377";
+export const VERSION = "1.0.1378";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -367,6 +367,15 @@ const listesGardees = new Map<string, ListToolsResult>();
  * field names and descriptions are checked, and a shape that changed is made again.
  */
 const schemasGardes = new Map<string, { signature: string; schema: z.ZodObject }>();
+// Each tool's input fields, built once per isolate: zod's builders (string, max, describe…) cost most of a server
+// built for each /mcp request, and the fields never change while the isolate runs.
+const formes = new Map<string, z.ZodRawShape>();
+export let formesFaites = 0;
+function forme<S extends z.ZodRawShape>(name: string, make: () => S): S {
+  let f = formes.get(name) as S | undefined;
+  if (!f) { formes.set(name, (f = make())); formesFaites++; }
+  return f;
+}
 /** The JSON Schemas made so far in this isolate (test/serveur-prechauffe.test.ts reads it). */
 export let conversions = 0;
 function schemaGarde(name: string, shape: z.ZodRawShape): z.ZodObject {
@@ -462,7 +471,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "the time of the last rain and the total since midnight, and the max and min temperature since midnight. " +
         "Use for 'what is the weather like now in <place in Réunion>', 'when did it last rain', 'how hot was it today'; " +
         "for later today or the coming days, use prevision_meteo. Not for yesterday or earlier days: historique_meteo.",
-      inputSchema: { lieu: lieuAvecExemples },
+      inputSchema: forme("meteo_actuelle", () => ({ lieu: lieuAvecExemples })),
       annotations: { ...READ_ONLY },
     },
     track("meteo_actuelle", (args) => withVigilance(cache, meteoActuelleOutil(cache, args.lieu))),
@@ -486,7 +495,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "pour un cyclone, renvoie à la vigilance officielle de Météo-France. Pour le temps qu'il fait maintenant, utiliser meteo_actuelle. " +
         "/ Weather FORECAST (numerical model, not a measurement) for a place in Réunion Island, up to 7 days: " +
         "'will it rain tomorrow in Saint-Pierre?', 'weather this weekend in Cilaos?'. Always labelled as a forecast.",
-      inputSchema: {
+      inputSchema: forme("prevision_meteo", () => ({
         lieu: lieuAvecExemples,
         quand: z
           .string().max(TEXTE_MAX)
@@ -496,7 +505,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
               "« après-demain », un jour (« samedi »), « ce week-end », « dans 3 jours ». Vide = prochaines 24 h et jours suivants. " +
               "/ When, free text (today, tonight, tomorrow, a weekday, weekend); empty = next 24 h and following days.",
           ),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("prevision_meteo", (args) => withVigilance(cache, previsionMeteoOutil(cache, args.lieu, args.quand, undefined, AROME_WAIT_MS))),
@@ -513,13 +522,13 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "La mesure (avec sa date et sa distance) et la prévision des vagues (hauteur, période, direction) sont dans deux blocs séparés. " +
         "Aussi le risque de blanchissement des coraux selon NOAA (bloc coraux) et les règles d'approche des baleines, dauphins (bloc cetaces). " +
         "Le PASSÉ (bloc historique, avec date ou historique) : houle MESURÉE aux bouées depuis 1996, eau par satellite depuis 2003, records, même jour chaque année.",
-      inputSchema: {
+      inputSchema: forme("temperature_mer", () => ({
         lieu,
         date: z.string().max(TEXTE_MAX).optional()
           .describe("Jour passé, « 2019-03-15 » : la mer ce jour-là et les autres années."),
         historique: z.boolean().optional()
           .describe("true : records et même jour les autres années."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("temperature_mer", (args) => withVigilance(cache, temperatureMer(cache, args.lieu, undefined, true, { date: args.date, historique: args.historique }))),
@@ -537,7 +546,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           "Pour : « on est en vigilance orange ? », « la mer est dangereuse ? », « on peut randonner à Mafate demain avec la pluie ? ». " +
           "Avec un lieu : la zone de vigilance de sa commune\u00a0; sans lieu : toute l'île." +
           (feux.enabled() ? " Une ligne feux_detectes quand un point chaud a été détecté par satellite ces dernières 24 h (pas forcément un feu : faux positifs possibles), et un jour sans détection ne prouve pas qu'il n'y a pas de feu\u00a0; toujours donner « Vous voyez un feu ? Appelez le 18 ou le 112. »." : ""),
-        inputSchema: { lieu },
+        inputSchema: forme("vigilance_meteo", () => ({ lieu })),
         annotations: { ...READ_ONLY },
       },
       track("vigilance_meteo", (args) => vigilanceMeteo(cache, args.lieu)),
@@ -555,9 +564,9 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "sous le volcan (aussi par jour) et ailleurs sur l'île. Pour : « le volcan est en éruption ? », « on peut monter au volcan ? », " +
         "« il y a eu un séisme ? ». Réponse courte par défaut (les 3 dernières alertes, les séismes des 7 derniers jours)\u00a0; " +
         "detail pour l'historique des alertes depuis 2016 et les séismes jour par jour sur 30 jours.",
-      inputSchema: {
+      inputSchema: forme("volcan_seismes", () => ({
         detail: z.boolean().optional().describe("true : la réponse complète."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("volcan_seismes", (args: { detail?: boolean }) => withVigilance(cache, volcanSeismes(cache, new Date(), args.detail === true))),
@@ -576,7 +585,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         `Coupures de courant (électricité, pas l'eau : coupures_eau) : les avis d'EDF que relaient les mairies (${courantMairies.MAIRIES.map((m) => m.commune).join(", ")}), ` +
         "jours, heures et secteurs, avec le lien de l'avis. " +
         "Pour : « coupure de courant à Sainte-Marie ? », « coupure EDF prévue dans ma commune ? ».",
-      inputSchema: { lieu },
+      inputSchema: forme("electricite", () => ({ lieu })),
       annotations: { ...READ_ONLY },
     },
     track("electricite", (args) => electricite(cache, new Date(), args.lieu)),
@@ -591,7 +600,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "métropole), jours fériés (dont le 20 décembre, Fèt Kaf), date du jour, heures de lever et de coucher du soleil " +
         "au lieu demandé, et la Lune : phase, part éclairée, lever et coucher, prochaines phases (calculés). Pour : « c'est quand " +
         "les vacances ? », « le 20 décembre est férié ? », « la Lune se lève à quelle heure ce soir ? ».",
-      inputSchema: { lieu },
+      inputSchema: forme("calendrier", () => ({ lieu })),
       annotations: { ...READ_ONLY },
     },
     track("calendrier", (args) => calendrier(cache, args.lieu)),
@@ -608,7 +617,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "ne jamais les comparer à un seuil ni en tirer de conclusion sur la santé. " +
         "Pour : « l'air est pollué à Saint-Louis ? », « qualité de l'air aujourd'hui à Saint-Denis ? », « je peux faire du sport dehors ? ». " +
         "Sans lieu : toute l'île.",
-      inputSchema: { lieu },
+      inputSchema: forme("qualite_air", () => ({ lieu })),
       annotations: { ...READ_ONLY },
     },
     track("qualite_air", (args) => withVigilance(cache, qualiteAir(cache, args.lieu))),
@@ -636,11 +645,11 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "les écoles, collèges et lycées (quoi = « école », « collège », « lycée », ou son nom : « collège Émile Hugot ») : cantine, internat, ULIS, l'indice de position sociale (IPS) et les résultats au brevet ou au bac avec le taux attendu, et le collège de secteur d'une adresse sur laquelle on s'interroge (adresse)\u00a0; " +
         "combien de médecins libéraux par commune (quoi = « médecin », « pédiatre »…). " +
         "Pour : « horaires de la mairie de Saint-Paul ? », « prix de l'essence ? », « quel jour passent les poubelles à Saint-Paul ? ».",
-      inputSchema: {
+      inputSchema: forme("annuaire_services_publics", () => ({
         quoi: z.string().max(TEXTE_MAX).describe("« mairie », « CAF », « préfecture », « impôts », « France Travail », « tribunal »…, « carburant » pour les prix du mois, « pharmacie », « urgences », « collecte », « école », « marché », « enfants » (lieux où aller avec eux)."),
         lieu,
         adresse: z.string().max(TEXTE_MAX).optional().describe("Collège de secteur (quoi = « collège ») : l'adresse sur laquelle on s'interroge, pas la position de l'utilisateur : numéro et voie, commune dans lieu. Ni gardée ni journalisée."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("annuaire_services_publics", (args: { quoi: string; lieu?: string; adresse?: string }) => annuaireTool(cache, args.quoi, args.lieu, undefined, args.adresse)),
@@ -658,14 +667,14 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "mouvements de terrain, littoral) au point, arrêtés de catastrophe naturelle de la commune, glissements et éboulements recensés " +
         "à moins de 500 m, sismicité, radon. Pour : « cette parcelle est constructible ? », " +
         "« prix au m² des maisons à l'Hermitage ? », « quels risques à cette adresse ? ».",
-      inputSchema: {
+      inputSchema: forme("fiche_terrain", () => ({
         adresse: z
           .string().max(TEXTE_MAX)
           .describe(
             "Le bien ou le lieu sur lequel on s'interroge, pas la position de l'utilisateur : adresse du bien (« 7 rue de la Buse, Saint-Paul ») " +
               "ou lieu-dit (« Bois de Nèfles »).",
           ),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("fiche_terrain", (args: { adresse: string }) => ficheLieu(cache, args.adresse)),
@@ -685,11 +694,11 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           "les arrêts non desservis et l'info trafic\u00a0; où est le bus quand il donne sa position (Car Jaune, CarSud), avec l'heure de cette position, jamais une position de plus de 10 minutes. " +
           "Pour : « prochain bus à la gare routière de Saint-Pierre ? », « où est le S1 en ce moment ? », « transport scolaire Saint-Leu ». " +
           "Chaque départ dit d'où vient le car et où il va\u00a0; un jour sans service (dimanche, jour férié) est dit. Bateau ou ferry pour Maurice ou Rodrigues : dit qu'il n'y a pas de liaison maritime régulière de passagers, ne pas en inventer ni d'horaires de bateau.",
-        inputSchema: {
+        inputSchema: forme("transports", () => ({
           arret: z.string().max(TEXTE_MAX).optional().describe("Nom de l'arrêt et sa commune (« Gare routière, Saint-Pierre »), ou un lieu (« plage de Boucan », « Manapany ») pour les arrêts les plus proches\u00a0; avec une ligne, dit si elle y passe, sinon son arrêt le plus proche. Une heure (« après 17 h ») donne les départs une par une. Facultatif avec une ligne. Un trajet d'un lieu à un autre (« Trou d'Eau vers Saint-Pierre », « de Saint-Denis à l'aéroport »)\u00a0: les trajets d'aujourd'hui à partir de maintenant, directs ou avec une correspondance, sur tous les réseaux de l'île, et le lien de la page qui les cherche à une autre heure ou un autre jour."),
           lieu: z.string().max(TEXTE_MAX).optional().describe("Comme arret."),
           ligne: z.string().max(TEXTE_MAX).optional().describe("Une ligne (« S1 », « O1X », « 2 », « S1 Car Jaune ») : seule, ses arrêts dans l'ordre pour chaque sens, ses départs du jour et ses bus en circulation qui donnent leur position\u00a0; avec un arrêt, ses prochains départs là."),
-        },
+        })),
         annotations: { ...READ_ONLY },
       },
       // `lieu`, as every other tool takes the place: the stop or the place asked (23/11/2026, « Saint-Louis » given so went unread).
@@ -705,12 +714,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Vélos à assistance électrique en libre-service Altervélo (Saint-Pierre, Saint-Louis, L'Étang-Salé), en direct : pour chaque station, " +
         "le nombre de vélos à prendre et de places libres pour en rendre un, et les stations les plus proches d'un lieu. Pour : « il reste des vélos " +
         "à la station IUT ? », « où prendre un vélo près du front de mer de Saint-Pierre ? », « je peux rendre mon vélo au pôle d'échanges de Saint-Louis ? ».",
-      inputSchema: {
+      inputSchema: forme("velos_libre_service", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
           .describe("Nom d'une station (« IUT », « Front de mer »), un lieu ou une commune (« Saint-Pierre », « plage de l'Étang-Salé »). Vide = tout le réseau."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("velos_libre_service", (args: { lieu?: string }) => velosLibreService(cache, args.lieu)),
@@ -726,7 +735,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Donner le lien de chaque offre\u00a0; la page de l'offre fait foi (elle peut être pourvue avant sa date limite). Les offres des entreprises n'y sont pas : renvoyer à France Travail, sans en inventer. " +
         "Avec mot_cle, aussi les formations CPF de La Réunion (formations_cpf, sans commune ni formation à distance) : ne jamais dire qu'une formation n'existe pas, ni comparer les frais. " +
         "Pour : « offres d'emploi à la mairie de Saint-Paul ? », « le CHU recrute des infirmiers ? », « emploi public au Tampon ? », « formation cariste CPF ? ».",
-      inputSchema: {
+      inputSchema: forme("emploi", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
@@ -735,7 +744,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .string().max(TEXTE_MAX)
           .optional()
           .describe("Des mots de l'intitulé, du métier ou de l'employeur : « infirmier », « agent d'entretien », « CHU », « contractuel », « cariste »."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("emploi", (args: { lieu?: string; mot_cle?: string }) => emploi(cache, args.lieu, args.mot_cle)),
@@ -749,11 +758,11 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Résultats des élections dans une commune de La Réunion (974) depuis 1999, d'après le ministère de l'Intérieur : inscrits, votants, blancs, nuls, exprimés, " +
         "voix de chaque candidat ou liste, participation. Les candidats sont dans l'ordre des panneaux, quel que soit le résultat : donner les voix telles quelles, sans nuance politique. " +
         "Pour : « résultats des municipales à Saint-Paul ? », « participation à la présidentielle de 2022 à Cilaos ? », « où voter à Saint-Denis ? ».",
-      inputSchema: {
+      inputSchema: forme("elections", () => ({
         lieu: z.string().max(TEXTE_MAX).optional().describe("Commune ou lieu (« Saint-Paul », « Cilaos »)."),
         scrutin: z.string().max(TEXTE_MAX).optional().describe("Municipales, législatives, européennes, présidentielle, régionales, départementales, cantonales. Vide = le dernier. « bureaux de vote » : où voter."),
         annee: z.number().int().min(1999).max(2100).optional().describe("Année (2022)."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("elections", async (args: { lieu?: string; scrutin?: string; annee?: number }) => electionsAnswer(args.lieu, args.scrutin, args.annee)),
@@ -767,10 +776,10 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Pêche de loisir à La Réunion (974), d'après les arrêtés du préfet : fermetures du jour (langouste, bichiques, capucin nain, anguille marbrée), heures des bichiques, " +
         "tailles minimales, quantités, espèces interdites, lagons. Citer l'article\u00a0; d'autres règles dépendent du lieu, seul le texte des arrêtés fait foi. " +
         "Pour : « la langouste est fermée ? », « jusqu'à quand les bichiques ? ».",
-      inputSchema: {
+      inputSchema: forme("peche_loisir", () => ({
         espece: z.string().max(TEXTE_MAX).optional().describe("Langouste, bichiques, capucin nain, anguille marbrée. Vide = toutes."),
         date: z.string().max(TEXTE_MAX).optional().describe("AAAA-MM-JJ. Vide = aujourd'hui."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("peche_loisir", async (args: { espece?: string; date?: string }) => peche.pecheLoisir(args.espece, args.date)),
@@ -787,12 +796,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Les heures calculées ne valent que près des deux marégraphes, à 15 km au plus. " +
         "Plus loin, la marée arrive à une autre heure : l'outil donne alors la hauteur mesurée au marégraphe le plus proche, sans heures, et le lien vers les horaires officiels du SHOM. " +
         "Pour : « la marée monte ? », « c'est quand la marée basse demain ? », « niveau de la mer au Port ? ».",
-      inputSchema: {
+      inputSchema: forme("maree", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
           .describe("Un lieu de la côte (« Le Port », « Saint-Gilles », « Sainte-Marie ») pour le marégraphe le plus proche. Vide = les deux."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("maree", (args: { lieu?: string }) => withVigilance(cache, maree(cache, args.lieu))),
@@ -807,12 +816,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "des rivières et ravines de l'île, avec leur tendance et les crues historiques comme repères. Rappeler de ne jamais traverser un radier submergé. " +
         "Champ radiers : annonces de la préfecture et des médias sur un radier, pas son état (infotrafic.re). Pour : « la rivière des Galets est en crue ? », " +
         "« il y a une vigilance crues ? », « niveau de la ravine Saint-Gilles ? ».",
-      inputSchema: {
+      inputSchema: forme("crues_rivieres", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
           .describe("Une rivière (« rivière des Galets », « ravine Saint-Gilles ») ou un lieu (« Salazie », « Saint-Benoît ») pour les stations proches. Vide = toute l'île."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("crues_rivieres", (args: { lieu?: string }) => withVigilance(cache, withFords(cache, crues(cache, args.lieu, undefined, true)))),
@@ -826,7 +835,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Bornes de recharge publiques pour voiture électrique à La Réunion " +
         "et l'état en direct de chaque point d'après son opérateur : libre, occupé ou hors service, avec sa puissance et ses prises. " +
         "Pour : « borne de recharge libre près de Saint-Gilles ? », « où recharger rapidement à Saint-Pierre ? », « bornes au Tampon ? ».",
-      inputSchema: {
+      inputSchema: forme("bornes_recharge", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
@@ -835,7 +844,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .boolean()
           .optional()
           .describe("Seulement la recharge rapide (50 kW ou plus)."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("bornes_recharge", (args: { lieu?: string; rapide?: boolean }) => bornesRecharge(cache, args.lieu, args.rapide)),
@@ -850,7 +859,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "germes ou paramètres au-dessus des limites sur 6 mois) et eau de baignade des plages et bassins contrôlés, prélèvement par prélèvement. " +
         "Pour : « l'eau du robinet est potable à Cilaos ? », « on peut se baigner à l'Hermitage ? », " +
         "« l'eau du bassin Dinan est propre ? ». Avec la baignade, la règle requin de l'arrêté préfectoral (bande des 300 m) et les zones permises : ne jamais dire qu'un endroit est sans requin ou sans risque, ni qu'une zone est ouverte aujourd'hui, renvoyer au drapeau sur place. Les avis « ne pas boire » en cours sont dans coupures_eau.",
-      inputSchema: {
+      inputSchema: forme("qualite_eau", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
@@ -859,7 +868,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .enum(["robinet", "baignade"])
           .optional()
           .describe("« robinet » (eau potable) ou « baignade »\u00a0; vide = d'après la question et le lieu."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("qualite_eau", (args: { lieu?: string; eau?: "robinet" | "baignade" }) => qualiteEau(cache, args.lieu, args.eau)),
@@ -883,7 +892,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "En famille (famille) : les sentiers marmailles, l'état des sentiers ONF qu'ils empruntent et l'avertissement à dire." +
         " Canyons (canyon) : l'inventaire du Parc national, ses interdits, la sécurité d'abord." +
         (feux.enabled() ? " Avec les points chauds détectés par satellite (NASA FIRMS) ces dernières 24 h, dans feux_detectes : pas forcément des feux, faux positifs possibles, un jour sans détection ne prouve pas qu'il n'y a pas de feu\u00a0; toujours donner « Vous voyez un feu ? Appelez le 18 ou le 112. »." : ""),
-      inputSchema: {
+      inputSchema: forme("sentiers_randonnee", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
@@ -893,7 +902,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         denivele_max_m: z.number().min(0).optional().describe("Dénivelé maximal en m (« sans trop de dénivelé » : 400)."),
         famille: z.boolean().optional().describe("Balade avec des enfants."),
         canyon: z.boolean().optional().describe("Canyonisme."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("sentiers_randonnee", (args: { lieu?: string; longueur_min_km?: number; longueur_max_km?: number; denivele_max_m?: number; famille?: boolean; canyon?: boolean }) =>
@@ -910,13 +919,13 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "(arrosage, lavage de voiture, piscine…) pour un particulier, une entreprise, une collectivité ou une exploitation agricole. " +
         "Pour : « restrictions d'eau à Saint-Joseph ? », « j'ai le droit d'arroser mon jardin au Port ? », « je peux remplir ma piscine ? ». " +
         "Sans lieu : toute l'île.",
-      inputSchema: {
+      inputSchema: forme("restrictions_eau", () => ({
         lieu,
         profil: z
           .enum(["particulier", "entreprise", "collectivite", "exploitation"])
           .optional()
           .describe("Pour qui (« exploitation » = agriculteur)\u00a0; par défaut un particulier."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("restrictions_eau", (args: { lieu?: string; profil?: "particulier" | "entreprise" | "collectivite" | "exploitation" }) => restrictionsEau(cache, args.lieu, args.profil)),
@@ -936,7 +945,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         // Worded for the site; here rather than in the server's instructions, which are kept under 6 000 characters.
         "Quand secteurs_complets vaut false, la liste des rues de l'avis n'a pas été lue en entier : ne jamais en conclure qu'une rue ou un quartier n'est pas concerné, donner le lien de l'avis complet. " +
         "Même quand la liste est complète, dire « cette rue n'est pas dans la liste de l'avis », jamais « pas de coupure chez vous ».",
-      inputSchema: { lieu },
+      inputSchema: forme("coupures_eau", () => ({ lieu })),
       annotations: { ...READ_ONLY },
     },
     track("coupures_eau", (args: { lieu?: string }) => coupuresEau(cache, args.lieu)),
@@ -953,10 +962,10 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "prix maximum des carburants du mois, où trouver la pharmacie de garde (3237.fr). Un lieu (plage, quartier, sommet) est rapporté à sa commune. " +
         "Ce qui manque est listé dans non_inclus avec l'outil à appeler. Pour : « quoi de neuf à Saint-Paul aujourd'hui ? », « ma journée au Tampon ». " +
         "Réponse courte par défaut\u00a0; detail pour ce qu'accepte chaque déchèterie et le prix de chaque carburant.",
-      inputSchema: {
+      inputSchema: forme("resume_du_jour", () => ({
         lieu: z.string().max(TEXTE_MAX).describe("Commune ou lieu de La Réunion (« Saint-Paul », « Boucan Canot », « Cilaos »), rapporté à sa commune."),
         detail: z.boolean().optional().describe("true : la réponse complète."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("resume_du_jour", (args: { lieu: string; detail?: boolean }) => resumeDuJour(cache, args.lieu, new Date(), background, args.detail === true)),
@@ -971,12 +980,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "emplacement exact, accessible à toute heure ou aux heures d'ouverture. " +
         "Pour : « où est le défibrillateur le plus proche de la plage de l'Hermitage ? », « défibrillateur à Cilaos ? ». " +
         "Dire d'abord d'appeler le 15 ou le 112 et de commencer le massage cardiaque.",
-      inputSchema: {
+      inputSchema: forme("defibrillateurs", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
           .describe("Le lieu sur lequel on s'interroge, pas la position de l'utilisateur : commune, plage, quartier, cirque, sommet. Vide = toute l'île."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("defibrillateurs", async (args: { lieu?: string }) => defibrillateurs(args.lieu)),
@@ -995,7 +1004,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         // Said while neither federation is read (providers/autorisations.ts), so that the answer's mention is read.
         (!autorisee("sport:ffvoile") && !autorisee("sport:ffgolf") ? "Les régates et le golf ne sont pas repris : la réponse dit pourquoi. " : "") +
         "Pour : « match de hand ce week-end à Saint-Pierre ? », « prochain rallye ? », « qui a gagné le Grand Raid ? ».",
-      inputSchema: {
+      inputSchema: forme("sport", () => ({
         sport: z
           .enum(SPORTS as [Sport, ...Sport[]])
           .optional()
@@ -1009,7 +1018,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .optional()
           .describe("« samedi » ou « dimanche » : le prochain\u00a0; « a_venir » : 14 jours\u00a0; vide = à venir et résultats."),
         ...ADHERENT_SI_LU,
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("sport", (args: { sport?: Sport; lieu?: string; quand?: Quand; adherent?: boolean }) => sportTool(cache, args.sport, args.lieu, args.quand, undefined, args.adherent, args.sport ? UPCOMING_OUTIL : UPCOMING_TOUS, args.sport ? RESULTS_OUTIL : RESULTS_TOUS, !args.sport)),
@@ -1025,12 +1034,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Hors saison : le dit, avec le dernier système et ceux de la saison. Ni trajectoire, ni position, ni distance, ni prévision : jamais de trajectoire inventée, donner le lien du champ officiel (site officiel de Météo-France)\u00a0; renvoyer aux consignes de la préfecture. " +
         "Pour : « il y a un cyclone en ce moment ? », « combien de pluie pendant Garance ? » (nom).",
       // No `lieu` any more (no distance computed): a client that still sends one gets the same answer.
-      inputSchema: {
+      inputSchema: forme("cyclones", () => ({
         nom: z
           .string().max(TEXTE_MAX)
           .optional()
           .describe(`Un cyclone passé (« Garance », « Dina 2002 ») : la pluie et les rafales mesurées station par station pendant son passage, les records de station et sa page\u00a0; le champ selon_meteo_france cite Météo-France mot pour mot (records mondiaux de Gamède) : à attribuer à Météo-France, jamais à rundata.re. Disponibles : ${PASSES_LIST}.`),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("cyclones", (args: { lieu?: string; nom?: string }) => cyclones(cache, args.lieu, undefined, args.nom)),
@@ -1050,7 +1059,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         (uvMesure.configured() ? "Près de Saint-Denis, l'indice UV MESURÉ au Moufia les jours passés, heure par heure (indice_uv_mesure), depuis le début de sa série. " : "") +
         "Pour maintenant et aujourd'hui depuis minuit (max, min, pluie), meteo_actuelle\u00a0; pour les jours à venir, prevision_meteo\u00a0; la mer passée, temperature_mer. " +
         "/ Past MEASURED weather in Réunion Island: yesterday, last week, a month or a year, and records.",
-      inputSchema: {
+      inputSchema: forme("historique_meteo", () => ({
         lieu,
         jours: z.number().int().min(1).max(3650).optional()
           .describe("Les N derniers jours jusqu'à hier (30 par défaut)."),
@@ -1059,7 +1068,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         au: z.string().max(TEXTE_MAX).optional().describe("Fin, même format. Pour « cette nuit » ou « ce matin », la date d'aujourd'hui."),
         detail: z.enum(["jour", "heure"]).optional()
           .describe("« heure » : heure par heure jusqu'à 7 jours (sinon automatique sur 3 jours ou moins)\u00a0; « jour » : sans le détail horaire."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("historique_meteo", (args: { lieu?: string; jours?: number; du?: string; au?: string; detail?: "jour" | "heure" }) => withVigilance(cache, historiqueMeteo(cache, args.lieu, { jours: args.jours, du: args.du, au: args.au, detail: args.detail }))),
@@ -1076,7 +1085,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "date et heures, salle, prix et lien de billetterie quand ils sont donnés, statut " +
         "(ANNULÉ, REPORTÉ, complet), même quand un média de l'île l'annonce avant l'organisateur (statut_d_apres). " +
         "Pour : « que faire ce week-end à Saint-Paul ? », « concert ce soir ? », « c'est quand la fête de l'ail ? ».",
-      inputSchema: {
+      inputSchema: forme("evenements", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
@@ -1090,7 +1099,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .optional()
           .describe("Le genre (« concert », « spectacle », « théâtre », « danse », « humour », « soirée », « festival », « marché », « cinéma », « enfants », « sport », « exposition ») ou des mots du titre ou de la salle (« ail », « dragon boat », « Kabardock »)\u00a0; vide = tout."),
         ...ADHERENT_SI_LU,
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("evenements", (args: { lieu?: string; quand?: string; quoi?: string; adherent?: boolean }) => agenda(cache, args.lieu, args.quand, args.quoi, undefined, LISTED_OUTIL, args.adherent)),
@@ -1110,7 +1119,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Route du Littoral : champ route_du_littoral, une annonce des médias datée, pas une mesure. " +
         "Radars fixes (champ radars_fixes) : liste du ministère de l'Intérieur, vitesse limite comprise, jamais les contrôles mobiles. " +
         "Pour : « il y a des blocages à Saint-Pierre ? », « route fermée ? », « quoi de neuf à Saint-Benoît ? ».",
-      inputSchema: {
+      inputSchema: forme("actualites", () => ({
         lieu: z
           .string().max(TEXTE_MAX)
           .optional()
@@ -1123,7 +1132,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .number()
           .optional()
           .describe("Depuis combien d'heures (1 à 72, 24 par défaut)."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("actualites", (args: { lieu?: string; sujet?: string; heures?: number }) => actualites(cache, args.lieu, args.sujet, args.heures)),
@@ -1140,7 +1149,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "pas trouvé ce qu'il cherchait ou s'est trompé, lui proposer de le signaler, et ne l'appeler qu'avec son accord. Écrire un message " +
         "court et concret (quel outil, quel lieu, ce qui manquait), sans recopier la conversation et sans aucune donnée personnelle. " +
         "Les avis sont lus par une personne, sans réponse directe.",
-      inputSchema: {
+      inputSchema: forme("donner_avis", () => ({
         type: z.enum(avis.TYPES),
         message: z.string().trim().min(3).max(avis.MESSAGE_MAX).describe(`L'avis, en quelques phrases (${avis.MESSAGE_MAX} caractères au plus), sans donnée personnelle.`),
         outil: z.string().max(avis.COURT_MAX).optional().describe("L'outil concerné (« meteo_actuelle », « transports »…)."),
@@ -1150,7 +1159,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .max(avis.BESOIN_MAX)
           .optional()
           .describe(`Le besoin résumé en quelques mots (« la pluie à Marla ce matin »), ${avis.BESOIN_MAX} caractères au plus : jamais le texte de la conversation, rien de personnel.`),
-      },
+      })),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     track("donner_avis", async (args: { type: avis.TypeAvis; message: string; outil?: string; lieu?: string; besoin?: string }, extra) => {
@@ -1187,12 +1196,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Sites publics de La Réunion (974) qui ne répondent pas en ce moment, revérifiés chaque jour : pour chacun, depuis quand, le dernier constat en mots simples et ce qui manque donc sur rundata.re (avis de coupure d'eau, bulletins du volcan, houle…). " +
         "Un site qui répond de nouveau sort de la liste. Ne dit jamais pourquoi un site se tait. " +
         "Pour : « le site de l'OVPF marche ? », « pourquoi pas de bulletin du volcan ? », « le site de Sudéau ne répond plus ? ».",
-      inputSchema: {
+      inputSchema: forme("sites_sans_reponse", () => ({
         quoi: z
           .string().max(TEXTE_MAX)
           .optional()
           .describe("Un site, une commune ou un thème : « volcan », « eau », « Saint-Joseph ». Vide = toute la liste."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("sites_sans_reponse", (args) => sitesSansReponse(cache, args.quoi)),
@@ -1209,9 +1218,9 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Pour : « d'où viennent tes données ? », « combien de sources lit rundata.re ? », « c'est open data ? ». " +
         "Réponse courte par défaut (producteurs par licence)\u00a0; detail pour chaque source avec son attribution et son lien. " +
         `Liste du ${listeDu()}. / List of ${listeDu()}.`,
-      inputSchema: {
+      inputSchema: forme("sources_donnees", () => ({
         detail: z.boolean().optional().describe("true : la réponse complète."),
-      },
+      })),
       annotations: { ...READ_ONLY },
     },
     track("sources_donnees", async (args: { detail?: boolean }) => {

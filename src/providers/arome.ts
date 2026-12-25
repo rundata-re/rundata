@@ -33,6 +33,7 @@ import type { Place } from "../places/resolve.js";
 import { readTiff } from "../tiff.js";
 import { UpstreamError, why, type Forecast, type ForecastHour, type ForecastModel, type SourceInfo } from "../types.js";
 import { download, enabled, session, type Session } from "./mf-auth.js";
+import { isoCourt } from "../iso-court.js";
 
 export { enabled };
 
@@ -145,7 +146,7 @@ export interface Grid {
   values: (number | null)[];
 }
 
-const iso = (d: Date) => d.toISOString().replace(".000Z", "Z");
+const iso = (d: Date) => isoCourt(d.getTime());
 /** "2026-10-21T18.00.00Z", as in the coverage ids. */
 const stamp = (run: Date) => iso(run).replace(/:/g, ".");
 const fromStamp = (s: string) => new Date(s.replace(/T(\d\d)\.(\d\d)\.(\d\d)Z$/, "T$1:$2:$3Z"));
@@ -186,10 +187,29 @@ export function pack(g: Grid): PackedGrid {
 export function unpack(p: PackedGrid): Grid {
   const { scale, data, ...rest } = p;
   const bin = atob(data);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const ints = new Int16Array(bytes.buffer);
-  return { ...rest, values: Array.from(ints, (v) => (v === NO_VALUE ? null : Math.round(v * scale * 100) / 100)) };
+  // The 16-bit integers read two bytes at a time, low byte first as pack() wrote them on a little-endian machine,
+  // straight into the values: no byte array nor mapping callback in between (a page build decodes dozens of grids).
+  const values: (number | null)[] = new Array(bin.length >> 1);
+  for (let k = 0, i = 0; i < values.length; i++, k += 2) {
+    const v = ((bin.charCodeAt(k) | (bin.charCodeAt(k + 1) << 8)) << 16) >> 16;
+    values[i] = v === NO_VALUE ? null : Math.round(v * scale * 100) / 100;
+  }
+  return { ...rest, values };
+}
+
+/**
+ * A run's grid decoded once per isolate: the bundle keeps the same stored grid in memory between invocations, and its
+ * grids never change (grid()). Read-only, as every reader here only reads its cells.
+ */
+const decoded = new WeakMap<PackedGrid, Grid>();
+function unpacked(p: PackedGrid): Grid {
+  let g = decoded.get(p);
+  if (!g) {
+    g = unpack(p);
+    Object.freeze(g.values);
+    decoded.set(p, g);
+  }
+  return g;
 }
 
 /** The runs listed in the capabilities (1.1 MB of XML, 35 KB compressed), newest first. */
@@ -290,7 +310,7 @@ async function reliefGrid(b: Bundle, s: Session, run: Date, other?: Bundle): Pro
     ]);
     return pack(relief(ps, pmsl, t2m));
   });
-  return unpack(c.value);
+  return unpacked(c.value);
 }
 
 async function pool<T>(tasks: (() => Promise<T>)[], size: number): Promise<PromiseSettledResult<T>[]> {
@@ -356,7 +376,7 @@ export async function prepare(cache: Cache, starts: Date[], reserve = 0, listing
     if (run === newest && time >= found) return null; // not out yet, as another grid just said
     if (!b.has(gridKey(f, fieldTime(f, t)))) downloads++;
     try {
-      return unpack((await grid(b, s, run, f, t)).value);
+      return unpacked((await grid(b, s, run, f, t)).value);
     } catch (err) {
       if (run !== newest || !(err instanceof UpstreamError && err.status === 404)) throw err;
       found = Math.min(found, time);

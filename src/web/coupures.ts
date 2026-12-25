@@ -40,7 +40,7 @@ export function waterOf(commune: string, w: WaterCopies, now: Date = new Date())
     dry: !!w.coupures?.value.ne_pas_boire?.includes(commune) || avis.some((n) => n.ne_pas_boire),
     distributeur: distributeur(commune, now),
     // Its distributor's feed did not answer at the last read: never « pas de coupure annoncée » (tools/injoignable.ts).
-    muet: distributeur(commune, now)?.avis ? muetPour(w.coupures?.value.injoignable, commune, avis.length) : undefined,
+    muet: distributeur(commune, now)?.avis ? muetPour(w.coupures?.value.injoignable, commune, avis.length, now) : undefined,
     secheresse: w.secheresse?.value.communes.find((c) => c.commune === commune),
     robinet: w.eau?.value.communes.find((c) => c.commune === commune),
   };
@@ -122,9 +122,9 @@ export function eauFaq(commune: string, c: EauAnswer["communes"][number] | undef
 /** The commune's page's tile: a cut or not, its drought level, its tap water. */
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function waterLive(p: PlacePage, w: WaterCopies): Live | undefined {
+export function waterLive(p: PlacePage, w: WaterCopies, now: Date = new Date()): Live | undefined {
   if (!w.coupures) return undefined;
-  const x = waterOf(p.nom, w);
+  const x = waterOf(p.nom, w, now);
   const cuts = compteAvis(x.avis).coupures;
   const valeur = x.dry ? upper(NE_PAS_BOIRE()) : cuts ? plural(cuts, "avis de coupure", "avis de coupure") : x.avis.length ? plural(x.avis.length, "avis sur l'eau", "avis sur l'eau") : x.muet ? (x.muet.illisible ? "Lecture échouée" : "Site sans réponse") : x.distributeur?.avis ? "Pas de coupure annoncée" : "Site pas lu";
   const detail = [

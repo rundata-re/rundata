@@ -98,18 +98,70 @@ function merge(r: Seg[]): Seg[] {
   return o;
 }
 
-/** Longer ways, round something: through one waypoint of a 20-unit grid, each half an octo() way, the shortest first. */
-function via(a: P, b: P, x0: number, y0: number, x1: number, y1: number): Seg[][] {
-  const out: Seg[][] = [];
-  for (let x = Math.floor(x0 / 20) * 20; x <= x1; x += 20) {
-    for (let y = Math.floor(y0 / 20) * 20; y <= y1; y += 20) {
-      for (const r1 of octo(a, [x, y])) for (const r2 of octo([x, y], b)) {
-        const r = merge([...r1, ...r2]);
-        if (r.length <= 4) out.push(r);
+/**
+ * len() of merge([...r1, ...r2]), worked out without making it (the same pieces, added in the same order), or null when
+ * that way has more than 4 pieces.
+ */
+function measure(r1: Seg[], r2: Seg[]): number | null {
+  let [n, s, p0, p1, p2, p3] = [0, 0, 0, 0, 0, 0];
+  for (let h = 0; h < 2; h++) {
+    const r = h ? r2 : r1;
+    for (let k = 0; k < r.length; k++) {
+      const g = r[k];
+      const g0 = g[0], g1 = g[1], g2 = g[2], g3 = g[3];
+      if (g0 === g2 && g1 === g3) continue;
+      if (n && Math.sign(p2 - p0) === Math.sign(g2 - g0) && Math.sign(p3 - p1) === Math.sign(g3 - g1) &&
+        Math.abs((p2 - p0) * (g3 - g1) - (p3 - p1) * (g2 - g0)) < 1e-6) {
+        p2 = g2;
+        p3 = g3;
+        continue;
       }
+      // A piece more: a way never loses one, so past 4 it is out already.
+      if (++n > 4) return null;
+      if (n > 1) s += Math.hypot(p2 - p0, p3 - p1);
+      p0 = g0;
+      p1 = g1;
+      p2 = g2;
+      p3 = g3;
     }
   }
-  return out.sort((p, q) => len(p) - len(q));
+  if (n) s += Math.hypot(p2 - p0, p3 - p1);
+  return s + 40 * (n - 1);
+}
+
+/**
+ * Longer ways, round something: through one waypoint of a 20-unit grid, each half an octo() way, the shortest first,
+ * equals in the grid's order. Each way is measured first and made only when asked for: the first clean one is mostly
+ * among the first few, of thousands.
+ */
+function* via(a: P, b: P, x0: number, y0: number, x1: number, y1: number): Generator<Seg[]> {
+  const ws: P[] = [];
+  const at: number[] = [];
+  const ls: number[] = [];
+  for (let x = Math.floor(x0 / 20) * 20; x <= x1; x += 20) {
+    for (let y = Math.floor(y0 / 20) * 20; y <= y1; y += 20) {
+      const w: P = [x, y];
+      const [o1, o2] = [octo(a, w), octo(w, b)];
+      for (let i = 0; i < o1.length; i++) for (let j = 0; j < o2.length; j++) {
+        const l = measure(o1[i], o2[j]);
+        if (l == null) continue;
+        at.push(ws.length * 9 + i * 3 + j);
+        ls.push(l);
+      }
+      ws.push(w);
+    }
+  }
+  const order = ls.map((_, n) => n).sort((p, q) => ls[p] - ls[q] || p - q);
+  for (const n of order) {
+    const w = ws[Math.floor(at[n] / 9)];
+    yield merge([...octo(a, w)[Math.floor(at[n] / 3) % 3], ...octo(w, b)[at[n] % 3]]);
+  }
+}
+
+/** The first of the ways that f takes. */
+function first(ways: Iterable<Seg[]>, f: (r: Seg[]) => boolean): Seg[] | undefined {
+  for (const r of ways) if (f(r)) return r;
+  return undefined;
 }
 
 // ---------------------------------------------------------------- the subjects
@@ -677,12 +729,10 @@ function drawOnce(L: Layout, list: Sujet[], temps: P[], skip: P[]): Drawn {
     let ok = cand.map(merge).sort((p, q) => len(p) - len(q)).find(good);
     for (const e of tries.slice(0, 2)) {
       if (ok) break;
-      ok = via([px, py], e, Math.min(px, e[0]) - 120, Math.min(py, e[1]) - 120, Math.max(px, e[0]) + 120, Math.max(py, e[1]) + 120)
-        .filter((r) => {
-          const g = r[r.length - 1];
-          return hor ? g[1] === g[3] : g[0] === g[2];
-        })
-        .find(good);
+      ok = first(via([px, py], e, Math.min(px, e[0]) - 120, Math.min(py, e[1]) - 120, Math.max(px, e[0]) + 120, Math.max(py, e[1]) + 120), (r) => {
+        const g = r[r.length - 1];
+        return (hor ? g[1] === g[3] : g[0] === g[2]) && good(r);
+      });
     }
     return ok && merge(ok);
   };
@@ -731,8 +781,10 @@ function drawOnce(L: Layout, list: Sujet[], temps: P[], skip: P[]): Drawn {
       let joined = false;
       for (const [, i, j] of pairs) {
         const [a, b] = [l[i], l[j]];
-        const opts = [...octo(a, b).map(merge), ...via(a, b, Math.min(a[0], b[0]) - 140, Math.min(a[1], b[1]) - 140, Math.max(a[0], b[0]) + 140, Math.max(a[1], b[1]) + 140)];
-        const ok = opts.find((o) => o.every((sg) => clean(s.id, sg)));
+        // The circuit's own ways first; the longer ones, round something, only when none of those is clean.
+        const good = (o: Seg[]) => o.every((sg) => clean(s.id, sg));
+        const ok = octo(a, b).map(merge).find(good) ??
+          first(via(a, b, Math.min(a[0], b[0]) - 140, Math.min(a[1], b[1]) - 140, Math.max(a[0], b[0]) + 140, Math.max(a[1], b[1]) + 140), good);
         if (!ok) continue;
         add(s.id, ok, true);
         edges.push({ route: merge(ok), from: from.get(i)! });

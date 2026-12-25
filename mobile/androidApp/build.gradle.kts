@@ -85,7 +85,7 @@ tasks.matching { it.name == "packageRelease" }.configureEach { dependsOn(verifie
 dependencies {
     implementation(project(":shared"))
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.core:core-ktx:1.20.0")
     // Les pages du site dans un onglet du navigateur (Custom Tabs)
     implementation("androidx.browser:browser:1.10.0")
     // Le widget (Jetpack Glance) et sa mise à jour toutes les 30 min

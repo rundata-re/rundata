@@ -114,7 +114,7 @@ describe("the illustrations behind the band", () => {
   beforeEach(() => cles({ firms: "clé" }));
   afterEach(() => cles({ firms: undefined }));
 
-  it("show each page's own picture, decorative and in low priority, with the mention beside it", () => {
+  it("show each page's own picture, decorative and in high priority (their LCP), with the mention beside it", () => {
     expect(Object.keys(FONDS).filter((p) => p !== "/vigilance").sort()).toEqual(Object.keys(PAGES).sort());
     for (const [path, render] of Object.entries(PAGES)) {
       const html = render();
@@ -124,11 +124,37 @@ describe("the illustrations behind the band", () => {
       expect(img).toContain(`src="/fonds/${f["480"]}"`);
       expect(img).toContain(`/fonds/${f["1024"]} 1024w`);
       expect(img).toContain('alt=""');
-      expect(img).toContain('fetchpriority="low"');
+      expect(img).toContain('fetchpriority="high"');
       expect(html).toContain(`<p class="fond-ia">${MENTION}</p>`);
       // Behind the band's text, not in the page's flow.
       expect(html.indexOf(img!)).toBeGreaterThan(html.indexOf('<div class="band">'));
       expect(html.indexOf(img!)).toBeLessThan(html.indexOf("<h1"));
+    }
+  });
+
+  // What the browser takes from srcset and sizes: the first media of sizes that holds gives the slot, each candidate's
+  // width over it its density, and the smallest density at least the screen's is taken (else the largest).
+  const choisi = (img: string, largeur: number, densite: number) => {
+    const sizes = img.match(/sizes="([^"]+)"/)![1].split(",").map((x) => x.trim());
+    const slot = sizes.map((t) => /^(?:\(min-width: ([\d.]+)rem\) )?([\d.]+)(vw|px)$/.exec(t)!)
+      .find(([, rem]) => !rem || largeur >= Number(rem) * 16)!;
+    const px = slot[3] === "vw" ? (Number(slot[2]) * largeur) / 100 : Number(slot[2]);
+    const cands = [...img.match(/srcset="([^"]+)"/)![1].matchAll(/(\S+) (\d+)w/g)].map(([, url, w]) => ({ url, d: Number(w) / px })).sort((a, b) => a.d - b.d);
+    return (cands.find((c) => c.d >= densite) ?? cands[cands.length - 1]).url;
+  };
+
+  it("are the 480 file on a phone of density 3, and the same as before on a computer", () => {
+    for (const path of ["/trafic", "/electricite", "/meteo", "/bornes"]) {
+      const img = picture(PAGES[path]())!;
+      const f = files[FONDS[path].nom];
+      expect(choisi(img, 390, 3), path).toBe(`/fonds/${f["480"]}`);
+      expect(choisi(img, 430, 3), path).toBe(`/fonds/${f["480"]}`);
+      expect(choisi(img, 390, 2.625), path).toBe(`/fonds/${f["480"]}`);
+      // « 50vw » gave the 1024 file to these phones; a computer keeps what it took.
+      const avant = img.replace(/sizes="[^"]+"/, 'sizes="(min-width: 48rem) 100vw, 50vw"');
+      expect(choisi(avant, 390, 3), path).toBe(`/fonds/${f["1024"]}`);
+      for (const [l, d] of [[1280, 1], [1280, 2], [800, 1], [1024, 1.25]]) expect(choisi(img, l, d), `${path} ${l} ${d}`).toBe(choisi(avant, l, d));
+      expect(choisi(img, 1280, 1)).toBe(`/fonds/${f["1024"]}`);
     }
   });
 

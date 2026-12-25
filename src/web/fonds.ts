@@ -150,8 +150,16 @@ export function varySaveData(r: Response): Response {
 export const enAlerte = (alerte: Alerte | undefined, volcan: boolean): boolean => volcan || (!!alerte && ("cyclone" in alerte.court || alerte.couleur >= 3));
 
 /**
- * The picture behind the band of the page at `path` and its mention, or nothing. On a phone, half its definition: the
- * picture is faded and dimmed, and the lighter file leaves the page's stylesheet and font their bandwidth. `vert`: the
+ * The picture's slot for srcset: the whole width from 48rem, 160 px below. 480w over 160 px is 3 pixels per CSS pixel, so
+ * a phone up to density 3 takes the 480 file. With « 50vw », 195 px at 390 px, a phone of density 2.625 or 3 (most of
+ * them) needed 512 or 585 pixels and took the 1024 file, 49 to 81 Ko for 8 to 10, on the element that makes these pages'
+ * LCP (Cloudflare's RUM, 18-25/12/2026). Light on a phone, it no longer needs to wait behind the style sheet and the
+ * font: `high`, as the LCP's picture should be.
+ */
+export const SIZES = "(min-width: 48rem) 100vw, 160px";
+/**
+ * The picture behind the band of the page at `path` and its mention, or nothing. On a phone, the 480 file (SIZES): the
+ * picture is faded and dimmed. `vert`: the
  * page's own data says all is green (the pages of SEULEMENT_VERT).
  */
 export function fond(path: string, alerte: Alerte | undefined, volcan: boolean, vert = false): string {
@@ -162,7 +170,7 @@ export function fond(path: string, alerte: Alerte | undefined, volcan: boolean, 
   if (state) state.varie = true;
   if (state?.saveData) return "";
   const f = files[fond.nom];
-  return `<img class="fond" style="--y:${fond.y}%" src="/fonds/${f["480"]}" srcset="/fonds/${f["480"]} 480w, /fonds/${f["1024"]} 1024w" sizes="(min-width: 48rem) 100vw, 50vw" alt="" decoding="async" fetchpriority="low"><p class="fond-ia">${MENTION}</p>`;
+  return `<img class="fond" style="--y:${fond.y}%" src="/fonds/${f["480"]}" srcset="/fonds/${f["480"]} 480w, /fonds/${f["1024"]} 1024w" sizes="${SIZES}" alt="" decoding="async" fetchpriority="high"><p class="fond-ia">${MENTION}</p>`;
 }
 
 /**

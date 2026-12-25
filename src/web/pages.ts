@@ -1271,6 +1271,8 @@ export interface Live {
   vide?: boolean;
   /** The detail said in full on a phone, where the others are cut after three lines: its source and date at its end. */
   entier?: boolean;
+  /** A detail too long for half a phone's row: the tile takes the whole row there, never its neighbour stretched empty. */
+  large?: boolean;
 }
 
 /** A tile's line for a copy read with nothing to show (`vide`), in plain text. */
@@ -1305,6 +1307,9 @@ export function merLive(data: Cached<HomeData> | null, now = new Date()): Live |
   };
 }
 
+/** Characters of the vigilance's words past which its tile takes a phone's whole row (`large`). */
+const LARGE_APRES = 60;
+
 export function vigilanceLive(data: Cached<mf.Vigilance> | null, now: Date): Live | undefined {
   const v = data?.value;
   if (!v) return undefined;
@@ -1321,10 +1326,14 @@ export function vigilanceLive(data: Cached<mf.Vigilance> | null, now: Date): Liv
       : { valeur: html`${NONE_ISSUED_SAID}`.texte, detail: html`${cyclone(v, now).replace(/\.$/, "")}`.texte };
     return officielLive(lue(l, data!, now), mf.OFFICIEL_VIGILANCE);
   }
+  // The banner's words (vigilanceDite), never cut nor « …. » (25/12/2026 : « fortes chaleurs (Nord)…. » with the whole
+  // island yellow), without the colour of the badge beside them: said and read once (« jaune » then « Fortes chaleurs »).
+  const dite = vigilanceDite(r, "comptees", r[0].max).join(", ");
   return officielLive(lue({
     valeur: vg(r[0].max),
-    // The banner's words (vigilanceDite), never cut nor « …. » (25/12/2026 : « fortes chaleurs (Nord)…. » with the whole island yellow).
-    detail: html`${vigilanceDite(r, "comptees").join(", ")}`.texte,
+    detail: html`${dite}`.texte,
+    // Past two short lines of half a 390 px phone, the whole row (7 coasts and three phenomena: 12 lines, 357 px, 25/12).
+    large: dite.length > LARGE_APRES || undefined,
   }, data!, now), mf.OFFICIEL_VIGILANCE);
 }
 

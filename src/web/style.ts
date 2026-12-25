@@ -444,7 +444,7 @@ background:none;color:var(--muted);cursor:pointer}
 /* A folded card drawn as the folds of the long pages (details.pli): its ▸ after its heading, grey, ▾ open; on /eau the two
    stood one under the other with their marks on either side (24/12/2026). A heading on two lines goes on under its words; its title starts where a fold's does, in the same size. */
 .cplie{padding:.2rem 1.3rem}.cplie>summary{list-style:none;display:block;cursor:pointer;min-height:44px}.cplie>summary .nw{white-space:nowrap}.cplie>summary::-webkit-details-marker{display:none}.cplie>summary::after{content:"\\a0▸";color:var(--muted)}.cplie[open]>summary::after{content:"\\a0▾"}.cplie>summary :is(h2,h3){display:inline;font-size:1.12rem;letter-spacing:-.005em;line-height:1.3;margin:0}.cplie[open]>summary{margin-bottom:.5rem}.pli h4{margin:.8rem 0 .3rem;font-size:1rem}
-@media (max-width:46rem){.tile.odd{grid-column:span 2}}
+@media (max-width:46rem){.tile.odd,.tile.large{grid-column:span 2}}
 /* Text made larger (150 % on a 320 or 390 px phone): one tile per row, so that a title is never cut by the tile's edge.
    In rem, which follows the root's size where a media query and the body's 17px do not: 280 px at 100 %, under the
    288 px grid of a 320 px phone, so that two columns stay as they are. Every span back to one, so that no column is added. */

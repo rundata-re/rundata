@@ -589,6 +589,59 @@ const COMMON = {
   ],
 };
 
+/**
+ * Météo-France's monthly climate bulletin for La Réunion: a PDF a month, its facts of note (rain, heat, sunshine, events),
+ * under the Licence Ouverte, one file per month at a fixed address since January 2004 (none before: read 25/12/2026).
+ * A link given, nothing read from it: the page /historique and historique_meteo give the same bulletins.
+ */
+export const BULLETIN_CLIMATIQUE = {
+  jeu: "https://www.data.gouv.fr/datasets/bulletin-climatique-mensuel-outre-mer",
+  premier: "2004-01",
+  pdf: (mois: string) => `https://meteofrance.s3.sbg.io.cloud.ovh.net/data/BULLETIN/BULLETIN_CLIMATIQUE/BCMOM/${mois.slice(0, 4)}/BCMOM_974_${mois.slice(0, 4)}${mois.slice(5, 7)}.pdf`,
+};
+
+/** At most this many months of a period linked one by one; beyond, the list of all the bulletins. */
+export const BULLETINS_MAX = 3;
+
+const shiftMonth = (mois: string, by: number) => {
+  const n = +mois.slice(0, 4) * 12 + +mois.slice(5, 7) - 1 + by;
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+};
+const monthName = (mois: string) => `${MONTHS[+mois.slice(5, 7) - 1]} ${mois.slice(0, 4)}`;
+
+/**
+ * The last month whose bulletin is surely out. Météo-France publishes it three to four weeks after the month (September
+ * 2026 on 27/10, October on 21/11, November not yet on 25/12): counted out from the 10th of the second month after,
+ * so that no link leads to a file not published yet.
+ */
+export function dernierBulletin(now: Date): string {
+  const d = iso(now.getTime() + 4 * 3600_000);
+  return shiftMonth(d.slice(0, 7), +d.slice(8, 10) >= 10 ? -2 : -3);
+}
+
+export interface Bulletins {
+  texte: string;
+  mois: { mois: string; lien: string }[];
+  tous: string;
+  /** The period's months are not out yet: the one given is the latest published. */
+  plus_recent?: true;
+}
+
+/** The bulletins of a period's months, each linked when out; none out yet (a recent period), the latest one. */
+export function bulletins(p: Period, now: Date): Bulletins {
+  const last = dernierBulletin(now);
+  const from = p.du.slice(0, 7) < BULLETIN_CLIMATIQUE.premier ? BULLETIN_CLIMATIQUE.premier : p.du.slice(0, 7);
+  const to = p.au.slice(0, 7) > last ? last : p.au.slice(0, 7);
+  const months: string[] = [];
+  for (let m = from; m <= to && months.length <= BULLETINS_MAX; m = shiftMonth(m, 1)) months.push(m);
+  const of = (m: string) => ({ mois: monthName(m), lien: BULLETIN_CLIMATIQUE.pdf(m) });
+  const tous = `Tous les bulletins depuis janvier 2004\u00a0: ${BULLETIN_CLIMATIQUE.jeu}.`;
+  if (p.au.slice(0, 7) < BULLETIN_CLIMATIQUE.premier) return { texte: `Météo-France publie un bilan climatique de chaque mois (PDF, Licence Ouverte) depuis janvier 2004 seulement. ${tous}`, mois: [], tous: BULLETIN_CLIMATIQUE.jeu };
+  if (months.length > BULLETINS_MAX) return { texte: `Bilan climatique de chaque mois par Météo-France (PDF, Licence Ouverte), avec ses faits marquants. ${tous}`, mois: [], tous: BULLETIN_CLIMATIQUE.jeu };
+  if (months.length) return { texte: `Bilan climatique du mois par Météo-France (PDF, Licence Ouverte), avec ses faits marquants. ${tous}`, mois: months.map(of), tous: BULLETIN_CLIMATIQUE.jeu };
+  return { texte: `Bilan climatique du mois par Météo-France (PDF, Licence Ouverte), avec ses faits marquants\u00a0: celui de ${monthName(last)} est le plus récent, publié trois à quatre semaines après la fin du mois. ${tous}`, mois: [of(last)], tous: BULLETIN_CLIMATIQUE.jeu, plus_recent: true };
+}
+
 function sentence(where: string, p: Period, s: Record<string, unknown>, names: { rain?: string; temp?: string; sun?: string }): string {
   if (p.du === p.au) return oneDay(where, p.du, s, names);
   const parts: string[] = [];
@@ -995,7 +1048,7 @@ export async function historiqueMeteo(
     return { ...text({ erreur: JOURS_NON_LUS, consulter: climat.SOURCE.url }), isError: true };
   }
   const covers = (x: Poste) => x.debut <= y1 && x.fin >= y0;
-  const common = { ...COMMON, periode: { du: frDate(p.du), au: frDate(p.au), jours: n }, sources: credits([climat.SOURCE]) };
+  const common = { ...COMMON, periode: { du: frDate(p.du), au: frDate(p.au), jours: n }, bulletin_climatique: bulletins(p, now), sources: credits([climat.SOURCE]) };
 
   if (!lieu?.trim()) {
     const tour = TOUR.map(([id, zone]) => ({ zone, poste: all.find((x) => x.poste === id) })).filter((t) => t.poste && covers(t.poste)) as { zone: string; poste: Poste }[];

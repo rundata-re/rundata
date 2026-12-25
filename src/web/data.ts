@@ -78,7 +78,7 @@ import { grandRaidRow, quand as sportDay, sportTool, type SportRow } from "../to
 import { cyclones, type activeRow, type carteOfficielle, type seasonRow, type suiviRow } from "../tools/cyclones.js";
 import * as cmrs from "../providers/cmrs-carte.js";
 import * as cmrsTrace from "../providers/cmrs-trace.js";
-import { HEURES_NON_LUES, historiqueMeteo, recordsReference, reperesMois, type RecordsReference, type ReperesMois } from "../tools/historique.js";
+import { type Bulletins, HEURES_NON_LUES, historiqueMeteo, recordsReference, reperesMois, type RecordsReference, type ReperesMois } from "../tools/historique.js";
 import { agenda, type EventRow } from "../tools/agenda.js";
 import { mentionSalles, RESUME_REUNION_FR } from "../tools/non-repris.js";
 import * as actuSource from "../providers/actualites.js";
@@ -258,6 +258,8 @@ export interface PrevisionAnswer {
     pluie?: string;
     rafales_max?: string;
     indice_uv_max?: string;
+    /** Whose forecast the day's UV index is: Météo-France's today and tomorrow, Copernicus CAMS's after (tools/prevision.ts). */
+    source_uv?: string;
     confiance?: string;
     confiance_pourquoi?: string;
   }[];
@@ -1573,6 +1575,8 @@ export interface HistoriqueAnswer {
     normale_jour?: { pluie_mm?: number[]; tmax?: number[]; tmin?: number[]; soleil_h?: number[] };
   }[];
   a_savoir: string[];
+  /** Météo-France's monthly climate bulletins, linked the same on the page and in the tool (tools/historique.ts). */
+  bulletin_climatique?: Bulletins;
   sources: Credit[];
   /** Yesterday and last night hour by hour at Saint-Denis, when the hourly archive answers. */
   heures?: HourlyAnswer;

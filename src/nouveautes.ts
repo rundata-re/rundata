@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-25T21:52:00+04:00", texte: "Historique météo\u00a0: le bilan climatique de chaque mois par Météo-France, en PDF, lié sur la page et pour votre IA." },
   { date: "2026-12-25T20:17:00+04:00", texte: "Trafic, électricité, météo et bornes\u00a0: sur téléphone, l'image du haut de page pèse jusqu'à\u00a08 fois moins et s'affiche plus tôt." },
   { date: "2026-12-25T18:12:00+04:00", texte: "Fiches communes\u00a0: le texte «\u00a0en bref\u00a0» plus lisible. Cartes des coupures, /trafic et /vigilance\u00a0: moins d'arrêts inutiles au clavier." },
   { date: "2026-12-25T17:32:00+04:00", texte: "Météo\u00a0: l'indice UV maximal prévu aujourd'hui et demain vient de Météo-France, sur une grille fine de 2,5\u00a0km." },

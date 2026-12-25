@@ -245,6 +245,10 @@ export const deg = (t: number) => `${fr(Math.round(t * 10) / 10)} °C`;
 // The unit alone, not the start of a word (« basse mer », « 15 min »).
 export const thin = (s: string) => s.replace(/ (°C|km\/h|mm|m|%)(?!\p{L})/gu, "\u202f$1");
 export const metres = (m: number) => thin(`${m.toLocaleString("fr-FR")} m`);
+/** A station whose name already says its altitude (« Bois-de-Nèfles (350 m) »): its altitude is not said again after it. */
+export const nomDitAltitude = (nom: string) => /\(\d[\d\s]*m\)$/.test(nom.trim());
+/** The altitude said after a station's name, « · 351 m », or nothing when its name says it already. */
+export const apresNom = (nom: string, m: number, avant = " · ", apres = "") => (nomDitAltitude(nom) ? "" : `${avant}${metres(m)}${apres}`);
 
 // Line icons, 24×24, drawn in the text colour.
 const ICON: Record<string, string> = {
@@ -998,7 +1002,7 @@ export function stationItem(s: StationNow, now: Date): string {
     : `<span class="t na">${s.vent != null ? thin(`${s.vent} km/h`) : "—"}</span>`;
   const details = [s.humidite != null ? `humidité ${s.humidite} %` : undefined, windText(s), rainText(s)].filter(Boolean).join(" · ");
   const old = ageMinutes(new Date(s.time), now) > 90 ? " (mesure ancienne)" : "";
-  return html`<li class="st tgt" id="${brut(stationId(s.nom))}">${brut(t)}<h4>${s.nom} <small>${brut(metres(s.altitude_m))}</small></h4>`.texte +
+  return html`<li class="st tgt" id="${brut(stationId(s.nom))}">${brut(t)}<h4>${s.nom}${brut(nomDitAltitude(s.nom) ? "" : ` <small>${metres(s.altitude_m)}</small>`)}</h4>`.texte +
     html`<p>${thin(details || "température seulement")} · <span class="when">mesuré ${brut(age(s.time, now))}${brut(old)}</span></p>${brut(meteorNote(s))}</li>`.texte;
 }
 
@@ -1156,7 +1160,7 @@ export function stationsList(every: StationNow[], now: Date): string {
     const when = day === localTime(now).split(" ")[0] ? `<span class="sr">mesurée le ${day} à\u00a0</span>${time}` : `<span class="sr">mesurée le\u00a0</span>${day} <span class="sr">à\u00a0</span>${time}`;
     // Its place (data-la, data-lo) for « La station la plus proche de moi » (the page's script).
     return html`<li class="st tgt" id="${brut(stationId(s.nom))}" data-c="${c}" data-z="${s.altitude_m}" data-t="${s.temperature ?? ""}" data-n="${s.nom}" data-la="${s.lat}" data-lo="${s.lon}">`.texte +
-      html`<p class="th">${brut(t)}<span class="when">${brut(when)}${brut(old)}</span></p><h3>${brut(s.source === "meteofrance" && s.id && stationOf(s.id) ? html`<a href="${brut(stationPath(s.id))}">${s.nom}<span class="sr"> (station)</span></a>`.texte : html`${s.nom}`.texte)}</h3><p class="ou">${c} · ${brut(metres(s.altitude_m))}</p>`.texte +
+      html`<p class="th">${brut(t)}<span class="when">${brut(when)}${brut(old)}</span></p><h3>${brut(s.source === "meteofrance" && s.id && stationOf(s.id) ? html`<a href="${brut(stationPath(s.id))}">${s.nom}<span class="sr"> (station)</span></a>`.texte : html`${s.nom}`.texte)}</h3><p class="ou">${c}${brut(apresNom(s.nom, s.altitude_m))}</p>`.texte +
       `${pills ? `<p class="pls">${pills}</p>` : ""}${s.amateur ? html`<p class="cr">${ditAmateur(s.source) ?? ""}</p>`.texte : ""}${meteorNote(s)}</li>`;
   };
   const byAltitude = (a: StationNow, b: StationNow) => a.altitude_m - b.altitude_m;
@@ -1292,7 +1296,7 @@ export function meteoLive(data: Cached<HomeData> | null, now = new Date()): Live
   const when = hm(t1) === hm(t2) ? leAt(t2) : jourDe(t1) === jourDe(t2) ? `${leAt(t1)} et ${hm(t2)}` : `${leAt(t1)} et ${leAt(t2)}`;
   return {
     valeur: range(lo.temperature!, hi.temperature!),
-    detail: html`${shortName(lo.nom)} (${brut(metres(lo.altitude_m))}) ${a(shortName(hi.nom))}, mesuré ${brut(when)}`.texte,
+    detail: html`${shortName(lo.nom)}${brut(apresNom(lo.nom, lo.altitude_m, " (", ")"))} ${a(shortName(hi.nom))}, mesuré ${brut(when)}`.texte,
   };
 }
 

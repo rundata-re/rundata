@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Vendredi 25 décembre 2026
+
+- Météo : avec le texte agrandi sur téléphone, les records des stations tiennent dans l'écran, et l'altitude n'est plus redite après un nom.
+
 ## Jeudi 24 décembre 2026
 
 - Fiches sentier : la méthode (trace GPX, sources, aires d'accueil) est dite une fois sur /randonnees, les consignes restent sur chaque fiche.

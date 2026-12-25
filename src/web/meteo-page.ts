@@ -21,7 +21,7 @@ import { pleinEcran } from "./plein-ecran.js";
 import { ALTITUDES_CREDIT, METEO_SCRIPT, RADAR_CREDIT, stationsMap } from "./meteo-carte.js";
 import { coupable, loading } from "./domains.js";
 import { script } from "./scripts-declares.js";
-import { ask, chip, coldest, connector, credits, deg, fit, icon, ISLAND, layout, leAt, lesJours, lienAdresse, meteoLive, metres, placeLinks, seaName, shortName, SITE, stationId, stationItem, stationsList, thin, warmest, withTempAll } from "./pages.js";
+import { apresNom, ask, chip, coldest, connector, credits, deg, fit, icon, ISLAND, layout, leAt, lesJours, lienAdresse, meteoLive, placeLinks, seaName, shortName, SITE, stationId, stationItem, stationsList, thin, warmest, withTempAll } from "./pages.js";
 
 /** The map and every station, from the coast to the summits. */
 function weatherLive(data: Cached<HomeData> | null, now: Date): string {
@@ -150,7 +150,7 @@ export function meteoPage(origin: string, data: Cached<HomeData> | null, now = n
 
   const status = live
     // enGrand(): HTML the site writes itself, from our measure.
-    ? html`<div class="now"><span class="big span">${brut(enGrand(live.valeur))}</span><p>mesurés sous abri par les stations de l'île, de <b>${shortName(coldest(l).nom)}</b> (${metres(coldest(l).altitude_m)}) à <b>${shortName(warmest(l).nom)}</b>. Dernière mesure <b>${leAt(latest!)}</b>.</p></div>`
+    ? html`<div class="now"><span class="big span">${brut(enGrand(live.valeur))}</span><p>mesurés sous abri par les stations de l'île, de <b>${shortName(coldest(l).nom)}</b>${apresNom(coldest(l).nom, coldest(l).altitude_m, " (", ")")} à <b>${shortName(warmest(l).nom)}</b>. Dernière mesure <b>${leAt(latest!)}</b>.</p></div>`
     : brut(loading("Les mesures", "lead", "Les stations Météo-France publient toutes les 6 minutes."));
 
   // Its own title in the night band only (a copy made before every station was kept): in the section « La mer au

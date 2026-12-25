@@ -7,6 +7,7 @@ import { ahead, type CourantAnswer, courantBlock, courantCopy, honesty, injoigna
 import { electricite } from "../src/tools/electricite.js";
 import { resume } from "../src/tools/resume.js";
 import { aujourdhuiPage } from "../src/web/aujourdhui.js";
+import { buildCourant } from "../src/web/data.js";
 import { courantItem, electricitePage } from "../src/web/domains.js";
 import { SHARED } from "../src/web/partagees.js";
 import { pageOf } from "../src/web/places.js";
@@ -318,6 +319,25 @@ describe("a mairie that does not answer", () => {
     const day = resume(pageOf("sainte-marie")!, { courant: { value: bare, fetchedAt: NOW, stale: false } } as never, NOW);
     expect(day.coupures_electricite?.injoignable?.texte).toBe(unread.injoignable?.[0].texte);
     expect(aujourdhuiPage("https://rundata.re", pageOf("sainte-marie")!, day, null)).toContain("n&#39;a pas répondu à la dernière lecture");
+  });
+});
+
+describe("the copy of the cuts, built at an hour of its own", () => {
+  afterEach(() => (vi.unstubAllGlobals(), vi.restoreAllMocks()));
+
+  it("judges the notices it keeps young at the hour it is built for, never at the clock's", async () => {
+    vi.stubGlobal("fetch", async (url: string) => (String(url).includes("saintemarie") ? new Response("", { status: 503 }) : Response.json([])));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const read = new Date("2026-10-24T06:00:00Z");
+    const store = new MemoryStore();
+    void store.put("web:courant", { value: { avis: parsePosts(POSTS["ville-saintemarie.re"], "Sainte-Marie"), lues: ["Sainte-Marie"], indisponibles: [], sources: [] }, fetchedAt: read.getTime() });
+    const at = (now: Date) => buildCourant(new Cache(store, () => now.getTime()), now);
+    // An hour after the read, its notices kept, whatever the clock says (weeks later as the tests run).
+    const soon = await at(new Date("2026-10-24T07:00:00Z"));
+    expect([soon.gardes?.[0].commune, soon.avis.some((a) => a.commune === "Sainte-Marie")]).toEqual(["Sainte-Marie", true]);
+    // Three hours after it, no longer.
+    const late = await at(new Date("2026-10-24T09:00:00Z"));
+    expect([late.gardes?.[0].commune, late.avis.some((a) => a.commune === "Sainte-Marie")]).toEqual(["Sainte-Marie", false]);
   });
 });
 

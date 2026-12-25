@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Vendredi 25 décembre 2026
 
+- Météo : si le nom d'une station a une parenthèse, comme « Pierrefonds (aéroport) », l'altitude et la distance viennent après une virgule.
 - Météo : la date de la pluie sur 7 jours tient dans sa case sur un petit téléphone, et une source n'a plus deux parenthèses côte à côte.
 - Historique météo : le bilan climatique de chaque mois par Météo-France, en PDF, lié sur la page et pour votre IA.
 - Trafic, électricité, météo et bornes : sur téléphone, l'image du haut de page pèse jusqu'à 8 fois moins et s'affiche plus tôt.

@@ -1155,7 +1155,9 @@ ${CSS_CHIFFRES}
 .records{list-style:none;padding:0;margin:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr))}.records>li{grid-row:span 3;grid-template-rows:subgrid;row-gap:.3rem;align-content:start;padding:1rem;container:records/inline-size}.records h3{font-size:1.05rem;margin:0}.records>li>p{margin:0;color:var(--muted);font-size:.9rem}.records>li>p span{white-space:nowrap}
 .records ul{list-style:none;padding:0;margin:.5rem 0 0;display:grid;gap:.5rem;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto auto auto}.records ul li{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:.15rem;align-content:start;padding:.6rem .7rem;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);min-width:0}
 .records ul span{color:var(--muted);font-size:.82rem;line-height:1.25;align-self:end}.records ul b{font:700 1.45rem/1.1 Bricolage,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.records ul small{color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
-@container records (max-width:14.5rem){.records ul{grid-template-columns:minmax(0,1fr)}.records>li>p span{white-space:normal}.records ul b{font-size:1.2rem}}.records .chaud b{color:var(--chaud)}.records .frais b{color:var(--frais)}.records .pluie b{color:var(--pluie)}
+/* One box a row while two would not hold « 893,4 mm » inside their padding: at 320 px the card is 16 rem wide, two boxes
+   left it 100 px for 106 (measured at 320, 390 and 1280 px, text at 100 and 200 %, 25/12/2026). */
+@container records (max-width:16.5rem){.records ul{grid-template-columns:minmax(0,1fr)}.records ul li{padding-inline:.5rem}.records>li>p span{white-space:normal}.records ul b{font-size:1.2rem}}.records .chaud b{color:var(--chaud)}.records .frais b{color:var(--frais)}.records .pluie b{color:var(--pluie)}
 .band .bars li{color:var(--on-night)}
 .bars i{grid-column:1/-1;display:block;height:.55rem;border-radius:1rem;background:var(--barre)}.band .bars i{background:var(--barre-nuit)}
 .bars i.ren{background:var(--ren)}

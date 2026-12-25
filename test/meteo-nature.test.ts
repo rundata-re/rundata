@@ -29,7 +29,7 @@ describe("what made each measure", () => {
   it("on the place's page, in its headline and its station's card", () => {
     const data = copy({ meteo: { resume: "", stations: [leport, cambaie], sources: [] } } as unknown as PlaceData);
     const html = placePage("https://rundata.re", pageOf("le-port")!, data, NOW);
-    expect(html).toMatch(/par la station <b>Le Port<\/b>.{0,80}\(station officielle de Météo-France, 9\sm d'altitude, à 1,2\skm\)/);
+    expect(html).toMatch(/par la station <b>Le Port<\/b>.{0,80}\(station officielle de Météo-France, 9\sm d(?:'|&#39;)altitude, à 1,2\skm\)/);
     expect(html).toMatch(/<div class="card stcard"><h3>Le Port<\/h3><p class="note">station officielle de Météo-France · /);
     expect(html).toContain("fiabilité non vérifiée");
   });

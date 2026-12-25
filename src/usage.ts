@@ -100,7 +100,16 @@ interface Answer extends Measures {
   outcome: string;
   message?: string;
   size?: number;
+  /** The tool refused its arguments (its schema, before it ran): `message` says why. */
+  refus?: true;
 }
+
+/**
+ * What the SDK answers to arguments its schema refuses, as a tool's error: « Input validation error: Invalid arguments
+ * for tool annuaire_services_publics: quoi: Invalid input: expected string, received undefined ». Its words name the
+ * arguments and our schema's bounds, never the values given (zod 4).
+ */
+const REFUS = /^(?:MCP error -32602: )?Input validation error: Invalid arguments for tool [\w-]+: /;
 
 /** What the answer to a request says: its outcome, and the length of a tool's text. */
 export function answer(message: JSONRPCMessage): Omit<Answer, keyof Measures> | undefined {
@@ -108,6 +117,10 @@ export function answer(message: JSONRPCMessage): Omit<Answer, keyof Measures> | 
   if (!("result" in message)) return undefined;
   const result = message.result as { isError?: boolean; content?: { text?: unknown }[] };
   const size = Array.isArray(result.content) ? result.content.reduce((n, c) => n + (typeof c?.text === "string" ? c.text.length : 0), 0) : undefined;
+  // Arguments refused: why, kept (28/11/2026: annuaire_services_publics called with « type » instead of « quoi »,
+  // recorded « erreur » in 0 ms with nothing to tell it). A tool's own error answer is never kept.
+  const first = result.isError && Array.isArray(result.content) ? result.content[0]?.text : undefined;
+  if (typeof first === "string" && REFUS.test(first)) return { outcome: "erreur", message: first.replace(REFUS, "").slice(0, 160), size, refus: true };
   return { outcome: result.isError ? "erreur" : "ok", size };
 }
 
@@ -119,8 +132,9 @@ export function watch(request: Request, record: Recorder) {
   const measure = stopwatch();
   const header = request.headers.get("mcp-protocol-version")?.slice(0, 20) || undefined;
   const answers = new Map<string | number, Answer>();
-  // The calls that found nothing, as the server tells them (vide.ts).
+  // The calls that found nothing, and those whose place their source does not know, as the server tells them (vide.ts).
   const empty = new Set<string | number>();
+  const unknown = new Set<string | number>();
   let messages: Asked[] = [];
   let failure: string | undefined;
   return {
@@ -162,6 +176,10 @@ export function watch(request: Request, record: Recorder) {
     vide(id: string | number) {
       empty.add(id);
     },
+    /** The server's word that the place of call `id` does not exist for its source: « lieu inconnu » rather than « erreur ». */
+    inconnu(id: string | number) {
+      unknown.add(id);
+    },
     /** `copie`: answered from the app's copy (appli.ts), the transport never ran. */
     done(status: number, message?: string, copie = false) {
       const refused = status >= 400;
@@ -175,7 +193,9 @@ export function watch(request: Request, record: Recorder) {
         const a = m.id !== undefined ? answers.get(m.id) : undefined;
         const place = m.adresse ? withAddress(m.lieu) : m.lieu ? understood(m.lieu) : {};
         let outcome = a?.outcome ?? (refused ? `http ${status}` : "ok");
-        if (outcome === "erreur" && place.place === "inconnu") outcome = "lieu inconnu";
+        if (outcome === "erreur" && (place.place === "inconnu" || (m.id !== undefined && unknown.has(m.id)))) outcome = "lieu inconnu";
+        // In the Worker's log too, where Analytics Engine is not read (Loki): the tool and why, never a value.
+        if (a?.refus) console.log(`arguments refusés : ${m.tool ?? m.method} : ${a.message}`);
         if (outcome === "ok" && m.id !== undefined && empty.has(m.id)) outcome = "vide";
         const { ms, subrequests, cacheHits, cacheLoads } = a ?? measure();
         record({

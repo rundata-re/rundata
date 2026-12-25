@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { codesByName, codeVoie, GARDE_TAPEE, gardeTapee, latestAct, nomVoie, planOf, SOURCES, streetSales, VEFA as VEFA_NATURE } from "../src/providers/terrain.js";
 import { SOURCES as TRACES } from "../src/providers/traces.js";
+import { withVide } from "../src/vide.js";
 import { communeOf, ficheLieu, incertain, nonLues, lieuOf, market, riskLine, sameStreet, SCORE_FAIBLE, streetLine, streetMarket, townHallOf } from "../src/tools/terrain.js";
 
 // Real answers of 23/10/2026 for 7 rue de la Buse, Saint-Paul: parcel BO 552, zone U1c, 115 sales since 2021.
@@ -322,6 +323,14 @@ describe("fiche terrain", () => {
     expect(none.voies_proches).toBeUndefined();
     expect(none.conseil).toBe("Aucune voie au nom proche à Saint-Paul dans la Base adresse nationale. Demander à l'utilisateur de vérifier le nom de la voie, puis redemander avec la commune, ou avec un lieu-dit.");
     expect([d.cadastre, d.urbanisme, d.marche_immobilier, d.risques]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it("tells the record of the call that the address does not exist for the address base, « lieu inconnu » rather than « erreur »", async () => {
+    files = { "type=street": "voies-gaspard.json", geocodage: "geocode-gaspard.json" };
+    const call = (adresse: string) => withVide("fiche_terrain", () => ficheLieu(new Cache(new MemoryStore(), () => NOW.getTime()), adresse, NOW));
+    expect(await call("rue Roland Gaspard, Bois de Nèfles")).toMatchObject({ inconnu: true, vide: false, value: { isError: true } });
+    // No address given: not a place unknown.
+    expect(await call(" , ")).toMatchObject({ inconnu: false, value: { isError: true } });
   });
 
   it("still reads the street asked, written right", async () => {

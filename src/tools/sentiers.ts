@@ -102,6 +102,11 @@ export const trailSecteur = (nom: string, at?: [number, number]) => traces.SENTI
 const unique = (l: string[]) => [...new Set(l)];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const words = (s: string) => normalize(s).split(" ").filter((t) => t.length > 1 && !STOP.has(t));
+/**
+ * The words of a trail's or hike's name, singular and plural alike (« Margosier » finds the « Boucle des Margosiers »,
+ * asked on 12/12/2026 and not found): a final s or x dropped from a word of four letters or more, on both sides.
+ */
+const keys = (s: string) => words(s).map((t) => (t.length > 3 ? t.replace(/[sx]$/, "") : t));
 const day = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 const mid = (s: { points: [number, number][] }) => s.points[Math.floor(s.points.length / 2)];
@@ -248,10 +253,10 @@ function near(s: onf.Sentier | onf.Route, lon: number, lat: number): number {
 
 /** The trails whose name holds every word of the question that is not filler (« Roche Plate » → 4 trails). */
 export function trailsNamed(sentiers: onf.Sentier[], asked: string): onf.Sentier[] {
-  const q = words(asked);
+  const q = keys(asked);
   if (!q.length) return [];
   return sentiers.filter((s) => {
-    const own = new Set(words(s.nom));
+    const own = new Set(keys(s.nom));
     return q.every((t) => own.has(t));
   });
 }
@@ -284,10 +289,10 @@ export function trailRow(s: onf.Sentier, from?: { lon: number; lat: number }, no
 
 /** The hikes of OpenStreetMap whose name holds every word asked (« Piton des Neiges », « GR R2 »). */
 export function routesNamed(asked: string): traces.Randonnee[] {
-  const q = words(asked);
+  const q = keys(asked);
   if (!q.length) return [];
   return traces.RANDONNEES.filter((r) => {
-    const own = new Set(words(`${r.nom} ${r.ref ?? ""}`));
+    const own = new Set(keys(`${r.nom} ${r.ref ?? ""}`));
     return q.every((t) => own.has(t));
   });
 }

@@ -213,6 +213,7 @@ async function answer(request: Request, cache: Cache, background: Background, re
         const server = createServer(cache, (hit) => {
           if (hit.kind !== "mcp") record(hit);
           else if (hit.outcome === "vide" && hit.id !== undefined) watching.vide(hit.id);
+          else if (hit.outcome === "lieu inconnu" && hit.id !== undefined) watching.inconnu(hit.id);
         }, background);
         server.server.registerCapabilities({ tools: { listChanged: false } });
         return server;
@@ -244,6 +245,7 @@ async function answer(request: Request, cache: Cache, background: Background, re
     const server = createServer(cache, (hit) => {
       if (hit.kind !== "mcp") record(hit);
       else if (hit.outcome === "vide" && hit.id !== undefined) watching.vide(hit.id);
+      else if (hit.outcome === "lieu inconnu" && hit.id !== undefined) watching.inconnu(hit.id);
     }, background);
     // The tools never change while the server runs, and a stateless server could not send the notification anyway.
     server.server.registerCapabilities({ tools: { listChanged: false } });

@@ -13,6 +13,7 @@ import * as loyers from "../vie/loyers.js";
 import { bounded, LectureTardive } from "../lectures.js";
 import type { SourceInfo } from "../types.js";
 import { why } from "../types.js";
+import { lieuIntrouvable } from "../vide.js";
 import { a, a as aCommune, credits, de, nombre, text } from "./format.js";
 
 // What a PLU zone letter means (code de l'urbanisme, articles R151-18 to R151-25).
@@ -551,6 +552,7 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
       const q = (x: string) => `«${N}${x}${N}»`;
       const at = commune ? ` ${aCommune(commune)}` : "";
       const one = near.length === 1;
+      lieuIntrouvable("fiche_terrain");
       return { erreur: ({
           erreur: `Voie introuvable dans la Base adresse nationale${N}: ${q(adresse)}. Sa réponse la plus approchante, ${q(street)}${commune ? ` (${commune})` : ""}, est une autre voie${N}: pas de cadastre, de prix, d'urbanisme ni de risques pour une voie autre que celle demandée.`,
           ...(near.length ? { voies_proches: near.map((x) => (commune ? `${x}, ${commune}` : x)) } : {}),
@@ -584,6 +586,7 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
       }) };
   }
   if (!where) {
+    lieuIntrouvable("fiche_terrain");
     return { erreur: ({ erreur: `Adresse ou lieu introuvable à La Réunion : « ${adresse} ».`, conseil: "Donner une adresse (numéro, rue, commune) ou un lieu-dit." }) };
   }
   const { lon, lat } = where;

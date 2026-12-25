@@ -10,10 +10,21 @@ import { AsyncLocalStorage } from "node:async_hooks";
 const current = new AsyncLocalStorage<Set<string>>();
 
 /** Runs `fn`, the call of `tool`, and returns with its value whether that tool found nothing. */
-export async function withVide<T>(tool: string, fn: () => Promise<T>): Promise<{ value: T; vide: boolean }> {
+export async function withVide<T>(tool: string, fn: () => Promise<T>): Promise<{ value: T; vide: boolean; inconnu: boolean }> {
   const said = new Set<string>();
   const value = await current.run(said, fn);
-  return { value, vide: said.has(tool) };
+  return { value, vide: said.has(tool), inconnu: said.has(`${INCONNU}${tool}`) };
+}
+
+const INCONNU = "lieu inconnu:";
+
+/**
+ * Said by `tool` when the place it was given does not exist for its source (fiche_terrain: an address the Base adresse
+ * nationale does not know): recorded « lieu inconnu », as a place no tool understands, rather than « erreur », which
+ * stays for a source that did not answer. Only in a call of that tool, as rienTrouve.
+ */
+export function lieuIntrouvable(tool: string) {
+  current.getStore()?.add(`${INCONNU}${tool}`);
 }
 
 /**

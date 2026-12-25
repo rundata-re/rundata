@@ -7,7 +7,7 @@ import { audience, category, device, feedReader, FROM_SITE, HEBERGEURS, ILE, lan
 import { TRIP_PATH } from "../src/tools/transports.js";
 import { STOP_PATH } from "../src/web/domains.js";
 import { answer, asked, understood, withAddress } from "../src/usage.js";
-import { rienTrouve, withVide } from "../src/vide.js";
+import { lieuIntrouvable, rienTrouve, withVide } from "../src/vide.js";
 import { fichiers } from "./contexte.js";
 
 const post = (body: unknown, headers: Record<string, string> = {}) =>
@@ -93,6 +93,24 @@ describe("MCP endpoint, as recorded", () => {
     expect(unknown.hits[0].outcome).toMatch(/^(rpc -32602|erreur)$/);
   });
 
+  it("records why a tool refused its arguments, in its point and in the log, never a value given", async () => {
+    // 28/11/2026: annuaire_services_publics called with « type » instead of « quoi », « erreur » in 0 ms and nothing else.
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const { hits } = await hitsOf(post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "annuaire_services_publics", arguments: { lieu: "Saint-Paul", type: "piscine" } } }));
+      expect(hits).toMatchObject([{ kind: "mcp", name: "annuaire_services_publics", outcome: "erreur", ok: false, args: "lieu,type", message: "quoi: Invalid input: expected string, received undefined" }]);
+      const big = await hitsOf(post({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "historique_meteo", arguments: { lieu: "Saint-Denis", jours: 98765 } } }));
+      expect(big.hits[0]).toMatchObject({ outcome: "erreur", message: "jours: Too big: expected number to be <=3650" });
+      const logged = log.mock.calls.map((c) => String(c[0]));
+      expect(logged).toContain("arguments refusés : annuaire_services_publics : quoi: Invalid input: expected string, received undefined");
+      expect(JSON.stringify([hits, big.hits, logged])).not.toMatch(/piscine|98765/);
+    } finally {
+      log.mockRestore();
+    }
+    // A tool's own error answer is still never kept.
+    expect(answer({ jsonrpc: "2.0", id: 1, result: { isError: true, content: [{ type: "text", text: "Input validation, à refaire" }] } })).toEqual({ outcome: "erreur", size: 27 });
+  });
+
   it("never keeps nor logs a postal address given to a tool: the commune alone, and « adresse »", async () => {
     // The collège of the address is looked up, in the commune's file, as the Worker does.
     fichiers({ json: async <T>(path: string) => JSON.parse(readFileSync(`public${path}`, "utf8")) as T });
@@ -152,6 +170,17 @@ describe("MCP endpoint, as recorded", () => {
     expect(hits[0].id).toBeUndefined();
   });
 
+  it("records « lieu inconnu » an address the address base does not know, not « erreur »", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ type: "FeatureCollection", features: [] }), { headers: { "content-type": "application/json" } }));
+    try {
+      const { hits } = await hitsOf(post({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "fiche_terrain", arguments: { adresse: "Zzyzx Qwrt Vblm" } } }));
+      expect(hits).toMatchObject([{ kind: "mcp", name: "fiche_terrain", place: "adresse", outcome: "lieu inconnu", ok: false }]);
+      expect(hits).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("answers GET with 405 at once, and records it", async () => {
     const { hits, response } = await hitsOf(new Request("https://rundata.re/mcp", { headers: { accept: "text/event-stream" } }));
     expect(response.status).toBe(405);
@@ -187,9 +216,11 @@ describe("Questions left without an answer", () => {
   it("counts the mark of the tool called only, never one of a tool it gathers", async () => {
     const gathering = await withVide("resume_du_jour", async () => {
       rienTrouve("evenements");
+      lieuIntrouvable("fiche_terrain");
       return 1;
     });
-    expect(gathering).toEqual({ value: 1, vide: false });
+    expect(gathering).toEqual({ value: 1, vide: false, inconnu: false });
+    expect((await withVide("fiche_terrain", async () => lieuIntrouvable("fiche_terrain"))).inconnu).toBe(true);
     expect((await withVide("evenements", async () => rienTrouve("evenements"))).vide).toBe(true);
     // A page built from the same code: nothing to mark, nothing thrown.
     expect(() => rienTrouve("evenements")).not.toThrow();

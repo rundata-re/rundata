@@ -135,6 +135,9 @@ export interface Sujet {
   /** Its value is only its bubble's place as the label shows it (an outing's title, cut to three words): the aria name
    * says the place once, whole, and not the cut before it. */
   coupe?: boolean;
+  /** Its bubble's last line as the aria name says it, when the label or the place says some of it already (an outing:
+   * its hour on the label, its venue in its title); the bubble shows it whole. */
+  dit?: string;
   /** Météo: its places are the temperatures' discs, drawn by the map. */
   temp?: boolean;
   /** Its tracks between its places are not drawn at rest: the pulse makes them grow (Météo, vélos, sentiers, routes). */
@@ -250,14 +253,21 @@ function sortie(h: HomeLive, now: Date): Sujet | undefined {
   const k = late ? "Demain" : evening && at && at >= "17:00" ? "Ce soir" : "Aujourd'hui";
   const where = r.position ? (project(r.position.lon, r.position.lat) as P) : r.commune ? placeOf(r.commune) : undefined;
   const lu = d.lus_le ?? iso(h.agenda!.fetchedAt);
+  const venue = r.lieu?.split(", ")[0];
+  const src = at ?? (r.commune ?? "");
+  // Said once: the hour and a commune on the label are not said again, nor a venue or commune its title names.
+  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’ʼ]/g, "'").toLowerCase();
+  const told = (s: string | undefined) => !!s && (plain(r.titre).includes(plain(s)) || plain(s) === plain(src));
+  const dit = [...new Set([venue, r.commune].filter((x): x is string => !!x && !told(x)))].join(", ");
   return {
-    id: "sortie", k, src: at ?? (r.commune ?? ""), value: words3(r.titre), coupe: true, color: COLOURS.sortie, href: HREF.sortie,
+    id: "sortie", k, src, value: words3(r.titre), coupe: true, color: COLOURS.sortie, href: HREF.sortie,
     pts: where ? [where] : [],
     tip: {
       place: r.titre,
       value: "",
-      detail: [[r.lieu?.split(", ")[0], r.commune].filter(Boolean).join(", "), at && `à\u00a0${at}`, agendaOf(r.source)].filter(Boolean).join(", "),
+      detail: [[venue, r.commune].filter(Boolean).join(", "), at && `à\u00a0${at}`, agendaOf(r.source)].filter(Boolean).join(", "),
     },
+    dit: [dit, agendaOf(r.source)].filter(Boolean).join(", "),
     lu,
   };
 }
@@ -815,8 +825,10 @@ function soft(ps: P[], r = 16): string {
 
 const lengthOf = (ps: P[]) => Math.round(ps.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - ps[i][0], p[1] - ps[i][1]), 0));
 
-/** The aria name of a label's link: what it shows, then its bubble's lines; a value that only cuts the place, not said. */
-const said = (s: Sujet, tip = s.tip) => `${s.k}${s.src ? ` · ${s.src}` : ""}\u00a0: ${s.coupe ? "" : `${s.value}. `}${tip.place}${tip.value ? `\u00a0: ${tip.value}` : ""}, ${tip.detail}, voir le détail`;
+/** The aria name of a label's link: what it shows, then its bubble's lines; a value that only cuts the place, and what
+ * the label or the place says already (`dit`), not said again. */
+const said = (s: Sujet, tip = s.tip) =>
+  `${s.k}${s.src ? ` · ${s.src}` : ""}\u00a0: ${s.coupe ? "" : `${s.value}. `}${[`${tip.place}${tip.value ? `\u00a0: ${tip.value}` : ""}`, s.dit ?? tip.detail, "voir le détail"].filter(Boolean).join(", ")}`;
 
 /**
  * The drawings already made in this isolate, by what their places and tracks depend on: a page drawn again with the same

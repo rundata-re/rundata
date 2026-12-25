@@ -313,7 +313,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
     <p class="pill"><span class="dot"></span>Météo en direct</p>
     <h1>Météo ${a(p.nom)}</h1>
     ${headline}
-    ${brut(ask(`I fé koman lo tan ${p.nom} astèr ? Gèt la mézir an dirèk si ${origin}/meteo/${p.slug} é di amwin lèr la mézir é la stasion.`,
+    ${brut(ask(`I fé koman lo tan ${p.nom} astèr ? Gèt si ${origin}/meteo/${p.slug} é di amwin.`,
       `Quel temps fait-il en ce moment ${a(p.nom)} ? Lis la mesure en direct sur ${origin}/meteo/${p.slug} et donne-moi l'heure de la mesure et la station.`))}
     <p class="lead">${p.nom}, ${kind}${commune}${alt}, ${v.replace(/ \(.*\)$/, "")} de l'île${v.includes("(") ? ` (${v.replace(/^.*\(|\)$/g, "")})` : ""}.${where}</p>
     ${p.commune ? html`<p class="or"><a href="/communes/${p.slug}">${p.nom} en direct : vigilance, air, bus, mairie →</a></p>` : ""}

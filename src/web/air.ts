@@ -240,7 +240,7 @@ export function airPage(origin: string, data: Cached<AirAnswer> | null, now = ne
     <p class="pill"><span class="dot"></span>${top ? "Mesuré aux stations" : "Prévision du jour"}</p>
     <h1>Qualité de l'air à La Réunion</h1>
     ${status}${tomorrow ? html`<p class="note"><a href="#h-demain-air">Demain, le ${dmDay} : ${dm!.resume.replace(/^Qualité de l'air prévue demain à La Réunion : /, "").replace(/\.$/, "")} (prévision)</a></p>` : ""}
-    ${brut(ask(`Lèr lé bon La Rényon zordi ? Gèt si ${url} é di amwin pou mon komine.`,
+    ${brut(ask(`Lèr lé bon La Rényon zordi ? Gèt si ${url} é di amwin pou mon komin.`,
       `L'air est-il bon aujourd'hui à La Réunion ? Lis ${url} et dis-moi la qualité de l'air dans ma commune.`))}
   </div>
   ${brut(airMap(d, layers))}

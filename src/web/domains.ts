@@ -755,7 +755,7 @@ export function velosPage(origin: string, data: Cached<VelosAnswer> | null, now 
     <p class="pill"><span class="dot"></span>En direct</p>
     <h1>Vélos en libre-service à La Réunion</h1>
     ${status}
-    ${brut(ask(`Néna in vélo Altervélo i rès dan la stasion IUT ? Gèt si ${url} é di amwin.`,
+    ${brut(ask(`Néna in vélo Altervélo i rès dann la stasion IUT ? Gèt si ${url} é di amwin.`,
       `Reste-t-il des vélos Altervélo à la station IUT de Saint-Pierre ? Lis ${url} et dis-le-moi.`))}
   </div>
   <figure class="card mapcard">${brut(islandMap({ fills, links, markers, apart: true, listed: true, label: "Carte de La Réunion (974) : les communes où circulent les vélos Altervélo, et leurs vélos disponibles" }))}
@@ -1030,7 +1030,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
     <p class="pill">Analyses de l'ARS${firstSample && lastSample ? html` · ${duAu(firstSample, lastSample)}` : ""}</p>
     <h1>Qualité de l'eau à La Réunion</h1>
     ${status}
-    ${brut(ask(`Dlo lé bon pou bengn La Rényon ? Gèt si ${url} é di amwin pou la plaj l'Ermitaz é pou dlo robinè Sin-Pyèr.`,
+    ${brut(ask(`Dolo lé bon La Rényon ? Gèt si ${url} é di amwin pou l'Ermitage é pou Sin-Pyèr.`,
       `L'eau est-elle bonne pour se baigner à La Réunion ? Lis ${url} et dis-moi pour la plage de l'Hermitage et l'eau du robinet à Saint-Pierre.`))}
   </div>
   <figure class="card mapcard">${brut(islandMap({ markers, apart: true, outside, listed: true, label: "Carte de La Réunion (974) : la qualité de l'eau au dernier prélèvement de chaque plage et bassin contrôlé" }))}
@@ -1272,7 +1272,7 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
     <h1>Randonnée à La Réunion</h1>
     ${status}
     <p class="hero-cta"><a class="btn sun" href="#itineraires">${brut(icon("mountain"))}Choisir une rando</a><a class="btn glass" href="/sentiers">${brut(icon("alert"))}Sentiers fermés${d ? ` (${d.fermes})` : ""}</a></p>
-    ${brut(ask(`Mi rod inn rando 10 km dan Silaos, lé ouvèr ? Gèt si ${url} é di amwin.`,
+    ${brut(ask(`Mi rod in rando 10 km dann Cilaos, lé ouvèr ? Gèt si ${url} é di amwin.`,
       `Je cherche une randonnée d'environ 10 km à Cilaos, ouverte en ce moment : lis ${url} et propose-m'en une avec sa trace GPS.`))}
   </div>
   ${map}
@@ -1911,7 +1911,7 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
     <p class="pill"><span class="dot"></span>Avis des distributeurs</p>
     <h1>Coupures d'eau à La Réunion</h1>
     ${status}
-    ${brut(ask(`Dolo la koupé Sin-Dni ? Kansa i rovien ? Gèt si ${url} é di amwin.`,
+    ${brut(ask(`Dolo la koupé Saint-Denis ? Kansa i rovien ? Gèt si ${url} é di amwin.`,
       `Y a-t-il une coupure d'eau à Saint-Denis ? Lis ${url} et dis-moi quand l'eau revient.`))}
   </div>
   <figure class="card mapcard">${brut(islandMap({ fills, links, label: "Carte de La Réunion (974) : les communes dont les avis de coupure d'eau sont suivis" }))}
@@ -2177,7 +2177,7 @@ export function actualitesPage(origin: string, data: Cached<ActualitesAnswer> | 
     <p class="pill"><span class="dot"></span>Les médias de l'île, relus toutes les 5 minutes</p>
     <h1>Les actualités de La Réunion</h1>
     ${status}
-    ${brut(ask(`Kosa i spas Sin-Pyèr astèr ? Néna baraz ? Gèt si ${url} é di amwin.`,
+    ${brut(ask(`Kosa i spas Sin-Pyèr astèr ? Gèt si ${url} é di amwin.`,
       `Que se passe-t-il à Saint-Pierre en ce moment, y a-t-il des blocages ? Lis ${url} et dis-le-moi.`))}
   </div>
   ${side}

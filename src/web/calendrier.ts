@@ -108,7 +108,7 @@ export function calendrierPage(origin: string, data: Cached<CalendrierAnswer> | 
     <p class="pill"><span class="dot"></span>Aujourd'hui à La Réunion</p>
     <h1>Vacances scolaires et jours fériés à La Réunion</h1>
     ${status}
-    ${brut(ask(`Kansa lé lo prochin vakans lékol é lo prochin zour férié La Rényon ? Gèt si ${url} é di amwin.`,
+    ${brut(ask(`Na lékol domin ? Gèt si ${url} é di amwin.`,
       `Quand sont les prochaines vacances scolaires et le prochain jour férié à La Réunion ? Lis ${url} et dis-le-moi.`))}
   </div>
 </div>`;

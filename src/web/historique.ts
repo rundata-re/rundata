@@ -96,7 +96,7 @@ export function historiquePage(origin: string, data: Cached<HistoriqueAnswer> | 
     <p class="pill">Mesures jusqu'${d ? `au ${d.periode.au.slice(0, 5)}` : "à hier"}</p>
     <h1>Historique météo de La Réunion</h1>
     ${status}
-    ${brut(ask(`La pli i tonb Sin-Bénoi ? Lé normal ? Gèt si ${url} é di amwin konbien la tonbé sé dernié zour.`,
+    ${brut(ask(`La pli i tonb Sin-Bénoi ? Gèt si ${url} é di amwin.`,
       `Il a plu combien ces derniers jours à Saint-Benoît, et c'est normal ? Lis ${url} et dis-le-moi.`))}
   </div>
   <figure class="card mapcard">${brut(islandMap({ markers, listed: true, label: "Carte de La Réunion (974) : la pluie des 30 derniers jours à six stations, en pourcentage de la normale" }))}

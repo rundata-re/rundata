@@ -243,7 +243,7 @@ export function concertsPage(origin: string, data: Cached<AgendaAnswer> | null, 
     <p class="pill"><span class="dot"></span>Salles de concert, mairies et festivals</p>
     <h1>Concerts à La Réunion</h1>
     ${status}
-    ${brut(ask(`Kel konsèr néna sé swar é sé wikenn la ? Gèt si ${url} é di amwin.`, `Quels concerts ce soir et ce week-end à La Réunion ? Lis ${url} et dis-le-moi.`))}
+    ${brut(ask(`Ousa néna kabar sé wikenn la ? Gèt si ${url} é di amwin.`, `Quels concerts ce soir et ce week-end à La Réunion ? Lis ${url} et dis-le-moi.`))}
   </div>
   ${side}
 </div>`;

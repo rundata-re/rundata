@@ -206,7 +206,7 @@ export function meteoPage(origin: string, data: Cached<HomeData> | null, now = n
     <p class="pill"><span class="dot"></span>Mesures en direct</p>
     <h1>Météo à La Réunion</h1>
     ${status}
-    ${brut(ask(`I fé koman lo tan La Rényon astèr ? Gèt bann mézir an dirèk si ${url} é di amwin lèr la mézir.`,
+    ${brut(ask(`I fé koman lo tan La Rényon astèr ? Gèt si ${url} é di amwin.`,
       `Quel temps fait-il en ce moment à La Réunion ? Lis les mesures en direct sur ${url} et donne-moi l'heure des mesures.`))}
   </div>
   ${all.length ? html`<div class="wxbox">${brut(data?.value.carte ?? stationsMap(all))}</div>${brut(pleinEcran({ boite: ".wxbox", carte: ".wxmap", barre: ".wxbar", panneau: [], legende: ".wxmap>figcaption" }))}` : sea(true)}

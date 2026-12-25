@@ -100,6 +100,11 @@ describe("the home page's island", () => {
       .toBe("Aujourd&#39;hui · 19:00\u00a0: Marché nocturne de Saint-Pierre, Front de mer, d&#39;après son agenda en ligne, voir le détail");
     expect(said({ titre: "Exposition de peinture", date: "2026-11-10", lieu: "Médiathèque", commune: "Le Tampon" }))
       .toBe("Aujourd&#39;hui · Le Tampon\u00a0: Exposition de peinture, Médiathèque, d&#39;après son agenda en ligne, voir le détail");
+    // A whole name only: a commune at the start of a longer word stays; one the title names whole goes.
+    expect(said({ titre: "Le Portail des familles", date: "2026-11-10T15:00", commune: "Le Port" }))
+      .toBe("Aujourd&#39;hui · 15:00\u00a0: Le Portail des familles, Le Port, d&#39;après son agenda en ligne, voir le détail");
+    expect(said({ titre: "Fête des lentilles de Cilaos", date: "2026-11-10T15:00", lieu: "Stade", commune: "Cilaos" }))
+      .toBe("Aujourd&#39;hui · 15:00\u00a0: Fête des lentilles de Cilaos, Stade, d&#39;après son agenda en ligne, voir le détail");
     // The bubble still shows them all.
     expect(/data-k="sortie"[^>]* data-td="([^"]*)"/.exec(layout(accueilCarte({ ...live, agenda: cached({ evenements: [{ titre: "Visite guidée de la Maison Carrère", date: "2026-11-10T14:00", lieu: "Maison Carrère", commune: "Saint-Denis" }] }) }, NOW)!, "tel"))![1])
       .toBe("Maison Carrère, Saint-Denis, à\u00a014:00, d&#39;après son agenda en ligne");

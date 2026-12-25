@@ -257,7 +257,9 @@ function sortie(h: HomeLive, now: Date): Sujet | undefined {
   const src = at ?? (r.commune ?? "");
   // Said once: the hour and a commune on the label are not said again, nor a venue or commune its title names.
   const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’ʼ]/g, "'").toLowerCase();
-  const told = (s: string | undefined) => !!s && (plain(r.titre).includes(plain(s)) || plain(s) === plain(src));
+  // A whole name only: « Le Port » is not in « Le Portail des familles », nor « Sainte-Marie » in « Sainte-Marie-Madeleine ».
+  const named = (s: string) => new RegExp(`(?<![\\p{L}\\d])${plain(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\d-])`, "u").test(plain(r.titre));
+  const told = (s: string | undefined) => !!s && (named(s) || plain(s) === plain(src));
   const dit = [...new Set([venue, r.commune].filter((x): x is string => !!x && !told(x)))].join(", ");
   return {
     id: "sortie", k, src, value: words3(r.titre), coupe: true, color: COLOURS.sortie, href: HREF.sortie,

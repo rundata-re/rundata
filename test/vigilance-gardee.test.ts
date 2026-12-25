@@ -100,7 +100,7 @@ describe("the vigilance while Météo-France is late", () => {
     expect(v?.fetchedAt).toEqual(new Date(NOW.getTime() - 10 * 60_000));
     expect(a?.texte).toBe("Vigilance Météo-France : jaune fortes pluies / orages (Est).");
     expect(a?.lue).toBeUndefined();
-    expect(tile).toContain(`<p class="td all">fortes pluies / orages (Est). <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);
+    expect(tile).toContain(`<p class="td all">jaune fortes pluies / orages (Est). <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);
     for (const s of said("")) expect(banner).toContain(s);
     // Then the link to Météo-France's own site.
     expect(banner).toContain(`Voir la vigilance zone par zone →</a> <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a>`);
@@ -109,7 +109,7 @@ describe("the vigilance while Météo-France is late", () => {
   it("says when the reading kept was read beyond 15 min, in full on a phone", async () => {
     const { a, tile, banner, commune } = await late(30);
     expect(a?.lue).toBe("lue le 26/10 à 03:40");
-    expect(tile).toContain(`<p class="td all">fortes pluies / orages (Est) · lue le 26/10 à 03:40. <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);
+    expect(tile).toContain(`<p class="td all">jaune fortes pluies / orages (Est) · lue le 26/10 à 03:40. <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);
     expect(commune).toContain(`<p class="td all">Saint-Benoît est dans cette zone de Météo-France · lue le 26/10 à 03:40. <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);
     expect(commune).toContain(`<p class="tv">Zone Est : <span class="vg vg2">jaune</span> fortes pluies / orages</p>`);
     for (const s of said(" · lue le 26/10 à 03:40")) expect(banner).toContain(s);
@@ -119,7 +119,7 @@ describe("the vigilance while Météo-France is late", () => {
     const { v, tile, banner, logs } = await late(120);
     expect(v?.stale).toBe(true);
     expect(logs[0]).toMatch(/^source mf_vigilance trop lente : lecture gardée du 26\/10 02:10 servie, lue après/);
-    expect(tile).toContain(`<p class="td all">fortes pluies / orages (Est) · lue le 26/10 à 02:10, sans réponse depuis. <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);
+    expect(tile).toContain(`<p class="td all">jaune fortes pluies / orages (Est) · lue le 26/10 à 02:10, sans réponse depuis. <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);
     for (const s of said(" · lue le 26/10 à 02:10, sans réponse depuis")) expect(banner).toContain(s);
     // Read another day: the day too.
     expect((await late(26 * 60)).tile).toContain(` · lue le 25/10 à 02:10, sans réponse depuis. <a href="https://vigilance.meteofrance.fr/fr/la-reunion" rel="noopener">Consulter le site officiel de Météo-France</a></p>`);

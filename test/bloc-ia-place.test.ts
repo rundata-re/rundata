@@ -64,7 +64,7 @@ describe("the question to an assistant", () => {
       expect(html.slice(at(html, "</main>"))).toContain('<div class="askbox">');
     }
     // The Creole question as written, in French typography.
-    expect(meteo).toContain("Gèt bann mézir an dirèk si <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>meteo</span> é di amwin lèr la mézir.");
+    expect(meteo).toContain("I fé koman lo tan La Rényon astèr ? Gèt si <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>meteo</span> é di amwin.");
   });
 
   it("folds the aside to the title of « Votre IA », the question and the rest of that section inside, or unfolds a card without that title", () => {

@@ -121,7 +121,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
     ${d?.lecture_alerte ? html`<p class="note">${d.lecture_alerte}</p>` : ""}
     ${d?.injoignable ? html`<p class="note">${brut(prefectureMuette(d.injoignable))}</p>` : ""}
     ${d && kitAvantOrange(d.ecoles) ? html`<p class="lead"><a href="/kit-cyclone">Se préparer : le kit d'urgence du plan →</a></p>` : ""}
-    ${brut(ask(`Néna in siklone pa loin La Rényon ? Gèt si ${url} é di amwin sak Météo-France é la préfektir i di.`,
+    ${brut(ask(`Siklone i ariv ? Gèt si ${url} é di amwin sak Météo-France é la préfektir i di.`,
       `Y a-t-il un cyclone près de La Réunion ? Lis ${url} et dis-moi ce qu'en disent Météo-France et la préfecture.`))}
   </div>
   ${active.length || suivis.length ? "" : brut(basinFigure(d, 0))}

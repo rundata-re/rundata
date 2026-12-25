@@ -133,7 +133,7 @@ function lives(h: HomeLive | null, now: Date): Record<string, Live | undefined> 
 /** The buttons that send the question to an assistant, with no connector: on /mcp. */
 export function askHome(origin: string): string {
   const url = `${origin}/`;
-  return ask(`Kwélafé La Rényon astèr ? Gèt si ${url} é di amwin lo tan, lo volkan, lo kouran é lo bis.`,
+  return ask(`Kwélafé La Rényon astèr ? Gèt si ${url} é di amwin lo tan, lo volkan é lo kouran.`,
     `Que se passe-t-il en ce moment à La Réunion ? Lis ${url} et résume-moi la météo, la vigilance, le volcan, l'électricité, l'air et les bus, avec l'heure des données.`);
 }
 

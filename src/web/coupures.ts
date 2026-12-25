@@ -4,7 +4,7 @@
  * commune's own page. Cut from the copies of /coupures-eau, /secheresse and /eau: nothing more is fetched.
  */
 import type { Cached } from "../cache.js";
-import { CIREST, distributeur, GUIDES_AVIS, LIENS, MAIRIES_AUSSI, nomDit, MAIRIE_SAINT_LEU, MAIRIE_SAINTE_MARIE, phrasePartage, SITES_DISTRIBUTEURS, SOURCE as DISTRIBUTEURS } from "../eau/distributeurs.js";
+import { CIREST, depuis, distributeur, GUIDES_AVIS, LIENS, MAIRIES_AUSSI, nomDit, MAIRIE_SAINT_LEU, MAIRIE_SAINTE_MARIE, phrasePartage, selon, SITES_DISTRIBUTEURS, SOURCE as DISTRIBUTEURS } from "../eau/distributeurs.js";
 import { ACCUEILS } from "../providers/agenda.js";
 import { CREOLE } from "../providers/avis-eau.js";
 import { compteAvis, muetPour, NE_PAS_BOIRE } from "../tools/coupures.js";
@@ -33,14 +33,14 @@ export interface WaterCopies {
 }
 
 /** What the copies say of one commune. */
-export function waterOf(commune: string, w: WaterCopies) {
+export function waterOf(commune: string, w: WaterCopies, now: Date = new Date()) {
   const avis = w.coupures?.value.avis.filter((n) => n.communes.includes(commune)) ?? [];
   return {
     avis: [...avis].sort((x, y) => Number(!!y.ne_pas_boire) - Number(!!x.ne_pas_boire)),
     dry: !!w.coupures?.value.ne_pas_boire?.includes(commune) || avis.some((n) => n.ne_pas_boire),
-    distributeur: distributeur(commune),
+    distributeur: distributeur(commune, now),
     // Its distributor's feed did not answer at the last read: never « pas de coupure annoncée » (tools/injoignable.ts).
-    muet: distributeur(commune)?.avis ? muetPour(w.coupures?.value.injoignable, commune, avis.length) : undefined,
+    muet: distributeur(commune, now)?.avis ? muetPour(w.coupures?.value.injoignable, commune, avis.length) : undefined,
     secheresse: w.secheresse?.value.communes.find((c) => c.commune === commune),
     robinet: w.eau?.value.communes.find((c) => c.commune === commune),
   };
@@ -77,11 +77,12 @@ export function derniersAvis(commune: string, w: WaterCopies, shown: { titre: st
  * The networks of the commune's tap water, the districts the ARS gives for each, and its last sample: its day and the
  * ARS's conclusion, quoted, never « potable » nor « conforme » said by us; a day long past said as it is.
  */
-export function reseauxCommune(commune: string, c: EauAnswer["communes"][number]): string {
+export function reseauxCommune(commune: string, c: EauAnswer["communes"][number], now: Date = new Date()): string {
   const rows = c.reseaux_detail;
   if (!rows?.length) return "";
-  const dist = distributeur(commune);
-  const by = dist && !dist.partage ? html`, géré${rows.length > 1 ? "s" : ""} par ${dist.nom}` : "";
+  const dist = distributeur(commune, now);
+  // A change announced (RELEVES): the ARS's networks, not yet under the new distributor's name.
+  const by = dist && !dist.partage && !dist.annonce ? html`, géré${rows.length > 1 ? "s" : ""} par ${dist.nom}` : "";
   // « Au Tampon », « Aux Avirons », « À Saint-Paul »: no verb to agree with the commune's name.
   const at = a(commune);
   return html`<p>${at.charAt(0).toUpperCase() + at.slice(1)}, l'eau du robinet passe par ${rows.length} réseau${rows.length > 1 ? "x" : ""} de distribution${by}, d'après l'ARS :</p>
@@ -102,11 +103,11 @@ export function secheresseLigne(c: SecheresseAnswer["communes"][number] | undefi
  * The two questions of the commune's water, each only with its data: who distributes it, from the ARS, and
  * its last sample with the ARS's conclusion, quoted. No number nor address of a distributor: the site has none.
  */
-export function eauFaq(commune: string, c: EauAnswer["communes"][number] | undefined): Faq[] {
+export function eauFaq(commune: string, c: EauAnswer["communes"][number] | undefined, now: Date = new Date()): Faq[] {
   const faq: Faq[] = [];
-  const dist = distributeur(commune);
+  const dist = distributeur(commune, now);
   const qui = dist?.partage ? dist.partage.par.map((d) => d.nom).join(" et ") : dist?.nom;
-  if (qui) faq.push({ q: `Qui distribue l'eau ${a(commune)}\u00a0?`, a: html`${qui.charAt(0).toUpperCase() + qui.slice(1)}, d'après l'ARS.`.texte });
+  if (qui) faq.push({ q: `Qui distribue l'eau ${a(commune)}\u00a0?`, a: (dist?.annonce ? html`${qui.charAt(0).toUpperCase() + qui.slice(1)}${depuis(dist)}, d'après ${selon(dist)}.` : html`${qui.charAt(0).toUpperCase() + qui.slice(1)}, d'après l'ARS.`).texte });
   const last = [...(c?.reseaux_detail ?? [])].filter((r) => r.derniere_analyse).sort((x, y) => y.derniere_analyse!.localeCompare(x.derniere_analyse!))[0];
   if (last) {
     const conclusion = last.conclusion?.trim();
@@ -160,7 +161,7 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
   const d = w.coupures?.value;
   const path = `/coupures-eau/${p.slug}`;
   const url = `${origin}${path}`;
-  const x = waterOf(p.nom, w);
+  const x = waterOf(p.nom, w, now);
   const dist = x.distributeur;
   const at = w.coupures ? leAt(lusLe(w.coupures, dist?.site)) : "";
   const by = [...new Set(x.avis.map((n) => n.distributeur))].join(", ") || dist?.nom || "le distributeur";
@@ -238,7 +239,7 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
 
   const unreadShare = dist?.partage?.par.filter((x) => !x.site).map((x) => x.nom) ?? [];
   const distBlock = html`<div class="card">${brut(icon("drop"))}<h3>Le distributeur</h3>${dist
-      ? html`${dist.partage ? html`<p>${phrasePartage(p.nom, dist.partage)}</p>` : html`<p><b>${dist.nom}</b> distribue l'eau ${where}, d'après le contrôle sanitaire de l'ARS.</p>`}${dist.avis
+      ? html`${dist.partage ? html`<p>${phrasePartage(p.nom, dist.partage)}</p>` : dist.annonce ? html`<p><b>${dist.nom}</b> distribue l'eau ${where}${depuis(dist)}, d'après ${selon(dist)}.</p>` : html`<p><b>${dist.nom}</b> distribue l'eau ${where}, d'après le contrôle sanitaire de l'ARS.</p>`}${dist.avis
           ? dist.site === CIREST.site
             ? html`<p>Les avis de la commune, publiés par la CIREST, sont relus au moins toutes les 30 minutes : <a href="${dist.site}" rel="noopener">les avis de la CIREST</a>.</p>`
             : dist.site === MAIRIE_SAINTE_MARIE
@@ -271,10 +272,10 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
   const sec = secheresseLigne(x.secheresse, w.secheresse?.value.arrete);
   const tap = x.robinet || sec
     ? html`<section aria-labelledby="h-robinet"><div class="sec-h"><p class="eyebrow">Contrôle sanitaire de l'ARS</p><h2 id="h-robinet">L'eau du robinet ${where}</h2></div>
-  ${x.robinet ? html`${brut(reseauxCommune(p.nom, x.robinet))}
+  ${x.robinet ? html`${brut(reseauxCommune(p.nom, x.robinet, now))}
   <ul class="zones">${brut(tapCard(x.robinet))}</ul>` : ""}${brut(sec)}<p class="note"><a href="/eau">L'eau du robinet de chaque commune, et la baignade →</a></p></section>`
     : html`<p class="note"><a href="/eau">La qualité de l'eau du robinet, commune par commune →</a></p>`;
-  const faq = eauFaq(p.nom, x.robinet);
+  const faq = eauFaq(p.nom, x.robinet, now);
 
   const others = html`<section aria-labelledby="h-autres"><div class="sec-h"><h2 id="h-autres">Les autres communes</h2></div>
   <p>${COMMUNES.filter((c) => c.slug !== p.slug).map((c, i) => html`${i ? " · " : ""}<a href="/coupures-eau/${c.slug}">${c.nom}</a>`)}</p>

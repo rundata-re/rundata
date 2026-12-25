@@ -1,6 +1,6 @@
 import { apresCyclone } from "../eau/cyclone.js";
 import type { Cache, Cached } from "../cache.js";
-import { distributeur, GUIDES_AVIS, LIENS, lues, nomDit, partage, phrasePartage, SITES_DISTRIBUTEURS, SOURCE as DISTRIBUTEURS } from "../eau/distributeurs.js";
+import { depuis, distributeur, GUIDES_AVIS, LIENS, lues, nomDit, partage, phrasePartage, selon, SITES_DISTRIBUTEURS, SOURCE as DISTRIBUTEURS } from "../eau/distributeurs.js";
 import { resolvePlace } from "../places/resolve.js";
 import * as notices from "../providers/avis-eau.js";
 import { BACK, lifts } from "../providers/avis-eau.js";
@@ -353,7 +353,7 @@ export async function coupuresEau(cache: Cache, lieu: string | undefined, now = 
   const mine = live.filter((n) => n.communes.includes(commune));
   const dry = doNotDrink(all, commune);
   // Its distributor's notices are read (src/eau/distributeurs.ts), or some notice names it.
-  const dist = distributeur(commune);
+  const dist = distributeur(commune, now);
   const covered = !!dist?.avis || all.some((n) => n.communes.includes(commune));
   // Not read: the distributor the ARS names, as on the commune's page (worded for the site); none named, the plain sentence.
   const unread = covered ? undefined : dist;
@@ -380,10 +380,10 @@ export async function coupuresEau(cache: Cache, lieu: string | undefined, now = 
     ? `Les avis de coupure ${de(commune)} sont publiés par ${dist!.nom} sur son site, ${GUIDES_AVIS[commune].ou}\u00a0: ${siteGuide}. La mairie peut aussi vous renseigner.`
     : lus && /^(?:la )?(?:ville|commune|mairie)\b/i.test(lus.publie_par) ? "Une coupure peut être annoncée ailleurs." : "Une coupure peut être annoncée ailleurs, par la mairie par exemple.";
   const where = !lus
-    ? (dist ? `. D'après l'ARS, ${nomDit(dist)} distribue l'eau ${a(commune)}, et rundata.re ne lit pas ses avis` : "")
+    ? (dist ? `. D'après ${selon(dist)}, ${nomDit(dist)} distribue l'eau ${a(commune)}${depuis(dist)}, et rundata.re ne lit pas ses avis` : "")
     : lus.distributeur === lus.publie_par
-      ? ` sur le site ${deNom(lus.publie_par)}${lu}\u00a0: ${lus.lien}${shared ? "" : `. D'après l'ARS, ${lus.distributeur} y distribue l'eau`}`
-      : ` sur le site ${deNom(lus.publie_par)}${lu}\u00a0: ${lus.lien}${shared || !lus.distributeur ? "" : `. D'après l'ARS, ${lus.distributeur} distribue l'eau ${a(commune)}`}`;
+      ? ` sur le site ${deNom(lus.publie_par)}${lu}\u00a0: ${lus.lien}${shared || !dist ? "" : `. D'après ${selon(dist)}, ${lus.distributeur} y distribue l'eau${depuis(dist)}`}`
+      : ` sur le site ${deNom(lus.publie_par)}${lu}\u00a0: ${lus.lien}${shared || !lus.distributeur || !dist ? "" : `. D'après ${selon(dist)}, ${lus.distributeur} distribue l'eau ${a(commune)}${depuis(dist)}`}`;
   // A distributor's own site, linked only (SITES_DISTRIBUTEURS): what the commune's page links.
   const siteDist = unread ? SITES_DISTRIBUTEURS[unread.nom] : undefined;
   // Its feed did not answer at the last read: its notices kept said so, or its read said failed, never « aucun avis ».

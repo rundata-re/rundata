@@ -956,7 +956,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
     ...(l.volcan?.value.sources ?? []),
     ...(l.electricite?.value.sources ?? []),
   ];
-  const faq = communeFaq(p.nom, p.slug, l.commune?.value.bus?.desservis);
+  const faq = communeFaq(p.nom, p.slug, l.commune?.value.bus?.desservis, now);
   const body = html`<section id="en-ce-moment" aria-labelledby="h-now">
   <div class="sec-h"><p class="eyebrow">En direct</p><h2 id="h-now">${p.nom} en ce moment</h2>
 </div>

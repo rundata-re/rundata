@@ -3,7 +3,7 @@
  * site already has, each asked only when its data exists. Its own figures for each commune, and durable; no person
  * named (no mayor, no elected official). The commune's portrait is for later.
  */
-import { distributeur, phrasePartage } from "../eau/distributeurs.js";
+import { depuis, distributeur, phrasePartage, selon } from "../eau/distributeurs.js";
 import { reseauxDe } from "../providers/transit.js";
 import * as mf from "../providers/vigilance.js";
 import { a, de } from "../tools/format.js";
@@ -25,16 +25,16 @@ const liste = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1
  * The questions of a commune, each only with its data. `slug`: the commune's, for the link to its water cuts.
  * `desservis`: its stops most served, linked after its networks (wording validated on 22/11/2026).
  */
-export function communeFaq(commune: string, slug: string, desservis: { nom: string; page: string }[] = []): Faq[] {
+export function communeFaq(commune: string, slug: string, desservis: { nom: string; page: string }[] = [], now: Date = new Date()): Faq[] {
   const faq: Faq[] = [];
-  const d = distributeur(commune);
+  const d = distributeur(commune, now);
   if (d) {
     faq.push({
       q: `Qui distribue l'eau ${a(commune)} ?`,
       // Shared between distributors: each with its networks, then where the notices read are (only ever read).
       a: (d.partage
         ? html`${phrasePartage(commune, d.partage)} Les avis de coupure de ${d.nom} sont sur <a href="/coupures-eau/${slug}">la page Coupures d'eau ${de(commune)}</a>.`
-        : html`${d.nom}, d'après le contrôle sanitaire de l'ARS. ${d.avis
+        : html`${d.nom}${d.annonce ? html`${depuis(d)}, d'après ${selon(d)}.` : html`, d'après le contrôle sanitaire de l'ARS.`} ${d.avis
         ? html`Les avis de coupure sont sur <a href="/coupures-eau/${slug}">la page Coupures d'eau ${de(commune)}</a>.`
         : "Ses avis ne sont pas encore lus par rundata.re : adressez-vous à la mairie ou au distributeur."}`).texte,
     });

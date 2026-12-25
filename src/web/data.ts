@@ -2467,7 +2467,10 @@ export const ISLAND_ALONE_MS = 2000;
  *
  * A copy made before the last midnight in La Réunion is due whatever its age, and every view waits up to `waitMs` for
  * it to be built again, as a reader does: what it says of the day (« aujourd'hui », the forecast's first day, a count
- * of days) would be yesterday's. A copy made at 23:58 is 3 minutes old at 00:01, within FRESH_SECONDS. *
+ * of days) would be yesterday's. Past the wait it is never served, with `old` or without: the page goes without its
+ * live block (24/12/2026, the home page and /evenements were given copies of 23:45 to 23:58 after midnight). A copy
+ * made at 23:58 is 3 minutes old at 00:01, within FRESH_SECONDS.
+ *
  * `old`: what a view does with a copy too old to be told as the present (`OldCopy`).
  *
  * `withoutCopyMs`: how long a view waits for the build when this data center has no copy it can serve (none, or one
@@ -2571,7 +2574,8 @@ async function snapshotOf<T>(
   if (!got) {
     background(any.catch(() => undefined));
     const age = seen && now.getTime() - seen.fetchedAt.getTime();
-    if (seen?.outdated && age! < KEEP_SECONDS * 1000) {
+    // Of another revision and of the day only: one of the day before would say it as today's, as above.
+    if (seen?.outdated && age! < KEEP_SECONDS * 1000 && daysApart(seen.fetchedAt, now) === 0) {
       console.log(`copie ancienne servie pendant la construction : ${key}, révision ${seen.stamp ?? "sans"}→${stampOf(key, cache.version)}, âge ${Math.round(age! / 60_000)} min`);
       return seen;
     }
@@ -2607,7 +2611,15 @@ async function snapshotOf<T>(
     }
     if (waits) {
       const newer = await within(logged, waitMs);
-      if (newer) return newer;
+      // A refresh that failed gives the last copy back, `stale`: of the day before, refused as below.
+      if (newer && !(yesterday && newer.stale)) return newer;
+      // A copy of the day before is refused even when the page passes no `old`: past the wait, the page goes without its
+      // live block rather than say yesterday's day as today's (24/12/2026 at 00:05, /evenements/… gave a copy of 23:45).
+      if (yesterday) {
+        console.log(`copie refusée pour son âge : ${key}, âge ${Math.round(age / 60_000)} min, d'avant minuit`);
+        background(logged);
+        return null;
+      }
       // The reader got the copy as it was: its age, to see what an assistant was given (the home page waits 800 ms).
       console.log(`copie servie au lecteur pendant son rafraîchissement : ${key}, âge ${Math.round(age / 60_000)} min`);
     }

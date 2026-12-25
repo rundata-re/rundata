@@ -852,7 +852,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
       }]
       : []),
     ...(hikes ? [{ icon: "mountain", nom: hikes.nom, href: hikes.href, live: hikes.live, foot: hikes.foot, more: hikes.more, full: !!hikes.more }] : []),
-    { icon: "music", nom: "Sorties", href: "/evenements", live: communeEvents(p, l.agenda) },
+    { icon: "music", nom: "Sorties", href: "/evenements", live: communeEvents(p, l.agenda, now) },
     ...(children(p) ? [{ icon: "kids", nom: "Enfants", href: enfantsPath(p), live: children(p) }] : []),
     ...(lieux ? [{ icon: "landmark", nom: "À découvrir", ...lieux, full: true }] : []),
     { icon: "calendar", nom: "Soleil et calendrier", href: "/calendrier", live: sunTimes(p, l.calendrier, now) },

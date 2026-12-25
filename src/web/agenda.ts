@@ -319,7 +319,7 @@ export function agendaMarketDays(now: Date): string[] {
 
 export function agendaPage(origin: string, data: Cached<AgendaAnswer> | null, now = new Date(), alerte?: Alerte): string {
   const g = porte(alerte);
-  const d = data?.value;
+  const d = luDuJour(data?.value, now);
   const url = `${origin}/evenements`;
   const today = new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
 
@@ -401,10 +401,33 @@ ${brut(connectorCta("evenements", "les événements de l'île"))}`.texte;
   return layout(origin, { title, description, path: "/evenements", jsonld, alerte, iaAside: true }, band.texte, g.ligne + (body.includes('class="aller"') ? body + ALLER : body));
 }
 
-export function agendaLive(data: Cached<AgendaAnswer> | null): Live | undefined {
+/** The day of La Réunion of `now`, YYYY-MM-DD. */
+const jourDe = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * The copy's rows as they are read at `now`: « lu le 31/12 à 10:19 » of Azenda.re's read (`source_due`) said « lu à
+ * 10:19 » on the 31/12 only. The copy writes the day always: built at 23:45 and read at 00:10, « lu à 10:19 » would be
+ * taken for the new day's (tools/agenda.ts `luAzenda`).
+ */
+export function luDuJour(d: AgendaAnswer | undefined, now: Date): AgendaAnswer | undefined {
+  if (!d) return d;
+  const today = jourDe(now);
+  const dit = `lu le ${today.slice(8, 10)}/${today.slice(5, 7)} à `;
+  const row = <R extends AgendaRow>(r: R): R => (r.source_due?.includes(dit) ? { ...r, source_due: r.source_due.replace(dit, "lu à ") } : r);
+  return { ...d, evenements: d.evenements?.map(row), ce_week_end: d.ce_week_end?.map(row) ?? d.ce_week_end };
+}
+
+/**
+ * The home page's tile. « ce week-end » is the weekend of `now`, not of the copy: a copy of Sunday at 23:50 read on
+ * Monday at 00:10 holds the weekend gone by (/evenements/ce-week-end filters it so too, inWeekend).
+ */
+export function agendaLive(data: Cached<AgendaAnswer> | null, now = new Date()): Live | undefined {
   const d = data?.value;
   if (!d) return undefined;
-  const first = d.ce_week_end[0];
+  const w = weekend(now);
+  const from = [w.du, jourDe(now)].sort()[1];
+  const friday = w.vendredi && from === w.du ? { jour: w.du, heure: w.vendredi } : undefined;
+  const first = d.ce_week_end.find((r) => parJour([r], from, w.au, friday).some((j) => j.evenements.length || j.aussi.length));
   return {
     valeur: `${d.nombre} événement${d.nombre > 1 ? "s" : ""}`,
     detail: first ? html`d'ici quinze jours ; ce week-end : ${first.titre}${first.commune ? html` (${first.commune})` : ""}`.texte : "d'ici quinze jours",

@@ -30,6 +30,7 @@ import { marchesLive, type MarchesAnswer } from "./marches-publics.js";
 import { pecheLive } from "./peche.js";
 import { esc, fenetre, islandMap, type Marker } from "./map.js";
 import { brut, href as lienSur, html, type Html } from "./html.js";
+import { script } from "./scripts-declares.js";
 import { accueilCarte } from "./accueil-carte.js";
 import { casse } from "../tools/casse.js";
 import {
@@ -342,7 +343,7 @@ function tiles(live: Record<string, Live | undefined>, u: Urgent, news: Html | "
   // buses; those without a page after them all, but one that is there only for /chiffres (`horsAccueil`). The tiles stay
   // written as strings, escaped by `tile`.
   const all = [...byUse(CATEGORIES.filter((c) => c.path), u, true), ...CATEGORIES.filter((c) => !c.path && !c.horsAccueil)];
-  return html`<section id="en-ce-moment" aria-labelledby="h-ile">
+  return html`<section id="en-ce-moment" class="loin" aria-labelledby="h-ile">
   <div class="sec-h"><p class="eyebrow">En direct</p>
     <h2 id="h-ile">L'île en ce moment</h2>
     <p>Une page par sujet, mise à jour en continu. Chaque donnée vient d'un organisme public ou d'un projet ouvert, avec son heure et sa source.</p></div>
@@ -357,7 +358,7 @@ function tiles(live: Record<string, Live | undefined>, u: Urgent, news: Html | "
  * 23/12/2026). The hero's « Brancher mon IA » leads to /mcp too; the tiles' « Demandez à votre IA », to this card.
  */
 function assistant(h: HomeLive | null, now: Date): Html {
-  return html`<section id="assistant" aria-labelledby="h-assistant">
+  return html`<section id="assistant" class="loin" aria-labelledby="h-assistant">
   <div class="sec-h"><p class="eyebrow">Comment ça marche</p>
     <h2 id="h-assistant">Branché en 2 minutes, gratuit, sans compte</h2>
     <p>Le connecteur suit le protocole ouvert MCP (Model Context Protocol), compris par la plupart des assistants IA. Il ne reçoit que la question posée à l'outil, par exemple «\u00a0Saint-Paul\u00a0», jamais votre conversation.</p></div>
@@ -396,7 +397,18 @@ export function connectSteps(origin: string): string {
   </ol>`.texte;
 }
 
-const PRINCIPLES = html`<section aria-labelledby="h-lire">
+/**
+ * Before the sections under the hero: until the page has loaded, they are drawn only when they near the screen (style.ts),
+ * so the hero's map is drawn sooner; then, after the frame that follows the load, <html data-dessine> draws them all. Their
+ * reserved heights are in px, so wrong as soon as the text grows: a jump to an anchor, a search or a scroll put back by the
+ * browser would land far from its target (12 000 px below, with the text at 200 %). A visit that arrives at an anchor
+ * (/#communes), a reload and a return draw them all at once, since the browser puts the page at its place while it loads.
+ */
+export const LOIN_SCRIPT =
+  `(()=>{const r=document.documentElement,f=()=>{r.dataset.dessine=""},n=performance.getEntriesByType?performance.getEntriesByType("navigation")[0]:null;` +
+  `if(location.hash||n&&(n.type==="reload"||n.type==="back_forward"))f();else addEventListener("load",()=>requestAnimationFrame(()=>setTimeout(f)))})()`;
+
+const PRINCIPLES = html`<section class="loin" aria-labelledby="h-lire">
   <div class="sec-h"><p class="eyebrow">Bon à savoir</p><h2 id="h-lire">D'où viennent ces données</h2></div>
   <div class="three">
     <div class="card">${brut(icon("gauge"))}<h3>Datées et sourcées</h3><p>Chaque valeur vient avec son heure et sa source. Une mesure vient d'un capteur, un horaire est celui que publie le réseau, une prévision vient d'un modèle et porte toujours l'étiquette <span class="badge p">Prévision</span>.</p></div>
@@ -453,9 +465,10 @@ export function homePage(origin: string, h: HomeLive | null, now = new Date(), a
   ${carte != null ? brut(carte) : heroMap(h)}
 </div></div>`.texte;
   const body = html`${brut(champ("aller"))}
+${brut(script(LOIN_SCRIPT))}
 ${tiles(live, u, happening(h, now))}
 ${assistant(h, now)}
-<section id="communes" aria-labelledby="h-communes">
+<section id="communes" class="loin" aria-labelledby="h-communes">
   <div class="sec-h"><p class="eyebrow">Partout sur l'île</p><h2 id="h-communes">Votre commune en direct</h2>
   <p>Pour chaque commune : ses prochaines sorties, ses sentiers, la météo de sa station et sa mairie ouverte ou non ; la mer, les bus et le reste sont sur sa page. Les cirques, le volcan et les plages ont leur page météo. <a href="/communes">Toutes les communes →</a></p></div>
   ${brut(placeLinks(undefined, true))}

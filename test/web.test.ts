@@ -781,13 +781,25 @@ describe("page data", () => {
     expect(builds).toBe(2);
   });
 
+  /**
+   * A build too long for the wait of a view, ended only when the test lets it go: the wait runs out first whatever the
+   * load of the machine. A build of 30 ms against a wait of 5 ms lost that race once in a full run (25/12/2026), the
+   * machine busy between the start of the build and the start of the wait.
+   */
+  function held<T>(value: T) {
+    let release!: () => void;
+    const open = new Promise<void>((r) => (release = r));
+    return { build: async () => (await open, value), release };
+  }
+
   it("is sent without its live block when it takes too long, and finished in the background", async () => {
     const c = new Cache(new MemoryStore(), () => NOW.getTime());
     const later: Promise<unknown>[] = [];
-    const slow = () => new Promise<number>((r) => setTimeout(() => r(42), 30));
-    expect(await snapshot(c, "k", slow, (p) => later.push(p), NOW, 5)).toBeNull();
+    const { build, release } = held(42);
+    expect(await snapshot(c, "k", build, (p) => later.push(p), NOW, 5)).toBeNull();
+    release();
     await Promise.all(later);
-    expect((await snapshot(c, "k", slow, () => {}, NOW, 5))?.value).toBe(42);
+    expect((await snapshot(c, "k", build, () => {}, NOW, 5))?.value).toBe(42);
   });
 
   it("built before its family's revision was raised, is served at once at the first view after the deploy, built again behind", async () => {
@@ -810,7 +822,6 @@ describe("page data", () => {
   // 29/10/2026: « L'actualité se charge : rechargez la page » on /actualites at the first view after the deploy of #471,
   // which raised its revision, its copy of 3 minutes before still there.
   describe("built again after a deploy, too long for the wait", () => {
-    const slow = () => new Promise<string>((r) => setTimeout(() => r("nouvelle"), 30));
     /** A view of a page whose copy, if any, is `ageMs` old and stamped `version`, then the view after its build. */
     async function views(ageMs?: number, version?: string) {
       const store = new MemoryStore();
@@ -818,11 +829,13 @@ describe("page data", () => {
       const c = new Cache(store, () => NOW.getTime(), false, undefined, "2.0.0");
       const later: Promise<unknown>[] = [];
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      const first = await snapshot(c, "web:lieu:essai", slow, (p) => later.push(p), NOW, 5);
+      const { build, release } = held("nouvelle");
+      const first = await snapshot(c, "web:lieu:essai", build, (p) => later.push(p), NOW, 5);
       const said = log.mock.calls.map((x) => String(x[0])).filter((x) => x.startsWith("copie ancienne"));
       log.mockRestore();
+      release();
       await Promise.all(later);
-      return { first, said, next: (await snapshot(c, "web:lieu:essai", slow, () => {}, NOW, 5))?.value };
+      return { first, said, next: (await snapshot(c, "web:lieu:essai", build, () => {}, NOW, 5))?.value };
     }
 
     it("serves the copy of another revision as it is, said in the log and not kept, its build going on behind", async () => {

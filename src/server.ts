@@ -152,7 +152,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1397";
+export const VERSION = "1.0.1398";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -372,6 +372,8 @@ const schemasGardes = new Map<string, { signature: string; schema: z.ZodObject }
 // built for each /mcp request, and the fields never change while the isolate runs.
 const formes = new Map<string, z.ZodRawShape>();
 export let formesFaites = 0;
+/** Whether a tool's input fields are kept for the isolate (test/serveur-formes.test.ts). */
+export const formeGardee = (name: string) => formes.has(name);
 function forme<S extends z.ZodRawShape>(name: string, make: () => S): S {
   let f = formes.get(name) as S | undefined;
   if (!f) { formes.set(name, (f = make())); formesFaites++; }

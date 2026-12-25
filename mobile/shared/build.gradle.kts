@@ -8,7 +8,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val ktor = "3.6.2"
+val ktor = "3.6.3"
 
 kotlin {
     android {

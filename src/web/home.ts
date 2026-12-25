@@ -113,7 +113,7 @@ function lives(h: HomeLive | null, now: Date): Record<string, Live | undefined> 
     sport: sportLive(h?.sport ?? null),
     cyclones: cyclonesLive(h?.cyclones ?? null),
     historique: historiqueLive(h?.historique ?? null, now),
-    agenda: agendaLive(h?.agenda ?? null),
+    agenda: agendaLive(h?.agenda ?? null, now),
     actualites: actualitesLive(h?.actualites ?? null),
     air: airLive(h?.air ?? null, now),
     electricite: electriciteLive(h?.electricite ?? null, now),

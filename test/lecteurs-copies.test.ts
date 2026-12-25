@@ -341,11 +341,15 @@ describe("a page's own copy too old to be told as the present (web/site.ts `oldC
     expect(got.lines).toContain(`copie servie au lecteur pendant son rafraîchissement : ${KEY}, âge 60 min`);
   });
 
-  it("gives a link's preview the copy, dated, at HOME_READER_WAIT_MS", async () => {
+  it("gives a link's preview a copy of the day, dated, at HOME_READER_WAIT_MS; one of the day before, nothing", async () => {
     expect(oldCopy(new Request("https://rundata.re/", { headers: { "user-agent": FB } }))).toBeUndefined();
-    const got = await read(FB, 1085);
+    const got = await read(FB, 300);
     expect(got).toMatchObject({ value: 1, at: HOME_READER_WAIT_MS, built: 2 });
-    expect(got.lines).toContain(`copie servie au lecteur pendant son rafraîchissement : ${KEY}, âge 1085 min`);
+    expect(got.lines).toContain(`copie servie au lecteur pendant son rafraîchissement : ${KEY}, âge 300 min`);
+    // Made before midnight: past the wait, the page without its live block rather than yesterday's figures as today's.
+    const eve = await read(FB, 1085);
+    expect(eve).toMatchObject({ value: null, at: HOME_READER_WAIT_MS, built: 2 });
+    expect(eve.lines).toContain(`copie refusée pour son âge : ${KEY}, âge 1085 min, d'avant minuit`);
   });
 
   it("gives a person the page without its live block for a copy made before midnight, and an old one of today at once", async () => {

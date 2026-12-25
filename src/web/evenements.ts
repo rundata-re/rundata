@@ -6,7 +6,7 @@ import type { Cached } from "../cache.js";
 import type { AgendaAnswer, Alerte } from "./data.js";
 import { porte } from "./aller.js";
 import { agendaNotes, connectorCta, jourMois, loading, sourcesNote, warnings, webPage } from "./domains.js";
-import { agendaEvents, agendaRow, agendaTabs, couvertPli, GENRE_SCRIPT, GENRES, jourCompte, lignesDuJour, longDay, longsCard, luesNote } from "./agenda.js";
+import { agendaEvents, agendaRow, agendaTabs, couvertPli, GENRE_SCRIPT, GENRES, jourCompte, lignesDuJour, longDay, longsCard, luDuJour, luesNote } from "./agenda.js";
 import { AHEAD_DAYS, type Jour, longRun, occurrences, parJour, weekend, type Weekend } from "../tools/agenda.js";
 import { forecastLinks } from "./liens.js";
 import { brut, html, type Html } from "./html.js";
@@ -109,7 +109,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many
 
 export function weekendPage(origin: string, data: Cached<AgendaAnswer> | null, now = new Date(), alerte?: Alerte): string {
   const g = porte(alerte);
-  const d = data?.value;
+  const d = luDuJour(data?.value, now);
   const path = "/evenements/ce-week-end";
   const url = `${origin}${path}`;
   const w = weekend(now);
@@ -203,7 +203,7 @@ export const CONCERTS_HOOK = "Ce soir et dans les deux semaines à venir : les c
 
 export function concertsPage(origin: string, data: Cached<AgendaAnswer> | null, now = new Date(), alerte?: Alerte): string {
   const g = porte(alerte);
-  const d = data?.value;
+  const d = luDuJour(data?.value, now);
   const path = "/evenements/concerts";
   const url = `${origin}${path}`;
   const today = localDay(now);

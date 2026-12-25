@@ -95,8 +95,8 @@ describe("a copy made before midnight, read after it", () => {
     expect(await served(at("2026-11-01T00:00:30"), AFTER)).toEqual({ value: "copie 1", builtBefore: 1, built: 1 });
   });
 
-  it("serves the copy of the eve when its build takes longer than the page waits, and builds it behind", async () => {
-    expect(await served(EVE, AFTER, 400)).toEqual({ value: "copie 1", builtBefore: 2, built: 2 });
+  it("never serves the copy of the eve when its build takes longer than the page waits: the page without it, built behind", async () => {
+    expect(await served(EVE, AFTER, 400)).toEqual({ value: undefined, builtBefore: 2, built: 2 });
   });
 
   it("brings a tile of the eve up to date at 00:01, however young", async () => {

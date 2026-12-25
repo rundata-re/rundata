@@ -16,6 +16,8 @@ export interface Distributeur {
   par?: string;
   /** The commune's water shared between several distributors (partage): this one is the one whose notices are read. */
   partage?: Partage;
+  /** Said by a notice, not by the ARS's samples: a change of distributor announced, in force since its day (RELEVES). */
+  annonce?: { par: string; depuis: string; lien: string };
 }
 
 /** A commune whose samples name more than one distributor: each with its networks, as the ARS gives them; none chosen. */
@@ -111,6 +113,27 @@ export const GUIDES_AVIS: Readonly<Record<string, { ou: string; bandeau: string;
 
 export const SITES_DISTRIBUTEURS: Readonly<Record<string, string>> = { "CISE Réunion": "https://www.cise-reunion.re/", "Sudéau": "https://www.sudeau.re/" };
 
+/**
+ * A commune whose distributor changes on a known day, announced by the outgoing one before the ARS's samples name the
+ * new one: from that day (midnight in La Réunion), the new distributor, credited to that notice, never to the ARS.
+ * - Bras-Panon: O2LEST after runéo on 01/01/2027 (runéo's flash info of 18/12/2026); its notices stay read through
+ *   the CIREST, as at the other communes of the east O2LEST serves, and its site is not linked.
+ */
+export const RELEVES: Readonly<Record<string, { ars: string; depuis: string; dit: string; par: string; lien: string }>> = {
+  "Bras-Panon": {
+    ars: "O2LEST",
+    depuis: "2026-12-31T20:00:00Z",
+    dit: "1er janvier 2027",
+    par: "runéo",
+    lien: "https://www.runeo.re/flash-info/information-abonnes-bras-panon-changement-de-delegataire-au-1er-janvier-2027",
+  },
+};
+
+/** Who says who distributes: « l'ARS », or the notice of a change (RELEVES). */
+export const selon = (d: Distributeur) => d.annonce?.par ?? "l'ARS";
+/** Since when, for a change announced: « depuis le 1er janvier 2027 », after the verb; nothing for the ARS's. */
+export const depuis = (d: Distributeur) => (d.annonce ? ` depuis le ${d.annonce.depuis}` : "");
+
 export const BUILT = data.construit;
 export const SOURCE = data.source;
 
@@ -164,8 +187,15 @@ export function partageLu(commune: string, d: Distributeur & { partage: Partage 
   };
 }
 
-export function distributeur(commune: string): Distributeur | undefined {
-  const raw = (data.communes as Record<string, string | null>)[commune];
+export function distributeur(commune: string, now: Date = new Date()): Distributeur | undefined {
+  const releve = RELEVES[commune];
+  const change = releve && now.getTime() >= Date.parse(releve.depuis) ? releve : undefined;
+  const d = distributeurArs(commune, change?.ars);
+  return d && change ? { ...d, annonce: { par: change.par, depuis: change.dit, lien: change.lien } } : d;
+}
+
+function distributeurArs(commune: string, nouveau?: string): Distributeur | undefined {
+  const raw = nouveau ?? (data.communes as Record<string, string | null>)[commune];
   if (!raw) {
     // Shared: the one whose notices are read, the CIREST's communes all read; none read, none named.
     const p = partage(commune);
@@ -181,6 +211,6 @@ export function distributeur(commune: string): Distributeur | undefined {
 }
 
 /** The communes whose notices of cuts are read, in alphabetical order: what « avis lus » says on every page. */
-export function lues(): string[] {
-  return Object.keys(data.communes).filter((c) => distributeur(c)?.avis).sort((x, y) => x.localeCompare(y, "fr"));
+export function lues(now: Date = new Date()): string[] {
+  return Object.keys(data.communes).filter((c) => distributeur(c, now)?.avis).sort((x, y) => x.localeCompare(y, "fr"));
 }

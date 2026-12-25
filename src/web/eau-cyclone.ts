@@ -22,8 +22,8 @@ const COMMUNES = PAGES.filter((p) => p.commune).map((p) => p.nom);
 export const distributeursLus = () => new Set(COMMUNES.map((c) => distributeur(c)).filter((d) => d?.avis).map((d) => d!.nom)).size;
 
 /** Whose notices are read for a commune, in a sentence. */
-export function coverageLine(commune: string): string {
-  const d = distributeur(commune);
+export function coverageLine(commune: string, now: Date = new Date()): string {
+  const d = distributeur(commune, now);
   const where = a(commune);
   if (!d) {
     // Shared between distributors none of whose notices are read: each named with its networks.
@@ -53,17 +53,17 @@ const foot = html`<p class="note">Distributeurs d'après le contrôle sanitaire 
 export function cycloneWater(now: Date, commune?: string): { html: string; lead: boolean } {
   const lead = inSeason(now);
   let lines: Html;
-  if (commune) lines = html`<p>${coverageLine(commune)}</p>`;
+  if (commune) lines = html`<p>${coverageLine(commune, now)}</p>`;
   else {
-    const read = COMMUNES.filter((c) => distributeur(c)?.avis);
-    const unread = COMMUNES.filter((c) => distributeur(c) && !distributeur(c)!.avis);
+    const read = COMMUNES.filter((c) => distributeur(c, now)?.avis);
+    const unread = COMMUNES.filter((c) => distributeur(c, now) && !distributeur(c, now)!.avis);
     // Shared between distributors none of whose notices are read: named together.
-    const shared = COMMUNES.filter((c) => !distributeur(c) && partage(c));
-    const unknown = COMMUNES.filter((c) => !distributeur(c) && !partage(c));
+    const shared = COMMUNES.filter((c) => !distributeur(c, now) && partage(c));
+    const unknown = COMMUNES.filter((c) => !distributeur(c, now) && !partage(c));
     const links = (list: string[]) => list.map((c, i) => html`${i ? ", " : ""}${link(c)}`);
     lines = html`<ul class="plain" id="communes-lues">
   <li><b>Avis lus</b> : ${links(read)}.</li>
-  <li><b>Avis non lus par rundata.re</b> : ${[...new Set(unread.map((c) => distributeur(c)!.nom))].map((nom, i) => html`${i ? ", " : ""}${nom} (${links(unread.filter((c) => distributeur(c)!.nom === nom))})`)}${shared.map((c) => html`, ${partage(c)!.par.map((x) => x.nom).join(" et ")} (${link(c)})`)}.</li>
+  <li><b>Avis non lus par rundata.re</b> : ${[...new Set(unread.map((c) => distributeur(c, now)!.nom))].map((nom, i) => html`${i ? ", " : ""}${nom} (${links(unread.filter((c) => distributeur(c, now)!.nom === nom))})`)}${shared.map((c) => html`, ${partage(c)!.par.map((x) => x.nom).join(" et ")} (${link(c)})`)}.</li>
   ${unknown.length ? html`<li><b>Distributeur non identifié</b> : ${links(unknown)}.</li>` : ""}
 </ul>`;
   }

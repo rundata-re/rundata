@@ -521,7 +521,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     ? forSummary(littoral(read, now, LITTORAL_SUMMARY_HOURS), now) ?? (covered && !littoral(read, now) ? LITTORAL_NONE : undefined)
     : undefined;
   const avis = l.coupures?.value.avis.filter((n) => n.communes.includes(nom)) ?? [];
-  const dist = distributeur(nom);
+  const dist = distributeur(nom, now);
   // Its distributor's feed did not answer at the last read (tools/coupures.ts).
   const waterSilent = dist?.avis ? muetPour(l.coupures?.value.injoignable, nom, avis.length) : undefined;
   const events = (l.agenda?.value.evenements ?? []).filter((r) => r.commune === nom && repris(r) && occurrences(r).some((o) => o.du <= today && today <= o.au));

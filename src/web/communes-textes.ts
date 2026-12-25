@@ -82,7 +82,7 @@ export const TEXTES: Record<string, readonly [string, string]> = {
   ],
   "bras-panon": [
     "Bras-Panon est une commune de l'Est, entre Saint-André et Saint-Benoît : 13\u00a0012 habitants d'après l'INSEE, sur 88\u00a0km². C'est une terre de vanille, et la coopérative Provanille fait visiter la culture et la préparation des gousses.",
-    "Cette page suit Bras-Panon aujourd'hui : la météo mesurée, l'eau distribuée par runéo et les coupures annoncées, la vigilance, les bus d'Estival et du Car Jaune, les sorties, ainsi que les 6 écoles, le collège et les 2 lycées. Chaque information donne sa source et son heure.",
+    "Cette page suit Bras-Panon aujourd'hui : la météo mesurée, l'eau du robinet et les coupures annoncées, la vigilance, les bus d'Estival et du Car Jaune, les sorties, ainsi que les 6 écoles, le collège et les 2 lycées. Chaque information donne sa source et son heure.",
   ],
   "salazie": [
     "Salazie est le cirque de l'Est : 7\u00a0268 habitants d'après l'INSEE, sur 104\u00a0km². Les cirques et les remparts de l'île sont inscrits au patrimoine mondial de l'UNESCO depuis 2010. Le village de Hell-Bourg a gardé ses cases créoles, dont la Maison Folio, classée monument historique. La cascade du Voile de la Mariée se voit depuis la route du cirque, et 28 sentiers de l'ONF passent sur la commune.",

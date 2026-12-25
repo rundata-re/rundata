@@ -65,7 +65,7 @@ describe("the home page's island", () => {
     expect(sujets(live, NOW).map((s) => s.id).sort()).toEqual([...IDS].sort());
     expect(problemes(live, NOW)).toEqual([]);
     // The outing still to come, never the cancelled one; « Ce soir » only after 17 h.
-    expect(html).toContain("Concert au kiosque…");
+    expect(html).toMatch(/class="t2"[^>]*>Concert[^<]*…</);
     expect(html).not.toContain("Fête annulée");
     // Its hour on line 1, on a phone as on a wide screen.
     for (const name of ["tel", "large"]) expect(layout(html, name)).toContain(">AUJOURD&#39;HUI · 19:00<");
@@ -87,6 +87,11 @@ describe("the home page's island", () => {
     expect(tip("velos")).toEqual(["Saint-Pierre 12, dans 2 stations", "", "d&#39;après Altervélo, lu à\u00a010:00"]);
     expect(tip("elec")).toEqual(["316 MW produits", "", "à\u00a010:15, d&#39;après EDF"]);
     expect(tip("sortie")).toEqual(["Concert au kiosque du front de mer", "", "Le Tampon, à\u00a019:00, d&#39;après son agenda en ligne"]);
+    // The outing's title said once and whole to a screen reader, its cut only shown: on a phone as on a wide screen.
+    for (const name of ["tel", "large"]) {
+      expect(/data-k="sortie" data-h="sortie" aria-label="([^"]*)"/.exec(layout(html, name))![1])
+        .toBe("Aujourd&#39;hui · 19:00\u00a0: Concert au kiosque du front de mer, Le Tampon, à\u00a019:00, d&#39;après son agenda en ligne, voir le détail");
+    }
     // The agenda named when the copy gives its source.
     const port = sujets({ agenda: cached({ evenements: [(live.agenda as unknown as { value: { evenements: unknown[] } }).value.evenements[1]] }) }, NOW)[0];
     expect(port.tip.detail).toBe("Le Port, à\u00a019:30, d'après l'agenda de la commune du Port");

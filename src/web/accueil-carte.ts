@@ -132,6 +132,9 @@ export interface Sujet {
   summit?: boolean;
   /** Its value is never cut: too long for the label, it goes on two lines (« pas d'éruption annoncée », whole). */
   entier?: boolean;
+  /** Its value is only its bubble's place as the label shows it (an outing's title, cut to three words): the aria name
+   * says the place once, whole, and not the cut before it. */
+  coupe?: boolean;
   /** Météo: its places are the temperatures' discs, drawn by the map. */
   temp?: boolean;
   /** Its tracks between its places are not drawn at rest: the pulse makes them grow (Météo, vélos, sentiers, routes). */
@@ -248,7 +251,7 @@ function sortie(h: HomeLive, now: Date): Sujet | undefined {
   const where = r.position ? (project(r.position.lon, r.position.lat) as P) : r.commune ? placeOf(r.commune) : undefined;
   const lu = d.lus_le ?? iso(h.agenda!.fetchedAt);
   return {
-    id: "sortie", k, src: at ?? (r.commune ?? ""), value: words3(r.titre), color: COLOURS.sortie, href: HREF.sortie,
+    id: "sortie", k, src: at ?? (r.commune ?? ""), value: words3(r.titre), coupe: true, color: COLOURS.sortie, href: HREF.sortie,
     pts: where ? [where] : [],
     tip: {
       place: r.titre,
@@ -812,8 +815,8 @@ function soft(ps: P[], r = 16): string {
 
 const lengthOf = (ps: P[]) => Math.round(ps.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - ps[i][0], p[1] - ps[i][1]), 0));
 
-/** The aria name of a label's link: what it shows, then its bubble's lines. */
-const said = (s: Sujet, tip = s.tip) => `${s.k}${s.src ? ` · ${s.src}` : ""}\u00a0: ${s.value}. ${tip.place}${tip.value ? `\u00a0: ${tip.value}` : ""}, ${tip.detail}, voir le détail`;
+/** The aria name of a label's link: what it shows, then its bubble's lines; a value that only cuts the place, not said. */
+const said = (s: Sujet, tip = s.tip) => `${s.k}${s.src ? ` · ${s.src}` : ""}\u00a0: ${s.coupe ? "" : `${s.value}. `}${tip.place}${tip.value ? `\u00a0: ${tip.value}` : ""}, ${tip.detail}, voir le détail`;
 
 /**
  * The drawings already made in this isolate, by what their places and tracks depend on: a page drawn again with the same

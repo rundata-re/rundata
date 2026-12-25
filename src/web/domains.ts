@@ -1030,7 +1030,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
     <p class="pill">Analyses de l'ARS${firstSample && lastSample ? html` · ${duAu(firstSample, lastSample)}` : ""}</p>
     <h1>Qualité de l'eau à La Réunion</h1>
     ${status}
-    ${brut(ask(`Dolo lé bon La Rényon ? Gèt si ${url} é di amwin pou l'Ermitage é pou Sin-Pyèr.`,
+    ${brut(ask("",
       `L'eau est-elle bonne pour se baigner à La Réunion ? Lis ${url} et dis-moi pour la plage de l'Hermitage et l'eau du robinet à Saint-Pierre.`))}
   </div>
   <figure class="card mapcard">${brut(islandMap({ markers, apart: true, outside, listed: true, label: "Carte de La Réunion (974) : la qualité de l'eau au dernier prélèvement de chaque plage et bassin contrôlé" }))}

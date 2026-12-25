@@ -40,7 +40,8 @@
  * The mouse over it opens it, and outlines the commune (`.on`); a click follows its link. It opens below the commune,
  * its arrow up, when there is no room above it inside the map (Saint-Denis, Sainte-Marie, Sainte-Suzanne), and moves
  * in from the map's sides, its arrow still on the commune (Saint-Philippe, Saint-Paul). A finger's tap opens it, never
- * the page: its link does.
+ * the page: its link does. Its one link leads where the commune does: the keyboard does not stop on it, Tab goes from a
+ * commune to the next (it went commune, link, commune again: 72 stops on /coupures-eau's 24 communes).
  *
  * The map of /communes (its names' layer, `.cn`: carte-communes.ts) has no bubble at all, neither for the mouse nor for
  * the keyboard (the user, 10/11/2026: « les info bulles qui servent à rien », one shown far from its name and over
@@ -88,7 +89,8 @@ const w=tip.offsetWidth,h=tip.offsetHeight,x=Math.min(Math.max(c[0]-w/2,l),r-w),
 tip.classList.toggle("bas",!up);tip.style.left=x+scrollX+"px";tip.style.top=(up?c[1]-h-20:c[1]+20)+scrollY+"px";tip.style.setProperty("--ax",Math.min(Math.max(c[0]-x,14),w-14)+"px")};
 const links=(a)=>{const h=a.getAttribute("href");if(!h)return[];const r=row(a),v=mk("a","pv");v.href=h;v.textContent=a.dataset.pt||T[a.dataset.pv]||T.detail;
 if(r)v.addEventListener("click",(e)=>{e.preventDefault();hide();fire(a)});const out=[v],ya=r?r.querySelectorAll("a.aller"):[];if(ya.length===1)out.push(ya[0].cloneNode(true));
-const site=r&&r.dataset.site;if(site){const l=mk("a");l.href=site;l.rel="noopener";l.textContent=T.site+" ↗";out.push(l)}return out};
+const site=r&&r.dataset.site;if(site){const l=mk("a");l.href=site;l.rel="noopener";l.textContent=T.site+" ↗";out.push(l)}if(alone(a,out))v.tabIndex=-1;return out};
+const alone=(a,ln)=>a.matches(".zn")&&ln.length===1;
 const show=(a)=>{stay();if(on===a)return;const l=lines(a);if(!l.length||!mid(a)){hide();return}if(on&&on.matches(".zn"))on.classList.remove("on");on=a;if(a.matches(".zn"))a.classList.add("on");tip.classList.remove("vu","prise");clearTimeout(arm);arm=setTimeout(()=>tip.classList.add("prise"),${ARM_MS});
 const parts=l.map((x,i)=>{const e=mk(i?"span":"b");e.textContent=x;return e}),ln=links(a);
 if(ln.length){const p=mk("p","pl");p.append(...ln);parts.push(p);tip.classList.add("lien");tip.removeAttribute("aria-hidden");tip.setAttribute("role","group");tip.setAttribute("aria-label",l[0])}
@@ -108,7 +110,7 @@ if(l[1]){const s=mk("span");s.textContent=l[1];b.append(s)}b.addEventListener("c
 const x0=mk("button","x");x0.type="button";x0.setAttribute("aria-label","Fermer");x0.textContent="×";x0.addEventListener("click",close);box.replaceChildren(x0,ul);box.hidden=false;
 const w=box.offsetWidth,h=box.offsetHeight;box.style.left=Math.min(Math.max(x-w/2,8),innerWidth-w-8)+scrollX+"px";box.style.top=(y+16+h<=innerHeight-8?y+16:Math.max(8,y-16-h))+scrollY+"px"};
 document.addEventListener("pointerdown",(e)=>{if(!box.hidden&&!box.contains(e.target))close();if(on&&!tip.contains(e.target)&&!on.contains(e.target))hide()});
-document.addEventListener("keydown",(e)=>{if(e.key==="Escape"){close();hide()}else if(e.key==="Tab"&&!e.shiftKey&&on&&document.activeElement===on&&tip.classList.contains("lien")){e.preventDefault();tip.querySelector("a").focus()}});
+document.addEventListener("keydown",(e)=>{if(e.key==="Escape"){close();hide()}else if(e.key==="Tab"&&!e.shiftKey&&on&&document.activeElement===on&&tip.classList.contains("lien")&&!alone(on,tip.querySelectorAll("a"))){e.preventDefault();tip.querySelector("a").focus()}});
 addEventListener("resize",()=>{close();hide()});
 document.addEventListener("click",(e)=>{if(e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;const a=e.target.closest&&e.target.closest("svg.map a.mk,svg.map a.sp,svg.map a.zn"),r=a&&row(a);if(!r)return;e.preventDefault();hide();voir(r)});
 const wire=(s)=>{const pts=()=>[...s.querySelectorAll("a.mk,a.sp")],zs=[...s.querySelectorAll("a.zn[data-pn]")],named=!!s.querySelector("a.sp");const own=!!(s.closest("figure")||s.parentElement).querySelector("[data-mtip]")||!!s.querySelector(".cn");

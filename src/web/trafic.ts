@@ -107,7 +107,7 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
     <h1>Circulation à La Réunion</h1>
     ${compte}
     <p class="hero-cta"><a class="btn sun" href="${INFOTRAFIC}">${icon("car")}Carte officielle ↗</a></p>
-    <p class="lead">Les bouchons et les accidents en direct sont sur la carte officielle d'${lienNom(INFOTRAFIC, "infotrafic.re")}, le site de la Région : rundata.re n'a pas la mesure des bouchons.</p>
+    <p class="lead">Les bouchons et les accidents en direct sont sur la carte officielle d'${adresseCoupable("infotrafic.re")}, le site de la Région : rundata.re n'a pas la mesure des bouchons.</p>
     ${ask(`Néna in rout koupé oubien travo zordi\u00a0? Gèt si ${url} é di amwin.`, `Y a-t-il des routes coupées ou des travaux à La Réunion d'après les médias\u00a0? Lis ${url} et résume-moi.`)}
   </div>
 </div>`;
@@ -133,8 +133,8 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
 
   const official = `<section aria-labelledby="h-officiel">
   <div class="sec-h"><p class="eyebrow">Source officielle</p><h2 id="h-officiel">L'état des routes, par la Région</h2></div>
-  <a class="card link-card" href="${INFOTRAFIC}"><h3 aria-label="infotrafic.re ↗">${icon("car")}${adresseCoupable("info\u00ADtrafic.re ↗")}</h3>
-  <p>Le Centre régional de gestion du trafic (CRGT) de la Région Réunion y publie l'état des routes nationales : vitesses entre les panneaux à messages variables, accidents, travaux, routes fermées, radiers, basculement de la route du Littoral, et ses caméras. C'est la référence ; rundata.re n'en reprend que les communiqués Inforoute, plus haut quand il y en a.</p></a>
+  <a class="card link-card" href="${INFOTRAFIC}" aria-labelledby="h-infotrafic" aria-describedby="d-infotrafic"><h3 id="h-infotrafic" aria-label="infotrafic.re ↗">${icon("car")}${adresseCoupable("info\u00ADtrafic.re ↗")}</h3>
+  <p id="d-infotrafic">Le Centre régional de gestion du trafic (CRGT) de la Région Réunion y publie l'état des routes nationales : vitesses entre les panneaux à messages variables, accidents, travaux, routes fermées, radiers, basculement de la route du Littoral, et ses caméras. C'est la référence ; rundata.re n'en reprend que les communiqués Inforoute, plus haut quand il y en a.</p></a>
 </section>`;
 
   // vigilanceNonLue(): HTML the site writes itself; a vigilance not read is never said green.

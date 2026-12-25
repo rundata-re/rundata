@@ -44,7 +44,9 @@ describe("the links between the pages of the sitemap", () => {
       const detail = tile.match(/<p class="td all">(.*?)<\/p>/)![1].split(/<[^>]*>/).join("").replaceAll("&#39;", "'");
       expect(detail, nom).toBe(`ordures ménagères, tri et déchets verts, d'après le calendrier ${collecte.yearShown(collecte.TCO, collecte.todayOf(NOW))} ${["Saint-André", "Bras-Panon", "Saint-Benoît", "Salazie", "La Plaine-des-Palmistes"].includes(nom) ? "de la CIREST" : ["Saint-Denis", "Sainte-Marie", "Sainte-Suzanne"].includes(nom) ? "de la CINOR" : ["Le Tampon", "Saint-Joseph", "Saint-Philippe", "Entre-Deux"].includes(nom) ? "de la CASUD" : ["Saint-Pierre", "Saint-Louis", "Petite-Île", "L'Étang-Salé", "Les Avirons", "Cilaos"].includes(nom) ? "de la CIVIS" : "du TCO"}`);
       // The detail whole, never cut after three lines: it names the calendar's year and whose it is.
-      expect(tile, nom).toContain(`<a href="${href}">Chercher ma rue →</a>`);
+      // Its foot leads where its title does: there for a finger and the mouse, one Tab stop a tile, the title's.
+      expect(tile, nom).toContain(`<a tabindex="-1" aria-hidden="true" href="${href}">Chercher ma rue →</a>`);
+      expect(tile.match(/<a (?![^>]*tabindex="-1")[^>]*href="\/collecte\//g), nom).toHaveLength(1);
       // The collection every week, the recycling centre now and then: the collection first (Saint-Philippe has none).
       if (all.some((t) => t.includes(">Déchèteries<"))) expect(all[at + 1], nom).toContain(">Déchèteries<");
     }

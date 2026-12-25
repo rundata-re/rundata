@@ -33,7 +33,7 @@ import * as meteorOi from "../providers/meteor-oi.js";
 import { OLD_MINUTES, reseauAmateur, stationKind } from "../tools/meteo.js";
 import { enTete } from "../tools/representativeness.js";
 import { CONFIANCE_ANCRE } from "./meteo-page.js";
-import { adressesCoupables, ask, chip, connector, credits, dayMonth, fit, ISLAND, jourDit, layout, leAt, leJour, METEOR_CREDIT, metres, since, SITE, thin } from "./pages.js";
+import { adressesCoupables, ask, chip, connector, credits, dayMonth, fit, ISLAND, jourDit, layout, leAt, leJour, METEOR_CREDIT, metres, nomDitAltitude, since, SITE, thin } from "./pages.js";
 
 // What a search engine shows of a title: the tab's title takes the first of its forms that fits.
 const TITLE_MAX = 60;
@@ -75,7 +75,8 @@ function stationCard(s: StationAnswer): Html {
     s.amateur ? undefined : stationKind(s.source),
     communeDite(s, ""),
     s.distance_km != null ? `à ${fr(s.distance_km)} km${s.direction ? ` (${s.direction})` : ""}` : undefined,
-    `${s.altitude_m.toLocaleString("fr-FR")} m d'altitude`,
+    // Not after a name that says it already: « Le Guillaume (850 m) » (pages.ts, nomDitAltitude).
+    nomDitAltitude(s.station) ? undefined : `${s.altitude_m.toLocaleString("fr-FR")} m d'altitude`,
   ].filter(Boolean).join(" · ");
   return html`<div class="card stcard"><h3>${s.station}</h3><p class="note">${thin(meta)}</p>${
     main ? html`<p><span class="t" style="background:${Number.isFinite(t) ? chip(t) : "#44555a"}">${thin(main)}</span></p>` : ""}${
@@ -168,7 +169,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   const headline = first
     // enGrand(): HTML the site writes itself, around the measure escaped.
     ? html`${perimee}<div class="now"><span class="big">${brut(enGrand(echappe(thin(first.mesures.temperature!))))}</span><p>mesurés <b>${leJour(first.heure_mesure)}</b> par la station <b>${first.station}</b>${
-      dite ? html` ${a(dite)}` : ""} (${stationKind(first.source)}, ${metres(first.altitude_m)} d'altitude${first.distance_km != null ? `, à ${fr(first.distance_km)} km` : ""}).</p></div>`
+      dite ? html` ${a(dite)}` : ""} (${stationKind(first.source)}${nomDitAltitude(first.station) ? "" : html`, ${metres(first.altitude_m)} d'altitude`}${first.distance_km != null ? `, à ${fr(first.distance_km)} km` : ""}).</p></div>`
     : "";
 
   // Only from a copy made today: after midnight, yesterday's would pass for today's.

@@ -175,7 +175,7 @@ describe("an address in a heading, a pill or a button", () => {
     const page = traficPage("https://rundata.re", null, new Date("2026-11-07T08:00:00Z"));
     expect(page).toContain(`<a class="btn sun" href="https://www.infotrafic.re/">`);
     expect(page).toMatch(/<a class="btn sun" href="https:\/\/www\.infotrafic\.re\/"><svg[^]*?<\/svg>Carte officielle ↗<\/a>/);
-    expect(page).toContain(`<h3 aria-label="infotrafic.re ↗"><svg`);
+    expect(page).toContain(`<h3 id="h-infotrafic" aria-label="infotrafic.re ↗"><svg`);
     expect(page).toContain("</svg><span class=\"adrweb\">info\u00ADtrafic.<wbr>re</span> ↗</h3>");
     expect(page.replaceAll("\u00a0", " ")).toContain("Bouchons, accidents, travaux : <span class=\"adrweb\">info\u00ADtrafic.<wbr>re</span></p>");
   });

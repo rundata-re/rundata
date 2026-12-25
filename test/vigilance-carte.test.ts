@@ -178,7 +178,8 @@ describe("the map on /vigilance", () => {
     expect(html).toContain(`alt="Première page du bulletin de suivi de la vigilance à La Réunion, publié par Météo-France le 22/10 à 16:02 (heure de La Réunion) : carte de l&#39;île colorée par zone, frise des 24 heures par phénomène, puis synthèse. Le niveau de chaque zone est écrit en texte sur cette page."`);
     expect(html).toContain(`<figcaption>Source : Météo-France. Bulletin de suivi vigilance à La Réunion, émis le 22/10 à 16:02 (heure de La Réunion). <a href="${mf.OFFICIEL_VIGILANCE}" rel="noopener">Consulter le site officiel de Météo-France</a></figcaption>`);
     // The picture opens Météo-France's site, never a page of ours.
-    expect(html).toMatch(new RegExp(`<a href="${mf.OFFICIEL_VIGILANCE}" rel="noopener"><img `));
+    // Out of the Tab order: the caption's link that follows leads there too.
+    expect(html).toMatch(new RegExp(`<a href="${mf.OFFICIEL_VIGILANCE}" rel="noopener" tabindex="-1"><img `));
     expect(html).toContain(`<a href="/vigilance/bulletin/0123456789abcdef.pdf" type="application/pdf">Le bulletin complet de Météo-France en PDF, émis le 22/10 à 16:02</a>`);
   });
 
@@ -200,7 +201,8 @@ describe("the map on /vigilance", () => {
 
   it("is beside the text on a wide screen, the same picture, caption, link and PDF; in the page on a phone; never both", () => {
     const hero = carteHero({ bulletin: b, image: b });
-    expect(hero).toMatch(/^<figure class="card mapcard mf-carte mf-haut"><a href="[^"]+" rel="noopener"><img src="\/vigilance\/carte\/0123456789abcdef.png" width="595" height="842" loading="lazy"/);
+    // The picture's link out of the Tab order: the caption's link, next, leads to the same site.
+    expect(hero).toMatch(/^<figure class="card mapcard mf-carte mf-haut"><a href="[^"]+" rel="noopener" tabindex="-1"><img src="\/vigilance\/carte\/0123456789abcdef.png" width="595" height="842" loading="lazy"/);
     expect(hero.replace("card mapcard mf-carte mf-haut", "card mf-carte mf-bas")).toBe(carteHtml({ bulletin: b, image: b }, now));
     // Scaled down, never cut: a height at most, the width following; out of sight on a phone, the page's one on a wide screen.
     expect(CSS).toContain(".mf-haut{display:none}");
@@ -338,5 +340,18 @@ describe("the vigilance's copy, built by the scheduled event", () => {
 describe("the licence", () => {
   it("says the agreement, in the validated words", () => {
     expect(mf.SOURCE.licence).toBe("Licence Ouverte Etalab 2.0 ; Météo-France La Réunion : bulletin de suivi vigilance affiché tel quel, avec son accord écrit du 27/10/2026");
+  });
+});
+
+describe("the official site's links at the foot of /vigilance", () => {
+  it("names vigilance.meteofrance.fr without linking it again right after « Consulter le site officiel »", () => {
+    const page = vigilancePage("https://rundata.re", null, new Date("2026-12-25T10:00:00Z"));
+    const note = page.match(/<p class="note">Cette page reprend telle quelle.*?<\/p>/s)![0];
+    expect(note).toContain("vigilance.");
+    expect(note).not.toContain('href="https://vigilance.meteofrance.fr');
+    // meteofrance.re, a site not linked just before, keeps its link.
+    expect(note).toContain('href="https://meteofrance.re/fr"');
+    const legend = page.slice(page.indexOf('id="h-couleurs"'), page.indexOf(note));
+    expect(legend).toContain('href="https://vigilance.meteofrance.fr/fr/la-reunion"');
   });
 });

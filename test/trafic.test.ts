@@ -75,6 +75,13 @@ describe("circulation", () => {
     expect(rest).not.toMatch(/waze/i);
     // One line under the official map; the year's accidents folded, a link to #accidents opens them.
     expect(page).toContain('<p class="lead">Les bouchons et les accidents en direct sont sur la carte officielle d');
+    // One link of a kind in a row: the button « Carte officielle ↗ » leads there, the line under it names the site only.
+    const lead = page.match(/<p class="lead">Les bouchons et les accidents.*?<\/p>/s)![0];
+    expect(lead).toContain("infotrafic.");
+    expect(lead).not.toContain("<a ");
+    // The official site's card named by its title, its paragraph as its description, not read whole as the link's name.
+    expect(page).toContain('<a class="card link-card" href="https://www.infotrafic.re/" aria-labelledby="h-infotrafic" aria-describedby="d-infotrafic"><h3 id="h-infotrafic" aria-label="infotrafic.re ↗">');
+    expect(page).toContain('<p id="d-infotrafic">Le Centre régional');
     expect(page).not.toContain("La route du Littoral est basculée ou fermée");
     expect(page).toMatch(/<section id="accidents" aria-labelledby="h-accidents">\s*<details class="pli"><summary><h2 id="h-accidents">Les accidents de la route en \d{4} <small>· fichier national<\/small><\/h2><\/summary>/);
   });

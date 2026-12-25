@@ -55,7 +55,8 @@ export function carteHero(c: carte.Carte | undefined): string {
 function figure(b: NonNullable<carte.Carte["bulletin"]>, cls: string): string {
   const alt = `Première page du bulletin de suivi de la vigilance à La Réunion, publié par Météo-France ${leA(b.emis)} (heure de La Réunion) : carte de l'île colorée par zone, frise des 24 heures par phénomène, puis synthèse. Le niveau de chaque zone est écrit en texte sur cette page.`;
   // officielHtml(): the official site's link, HTML the site writes itself.
-  return html`<figure class="${cls}"><a href="${lienSur(mf.OFFICIEL_VIGILANCE)}" rel="noopener"><img src="${carte.imagePath(b.empreinte)}" width="595" height="842" loading="lazy" decoding="async" alt="${alt}"></a>
+  // The picture's link, for a finger and the mouse, is out of the Tab order: its caption's link, next, leads there too.
+  return html`<figure class="${cls}"><a href="${lienSur(mf.OFFICIEL_VIGILANCE)}" rel="noopener" tabindex="-1"><img src="${carte.imagePath(b.empreinte)}" width="595" height="842" loading="lazy" decoding="async" alt="${alt}"></a>
 <figcaption>Source : Météo-France. Bulletin de suivi vigilance à La Réunion, émis ${leA(b.emis)} (heure de La Réunion). ${brut(officielHtml(mf.OFFICIEL_VIGILANCE))}</figcaption>${pdfLink(b)}</figure>`.texte;
 }
 

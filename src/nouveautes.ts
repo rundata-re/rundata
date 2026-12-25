@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-25T18:12:00+04:00", texte: "Fiches communes\u00a0: le texte «\u00a0en bref\u00a0» plus lisible. Cartes des coupures, /trafic et /vigilance\u00a0: moins d'arrêts inutiles au clavier." },
   { date: "2026-12-25T17:32:00+04:00", texte: "Météo\u00a0: l'indice UV maximal prévu aujourd'hui et demain vient de Météo-France, sur une grille fine de 2,5\u00a0km." },
   { date: "2026-12-25T16:07:00+04:00", texte: "Météo\u00a0: avec le texte agrandi sur téléphone, les records des stations tiennent dans l'écran, et l'altitude n'est plus redite après un nom." },
   { date: "2026-12-24T09:12:00+04:00", texte: "Fiches sentier\u00a0: la méthode (trace GPX, sources, aires d'accueil) est dite une fois sur /randonnees, les consignes restent sur chaque fiche." },

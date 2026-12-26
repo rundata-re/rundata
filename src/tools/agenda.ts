@@ -451,8 +451,22 @@ async function read(cache: Cache, now: Date, deadlineMs: number, graceMs: number
   const save = () => bundle.save().catch((err) => console.error("agendas : copie impossible", why(err)));
   if (pending.length) later(Promise.allSettled(pending).then(save));
   else await save();
+  // An agenda read here whose copy is served while its readings fail since (its entry's `echec`, cache.ts): said as the
+  // scheduled event's are (`echec`, src.echecDepuis), in non_lus and on /evenements, its time left out of the answer's.
+  // 26/12/2026: petite-ile.re, silent since 24/12 at 16:11, dated /evenements « agendas lus le 24/12 à 16:11 » for 47
+  // hours, and was said nowhere as not read again.
+  const failing = (a: src.Agenda): Got["echec"] => {
+    const e = bundle.peek(key(a));
+    if (!e?.echec || e.echec.at <= e.fetchedAt) return undefined;
+    const local = (t: number) => src.toLocal(new Date(t).toISOString());
+    return { lu: local(e.fetchedAt), essai: local(e.echec.at), ...(e.echec.illisible ? { illisible: true as const } : {}) };
+  };
   // As their sites' terms ask (the scheduled event's copies are already, by src.copiePlanifiee).
-  const served = got.map((g) => (g.value ? { ...g, value: { ...g.value, value: src.servis(g.agenda, g.value.value) } } : g));
+  const served = got.map((g): Got => {
+    if (!g.value) return g;
+    const echec = failing(g.agenda);
+    return { ...g, value: { ...g.value, value: src.servis(g.agenda, g.value.value) }, ...(echec ? { echec } : {}) };
+  });
   return src.AGENDAS.map((a) => [...served, ...planned].find((g) => g.agenda === a)!);
 }
 
@@ -939,7 +953,7 @@ export const CINEMAS = [
 ];
 /**
  * The agendas of the scheduled event whose copy is not served (src.nonServie), or served while its readings fail
- * (src.echecDepuis), of the commune asked (`propre`) and of the whole island, each once, with why: never left out
+ * (src.echecDepuis, and those read at the question likewise: `failing` in `read`), of the commune asked (`propre`) and of the whole island, each once, with why: never left out
  * silently, nor said to publish nothing.
  */
 /**
@@ -980,7 +994,8 @@ export async function agenda(cache: Cache, lieu?: string, quand?: string, quoi?:
   // the scheduled ones together, written later (23/11/2026: « lue à 02:43 » over the Département's events read at 22:00
   // the day before, which the page said). Without any agenda served, the reads as they were.
   const { value: got, lectures: brought } = await withLectures(() => gather(cache, now));
-  const served = got.filter((g) => g.value?.value.length);
+  // Not one whose readings fail since its copy (`echec`): said in non_lus with its own time, never the answer's.
+  const served = got.filter((g) => g.value?.value.length && !g.echec);
   for (const l of served.length ? served.map((g) => agendaRead(g)) : brought) noteLecture(l);
   // The news already read (the page /actualites, the tool actualites), for the cancellations it reports: never fetched
   // for this, read once per invocation (the page asks twice), and after the agendas, so as not to take one's subrequest.
@@ -1168,8 +1183,8 @@ export function mairiesMuettes(got: Got[], now: Date): { commune: string; phrase
 /** An agenda served, as a read of the answer: its own time, never left out as reference data (`lentes`). */
 const agendaRead = (g: Got): Lecture => ({ key: `agenda:${g.agenda.id}`, fetchedAt: g.value!.fetchedAt.getTime(), stale: false, freshSeconds: 3600, from: g.agenda.source.id });
 
-/** The oldest reading of the agendas whose events are served, ISO; none when none is. */
+/** The oldest reading of the agendas whose events are served, ISO, but those failing since (`echec`); none when none is. */
 function oldestRead(got: Got[]): string | undefined {
-  const at = got.filter((g) => g.value?.value.length).map((g) => g.value!.fetchedAt.getTime());
+  const at = got.filter((g) => g.value?.value.length && !g.echec).map((g) => g.value!.fetchedAt.getTime());
   return at.length ? new Date(Math.min(...at)).toISOString() : undefined;
 }

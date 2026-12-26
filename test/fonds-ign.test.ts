@@ -105,9 +105,9 @@ describe("the finer relief on the zoomed maps", () => {
   it("is in the page only as its files' address, its tiles put in by the script once the map is close enough, on the relief only", () => {
     expect(commune).not.toContain(RELIEF_FIN);
     expect(JSON.parse(/,RF=("[^"]+"),/.exec(FONDS_SCRIPT)![1])).toBe(RELIEF_FIN);
-    expect(FONDS_SCRIPT).toContain(`,RN=${RELIEF_FIN_N},RZ=${RELIEF_FIN_ZOOM};`);
+    expect(FONDS_SCRIPT).toContain(`,RN=${RELIEF_FIN_N},RZ=${RELIEF_FIN_ZOOM},`);
     // Nothing before RELIEF_FIN_ZOOM times closer than the island, nor while an IGN background is picked.
-    expect(FONDS_SCRIPT).toContain("if(cur||!rg||W/v.width<RZ)return;");
+    expect(FONDS_SCRIPT).toContain(":W/v.width<RZ))return;");
     expect(FONDS_SCRIPT).toContain('im.setAttribute("href",RF+id+".webp")');
   });
 

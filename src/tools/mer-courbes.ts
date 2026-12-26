@@ -229,6 +229,8 @@ export function boueesDites(bouees: { nom: string }[]): string {
 export const metres = (v: number) => `${fr(r1(v))}\u00a0m`;
 export const secondes = (v: number) => `${fr(Math.round(v))}\u00a0s`;
 export const degres = (v: number) => `${fr(r1(v))}\u00a0°C`;
+/** A buoy's water always to the tenth, « 29,0 °C », as its reading in temperature_mer (releveBlock); the satellite's stays `degres`. */
+export const degresBouee = (v: number) => `${r1(v).toFixed(1).replace(".", ",")}\u00a0°C`;
 /** « +0,3 °C », « \u22120,2 m », « stable » under a tenth. */
 export function ecartDit(v: number, unite: "m" | "°C" | "s"): string {
   const k = unite === "s" ? 1 : 10;
@@ -267,7 +269,7 @@ export function historiqueBlock(c: Courbes, near?: { lon: number; lat: number },
       ...(b.chiffres.hauteur ? { hauteur_significative: chiffresBlock(b.chiffres.hauteur, metres, "m") } : {}),
       ...(b.chiffres.hmax ? { vague_max: chiffresBlock(b.chiffres.hmax, metres, "m") } : {}),
       ...(b.chiffres.periode ? { periode: chiffresBlock(b.chiffres.periode, secondes, "s") } : {}),
-      ...(b.chiffres.temperature ? { temperature_eau: chiffresBlock(b.chiffres.temperature, degres, "°C") } : {}),
+      ...(b.chiffres.temperature ? { temperature_eau: chiffresBlock(b.chiffres.temperature, degresBouee, "°C") } : {}),
     };
     // The buoy measures all at once: when its last measures share their time, said once for the buoy (23/12/2026).
     const quand = [...new Set(Object.values(mesures).map((x) => x.mesuree))];

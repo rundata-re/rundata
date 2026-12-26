@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { count, countRead, finDeFichier, isScheduled, perInvocation } from "./budget.js";
 import { noteSource } from "./lectures.js";
-import { UpstreamError } from "./types.js";
+import { EN_MAINTENANCE, UpstreamError } from "./types.js";
 
 /**
  * A link read from a source, kept only as an absolute http(s) address: `javascript:`, `data:`, `mailto:`, a relative
@@ -337,6 +337,15 @@ async function get<T>(
       if (!errorCode && REFUS_DIT(res.status)) await direRefus(source, res).catch(() => undefined);
       await res.body?.cancel().catch(() => {});
       const failed = new UpstreamError(source, `HTTP ${res.status}${cloudflare ? ` (Cloudflare ${cloudflare})` : ""}`, res.status, code);
+      onFailure?.(source, url, failed);
+      throw failed;
+    }
+    // Sent to a maintenance page (georisques.gouv.fr to maintenance.brgm.fr, 26/12/2026): a source in maintenance, said
+    // so, rather than an answer we could not read.
+    const fin = res.redirected && res.url ? new URL(res.url).hostname : "";
+    if (fin.startsWith("maintenance.")) {
+      await res.body?.cancel().catch(() => {});
+      const failed = new UpstreamError(source, `en maintenance (renvoyé vers ${fin})`, 503, EN_MAINTENANCE);
       onFailure?.(source, url, failed);
       throw failed;
     }

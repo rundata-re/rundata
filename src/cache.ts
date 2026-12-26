@@ -12,7 +12,7 @@ import { cacheTally } from "./metrics.js";
 import { attendu } from "./attentes.js";
 
 import { callDeadline, noteLecture, withSource } from "./lectures.js";
-import { UpstreamError, why } from "./types.js";
+import { EN_MAINTENANCE, UpstreamError, why } from "./types.js";
 import { familyOf, RENDU_LISIBLE, RENDU_REVISION, sourceRevision } from "./web/revisions.js";
 
 /**
@@ -39,8 +39,9 @@ export interface CacheEntry {
    * this copy is served at once, by every process that reads the store, rather than the source being asked again.
    * `depuis`: the first failure of this outage; `dit`: when it was last said as an error (`OUTAGE_SAID_MS`).
    * `illisible`: the source answered, and our read of it failed (`illisible`): never said as a source that does not answer.
+   * `maintenance`: the source sent us to its maintenance page (`enMaintenance`).
    */
-  echec?: { at: number; source?: string; depuis?: number; dit?: number; illisible?: true };
+  echec?: { at: number; source?: string; depuis?: number; dit?: number; illisible?: true; maintenance?: true };
 }
 
 /**
@@ -197,10 +198,14 @@ export function copieEnEchec<T extends { echec?: string; echec_illisible?: true 
 
 /** The last good copy, served because `error` stopped its refresh: with the source that did not answer, if it said. */
 const lastCopy = <T>(hit: CacheEntry, error: unknown): Cached<T> =>
-  illisible(error) ? copyOf(hit, undefined, false, true) : copyOf(hit, (error as UpstreamError).source);
+  illisible(error) ? copyOf(hit, undefined, false, true) : enCopie(copyOf(hit, (error as UpstreamError).source), enMaintenance(error));
 /** The copy of an entry whose last refresh failed (`echec`), said as that failure was. */
 const failedCopy = <T>(hit: CacheEntry & { echec: NonNullable<CacheEntry["echec"]> }, source = hit.echec.source ?? hit.from): Cached<T> =>
-  hit.echec.illisible ? copyOf(hit, undefined, false, true) : copyOf(hit, source);
+  hit.echec.illisible ? copyOf(hit, undefined, false, true) : enCopie(copyOf(hit, source), !!hit.echec.maintenance);
+/** Whether `error` is a source that sent us to its maintenance page (http.ts). */
+const enMaintenance = (error: unknown) => error instanceof UpstreamError && error.code === EN_MAINTENANCE;
+/** A last copy, said as served because its source is in maintenance when it is. */
+const enCopie = <T>(c: Cached<T>, maintenance: boolean): Cached<T> => (maintenance ? { ...c, maintenance: true } : c);
 /**
  * The last good copy, served with `source` said as the one that did not answer, or, `tardive`, that was too slow for
  * the answer (its read goes on after it), or, `illisible`, whose source answered and our read of it failed.
@@ -215,6 +220,8 @@ export interface Cached<T> {
   stale: boolean;
   /** With `stale`: the id of the source that did not answer, when its error said it (an UpstreamError). */
   source?: string;
+  /** With `stale`: its source sent us to its maintenance page (http.ts EN_MAINTENANCE). */
+  maintenance?: true;
   /** With `stale`: the source did not fail, it was too slow for the tool call's time (lectures.ts `callDeadline`). */
   tardive?: true;
   /**
@@ -678,7 +685,7 @@ export class Cache {
         // A copy to fall back on: the breaker opens for every process of the store (`serve`), said once in the logs, as
         // an error when the source falls and once an hour after (OUTAGE_SAID_MS).
         else if (hit) (loud ? console.error : console.log)(`source ${error.source} sans réponse : ${key}, copie du ${iso(hit.fetchedAt)} servie${before ? `, en panne depuis ${iso(since)}` : ""}`, why(error));
-        if (hit) await put({ ...hit, echec: { at: now, ...(error instanceof UpstreamError && { source: error.source }), depuis: since, dit: loud ? now : said, ...(illisible(error) && { illisible: true as const }) } }).catch(() => undefined);
+        if (hit) await put({ ...hit, echec: { at: now, ...(error instanceof UpstreamError && { source: error.source }), depuis: since, dit: loud ? now : said, ...(illisible(error) && { illisible: true as const }), ...(enMaintenance(error) && { maintenance: true as const }) } }).catch(() => undefined);
       }
       if (hit) return lastCopy<T>(hit, error);
       throw error;

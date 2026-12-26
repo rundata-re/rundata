@@ -67,7 +67,7 @@ export const NOUVEAUTES: { date: string; texte: string }[] = [
   { date: "2026-12-25T21:52:00+04:00", texte: "Historique météo\u00a0: le bilan climatique de chaque mois par Météo-France, en PDF, lié sur la page et pour votre IA." },
   { date: "2026-12-25T20:17:00+04:00", texte: "Trafic, électricité, météo et bornes\u00a0: sur téléphone, l'image du haut de page pèse jusqu'à\u00a08 fois moins et s'affiche plus tôt." },
   { date: "2026-12-25T18:12:00+04:00", texte: "Fiches communes\u00a0: le texte «\u00a0en bref\u00a0» plus lisible. Cartes des coupures, /trafic et /vigilance\u00a0: moins d'arrêts inutiles au clavier." },
-  { date: "2026-12-25T17:32:00+04:00", texte: "Météo\u00a0: l'indice UV maximal prévu aujourd'hui et demain vient de Météo-France, sur une grille fine de 2,5\u00a0km." },
+  { date: "2026-12-25T17:32:00+04:00", texte: "Météo\u00a0: l'indice UV maximal prévu aujourd'hui vient de Météo-France, sur une grille fine de 2,5\u00a0km, et celui de demain dès 12\u00a0h\u00a030." },
   { date: "2026-12-25T16:07:00+04:00", texte: "Météo\u00a0: avec le texte agrandi sur téléphone, les records des stations tiennent dans l'écran, et l'altitude n'est plus redite après un nom." },
   { date: "2026-12-24T09:12:00+04:00", texte: "Fiches sentier\u00a0: la méthode (trace GPX, sources, aires d'accueil) est dite une fois sur /randonnees, les consignes restent sur chaque fiche." },
   { date: "2026-12-24T08:44:00+04:00", texte: "Météo, bus, sentiers, eau, carburants, sécheresse, communes\u00a0: «\u00a0Comment lire cette page\u00a0» et les questions fréquentes, en bas dans un pli." },

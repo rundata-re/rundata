@@ -156,7 +156,7 @@ function tile(t: Tile, span: number[] = []): string {
   const body = t.live?.vide
     ? html`<p class="td all">${brut(t.live.detail)}</p>`
     : t.live
-    ? html`<p class="tv">${brut(enGrand(t.live.valeur))}</p><p class="td${t.live.entier ? " all" : ""}"${t.live.title ? html` title="${t.live.title}"` : ""}>${brut(t.live.detail)}</p>`
+    ? html`<p class="tv">${brut(enGrand(t.live.valeur))}</p>${t.live.tete ? html`<p class="td all tete">${brut(t.live.tete)}</p>` : ""}${t.live.tete && !t.live.detail ? "" : html`<p class="td${t.live.entier ? " all" : ""}"${t.live.title ? html` title="${t.live.title}"` : ""}>${brut(t.live.detail)}</p>`}`
     : t.question
       ? html`<p class="tq">« ${t.question} »</p>`
       // No copy at all: the read is under way (a copy with nothing to show says so, `vide`).
@@ -242,7 +242,7 @@ function sea(p: PlacePage, mer: Cached<SeaData> | null | undefined, place: Cache
   const waves = mine.map((b) => b.houle?.hauteur_m).filter((h): h is number => h != null);
   const placeWaves = place?.value.mer?.etat_de_la_mer?.maintenant.hauteur;
   const swell = waves.length ? `${fr(Math.max(...waves))} m` : placeWaves;
-  const prevue = swell ? html` · houle prévue : ${thin(swell)}` : "";
+  const prevue = swell ? html` · houle prévue\u00a0: ${thin(swell)}` : "";
   // The buoy first when one measured the water near the commune, as temperature_mer and resume_du_jour say it; the satellite after.
   const eau = boueeEau(mer?.value.bouees ?? [], p.place, now);
   const lo = Math.round(Math.min(...beaches.map((b) => b.valeur!)));
@@ -254,7 +254,9 @@ function sea(p: PlacePage, mer: Cached<SeaData> | null | undefined, place: Cache
   if (eau) {
     return {
       valeur: echappe(thin(eau.b.temperature_eau!)),
-      detail: html`bouée ${eau.b.bouee}, à ${eau.b.mesuree_a.split(" ").pop()}${sat ? html` · satellite : ${sat}` : ""}${prevue}${tide}`.texte,
+      // The buoy and the satellite above the cut of three lines (320 px with the text at 200 %), the forecast waves and the tide after.
+      tete: html`bouée ${eau.b.bouee}, à ${eau.b.mesuree_a.split(" ").pop()}${sat ? html` · satellite\u00a0: ${sat}` : ""}`.texte,
+      detail: html`${prevue}${tide}`.texte.replace(/^ · /, ""),
     };
   }
   if (beaches.length) {

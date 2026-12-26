@@ -1324,6 +1324,11 @@ export interface Live {
    * not among the figures under the home page's title. Said in full, never cut: its hour is at its end.
    */
   vide?: boolean;
+  /**
+   * The detail's first words, said in full above the rest, which is cut after three lines like any detail: what a narrow
+   * tile with large text must never hide (a commune's sea tile, the satellite beside the buoy).
+   */
+  tete?: string;
   /** The detail said in full on a phone, where the others are cut after three lines: its source and date at its end. */
   entier?: boolean;
   /** A detail too long for half a phone's row: the tile takes the whole row there, never its neighbour stretched empty. */

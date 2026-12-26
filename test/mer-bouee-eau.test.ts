@@ -49,15 +49,24 @@ describe("la température de l'eau près d'un lieu : la bouée d'abord", () => {
   it("is the value of the commune's sea tile, the satellite said after it", () => {
     const mer = { value: { plages: [{ nom: "Saint-Pierre", commune: "Saint-Pierre", valeur: 28.1, jour: "2026-12-26" }], bouees: [bouee("Saint-Pierre (large)")], maree: [], sources: [] }, fetchedAt: now, stale: false } as never;
     const page = communePage("https://rundata.re", pageOf("saint-pierre")!, { place: null, commune: null, mer }, now);
-    expect(page).toMatch(/28,8[\s\u00a0\u202f]*°C[\s\S]{0,400}bouée Saint-Pierre \(large\), à 09:20 · satellite : 28,1[\s\u00a0\u202f]*°C/);
+    expect(page).toMatch(/28,8[\s\u00a0\u202f]*°C[\s\S]{0,400}bouée Saint-Pierre \(large\), à 09:20 · satellite[\s\u00a0]: 28,1[\s\u00a0\u202f]*°C/);
     expect(page).not.toContain("bouée du Cerema à");
+  });
+
+  it("keeps the buoy and the satellite above the cut of three lines, the forecast waves cut after them", () => {
+    const tile = (houle: boolean) => communePage("https://rundata.re", pageOf("saint-pierre")!, { place: null, commune: null, mer: { value: { plages: [{ nom: "Saint-Pierre", commune: "Saint-Pierre", valeur: 28.1, jour: "2026-12-26", ...(houle ? { houle: { hauteur_m: 1.6 } } : {}) }], bouees: [bouee("Saint-Pierre (large)")], maree: [], sources: [] }, fetchedAt: now, stale: false } as never }, now);
+    // At 320 px with the text at 200 %, a detail of three lines hid « satellite : 28,1 °C »: it is said whole, above the rest.
+    expect(tile(true)).toMatch(/<p class="td all tete">bouée Saint-Pierre \(large\), à 09:20 · satellite[\s\u00a0]: 28,1[\s\u00a0\u202f]*°C<\/p><p class="td">houle prévue[\s\u00a0]: 1,6[\s\u00a0\u202f]*m<\/p>/);
+    // Nothing after them: no empty detail.
+    expect(tile(false)).toMatch(/satellite[\s\u00a0]: 28,1/);
+    expect(tile(false)).not.toMatch(/satellite[\s\u00a0]: 28,1[^<]*<\/p><p class="td">/);
   });
 
   it("says the satellite to the tenth beside the buoy, and leaves the tile without a buoy rounded", () => {
     const tile = (valeurs: number[], avecBouee: boolean) => communePage("https://rundata.re", pageOf("saint-pierre")!, { place: null, commune: null, mer: { value: { plages: valeurs.map((valeur, i) => ({ nom: `Plage ${i}`, commune: "Saint-Pierre", valeur, jour: "2026-12-26" })), bouees: avecBouee ? [bouee("Saint-Pierre (large)")] : [], maree: [], sources: [] }, fetchedAt: now, stale: false } as never }, now);
     // 28.5 rounded to 29 would read warmer than the buoy's 28.8.
-    expect(tile([28.5], true)).toMatch(/à 09:20 · satellite : 28,5[\s\u00a0\u202f]*°C/);
-    expect(tile([28.46, 28.93], true)).toMatch(/à 09:20 · satellite : 28,5 à 28,9[\s\u00a0\u202f]*°C/);
+    expect(tile([28.5], true)).toMatch(/à 09:20 · satellite[\s\u00a0]: 28,5[\s\u00a0\u202f]*°C/);
+    expect(tile([28.46, 28.93], true)).toMatch(/à 09:20 · satellite[\s\u00a0]: 28,5 à 28,9[\s\u00a0\u202f]*°C/);
     expect(tile([28.5], false)).toMatch(/>29[\s\u00a0\u202f]*°C</);
     expect(tile([28.46, 28.93], false)).toMatch(/28 à 29[\s\u00a0\u202f]*°C/);
   });

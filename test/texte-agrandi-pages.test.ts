@@ -21,7 +21,7 @@ describe("larger text on a narrow screen, on the pages of facts and of search", 
   });
 
   it("puts one tile per row when the text is larger, in rem, and keeps two columns at 100 % on a 320 px phone", () => {
-    expect(CSS).toContain("section:has(>ul.tiles){container-type:inline-size}");
+    expect(CSS).toContain("section:has(>ul.tiles){container:rangee/inline-size}");
     const rule = CSS.match(/@container \(max-width:([\d.]+)rem\)\{\.tiles\{grid-template-columns:minmax\(0,1fr\)\}\.tiles>li\.tile,\.tiles\.fit>li\.tile\{grid-column:auto\}\}/);
     expect(rule).not.toBeNull();
     // The grid of a 320 px phone is 288 px wide: at 16 px a rem, still two columns; at 24 px (150 %), one, even on a
@@ -29,6 +29,9 @@ describe("larger text on a narrow screen, on the pages of facts and of search", 
     const px = Number(rule![1]) * 16;
     expect(px).toBeLessThan(288);
     expect(px * 1.5).toBeGreaterThan(390 - 32);
+    // A tile alone on its row says its detail whole, at the same width; by the section's name, never by the tile's own
+    // container, narrower than that at two columns.
+    expect(CSS).toContain(`@container rangee (max-width:${rule![1]}rem){.tiles .td{display:block;overflow:visible}}`);
   });
 
   it("puts a narrow tile's title on its own line, and keeps a tile's figure and its word inside the tile", () => {

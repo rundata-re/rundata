@@ -16,7 +16,7 @@ import type { StationNow } from "./data.js";
 import { ZOOM_SCRIPT, zoomButtons } from "./carte-zoom.js";
 // The map is built as text, as map.ts builds the island: each text read elsewhere escaped by echappe.
 import { echappe } from "./html.js";
-import { apart, FIN_SCRIPT, H, islandMap, KM, nameWithShown, project, W } from "./map.js";
+import { apart, FIN_SCRIPT, H, inScript, islandMap, KM, nameWithShown, project, W } from "./map.js";
 import { CLASSES, PATH as PLUIE_RADAR } from "./pluie-radar.js";
 import { apresNom, chip, deg, shortName, stationId, thin, leAt, duAt } from "./pages.js";
 import { STOPS } from "./style.js";
@@ -92,16 +92,18 @@ function rainColor(mm: number): string {
 
 // The veil's colours by temperature, lighter than the dots' (chip()), from the same 8 to 33 °C.
 const VEIL: [number, number[]][] = [[8, [42, 106, 154]], [17, [36, 140, 120]], [24, [214, 168, 40]], [28, [222, 112, 40]], [33, [200, 48, 28]]];
-// The radar's rain, class 1 to 8 (web/pluie-radar.ts), in four blues going to violet, a step every two classes: darker
-// as it rains harder in the light theme, lighter in the dark one, opaque, never red nor orange (the alerts'); a line
-// around it in the drops' colour sets its lightest blue apart from the sea (31/10/2026: four steps read
-// alone, the drops 3.5:1 at least on each; the user, « délimiter plus franchement les zones de pluie, plus opaque »).
-const RAIN_TIERS = { light: ["#abd8f3", "#7cb5f8", "#738be9", "#7561c5"], dark: ["#284972", "#405a9d", "#6469c3", "#8c79e0"] };
-const RAIN_INK = { light: "#0b1a3a", dark: "#ffffff" };
+// The radar's rain, class 1 to 8 (web/pluie-radar.ts), one colour a class, opaque, the same in both themes: four blues
+// for the light rain, then yellow, two oranges and, for the strongest class alone (more than 32 mm/h), the alerts' red
+// (the user, 26/12/2026, after Windy's: « Les couleurs du radar sont plus parlantes »; the four blues going to violet
+// before read badly on the satellite and ran into the rain gauges' rose). No green, the satellite's land, nor violet or
+// rose, the gauges'. Measured: neighbouring classes at least 14 apart (ΔE, CIELAB) seen with each of the three colour
+// blindnesses (Machado 2009), and the drops and the line around the rain, in RAIN_INK, at least 3.5:1 on each class.
+export const RAIN_SCALE = ["#bde8ff", "#7cc4f7", "#4596ee", "#3a6ae0", "#fff59a", "#ffbf3a", "#f9751f", "#df253e"];
+const RAIN_INK = "#0b1a3a";
 const rgbOf = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-// Each class's blue as [red, green, blue, opacity], light theme then dark; the drops' and the line's colour.
-const RAIN_RGBA = (["light", "dark"] as const).map((t) => Array.from({ length: 8 }, (_, c) => [...rgbOf(RAIN_TIERS[t][c >> 1]), 1]));
-const INK_RGB = [rgbOf(RAIN_INK.light), rgbOf(RAIN_INK.dark)];
+// Each class's colour as [red, green, blue, opacity], light theme then dark (the same); the drops' and the line's colour.
+const RAIN_RGBA = [0, 1].map(() => RAIN_SCALE.map((h) => [...rgbOf(h), 1]));
+const INK_RGB = [rgbOf(RAIN_INK), rgbOf(RAIN_INK)];
 /**
  * How the drops move, three proposals to choose from (the user, 31/10/2026): M1, falling down the screen, leaning with
  * the wind's east-west part; M2, seen from above, short strokes going where the wind goes; M3, M2 with a small splash
@@ -680,7 +682,7 @@ const GRID_ROWS = 4;
  * (part: each call goes on until dl, and gives the grid once made).
  */
 const VOILE_SCRIPT = `const vo=document.querySelector("[data-voile]");if(vo){const st=JSON.parse(vo.dataset.voile),sa=JSON.parse(vo.dataset.voileAm||"[]"),im=new Image();im.onload=()=>{
-const w=im.width,h=im.height,c=vo;c.width=w;c.height=h;const g=c2d(c);g.drawImage(im,0,0);const a=g.getImageData(0,0,w,h).data,S=${JSON.stringify(VEIL)};
+const w=im.width,h=im.height,c=vo;c.width=w;c.height=h;const g=c2d(c);g.drawImage(im,0,0);const a=g.getImageData(0,0,w,h).data,S=${inScript(VEIL)};
 const col=(t)=>{let i=0;while(i<S.length-2&&t>S[i+1][0])i++;const[[t0,c0],[t1,c1]]=[S[i],S[i+1]],f=Math.min(1,Math.max(0,(t-t0)/(t1-t0)));return c0.map((v,j)=>v+(c1[j]-v)*f)};
 // The temperature of each cell from a set of stations [x, y, altitude, °C]: the altitude's line through them, the rest by inverse distance.
 const rows=${veilRows},part=(st)=>{const n=st.length;if(!n)return()=>null;let sz=0,st2=0,sz2=0,szt=0;st.forEach(([,,z,t])=>{sz+=z;st2+=t;sz2+=z*z;szt+=z*t});let b=(n*szt-sz*st2)/(n*sz2-sz*sz);if(!(b<-.003&&b>-.01))b=-.0065;const k=(st2-b*sz)/n;
@@ -734,7 +736,7 @@ o.again=()=>{if(run){run=false;cancelAnimationFrame(raf)}go()};document.addEvent
  * field of any set of anemometers, drawn alone or mixed with another's, cell by cell.
  */
 const VENT_SCRIPT = `const ve=document.querySelector("[data-vent]");if(ve){const st=JSON.parse(ve.dataset.vent),sa=JSON.parse(ve.dataset.ventAm||"[]"),fl=ve.nextElementSibling,im=new Image();
-let w=0,h=0,U,V,M,land=[],ps=[],cw=0,ch=0,g;const S=${JSON.stringify(WIND)};
+let w=0,h=0,U,V,M,land=[],ps=[],cw=0,ch=0,g;const S=${inScript(WIND)};
 const col=(t)=>{let i=0;while(i<S.length-2&&t>S[i+1][0])i++;const[[t0,c0],[t1,c1]]=[S[i],S[i+1]],f=Math.min(1,Math.max(0,(t-t0)/(t1-t0)));return c0.map((v,j)=>v+(c1[j]-v)*f)};
 const at=(x,y)=>{const gx=Math.min(w-1.001,Math.max(0,x*w/${W}-.5)),gy=Math.min(h-1.001,Math.max(0,y*h/${H}-.5)),i=gx|0,j=gy|0,fx=gx-i,fy=gy-j,k=j*w+i;
 const m=(A)=>(A[k]*(1-fx)+A[k+1]*fx)*(1-fy)+(A[k+w]*(1-fx)+A[k+w+1]*fx)*fy;return[m(U),m(V)]};
@@ -1167,8 +1169,9 @@ export const pluvioBands = (z: ArrayLike<number>, w: number, h: number, W: numbe
 export const PLUVIO_KM = 5;
 export const PLUVIO_ALT_M = 500;
 /**
- * Their four tones by the hour's rain from these mm, rose at the lightness and strength of the radar's four blues
- * (RAIN_TIERS), opaque as they are: darker as it rains harder in the light theme, lighter in the dark one; the line
+ * Their four tones by the hour's rain from these mm, rose, a colour the radar's scale (RAIN_SCALE) never takes: the
+ * gauges give the rain of an hour measured at a point, the radar a rain rate over 5 minutes, and both are shown at once
+ * (« radar et pluviomètres »), so each keeps its own colours. Opaque: darker as it rains harder in the light theme, lighter in the dark one; the line
  * around them a dark rose, a light one in the dark theme, never the radar's.
  */
 export const PLUVIO_MM = [0.2, 2, 8, 20];
@@ -1299,7 +1302,7 @@ export const RADAR_SOUS = "Le radar sous-estime la pluie, surtout dans l'Est, le
  * played, the same for every image.
  */
 const pluieScript = (motion: Motion, rd: boolean) => `const pr=document.querySelector("[data-pluie]");if(pr){const fl=pr.nextElementSibling,say=document.querySelector("[data-radar]"),inp=document.getElementById("wxl-p");
-let d=null,live=null,L=null,LW=0,LH=0,Lp=null,P=null,ds=[],cw=0,ch=0,g,asked=false,mx=null;const TI=${JSON.stringify([RAIN_TIERS.light, RAIN_TIERS.dark])},KA=${JSON.stringify(RAIN_RGBA)},INK=${JSON.stringify(INK_RGB)},DN=${JSON.stringify(DROPS.density)},DL=${JSON.stringify(DROPS.length)},DW=${JSON.stringify(DROPS.width)},SC=${JSON.stringify([`${fr(CLASSES[0])}\u202fmm/h`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm/h`])},SM=${JSON.stringify([`${fr(CLASSES[0])}\u202fmm`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm en 3\u00a0h`])},Wt=[0,...DN];
+let d=null,live=null,L=null,LW=0,LH=0,Lp=null,P=null,ds=[],cw=0,ch=0,g,asked=false,mx=null;const TI=${inScript([RAIN_SCALE, RAIN_SCALE])},KA=${inScript(RAIN_RGBA)},INK=${inScript(INK_RGB)},DN=${inScript(DROPS.density)},DL=${inScript(DROPS.length)},DW=${inScript(DROPS.width)},SC=${inScript([`${fr(CLASSES[0])}\u202fmm/h`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm/h`])},SM=${inScript([`${fr(CLASSES[0])}\u202fmm`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm en 3\u00a0h`])},Wt=[0,...DN];
 // The theme the map is drawn in; during a replay without drops (rd), none move.
 const dark=()=>${SOMBRE_JS},hush=()=>!${rd}&&!!RJ.on;
 
@@ -1447,8 +1450,8 @@ gb.type="button";gb.className="gp";gl();gb.addEventListener("click",()=>{stop=!s
 // The hatched square ties the sentence to the hatches on the map, however small they are; it never leaves its word.
 // The radar's scale on its own line above its sentence (.lgr), never read as part of it: its first and last classes,
 // its blues (TI), the theme's.
-const scale=(mm)=>{const s=document.createElement("span"),i=document.createElement("i");s.className="lgs lgr";i.className="vgrad";i.style.background="linear-gradient(90deg,"+TI[dark()?1:0].join(",")+")";const c=mm?SM:SC;s.append(c[0],i,c[1]);return s};
-const show=(el,t,bad,down,mm)=>{el.textContent=t;if(t.startsWith("En bleu"))el.prepend(scale(mm));if(bad){const i=document.createElement("i"),w=document.createElement("span");i.className="hsw";w.className="hsn";w.append(i,"\u00a0"+BW);el.append(" ",w,bad.slice(BW.length+1))}if(down)el.append(down);el.append(" "+${JSON.stringify(RADAR_SOUS)});el.hidden=false};
+const scale=(mm)=>{const s=document.createElement("span"),i=document.createElement("i");s.className="lgs lgr";i.className="vgrad";i.style.background="linear-gradient(90deg,"+TI[dark()?1:0].map((c,n,a)=>c+" "+n*100/a.length+"% "+(n+1)*100/a.length+"%").join(",")+")";const c=mm?SM:SC;s.append(c[0],i,c[1]);return s};
+const show=(el,t,bad,down,mm)=>{el.textContent=t;if(t.startsWith("En couleur"))el.prepend(scale(mm));if(bad){const i=document.createElement("i"),w=document.createElement("span");i.className="hsw";w.className="hsn";w.append(i,"\u00a0"+BW);el.append(" ",w,bad.slice(BW.length+1))}if(down)el.append(down);el.append(" "+${inScript(RADAR_SOUS)});el.hidden=false};
 const land=()=>Lp||(Lp=new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const x=c.getContext("2d");x.drawImage(im,0,0);
 const a=x.getImageData(0,0,im.width,im.height).data;LW=im.width;LH=im.height;ok(L=a.filter((v,i)=>i%4===0))};im.onerror=ko;im.src=pr.dataset.alt}));
 // The rose zones live (the user, 16/11/2026): the rain gauges' last hour (data-pz, stationsMap), worked out once on the
@@ -1468,13 +1471,13 @@ const use=(j)=>{d=j;P=[dist(j),null,0];return dist(j).bad};
 // for less motion, the still picture is drawn again with the image.
 const turn=(was,nw)=>{if(cw)paint();if(!was&&moving()||nw&&calm())o.again()};
 // The blues get darker with the rain in light, lighter in dark: the legend says which.
-const fo=()=>(dark()?"plus c'est clair":"plus c'est foncé")+", plus elle est forte.";
+const fo=()=>"du bleu pour la pluie faible au rouge pour la plus forte.";
 const hx=(t)=>{const x=loc(t),m=x.getUTCMinutes();return x.getUTCHours()+"\u00a0h"+(m?"\u00a0"+p2(m):"")};
 // The drops' sentence, after the legend: what they show, and the wind they follow (WT: "live", the round
 // hour of the replay's, or none); the replay's (all), the same for every hour.
 const gd=(all)=>(all?!${rd}:hush())?"":"Les gouttes sont un effet visuel\u00a0: plus la pluie est forte, plus elles sont nombreuses et grosses"+(all?", et elles ${motion === "M1" ? "penchent" : "vont"} dans le sens du vent estimé d'après les anémomètres de Météo-France les plus proches, mesuré chaque heure. Loin de tout anémomètre, ou quand le vent de l'heure n'est pas connu, elles tombent droit.":WT==null?". Le vent de cette heure n'est pas connu\u00a0: elles tombent droit.":
 ", et elles ${motion === "M1" ? "penchent" : "vont"} dans le sens du vent estimé d'après les anémomètres "+(WT==="live"?"les plus proches, à leur dernière mesure.":"de Météo-France les plus proches, à "+hm(new Date(WT).toISOString())+".")+" Loin de tout anémomètre, elles tombent droit.");
-const say_=(j,bad)=>show(say,(dist(j).cells.length?"En bleu\u00a0: la pluie estimée par le radar de Météo-France "+at_(j.fin)+"\u00a0; "+fo():"Le radar de Météo-France ne voit pas de pluie "+at_(j.fin)+"."),bad,(j.pannes.length?" "+radars(j.pannes):"")+" "+gd());
+const say_=(j,bad)=>show(say,(dist(j).cells.length?"En couleur\u00a0: la pluie estimée par le radar de Météo-France "+at_(j.fin)+"\u00a0; "+fo():"Le radar de Météo-France ne voit pas de pluie "+at_(j.fin)+"."),bad,(j.pannes.length?" "+radars(j.pannes):"")+" "+gd());
 const get=()=>{if(asked||!inp.checked)return;asked=true;if(PLD.length)land().then(rose,()=>{});Promise.all([fetch(pr.dataset.pluie).then((r)=>{if(!r.ok)throw new Error(String(r.status));return r.json()}),land()]).then(([j])=>{
 if(L.length!==j.w*j.h)throw new Error("grille");
 if(Date.now()-Date.parse(j.fin)>45*6e4){show(say,"Pas d'image radar récente : la dernière date "+when(j.fin)+" et n'est pas affichée.");return}live=j;
@@ -1515,9 +1518,9 @@ clear:()=>{if(d)empty(d.w,d.h)},
 // the radars out of order at some point (pannes).
 say:(el,o)=>{if(!el)return;const g="la pluie mesurée par les pluviomètres de Météo-France pendant les heures écrites sur la carte, étalée entre eux par calcul",
 e=" Entre deux pluviomètres, c'est une estimation, pas une mesure\u00a0: une averse qui tombe loin d'eux peut manquer.";
-if(!o.r){show(el,"En bleu\u00a0: "+g+"\u00a0; "+fo()+e,""," "+gd(1),1);return}
-show(el,"En bleu\u00a0: "+(o.de?"à chaque endroit, la pluie la plus forte vue par le radar de Météo-France pendant les heures écrites sur la carte":"la pluie estimée par le radar de Météo-France à l'heure écrite sur la carte")+"\u00a0; "+fo()+
-(o.g?" Aux heures sans image du radar, "+g+" (mêmes bleus, de "+SM[0]+" à "+SM[1]+")."+e:""),
+if(!o.r){show(el,"En couleur\u00a0: "+g+"\u00a0; "+fo()+e,""," "+gd(1),1);return}
+show(el,"En couleur\u00a0: "+(o.de?"à chaque endroit, la pluie la plus forte vue par le radar de Météo-France pendant les heures écrites sur la carte":"la pluie estimée par le radar de Météo-France à l'heure écrite sur la carte")+"\u00a0; "+fo()+
+(o.g?" Aux heures sans image du radar, "+g+" (mêmes couleurs, de "+SM[0]+" à "+SM[1]+")."+e:""),
 " "+BW+"\u00a0: zones que le radar a mal vues"+(o.wm?" "+ago(o.wm):"")+", où la pluie peut être manquée.",(o.pannes.length?" "+radars(o.pannes,1):"")+" "+gd(1))},
 back:()=>{const was=moving();mx=null;WS=WL;WT=WV?"live":null;if(live)say_(live,use(live));else if(d)use(none(d.w,d.h));turn(was,true)}};
 inp.addEventListener("change",get);get()}`;
@@ -1824,7 +1827,7 @@ RJ.p.wind(b?(b.i<0?RJ.v&&RJ.v.live:sx("v",b.i)):null,b&&b.t)};
 const three=(s,k)=>k.w.some((i)=>s.rr[i]==null)?null:k.w.reduce((a,i)=>a+s.rr[i],0);
 const RN=new Map(),field=${gaugeField},enc=(x)=>x.replace(/(.)\\1*/g,(m)=>m[0]+m.length.toString(36)+",");
 const rain=(k)=>{let e=RN.get(k.t);if(e)return e;const gr=RJ.p.dims(),pts=[];for(const s of st){const v=three(s,k);if(v!=null)pts.push([s.x*gr.w/${W},s.y*gr.h/${H},v])}
-e={fin:new Date(k.end).toISOString(),pg:1,pannes:[],pluie:enc(field(pts,gr.L,gr.w,gr.h,${JSON.stringify(CLASSES)},${GAUGE_REACH}*gr.w/${W})),mal_vu:"0"+(gr.w*gr.h).toString(36)+","};RN.set(k.t,e);return e};
+e={fin:new Date(k.end).toISOString(),pg:1,pannes:[],pluie:enc(field(pts,gr.L,gr.w,gr.h,${inScript(CLASSES)},${GAUGE_REACH}*gr.w/${W})),mal_vu:"0"+(gr.w*gr.h).toString(36)+","};RN.set(k.t,e);return e};
 // The rain's image shown after z (null after the last): the next pair's way decides whether this one is moved.
 let NX=[];const nxt=(z)=>{const k=sub("p");if(NX[0]!==k||NX[1]!==z){const i=k.indexOf(z);NX=[k,z,i>=0&&k[i+1]?k[i+1].e:null]}return NX[2]};
 // The layer shown at T; what it is, for the word under the time.

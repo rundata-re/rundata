@@ -17,7 +17,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 - Historique météo : le bilan climatique de chaque mois par Météo-France, en PDF, lié sur la page et pour votre IA.
 - Trafic, électricité, météo et bornes : sur téléphone, l'image du haut de page pèse jusqu'à 8 fois moins et s'affiche plus tôt.
 - Fiches communes : le texte « en bref » plus lisible. Cartes des coupures, /trafic et /vigilance : moins d'arrêts inutiles au clavier.
-- Météo : l'indice UV maximal prévu aujourd'hui et demain vient de Météo-France, sur une grille fine de 2,5 km.
+- Météo : l'indice UV maximal prévu aujourd'hui vient de Météo-France, sur une grille fine de 2,5 km, et celui de demain dès 12 h 30.
 - Météo : avec le texte agrandi sur téléphone, les records des stations tiennent dans l'écran, et l'altitude n'est plus redite après un nom.
 
 ## Jeudi 24 décembre 2026

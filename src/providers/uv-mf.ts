@@ -6,9 +6,11 @@
  * said as the day's highest, « aujourd'hui », « demain », without an hour.
  *
  * Runs at 0, 6, 12 and 18 h UTC, each out about 8 h 20 later (24/12/2026: 14:24, 20:18 and 02:24 UTC for 6, 12 and 18 h).
- * Only the run of 0 h UTC is read: its two periods are UTC days; the others' run from 6, 12 or 18 h to the same hour the
- * next day. It is read once a day, by the scheduled event (collecteurs.ts), from 08:20 UTC until it is out; questions
- * read only the copy it keeps in KV, never the file.
+ * Only the run of 0 h UTC is read. Every run's two periods are the UTC days of its own date and the next (the run of
+ * 25/12/2026 at 18 h UTC: 25/12 and 26/12), so the run of 0 h UTC is the first to give a day as tomorrow: until it is
+ * read, about 12:30 in La Réunion, tomorrow's index is CAMS's, and the tools say so. It is read once a day, by the
+ * scheduled event (collecteurs.ts), from 08:20 UTC until it is out; questions read only the copy it keeps in KV, never
+ * the file.
  *
  * Of each run, only tomorrow's field is unpacked: it is tomorrow's index until the next run, and today's after it. Today's
  * field of a run comes out at 12:20 in La Réunion, when the day's highest is about past; it is unpacked only when the copy

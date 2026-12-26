@@ -370,7 +370,7 @@ type UvOf = (date: string) => { v: number; source: string } | undefined;
 const uvText = (v: number) => `${v} (${uv.level(v)})`;
 
 /**
- * Météo-France's for the days its copy has (today and tomorrow, providers/uv-mf.ts), else CAMS's. None for today when
+ * Météo-France's for the days its copy has (today, and tomorrow from about 12:30, providers/uv-mf.ts), else CAMS's. None for today when
  * its hours left (restOfDay()) start at the place's sunset or after, as calendrier gives it: the day's highest is past,
  * and « de 22 h à minuit, UV 13 » would read as a UV of the night.
  */
@@ -603,20 +603,37 @@ function ensWarnings(e: ensemble.Ensemble | null): string[] {
  */
 export const uvMesureAt = (cache: Cache, place: Place, now: Date): Promise<uvMesure.Bloc | undefined> => uvMesure.pres(cache, place, now);
 
-/** Whose UV indexes an answer says: Météo-France's for a day's highest (today, tomorrow), CAMS's for the other days and the 3-hour steps. */
+/**
+ * Whose UV indexes an answer says: Météo-France's for a day's highest (today, and tomorrow once its run of the day is
+ * read), CAMS's for the other days and the 3-hour steps. `mfJours`: the days Météo-France's are for, as the answer
+ * names them; tomorrow is CAMS's until about 12:30 in La Réunion (26/12/2026: « demain » said Météo-France's at 00:35
+ * while the day after gave CAMS's).
+ */
 export interface UvDits {
   mf: boolean;
   cams: boolean;
+  mfJours?: string[];
 }
-export const uvDits = (jours: { source_uv?: string }[], pas: { indice_uv?: string }[] = []): UvDits => ({
-  mf: jours.some((j) => j.source_uv === uvMf.SOURCE_COURTE),
-  cams: jours.some((j) => j.source_uv === uv.SOURCE_COURTE) || pas.some((s) => s.indice_uv),
-});
+export const uvDits = (jours: { source_uv?: string; jour?: string }[], pas: { indice_uv?: string }[] = []): UvDits => {
+  const mfDays = jours.filter((j) => j.source_uv === uvMf.SOURCE_COURTE);
+  return {
+    mf: mfDays.length > 0,
+    cams: jours.some((j) => j.source_uv === uv.SOURCE_COURTE) || pas.some((s) => s.indice_uv),
+    mfJours: [...new Set(mfDays.flatMap((j) => (j.jour ? [j.jour] : [])))],
+  };
+};
 
 const UV_CONSEILS = "Il est plus fort en altitude, d'environ 10 % " +
   "par 1 000 m. Dès 3, se protéger\u00a0; à 8 et plus, éviter le soleil autour de midi, de 10\u00a0h à 14\u00a0h environ à La Réunion " +
   "(seuils de l'échelle de l'OMS, qui ne fixe pas d'heures).";
 const UV_CAMS = `PRÉVISION du service européen Copernicus (${uv.MODEL.nom}, maille d'environ ${uv.MODEL.maille_km} km), nuages compris`;
+
+/** Météo-France's index for the next day comes with its run of 0 h UTC, read from 08:20 UTC (providers/uv-mf.ts). */
+export const UV_MF_LENDEMAIN = "Celui de Météo-France pour le lendemain arrive chaque jour vers 12\u00a0h\u00a030, heure de La Réunion.";
+
+/** The days of Météo-France's index, as the answer names them: « samedi 26/12 et dimanche 27/12 ». */
+const uvMfDays = (jours: string[] = []) =>
+  jours.length ? jours.length === 1 ? jours[0] : `${jours.slice(0, -1).join(", ")} et ${jours[jours.length - 1]}` : "les jours où source_uv dit Météo-France";
 
 /**
  * Said whenever the answer gives a UV index. Météo-France's is the highest of a UTC day, 04:00 to 04:00 in La Réunion:
@@ -626,8 +643,9 @@ export function uvWarnings(u: Cached<uv.UvCell[]> | null, dits: UvDits): string[
   const cams = dits.cams && !!u;
   if (!dits.mf && !cams) return [];
   const said = dits.mf
-    ? [`Indice UV maximal prévu aujourd'hui et demain : PRÉVISION de Météo-France (${uvMf.MODEL.nom}, maille d'environ ${fr(uvMf.MODEL.maille_km)} km), nuages compris, le plus fort de la journée\u00a0; pas une mesure.` +
-        (cams ? ` Les autres jours et chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0: ${UV_CAMS}.` : "") + ` ${UV_CONSEILS}`]
+    ? [`Indice UV maximal prévu ${uvMfDays(dits.mfJours)} : PRÉVISION de Météo-France (${uvMf.MODEL.nom}, maille d'environ ${fr(uvMf.MODEL.maille_km)} km), nuages compris, le plus fort de la journée\u00a0; pas une mesure.` +
+        (cams ? ` Les autres jours et chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0: ${UV_CAMS}.` : "") +
+        (cams && dits.mfJours?.length === 1 ? ` ${UV_MF_LENDEMAIN}` : "") + ` ${UV_CONSEILS}`]
     : [`Indice UV : ${UV_CAMS}, pour le plus fort de la journée (vers midi) et pour chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0; pas une mesure. ${UV_CONSEILS}`];
   return [...said, ...(cams && u!.stale ? ["Indice UV : service momentanément injoignable, prévision précédente."] : [])];
 }

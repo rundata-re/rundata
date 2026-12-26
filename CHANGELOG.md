@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 26 décembre 2026
 
+- Brancher mon IA : l'onglet Gemini donne les conditions de Google et le chemin exact pour y ajouter rundata.re.
 - Accueil et pages des communes : avec le texte agrandi sur un téléphone, le détail de chaque tuile se lit en entier, source comprise.
 - Mer : près des bouées de Saint-Pierre et de Sainte-Marie, l'eau mesurée il y a moins de 6 h passe avant celle du satellite.
 - Volley-ball : quand le site de la Fédération ne répond plus, la page Sport dit pourquoi le calendrier manque et la dernière lecture réussie.

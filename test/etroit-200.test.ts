@@ -41,9 +41,16 @@ describe("a 320 px phone with its text at 200 %", () => {
   it("thins /electricite's chart axis: one hour in two (in four at 320 px), one graduation in three from the top, its unit under it", () => {
     expect(CSS).toContain(".ech-p{margin-left:2rem;margin-right:1rem}.ech-p :is(.cy,.cx){font-size:.75rem}.ech-p .cy[data-u]::after{content:attr(data-u);display:block}");
     expect(CSS).toContain(".ech-p .cx:nth-child(even of .cx),.ech-p .cy:not(:nth-last-child(3n+1 of .cy)){display:none}");
-    expect(CSS).toContain("@media (max-width:10.5rem){.ech-p .cx:not(:nth-child(4n+1 of .cx)){display:none}}@container page (max-width:10.5rem){");
+    expect(CSS).toContain("@media (max-width:10.5rem){.ech-p .cx:not(:nth-child(4n+1 of .cx)){display:none}");
     // After the chart's own rules, which they adjust.
     expect(CSS.indexOf(".ech-p{margin-left:2rem")).toBeGreaterThan(CSS.indexOf(".ech-p{position:relative;margin:.6rem 0 1.9rem 3.1rem}"));
+  });
+
+  it("narrows the « Votre IA » titles and /electricite's sector titles at 320 px only, so that no word is cut nor sticks out", () => {
+    const at320 = CSS.slice(CSS.indexOf("@media (max-width:10.5rem){"));
+    expect(at320).toMatch(/^@media \(max-width:10\.5rem\)\{[^@]*\.cta>h2\{font-size:1\.4rem\}\.fil-l h3\{font-size:\.9rem\}\}@container page \(max-width:10\.5rem\)\{/);
+    // After /electricite's own rule, which it adjusts.
+    expect(CSS.indexOf(".fil-l h3{font-size:.9rem}")).toBeGreaterThan(CSS.indexOf(".fil-l h3{display:flex"));
   });
 
   it("keeps « Ce week-end → » whole, never cut at its hyphen, and a little smaller on a narrow screen to stay in its tile", () => {

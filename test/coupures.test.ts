@@ -534,7 +534,8 @@ describe("coupures d'eau", () => {
     // The description dated too, and at most 160 characters: a long name of distributors drops « avec les rues… », never the date.
     const meta = (slug: string) => page(slug).match(/<meta name="description" content="([^"]*)">/)![1];
     expect(meta("saint-denis")).toBe("Saint-Denis (974)\u00a0: 1 avis de Dionéo en cours ou à venir, lu le 24/10 à\u00a008:00, avec les rues, les heures et les consignes.");
-    expect(meta("la-plaine-des-palmistes")).toBe("La Plaine-des-Palmistes (974)\u00a0: eau à ne pas boire dans les secteurs de l&#39;avis\u00a0; 5 avis de la CIREST / CISE Réunion en cours ou à venir, lus le 24/10 à\u00a008:00.");
+    // Past 155 characters (search audit of 26/12/2026), the water not to drink said alone, with its sectors.
+    expect(meta("la-plaine-des-palmistes")).toBe("La Plaine-des-Palmistes (974)\u00a0: eau à ne pas boire dans les secteurs de l&#39;avis.");
     for (const slug of ["saint-denis", "salazie", "la-plaine-des-palmistes", "saint-paul"]) expect(meta(slug).replace(/&#39;/g, "'").length).toBeLessThanOrEqual(160);
     const day = (slug: string) => resume(pageOf(slug)!, { coupures } as never, NOW).resume;
     expect(day("salazie")).toContain("\u00a0; 2 avis de coupure d'eau, et 1 avis d'eau à ne pas boire dans les secteurs de l'avis\u00a0;");
@@ -897,7 +898,7 @@ describe("coupures d'eau", () => {
     expect(sd).toContain(`<li><a href="/coupures-eau">Coupures d'eau</a></li><li aria-current="page">Saint-Denis</li>`);
     const pdp = page("la-plaine-des-palmistes");
     expect(pdp).toContain("<b>eau à ne pas boire</b>");
-    expect(pdp).toMatch(/<meta name="description" content="La Plaine-des-Palmistes \(974\)\u00a0: eau à ne pas boire dans les secteurs de l&#39;avis\u00a0; \d+ avis de /);
+    expect(pdp).toMatch(/<meta name="description" content="La Plaine-des-Palmistes \(974\)\u00a0: eau à ne pas boire dans les secteurs de l&#39;avis[.\u00a0]/);
     expect(pdp).toContain("les avis de la CIREST");
     // runéo's feed is read, and has nothing for Saint-Pierre: said with the time of the copy.
     expect(page("saint-pierre")).toContain("Pas d'avis de coupure récent ou à venir publié par runéo à Saint-Pierre, lu le 24/10 à 08:00. Une coupure peut être annoncée ailleurs, par la mairie par exemple.");

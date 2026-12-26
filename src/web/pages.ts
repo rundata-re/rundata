@@ -238,8 +238,31 @@ export function follow(list = SOCIAL, cls = "social"): string {
   return links.length ? `<p class="${cls}"><span class="suivre">Suivre rundata.re :</span> <span>${paired(links)}</span></p>` : "";
 }
 
-// Search engines cut (and Bing flags) a meta description over 160 characters.
-export const DESCRIPTION_MAX = 160;
+// Search engines cut (and Bing flags) a long meta description: 155 characters at most (search audit of 26/12/2026, 27
+// pages between 156 and 171), each page's wording chosen within it; the layout cuts one that is not (`auDernierMot`).
+export const DESCRIPTION_MAX = 155;
+/**
+ * `s` within `max` characters. Cut after its last whole clause that ends past CLAUSE_MIN (« …ou ordinateur. », « …lus le
+ * 24/10. »), with a full stop: a word cut alone left « jusqu'à 2,3 » without its unit, « lus le 24/10 à » without its
+ * hour. A quotation it would leave open (« … ») is cut there instead, its end said by « … »; with no clause to keep,
+ * after the last whole word, « … » at the end.
+ */
+const CLAUSE_MIN = 80;
+const ouvert = (t: string) => (t.match(/«/g)?.length ?? 0) > (t.match(/»/g)?.length ?? 0);
+const net = (t: string) => t.replace(/[\s\u00a0\u202f,;:·–—-]+$/u, "");
+const auMot = (s: string, max: number) => {
+  const coupe = s.slice(0, max + 1);
+  const fin = coupe.lastIndexOf(" ");
+  return net(fin > 0 ? coupe.slice(0, fin) : s.slice(0, max));
+};
+export const auDernierMot = (s: string, max = DESCRIPTION_MAX) => {
+  if (s.length <= max) return s;
+  const fins = [...s.slice(0, max).matchAll(/[\s\u00a0\u202f]*[.;,:](?=[\s\u00a0\u202f])/gu)].map((m) => m.index!).filter((i) => i >= CLAUSE_MIN);
+  const t = fins.length ? `${s.slice(0, fins.at(-1))}.` : undefined;
+  if (t && !ouvert(t)) return t;
+  const mots = auMot(s, max - 4);
+  return ouvert(mots) ? `${mots}…\u00a0»` : `${mots}…`;
+};
 export const fit = (base: string, tail: string) => ((base + tail).length <= DESCRIPTION_MAX ? base + tail : base);
 export const deg = (t: number) => `${fr(Math.round(t * 10) / 10)} °C`;
 // The unit alone, not the start of a word (« basse mer », « 15 min »).
@@ -839,7 +862,7 @@ export function layout(origin: string, head: Head, written: string, body: string
   const shared = !head.shell && !head.sansPartage;
   // The descriptions in French typography like the page's text, with the no-break space itself, never « &nbsp; »: their
   // length is unchanged. Not the titles, nor the JSON-LD's other values (wording validated on 25/10).
-  const d = typo(html`${head.description}`.texte);
+  const d = typo(html`${auDernierMot(head.description)}`.texte);
   const image = ogImage(origin, head.path, head.image);
   // Each acronym spelled out at its first occurrence, from the title's band to the end of the main text (web/sigles.ts).
   // Each map with its own ids, when a page has two (ownIds()).

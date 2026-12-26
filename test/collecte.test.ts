@@ -240,7 +240,7 @@ describe("the tool and the pages", () => {
     expect(all).toContain("<h1>Quel jour passent les poubelles ?</h1>");
     expect(communeOf("trois-bassins")).toBe("Les Trois-Bassins");
     const sp = collectePage("https://rundata.re", NOW, "Saint-Paul");
-    expect(sp).toContain(`<title>Collecte des déchets Saint-Paul ${Y} : jours par rue · 974</title>`);
+    expect(sp).toContain(`<title>Collecte des déchets Saint-Paul (TCO) : jours par rue · ${Y}</title>`);
     expect(sp).toContain("<h1>Quel jour passent les poubelles à Saint-Paul ?</h1>");
     expect(sp).toContain(`content="Calendrier ${Y} de collecte des déchets à Saint-Paul (974)`);
     expect(sp).toContain("<li>Rue Leconte Delisle</li>");

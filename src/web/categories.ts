@@ -312,3 +312,9 @@ export function byUse<T extends { key: string }>(list: T[], u: Urgent, quietLast
   // The sort is stable: the others keep their order.
   return [...list].sort((a, b) => rank(a.key) - rank(b.key));
 }
+
+/**
+ * The two pages cut from the agenda (web/evenements.ts), from the Sorties tile of a commune's page and the Événements tile
+ * of the home page (search audit of 26/12/2026): no page of the site led to them, the menu and the tiles to /evenements.
+ */
+export const LIENS_SORTIR = `<a href="/evenements/concerts">Concerts →</a> · <a href="/evenements/ce-week-end">Ce week-end →</a>`;

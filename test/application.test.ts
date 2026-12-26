@@ -35,7 +35,8 @@ describe("/application, rundata.re on the home screen", () => {
     expect(page).toContain("Une icône sur votre téléphone, et la météo, la vigilance ou le volcan s'ouvrent d'un geste, comme une application.");
     expect(page).toContain("Pas de store, pas de compte : c'est le site lui-même.");
     const description = page.match(/<meta name="description" content="([^"]*)"/)![1].replace(/&#39;/g, "'");
-    expect(description).toBe("Ajoutez rundata.re à l'écran d'accueil\u00a0: les étapes pour Safari, Chrome, Firefox, Edge et Samsung Internet, sur téléphone ou ordinateur. Sans store ni compte.");
+    // Within 155 characters (web/pages.ts DESCRIPTION_MAX, search audit of 26/12/2026): cut after its last whole clause.
+    expect(description).toBe("Ajoutez rundata.re à l'écran d'accueil\u00a0: les étapes pour Safari, Chrome, Firefox, Edge et Samsung Internet, sur téléphone ou ordinateur.");
     expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
     expect(page).toContain('"name":"rundata.re sur votre écran d\'accueil"');
   });

@@ -98,7 +98,8 @@ describe("randonnée dont un tronçon hors gestion ONF porte un avis", () => {
     const notice = "sur la carte de l'ONF\u00a0: « Fermé le 02/06/26 · Désordres constatés, glissements de terrain incompatibles avec la présence de randonneurs »";
     // The section is named as the hike, which the title names.
     expect(stateHead(d)).toBe(`Hors gestion ONF\u00a0; ${notice}`);
-    expect(meta(page(d), "og:description")).toBe(`Hors gestion ONF\u00a0; ${notice}.`);
+    // The description cut between two words, within 155 characters at most (web/pages.ts DESCRIPTION_MAX, search audit of 26/12/2026).
+    expect(meta(page(d), "og:description")).toBe(`Hors gestion ONF\u00a0; ${notice.slice(0, notice.indexOf(" randonneurs"))}…`);
     // Another name: the section's.
     expect(stateHead({ ...d, nom: "Boucle du Dimitile" })).toBe(`Sentier Bayonne (hors gestion ONF), ${notice}`);
     const said = meta(page(d), "og:description");
@@ -183,7 +184,8 @@ describe("page /sentiers/sentier-bayonne : la trace du sentier, lue à part", ()
     const d = await buildTrail(new Cache(new MemoryStore(), () => at.getTime()), { nom: "Sentier Bayonne", ...SENTIERS["Sentier Bayonne"] });
     expect(d.troncons).toContainEqual(expect.objectContaining({ cause: said }));
     const html = tracePage("https://rundata.re", "sentier", "sentier-bayonne", "Sentier Bayonne", { value: d, fetchedAt: at, stale: false }, at);
-    expect(meta(html, "og:description")).toContain(said);
+    // Its start: the description is cut within 155 characters at most (web/pages.ts DESCRIPTION_MAX, search audit of 26/12/2026).
+    expect(meta(html, "og:description")).toContain(said.slice(0, said.indexOf(" randonneurs")));
     expect(html.replace(/&#39;/g, "'")).toContain(said);
     expect(html).not.toContain("02/06/26 Désordres");
   });

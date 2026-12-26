@@ -31,13 +31,13 @@ describe("the pages people find by a question, titled by its answer", () => {
     const x = of(sentiersPage(O, { value, fetchedAt: NOW, stale: false } as never, NOW));
     expect(x.title).toBe("Sentiers fermés ONF : la liste à jour · La Réunion (974)");
     expect(x.og).toBe(x.title);
-    expect(x.meta).toBe("Sentier fermé ? La liste des sentiers fermés par l'ONF à La Réunion (974), d'après sa carte du 23/11 : la commune, le sentier et la raison de chaque fermeture.");
+    expect(x.meta).toBe("Sentier fermé ? La liste des sentiers fermés par l'ONF à La Réunion, d'après sa carte du 23/11 : la commune, le sentier et la raison de chaque fermeture.");
     expect(x.h1).toBe(`Sentiers fermés par l'ONF à La Réunion`);
     // Its first line stays: the map's own date.
     expect(x.hook).toBe("Avant de partir : les sentiers fermés d'après la carte de l'ONF du 23/11, et pourquoi.");
     fits(x, "/sentiers");
     // A map without a date, or the list not here yet: no date, never one made up.
-    const sans = "Sentier fermé ? La liste des sentiers fermés par l'ONF à La Réunion (974) : la commune, le sentier et la raison de chaque fermeture.";
+    const sans = "Sentier fermé ? La liste des sentiers fermés par l'ONF à La Réunion : la commune, le sentier et la raison de chaque fermeture.";
     expect(of(sentiersPage(O, { value: { ...value, carte_mise_a_jour: undefined }, fetchedAt: NOW, stale: false } as never, NOW)).meta).toBe(sans);
     const cold = of(sentiersPage(O, null, NOW));
     expect(cold.title).toBe(x.title);
@@ -61,7 +61,7 @@ describe("the pages people find by a question, titled by its answer", () => {
   it("/carburants says « essence » and « gazole (gasoil) », with the month of the prices", () => {
     const prix = carburants.parseRelease(readFileSync(new URL("./fixtures/carburants_octobre.html", import.meta.url), "utf8"), "https://www.reunion.gouv.fr/x", new Date("2026-10-24T05:00:00Z"))!;
     const x = of(carburantsPage(O, { value: prix, fetchedAt: NOW, stale: false }, NOW));
-    expect(x.title).toBe("Prix de l'essence et du gazole à La Réunion · octobre 2026");
+    expect(x.title).toBe("Prix carburant, essence, gazole · La Réunion, octobre 2026");
     expect(x.og).toBe(x.title);
     expect(x.meta).toBe("Prix de l'essence à La Réunion en octobre 2026 : sans plomb 2,00 €/L, gazole (gasoil) 1,80 €/L, gaz 20,81 € la bouteille. Prix maximum du préfet.");
     // Its h1 stays, and no GNR in the title: the prefect does not set its price.
@@ -71,7 +71,7 @@ describe("the pages people find by a question, titled by its answer", () => {
     // The longest month still fits, in fewer words when it has to; a price the order lacks is left out.
     for (const depuis of ["2026-09-01", "2026-12-01", "2027-02-01"]) {
       expect(titleOf({ ...prix, depuis }).length, depuis).toBeLessThanOrEqual(60);
-      expect(titleOf({ ...prix, depuis }), depuis).toMatch(/^Prix (de l'essence et du|essence et) gazole à La Réunion · /);
+      expect(titleOf({ ...prix, depuis }), depuis).toMatch(/^Prix (carburant, essence, gazole · La Réunion, |essence et gazole à La Réunion · )/);
       expect(descriptionOf({ ...prix, depuis }).length, depuis).toBeLessThanOrEqual(160);
     }
     expect(descriptionOf({ ...prix, produits: prix.produits.filter((p) => p.produit !== "Gazole") })).toBe("Prix de l'essence à La Réunion en octobre 2026 : sans plomb 2,00 €/L, gaz 20,81 € la bouteille. Prix maximum du préfet.");
@@ -82,7 +82,7 @@ describe("the pages people find by a question, titled by its answer", () => {
   it("/collecte and a commune's page say the year of the calendars read", () => {
     const y = collecte.yearShown(collecte.TCO, collecte.todayOf(NOW));
     const sp = of(collectePage(O, NOW, "Saint-Paul"));
-    expect(sp.title).toBe(`Collecte des déchets Saint-Paul ${y} : jours par rue · 974`);
+    expect(sp.title).toBe(`Collecte des déchets Saint-Paul (TCO) : jours par rue · ${y}`);
     expect(sp.og).toBe(sp.title);
     expect(sp.meta).toBe(`Calendrier ${y} de collecte des déchets à Saint-Paul (974) : ordures ménagères, tri et déchets verts, le jour de passage de votre rue, d'après le TCO.`);
     expect(sp.h1).toBe("Quel jour passent les poubelles à Saint-Paul ?");
@@ -91,11 +91,11 @@ describe("the pages people find by a question, titled by its answer", () => {
     expect(all.h1).toBe("Quel jour passent les poubelles ?");
     expect(all.meta).toBe("Ordures ménagères, tri, déchets verts : le jour de collecte rue par rue dans toute l'île sauf Sainte-Rose (TCO, CIREST, CINOR, CASUD, CIVIS).");
     fits(all, "/collecte");
-    // Every commune's fits, a long name without « jours par rue ».
+    // Every commune's fits, who collects named but in a long name (La Plaine-des-Palmistes).
     for (const c of collecte.COMMUNES) {
       const x = of(collectePage(O, NOW, c));
       fits(x, c);
-      expect(x.title, c).toMatch(new RegExp(`^Collecte des déchets ${c} ${y}( : jours par rue)? · 974$`));
+      expect(x.title, c).toMatch(new RegExp(`^Collecte des déchets ${c}(( \\((TCO|CIREST|CINOR|CASUD|CIVIS)\\))? : jours par rue · ${y}| ${y} · 974)$`));
       expect(x.meta, c).toMatch(new RegExp(`^Calendrier ${y} de collecte des déchets (à|au|aux) `));
     }
     expect(of(collectePage(O, NOW, "Les Trois-Bassins")).title).toBe(`Collecte des déchets Les Trois-Bassins ${y} · 974`);

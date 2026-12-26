@@ -21,14 +21,15 @@ const find = (p: carburants.Prix, re: RegExp) => p.produits.find((x) => re.test(
 const say = (s: string) => jourMois(keep(s));
 
 // The texts of the page, worded for the site.
-// The title in the words people type (« prix essence reunion », « prix gazole 974 »; wording validated on 24/11/2026), with the
+// The title in the words people type (« prix carburant », « prix essence reunion », « prix gazole 974 »; wording validated on
+// 24/11/2026, « carburant » first after the search audit of 26/12/2026, Bing showing the page on it), with the
 // month of the prices the description gives; in fewer words when a long month would not fit. No GNR: the prefect does
 // not set its price, as the page says.
 const TITLE_MAX = 60;
 export function titleOf(p: carburants.Prix | undefined): string {
   if (!p) return "Prix de l'essence et du gazole à La Réunion (974)";
   const mois = carburants.monthOf(p.depuis);
-  return [`Prix de l'essence et du gazole à La Réunion · ${mois}`].find((t) => t.length <= TITLE_MAX) ?? `Prix essence et gazole à La Réunion · ${mois}`;
+  return [`Prix carburant, essence, gazole · La Réunion, ${mois}`].find((t) => t.length <= TITLE_MAX) ?? `Prix essence et gazole à La Réunion · ${mois}`;
 }
 
 /**

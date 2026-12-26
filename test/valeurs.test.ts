@@ -42,7 +42,7 @@ describe("/valeurs, what rundata.re stands for", () => {
     expect(page).toContain('<h1>Les valeurs de <span class="ident">rundata.<wbr class="adr">re</span></h1>');
     const description = page.match(/<meta name="description" content="([^"]*)"/)![1];
     expect(description).toBe("rundata.re rassemble les données publiques de La Réunion, sans compte ni publicité, avec un code ouvert, et cite chaque source avec l&#39;heure de sa lecture.");
-    expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
+    expect(description.replace(/&#39;/g, "'").length).toBeLessThanOrEqual(DESCRIPTION_MAX);
     expect(page).toContain(`<meta property="og:description" content="${description}">`);
     expect(page).toContain('"name":"Les valeurs de rundata.re"');
     for (const id of ["enfermee", "habitudes", "sans-compte", "code", "donnees", "ferme", "reseaux-sociaux"]) expect(page).toContain(`<h2 id="${id}">`);
@@ -86,7 +86,7 @@ describe("/ouvrir-ses-donnees, the guide to making one's information reusable", 
     expect(page).toContain('"name":"Rendre ses données accessibles"');
     const description = page.match(/<meta name="description" content="([^"]*)"/)![1];
     expect(description).toBe("Mairie, association, salle, club\u00a0: comment publier vos informations pour que chacun puisse les lire et les reprendre, souvent sans frais et en sécurité.");
-    expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
+    expect(description.replace(/&#39;/g, "'").length).toBeLessThanOrEqual(DESCRIPTION_MAX);
     for (const id of ["pourquoi", "texte", "flux", "fichier", "licence", "site-d-abord", "securite", "loi", "rundata"]) expect(page).toContain(`<h2 id="${id}">`);
     // The secret address of a calendar is named, never asked for.
     expect(page).toContain("L'«\u00a0Adresse secrète au format iCal\u00a0», elle, ne se donne jamais");

@@ -83,9 +83,9 @@ describe("search engines", () => {
 
   it("see the query first in titles that fit in 60 characters", () => {
     expect(title(agendaPage(O, null, NOW))).toBe("Que faire à La Réunion (974) ? Concerts, fêtes, sorties");
-    expect(title(busPage(O, null, NOW))).toBe("Horaires bus, prochains départs en gare · La Réunion (974)");
+    expect(title(busPage(O, null, NOW))).toBe("Horaires bus Car Jaune, Citalis, Kar'Ouest · La Réunion");
     expect(title(daePage(O, null, NOW))).toBe("Défibrillateurs : où trouver un DAE · La Réunion (974)");
-    expect(title(traficPage(O, null, NOW))).toBe("Circulation, trafic : routes, bus, médias · La Réunion (974)");
+    expect(title(traficPage(O, null, NOW))).toBe("Trafic et circulation à La Réunion (974) : routes, bus");
     expect(title(placePage(O, pageOf("cilaos")!, null, NOW))).toBe("Météo Cilaos en direct et prévisions · La Réunion (974)");
     // « La Réunion (974) » with « trace GPX » when it fits, then without; the sector gives way before them; the short
     // « · 974 » for a long name.
@@ -106,10 +106,12 @@ describe("search engines", () => {
     // The school year: from July, the one that starts in August.
     expect(title(calendrierPage(O, null, new Date("2027-03-01T04:00:00Z")))).toContain("2026-2027");
     expect(title(calendrierPage(O, null, new Date("2027-07-10T04:00:00Z")))).toContain("2027-2028");
-    for (const html of [meteoPage(O, null, NOW), busPage(O, null, NOW), coupuresPage(O, null, NOW), daePage(O, null, NOW), historiquePage(O, null, NOW),
+    const bus = busPage(O, null, NOW);
+    for (const html of [meteoPage(O, null, NOW), bus, coupuresPage(O, null, NOW), daePage(O, null, NOW), historiquePage(O, null, NOW),
       ...PAGES.map((p) => placePage(O, p, null, NOW))]) {
       expect(title(html).length, title(html)).toBeLessThanOrEqual(60);
-      expect(title(html)).toContain("La Réunion (974)");
+      // /bus names its networks instead (search audit of 26/12/2026).
+      expect(title(html)).toContain(html === bus ? "La Réunion" : "La Réunion (974)");
     }
   });
 });

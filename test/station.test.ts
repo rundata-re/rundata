@@ -110,7 +110,7 @@ describe("a station's page", () => {
 
   it("is described by what it measures, its commune and altitude when it fits", async () => {
     plug();
-    expect(page(await data())).toContain(`<meta name="description" content="Ce que mesure la station Météo-France Gillot aéroport (Sainte-Marie, 8\u202fm d&#39;altitude) en ce moment\u00a0: température, pluie, vent, et son historique depuis 1953.">`);
+    expect(page(await data())).toContain(`<meta name="description" content="Ce que mesure la station Météo-France Gillot aéroport en ce moment\u00a0: température, pluie, vent, et son historique depuis 1953.">`);
     const hist = (await data()).historique;
     for (const s of STATIONS) {
       const d: StationData = { id: s.id, nom: s.nom, altitude_m: s.altitude_m, derniere: { time: "2026-10-24T07:54:00Z", mesures: { temperature: 20, pluie_6min: 0, vent_moyen: 5 } }, heures: [], historique: hist };

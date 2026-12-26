@@ -148,7 +148,7 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
   // by the day the description gives, the one the ONF dates its map of; none before the list is here, nor from a map
   // without a date. Never « ouvert »: a trail out of the list is not said open.
   const title = "Sentiers fermés ONF : la liste à jour · La Réunion (974)";
-  const says = (carte: string) => `Sentier fermé ? La liste des sentiers fermés par l'ONF à La Réunion (974)${carte} : la commune, le sentier et la raison de chaque fermeture.`;
+  const says = (carte: string) => `Sentier fermé ? La liste des sentiers fermés par l'ONF à La Réunion${carte} : la commune, le sentier et la raison de chaque fermeture.`;
   const short = says("");
   const base = onfDay(d?.carte_mise_a_jour) ? describe(says(`, d'après sa carte du ${onfDay(d?.carte_mise_a_jour)}`), short) : short;
   // The fires, when there is room for them: else the description stays as it was.

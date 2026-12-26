@@ -51,8 +51,8 @@ describe("circulation", () => {
     expect(page.replaceAll("\u00a0", " ")).toContain("« Néna in rout koupé oubien travo zordi ? Gèt si <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>trafic</span> é di amwin. »");
     expect(page).not.toMatch(/kat-voi|bouchonne/);
     // The title shared on the networks is the tab's.
-    expect(page).toContain('<meta property="og:title" content="Circulation, trafic : routes, bus, médias · La Réunion (974)">');
-    expect(page).toContain('<meta name="twitter:title" content="Circulation, trafic : routes, bus, médias · La Réunion (974)">');
+    expect(page).toContain('<meta property="og:title" content="Trafic et circulation à La Réunion (974) : routes, bus">');
+    expect(page).toContain('<meta name="twitter:title" content="Trafic et circulation à La Réunion (974) : routes, bus">');
     expect(page).toContain("le site de la Région\u00a0: <span class=\"ident\">rundata.re</span> n'a pas la mesure des bouchons.</p>");
     expect(page).toContain("<span class=\"ident\">rundata.re</span> n'a pas la mesure des bouchons\u00a0: la Région ne la rend pas réutilisable pour l'instant, et aucune autre source ouverte");
     expect(page).toContain(`href="https://www.infotrafic.re/"`);

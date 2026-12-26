@@ -84,7 +84,7 @@ describe("Altervélo", () => {
     // A count stays with its word at the end of a line.
     expect(html).toContain('Saint-Pierre <span class="note">7\u00a0vélos, 4\u00a0stations</span>');
     const desc = html.match(/name="description" content="([^"]*)"/)![1];
-    expect(desc.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
+    expect(desc.replace(/&#39;/g, "'").length).toBeLessThanOrEqual(DESCRIPTION_MAX);
   });
 
   it("puts on the map, as /bornes does, the bikes of each commune served where its stations are", async () => {

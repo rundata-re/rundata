@@ -192,7 +192,7 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
   const ailleurs = /^(?:la )?(?:ville|commune|mairie)\b/i.test(publisher ?? "") ? "Une coupure peut être annoncée ailleurs." : "Une coupure peut être annoncée ailleurs, par la mairie par exemple.";
   // The same sentence opens the page and its description (meta, og, twitter, JSON-LD), so that neither says it otherwise.
   // Given `echappe` for the page, which escapes only the names and the hour.
-  // A publisher that names the commune already (« la ville du Tampon », « la ville de Trois-Bassins ») is not followed by
+  // A publisher that names the commune already (« la ville du Tampon », « la commune de Trois-Bassins ») is not followed by
   // « au Tampon » (24/11/2026): the commune is looked for without its article.
   const named = (who: string) => who.includes(p.nom.replace(/^(?:Les?|La) |^L'/, ""));
   const noNotice = (e = (t: string) => t) => `Pas d'avis de coupure récent ou à venir publié par ${e(publisher!)}${named(publisher!) ? "" : ` ${e(where)}`}, lu ${e(at)}.`;

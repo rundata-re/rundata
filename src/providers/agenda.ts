@@ -1306,6 +1306,12 @@ const LA_POSSESSION = mairie("la_possession", "Ville de La Possession", "https:/
 // Its terms: « à des fins d'information et en aucune manière à des fins commerciales », « ne pas modifier », and its
 // copyright on every copy (`site_commune`).
 const LE_PORT = mairie("le_port", "Ville du Port", "https://www.ville-port.re/agenda/", REPRISE_INFORMATION);
+/** The source its legal notice asks to name with what is taken from its site (read on 26/12/2026). */
+export const TROIS_BASSINS_MENTION = "Commune de Trois-Bassins \u2013 trois-bassins.re";
+const TROIS_BASSINS: SourceInfo = {
+  ...mairie("trois_bassins", "Commune de Trois-Bassins", "https://trois-bassins.re/", `Information publique (agenda municipal), avec la source «\u00a0${TROIS_BASSINS_MENTION}\u00a0» (mentions légales du site)`),
+  attribution: TROIS_BASSINS_MENTION,
+};
 // Its agenda page is read; each event links its own page since 20/11/2026 (the commune's public information,
 // autorisations.ts « publique »), its home page before.
 const PETITE_ILE = mairie("petite_ile", "Ville de Petite-Île", "https://www.petite-ile.re/");
@@ -2094,7 +2100,8 @@ export const LISIBLES: Agenda[] = [
   { ...tribe("saint_paul", "Mairie de Saint-Paul", "https://www.mairie-saintpaul.re", "Saint-Paul", SOURCES.mairies, undefined, { page: "https://www.mairie-saintpaul.re/evenements/", seul: true }), site_commune: "site de la commune de Saint-Paul" },
   // Its terms ask for « www.ville-port.re » on what is taken from it.
   { ...tribe("le_port", "Ville du Port", "https://www.ville-port.re", "Le Port", LE_PORT), site_commune: "site de la commune du Port (©\u00a0www.ville-port.re)" },
-  { ...tribe("trois_bassins", "Mairie des Trois-Bassins", "https://trois-bassins.re", "Les Trois-Bassins"), site_commune: "site de la commune des Trois-Bassins" },
+  // Its legal notice asks for TROIS_BASSINS_MENTION as the source of what is taken from it: shown with each of its events.
+  { ...tribe("trois_bassins", "Commune de Trois-Bassins", "https://trois-bassins.re", "Les Trois-Bassins", TROIS_BASSINS), site_commune: `site de la commune des Trois-Bassins (${TROIS_BASSINS_MENTION})`, mention: true },
   // Read by the scheduled event, as Le Séchoir is: read by the questions (04-07/11/2026), 21 of its readings were cut
   // at 6 s, the most after Le Séchoir's, and 213 views waited for it past 1 s.
   { ...tribe("sainte_marie", "Ville de Sainte-Marie", "https://www.ville-saintemarie.re", "Sainte-Marie", SAINTE_MARIE), site_commune: "site de la commune de Sainte-Marie", faits: true, planifie: true },

@@ -121,8 +121,8 @@ describe("the communes' sources", () => {
     expect([repris(joseph), repris(luc), repris({ publie_par: "Mairie de Saint-Philippe" }), repris({ source: "site de la commune de Saint-Paul, lu le samedi 24/10 à 08:00" })]).toEqual([true, true, true, true]);
     const r = resume(page("saint-joseph"), { agenda: { value: old, fetchedAt: NOW, stale: false } } as never, NOW);
     expect(r.evenements_du_jour!.liste.map((e) => e.titre)).toEqual(["Marché de Saint-Joseph", "Spectacle"]);
-    // Named after the mairies read: not Saint-Louis nor Le Port, credited apart with their terms' clause.
-    expect([SOURCES.mairies.nom, SOURCES.mairies.attribution]).toEqual(["Agendas des mairies de Saint-Paul, des Trois-Bassins et du Tampon", "Villes de Saint-Paul, des Trois-Bassins et du Tampon"]);
+    // Named after the mairies read: not Saint-Louis, Le Port nor Les Trois-Bassins, credited apart with their terms' clause.
+    expect([SOURCES.mairies.nom, SOURCES.mairies.attribution]).toEqual(["Agendas des mairies de Saint-Paul et du Tampon", "Villes de Saint-Paul et du Tampon"]);
     expect(sourcesServies(old.sources)!.map((c) => c.source)).toEqual([SOURCES.mairies.nom]);
   });
 

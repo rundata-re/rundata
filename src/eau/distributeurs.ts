@@ -61,7 +61,7 @@ const MAIRIES: Record<string, { par: string; site: string }> = {
 };
 /** A commune whose mairie also posts the notices of a distributor read elsewhere: Les Trois-Bassins, La Créole's. */
 export const MAIRIES_AUSSI: Readonly<Record<string, { par: string; site: string }>> = {
-  "Les Trois-Bassins": { par: "la ville de Trois-Bassins", site: "https://trois-bassins.re/" },
+  "Les Trois-Bassins": { par: "la commune de Trois-Bassins", site: "https://trois-bassins.re/" },
 };
 /**
  * A mairie whose notices are not read, only linked to: where to look, for the commune's page. Nothing is taken from them.

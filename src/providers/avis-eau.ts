@@ -41,7 +41,7 @@ export const SOURCE: SourceInfo = {
     "Dionéo, runéo, Eaux de La Possession\u00a0: en attente d'accord. " +
     "CIREST\u00a0: réutilisation libre en citant la source. Commune de Saint-Leu\u00a0: à fin d'information. La Créole, ville de Sainte-Marie\u00a0: aucune condition écrite. " +
     "Saint-Philippe, Le Tampon, Saint-Joseph, Les Avirons, Petite-Île, Cilaos, Trois-Bassins\u00a0: information publique des communes, reprise avec sa source et son lien",
-  attribution: "Dionéo, runéo, Eaux de La Possession, La Créole, CIREST, ville de Sainte-Marie / CISE Réunion, commune de Saint-Leu / Derichebourg Aqua OI, commune de Saint-Philippe / Sudéau, ville du Tampon / Sudéau, ville de Saint-Joseph / Sudéau, commune des Avirons / CISE Réunion, ville de Petite-Île / SPL Sources et Eaux, ville de Cilaos, ville de Trois-Bassins / La Créole",
+  attribution: "Dionéo, runéo, Eaux de La Possession, La Créole, CIREST, ville de Sainte-Marie / CISE Réunion, commune de Saint-Leu / Derichebourg Aqua OI, commune de Saint-Philippe / Sudéau, ville du Tampon / Sudéau, ville de Saint-Joseph / Sudéau, commune des Avirons / CISE Réunion, ville de Petite-Île / SPL Sources et Eaux, ville de Cilaos, Commune de Trois-Bassins \u2013 trois-bassins.re / La Créole",
   url: "https://www.cirest.fr/categorie/communique/communique-eau/",
 };
 
@@ -621,7 +621,7 @@ export function parseTroisBassins(xml: string): Avis[] {
     // La Créole's notices name it rather than the water (« Information La créole – Lavage du réservoir Cocâtre »).
     if (!surLEau(titre, texte) && !(/la cr[ée]ole/i.test(titre) && DRINKING.test(texte))) return [];
     return [{
-      distributeur: "La Créole, par la ville de Trois-Bassins",
+      distributeur: "La Créole, par la commune de Trois-Bassins",
       titre,
       communes: ["Les Trois-Bassins"],
       publie: new Date(item(it, "pubDate")).toISOString(),
@@ -873,7 +873,7 @@ const PARTS: { de: string; site: string; load: (cache: Cache, before?: Avis[]) =
   { de: "de la commune de Saint-Leu", site: "https://www.saintleu.re/?s=eau", load: async () => parseSaintLeu(await getJson<Post[]>(SOURCE.id, SAINT_LEU, 12_000)) },
   { de: "de la commune de Saint-Philippe", site: "https://saintphilippe.re/?s=eau", load: async () => parseSaintPhilippe(await getJson<Post[]>(SOURCE.id, SAINT_PHILIPPE, 12_000, COMMUNE)) },
   { de: "de la ville de Cilaos", site: "https://ville-cilaos.fr/?s=eau", load: async () => parseCilaos(await getJson<Post[]>(SOURCE.id, CILAOS, 12_000, COMMUNE)) },
-  { de: "de la ville de Trois-Bassins", site: "https://trois-bassins.re/", load: async () => parseTroisBassins(await getText(SOURCE.id, TROIS_BASSINS, 12_000, COMMUNE)) },
+  { de: "de la commune de Trois-Bassins", site: "https://trois-bassins.re/", load: async () => parseTroisBassins(await getText(SOURCE.id, TROIS_BASSINS, 12_000, COMMUNE)) },
   { de: "de la ville de Petite-Île", site: "https://www.petite-ile.re/taxonomy/term/301", load: (cache, before) => petiteIle(cache, before) },
   { de: "de la ville du Tampon", site: "https://letampon.fr/?s=sud%C3%A9au&post_type=actualites", load: async () => parseLeTampon(await getText(SOURCE.id, LE_TAMPON, 12_000, COMMUNE)) },
   { de: "de la ville de Saint-Joseph", site: "https://saintjoseph.re/", load: (cache) => saintJoseph(cache) },

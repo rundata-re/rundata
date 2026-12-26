@@ -257,6 +257,7 @@ export const FICHES: Record<string, Fiche> = {
   agenda_azenda: { famille: "information_publique", producteurs: ["Azenda.re"] },
   agenda_mairies: { famille: "information_publique", agendas: true },
   agenda_le_port: { famille: "information_publique", agendas: true },
+  agenda_trois_bassins: { famille: "information_publique", agendas: true },
   agenda_sainte_marie: { famille: "information_publique", agendas: true },
   agenda_salazie: { famille: "information_publique", agendas: true },
   agenda_saint_louis: { famille: "information_publique", agendas: true },

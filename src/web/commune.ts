@@ -247,7 +247,10 @@ function sea(p: PlacePage, mer: Cached<SeaData> | null | undefined, place: Cache
   const eau = boueeEau(mer?.value.bouees ?? [], p.place, now);
   const lo = Math.round(Math.min(...beaches.map((b) => b.valeur!)));
   const hi = Math.round(Math.max(...beaches.map((b) => b.valeur!)));
-  const sat = beaches.length ? (lo === hi ? thin(deg(lo)) : `${lo} à ${thin(deg(hi))}`) : place?.value.mer?.mesure && thin(place.value.mer.mesure.temperature_eau);
+  // Beside the buoy, the satellite is said to the tenth like it, or a satellite rounded up would read warmer than a buoy that measured more.
+  const lo1 = Math.round(Math.min(...beaches.map((b) => b.valeur!)) * 10) / 10;
+  const hi1 = Math.round(Math.max(...beaches.map((b) => b.valeur!)) * 10) / 10;
+  const sat = beaches.length ? (lo1 === hi1 ? thin(deg(lo1)) : `${fr(lo1)} à ${thin(deg(hi1))}`) : place?.value.mer?.mesure && thin(place.value.mer.mesure.temperature_eau);
   if (eau) {
     return {
       valeur: echappe(thin(eau.b.temperature_eau!)),

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 26 décembre 2026
 
+- Mer : près des bouées de Saint-Pierre et de Sainte-Marie, l'eau mesurée il y a moins de 6 h passe avant celle du satellite.
 - Volley-ball : quand le site de la Fédération ne répond plus, la page Sport dit pourquoi le calendrier manque et la dernière lecture réussie.
 - Avec le texte agrandi, un lien vers une partie d'une page ne la cache plus sous l'en-tête, et le menu ouvert tient dans l'écran.
 - Météo : en grand texte sur un petit téléphone, les chiffres d'une commune passent sur une colonne ; en rando, « pas de pluie depuis 1 h ».

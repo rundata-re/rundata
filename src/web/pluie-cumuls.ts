@@ -11,11 +11,11 @@
 import { SOMBRE_JS } from "./theme.js";
 import { html } from "./html.js";
 import { H, inScript, islandMap, KM, project, W } from "./map.js";
-import { GH, GW, MM_CHARS, MM_MIN, MM_STEP } from "./pluie-radar.js";
+import { GH, GW, ILE_H, ILE_W, MARGE, MM_CHARS, MM_MIN, MM_STEP } from "./pluie-radar.js";
 import { de, deNom } from "../articles.js";
 import * as meteofrance from "../providers/meteofrance.js";
 import { hash } from "./pwa.js";
-import { CUMULS_PATH } from "./rejeu.js";
+import { CUMULS_PATH, GRILLE } from "./rejeu.js";
 
 const HOUR_MS = 3_600_000;
 /** The reach of a shower around a place, in km. */
@@ -24,7 +24,7 @@ export const RAYON_KM = 2;
 const DUREES_H = [1, 3, 6, 24] as const;
 /** A shower ended less than this ago is still the default length. */
 export const FINIE_MS = 3 * HOUR_MS;
-/** The steps of the map's colours, in mm, and the colours, light and dark (the radar's on the map above). */
+/** The steps of the map's colours, in mm, and the colours, light and dark: blues to violet, for totals over hours, apart from the radar's scale of now (pluie-couleurs.ts). */
 export const PALIERS = [1, 5, 20, 50];
 const TEINTES = { light: ["#abd8f3", "#7cb5f8", "#738be9", "#7561c5"], dark: ["#284972", "#405a9d", "#6469c3", "#8c79e0"] };
 
@@ -131,7 +131,7 @@ export const autour = (cx: number, cy: number, w: number, h: number, r: number):
 };
 
 /** RAYON_KM in cells of the radar's grid. */
-const RAYON = Math.round((RAYON_KM / ((KM * W) / GW)) * 100) / 100;
+const RAYON = Math.round((RAYON_KM / ((KM * W) / ILE_W)) * 100) / 100;
 
 /** A station with « de » before it: « du Port », « des Avirons », and elided before a vowel, « d'Aurère », « d'Îlet à Cordes ». */
 export const deStation = (nom: string): string => (/^(Le|Les) /.test(nom) ? de(nom) : deNom(nom));
@@ -145,7 +145,9 @@ function figure(): string {
   const radios = [`<input type="radio" name="cud" id="cud-a" value="a"><label for="cud-a">Début de l'averse</label>`,
     ...DUREES_H.map((h) => `<input type="radio" name="cud" id="cud-${h}" value="${h}"><label for="cud-${h}">${h}\u00a0h</label>`)].join("");
   const legend = PALIERS.map((p, i) => `<span class="cu-sw"><i style="--c:var(--cu${i})"></i>${i < PALIERS.length - 1 ? `${p} à ${PALIERS[i + 1]}\u00a0mm` : `${p}\u00a0mm et plus`}</span>`).join(" ");
-  const canvas = `<foreignObject width="${W}" height="${H}" clip-path="url(#isl-clip)"><canvas class="voile" width="${GW}" height="${GH}"></canvas></foreignObject>`;
+  // The radar's grid holds the sea around the island (pluie-radar.ts, MARGE): its canvas over it, the island's cut kept.
+  const [mx, my] = [(MARGE * W) / ILE_W, (MARGE * H) / ILE_H];
+  const canvas = `<foreignObject x="${-mx}" y="${-my}" width="${W + 2 * mx}" height="${H + 2 * my}" clip-path="url(#isl-clip)"><canvas class="voile" width="${GW}" height="${GH}"></canvas></foreignObject>`;
   const mark = `<circle class="cu-mk" r="${Math.round(RAYON_KM / KM)}" cx="-99" cy="-99"/>`;
   return `<div class="cu-c"><label for="cu-l">Lieu</label> <select id="cu-l">${options}</select></div>` +
     `<fieldset class="tabs cu-d"><legend>Depuis\u00a0:</legend>${radios}</fieldset><p class="cu-t" aria-live="polite">Chargement…</p><p class="cu-r" aria-live="polite" hidden></p>` +
@@ -195,7 +197,7 @@ return[c,mm&&n===e.mm.length?mm:null]};
 const st=()=>{const o=sel.selectedOptions[0];return{id:o.value,nom:o.textContent,de:o.dataset.de,x:+o.dataset.x,y:+o.dataset.y}};
 const draw=(out)=>{const g=cv.getContext("2d",{willReadFrequently:true}),im=g.createImageData(w,h),pal=T[${SOMBRE_JS}?"dark":"light"].map((c)=>[1,3,5].map((i)=>parseInt(c.slice(i,i+2),16)));
 for(let k=0;k<w*h;k++){const v=out[k];if(!(v>=P[0]))continue;let b=0;while(b<P.length-1&&v>=P[b+1])b++;im.data.set([...pal[b],235],k*4)}g.putImageData(im,0,0)};
-const show=()=>{if(!D)return;const s=st(),cx=Math.floor(s.x*w/${W}),cy=Math.floor(s.y*h/${H}),ks=autour(cx,cy,w,h,${RAYON}),wet=cls.map((c)=>c?ks.some((k)=>c[k]!==255&&c[k]>0):null);
+const show=()=>{if(!D)return;const s=st(),cx=Math.floor(s.x*(w-${2 * MARGE})/${W})+${MARGE},cy=Math.floor(s.y*(h-${2 * MARGE})/${H})+${MARGE},ks=autour(cx,cy,w,h,${RAYON}),wet=cls.map((c)=>c?ks.some((k)=>c[k]!==255&&c[k]>0):null);
 const de=ims.map((x)=>x[0]),a=ims.map((x)=>x[1]),to=a[a.length-1],av=averse(wet,de,a),first=de[0];
 const on=av&&to-av.fin<${FINIE_MS};let m=choix??(on?"a":"24");cu.querySelector("#cud-a").disabled=!av;cu.querySelector("#cud-a+label").hidden=!av;if(m==="a"&&!av)m="24";
 cu.querySelector("#cud-"+m).checked=true;const from=m==="a"?(av.de??first):Math.max(first,to-(+m)*36e5);
@@ -210,7 +212,7 @@ t.textContent=gras;cr.textContent=sous||"";cr.hidden=!sous;nt.replaceChildren(..
 sel.addEventListener("change",()=>{try{localStorage.setItem("cumuls-lieu",sel.value)}catch(e){}choix=null;show()});
 cu.querySelectorAll("[name=cud]").forEach((r)=>r.addEventListener("change",()=>{choix=r.value;show()}));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",show);document.addEventListener("theme",show);
-fetch(${inScript(CUMULS_PATH)}).then((r)=>{if(!r.ok)throw 0;return r.json()}).then((d)=>{const r=d.radar;if(!r||!r.entrees.length)throw 0;w=r.w;h=r.h;cv.width=w;cv.height=h;
+fetch(${inScript(CUMULS_PATH + GRILLE)}).then((r)=>{if(!r.ok)throw 0;return r.json()}).then((d)=>{const r=d.radar;if(!r||!r.entrees.length)throw 0;w=r.w;h=r.h;cv.width=w;cv.height=h;
 for(const e of r.entrees){if("trou"in e){ims.push([Date.parse(e.de),Date.parse(e.a),null]);cls.push(null);continue}const[c,mm]=decode(e),f=Date.parse(e.fin);ims.push([f-3e5,f,mm]);cls.push(c)}
 if(d.heures)for(const o of[...sel.options])if(!d.heures.st.some((x)=>x.id===o.value&&x.rr.some((v)=>v!=null)))o.remove();
 if(lieu&&[...sel.options].some((o)=>o.value===lieu))sel.value=lieu;else if(d.heures){let best=-1;for(const o of sel.options){const g=d.heures.st.find((x)=>x.id===o.value),s=g?g.rr.reduce((x,y)=>x+(y||0),0):-1;if(s>best){best=s;sel.value=o.value}}}

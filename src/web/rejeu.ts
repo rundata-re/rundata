@@ -29,7 +29,9 @@ import * as climat from "../providers/climat.js";
 import * as meteofrance from "../providers/meteofrance.js";
 import * as meteorOi from "../providers/meteor-oi.js";
 import { project } from "./map.js";
-import { endOf, type Entree, fenetres, type Historique, isTrou, KEEP_MS, KV_KEY as RADAR_6H, LONG_KV_KEY as RADAR_24H, LONG_MS, parHeure, quarters, sansLame } from "./pluie-retro.js";
+import { elargi, endOf, type Entree, fenetres, type Historique, isTrou, KEEP_MS, KV_KEY as RADAR_6H, LONG_KV_KEY as RADAR_24H, LONG_MS, parHeure, quarters, sansLame } from "./pluie-retro.js";
+import { MARGE } from "./pluie-radar.js";
+export { GRILLE } from "./pluie-radar.js";
 import { HEURES_KEY, JOUR_PREFIX, KEEP_MS as WEEK_KEEP_MS, PREMIER_JOUR } from "./radar-semaine.js";
 
 export const DUREES = ["6h", "24h", "7j"] as const;
@@ -243,10 +245,10 @@ function lesSources(): Sources | undefined {
   if (!kv) return undefined;
   const lire = async <T>(cle: string) => (await kv.get(cle, "json")) as T | null;
   return {
-    six: () => lire<Historique>(RADAR_6H),
-    day: () => lire<Historique>(RADAR_24H),
-    week: () => lire<Historique>(HEURES_KEY),
-    jour: (d) => lire<Historique>(JOUR_PREFIX + d),
+    six: () => lire<Historique>(RADAR_6H).then(elargi),
+    day: () => lire<Historique>(RADAR_24H).then(elargi),
+    week: () => lire<Historique>(HEURES_KEY).then(elargi),
+    jour: (d) => lire<Historique>(JOUR_PREFIX + d).then(elargi),
     semaine: {
       get: () => lire<Semaine>(SEMAINE_KV_KEY),
       put: (w) => kv.put(SEMAINE_KV_KEY, JSON.stringify(w), { expirationTtl: SEMAINE_KV_TTL_SECONDS }),
@@ -400,7 +402,7 @@ async function buildJour(date: string, end: number, cache: Cache, now: Date, bac
 }
 
 const answer = async (key: string, fresh: number, cache: Cache, build: () => Promise<Rejeu>) =>
-  new Response(JSON.stringify((await cache.get(key, fresh, build)).value), {
+  new Response(JSON.stringify((await cache.get(`${key}:g${MARGE}`, fresh, build)).value), {
     headers: { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": `public, max-age=${fresh}` },
   });
 

@@ -36,7 +36,7 @@ import * as velo from "../vie/velo.js";
 import * as vitesses from "../vie/vitesses.js";
 import type { BornesAnswer, CruesAnswer, HomeData } from "./data.js";
 import { slugify } from "./places.js";
-import { PATH as PLUIE_RADAR } from "./pluie-radar.js";
+import { GRILLE, PATH as PLUIE_RADAR } from "./pluie-radar.js";
 import { STATION_PATH } from "./station.js";
 
 export type Nature = "mesure" | "prevision" | "estimation" | "fixe" | "annonce";
@@ -497,7 +497,7 @@ export const COUCHES: Couche[] = [
     lire: (cache, now) => deCopie<HomeData>(cache, now, "web:meteo", { id: "stations", nom: "Stations météo (Météo-France)", nature: "mesure", precision: "adresse", source: mfStations.SOURCE, vieille: 30 }, stationsObjets),
   },
   // The radar's grid, about 550 m a cell (125 × 112 over the island, from Météo-France's 500 m mosaic): /meteo's file, kept 5 minutes.
-  { id: "pluie", nom: "Pluie au radar", long: "Pluie au radar (Météo-France)", theme: "meteo", forme: "champ", nature: "mesure", precision: "lieu", source: radar.SOURCE, page: "/meteo", maxAge: 300, fichier: PLUIE_RADAR },
+  { id: "pluie", nom: "Pluie au radar", long: "Pluie au radar (Météo-France)", theme: "meteo", forme: "champ", nature: "mesure", precision: "lieu", source: radar.SOURCE, page: "/meteo", maxAge: 300, fichier: PLUIE_RADAR + GRILLE },
   {
     id: "rivieres", nom: "Rivières", long: "Hauteur des rivières (DEAL Réunion, © VIGICRUES)", theme: "nature", forme: "points", nature: "mesure", precision: "adresse", source: vigicrues.SOURCE, page: "/crues",
     maxAge: DIRECT_MAX_AGE, vieille: 60,

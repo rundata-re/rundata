@@ -5,7 +5,7 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import * as meteofrance from "../src/providers/meteofrance.js";
 import { project, W, H } from "../src/web/map.js";
 import { NODATA, parse, pixel, WINDOW, type RadarImage } from "../src/providers/radar.js";
-import { GH, GW, grid, MM_CHARS, MM_MIN, MM_STEP, mmChar, PATH, rainGrid } from "../src/web/pluie-radar.js";
+import { CADRE, GH, GW, grid, ILE_H, ILE_W, MARGE, MM_CHARS, MM_MIN, MM_STEP, mmChar, PATH, rainGrid } from "../src/web/pluie-radar.js";
 
 /**
  * The lame d'eau in mm of each cell, read back as the browser does (pluie-cumuls.ts): 0 where `pluie` is « 0 », NaN
@@ -41,21 +41,39 @@ function withValue(img: RadarImage, lon: number, lat: number, v: number, halfSid
   for (let r = row - halfSide; r <= row + halfSide; r++) for (let c = col - halfSide; c <= col + halfSide; c++) a[(r - WINDOW.row0) * width + (c - WINDOW.col0)] = v;
   return { ...img, pluie: btoa(String.fromCharCode(...new Uint8Array(a.buffer))) };
 }
-/** The cell of the map's grid holding a point. */
+/** The cell of the radar's grid holding a point: the altitudes' cell, MARGE cells of sea before it on each side. */
 const cell = (lon: number, lat: number) => {
   const [x, y] = project(lon, lat);
-  return Math.floor((y / H) * GH) * GW + Math.floor((x / W) * GW);
+  return (Math.floor((y / H) * ILE_H) + MARGE) * GW + Math.floor((x / W) * ILE_W) + MARGE;
 };
 
 describe("the radar's rain on the map's grid", () => {
-  it("has one character a cell of the altitudes' grid, the image's times and its radars' state", async () => {
+  it("has one character a cell of the altitudes' grid and the sea around it, the image's times and its radars' state", async () => {
     const g = grid(await image());
-    expect([g.w, g.h]).toEqual([125, 112]);
-    expect(g.pluie).toHaveLength(125 * 112);
-    expect(g.mal_vu).toHaveLength(125 * 112);
+    expect([ILE_W, ILE_H, MARGE]).toEqual([125, 112, 27]);
+    expect([g.w, g.h]).toEqual([179, 166]);
+    expect(g.pluie).toHaveLength(179 * 166);
+    expect(g.mal_vu).toHaveLength(179 * 166);
     expect(g.pluie).toMatch(/^[.0-8]+$/);
     expect(g.mal_vu).toMatch(/^[01]+$/);
     expect([g.debut, g.fin, g.pannes]).toEqual(["2026-10-22T05:35:00Z", "2026-10-22T05:40:00Z", []]);
+  });
+
+  it("sees the sea about 15 km around the island, in the part of the radar's image kept", async () => {
+    // A cell is about 560 m: 27 of them make 15 km.
+    const [lon0, lat0, lon1, lat1] = CADRE;
+    expect(Math.round(((lon1 - lon0) / GW) * MARGE * 104)).toBe(15);
+    expect(Math.round(((lat1 - lat0) / GH) * MARGE * 111)).toBe(15);
+    // Each corner of the grid's frame within the image kept (WINDOW): no cell left « not seen » for want of it.
+    for (const [lon, lat] of [[lon0, lat1], [lon1, lat0]]) {
+      const { row, col } = pixel(lon, lat);
+      expect(row >= WINDOW.row0 && row < WINDOW.row1 && col >= WINDOW.col0 && col < WINDOW.col1).toBe(true);
+    }
+    const g = grid(await image());
+    // 12 km off Saint-Paul and 12 km off Saint-Philippe, at sea: seen, dry there that morning; rain where it fell.
+    expect(g.pluie[cell(55.15, -21.0)]).toBe("0");
+    expect(g.pluie[cell(55.88, -21.38)]).toMatch(/[0-8]/);
+    expect(grid(withValue(await image(), 55.15, -21.0, 50)).pluie[cell(55.15, -21.0)]).toBe("5");
   });
 
   it("puts a rain rate in its class where it falls, and says « not seen » apart from « no rain »", async () => {
@@ -127,7 +145,7 @@ describe("the live layer when this data center holds only an old copy of the rad
   async function oldCopy(read: number, now: number) {
     let t = read;
     const cache = new Cache(new MemoryStore(), () => t);
-    await cache.get("radar:2", 240, image);
+    await cache.get("radar:3", 240, image);
     t = now;
     meteoFrance({ applicationId: "test" });
     vi.stubGlobal("fetch", async (url: string) => (String(url).includes("/token") ? Response.json({ access_token: "t", expires_in: 3600 }) : new Response("", { status: 500 })));
@@ -160,7 +178,7 @@ describe("the live layer when this data center holds only an old copy of the rad
     expect(reads).toBe(1);
     // A fresh image: no read of KV.
     const fresh = new Cache(new MemoryStore(), () => Date.now());
-    await fresh.get("radar:2", 240, image);
+    await fresh.get("radar:3", 240, image);
     meteoFrance({ applicationId: "test" });
     expect((await (await rainGrid(fresh)).json()).fin).toBe(g.fin);
     expect(reads).toBe(1);

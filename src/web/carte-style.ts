@@ -1,7 +1,8 @@
 /**
  * The style of /carte (web/carte.ts), in the site's sheet: a module of its own, so that the sheet (web/style.ts) does not
- * import the page. The rain's scale is the first, fourth and last colours of /meteo's (RAIN_WASH, web/meteo-carte.ts).
+ * import the page. The rain's scale is /meteo's, one step a class (RAIN_GRADIENT, web/pluie-couleurs.ts).
  */
+import { RAIN_GRADIENT } from "./pluie-couleurs.js";
 /**
  * The speeds of the routes nationales there are, from the slowest, and their colours: a scale of greys to the night's
  * blue, never red (red says an alert on the map), darker the faster.
@@ -31,7 +32,7 @@ export const CARTE_CSS = `
 .km{flex:none;display:inline-block;width:.8rem;height:.8rem;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff,0 0 0 2.5px rgb(11 31 54/.3)}
 .kc-rivieres .km,.kc-bornes .km{border-radius:2px}.kc-sentiers .km{height:.25rem;border-radius:0;background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 9px);box-shadow:none}
 .kc-seismes .km{opacity:.8}.kc-pluie .km{border-radius:2px}
-.kgr{display:inline-flex;align-items:center;gap:.3rem}.kgrad{display:inline-block;width:4.5rem;height:.6rem;border-radius:.3rem;background:linear-gradient(90deg,rgba(120,170,230,.35),rgba(60,115,205,.55),rgba(20,46,135,.75))}
+.kgr{display:inline-flex;align-items:center;gap:.3rem}.kgrad{display:inline-block;width:4.5rem;height:.6rem;border-radius:.3rem;background:${RAIN_GRADIENT}}
 .kmapc .kcr{margin:.2rem 0 0}.kmapc .kcr:empty{display:none}
 .kcarte,.kvues{min-width:0}.kvues{margin:0 0 .75rem}.kvues[hidden]{display:none}.kvues h3{margin:0 0 .35rem;font-size:.95rem}.kvues ul{list-style:none;margin:0;padding:0 0 2px;display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none}.kvues ul::-webkit-scrollbar{display:none}
 @media (min-width:48rem){.kvues ul{flex-wrap:wrap;overflow:visible}}.pe-p .kvues ul{flex-wrap:wrap;overflow:visible}

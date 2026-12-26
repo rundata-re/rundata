@@ -8,6 +8,7 @@ import * as irve from "../src/providers/irve.js";
 import { REGISTRY } from "../src/registre.js";
 import * as enfants from "../src/vie/enfants.js";
 import * as canyons from "../src/vie/canyons.js";
+import { MARGE } from "../src/web/pluie-radar.js";
 import * as marmailles from "../src/vie/marmailles.js";
 import * as monuments from "../src/vie/monuments.js";
 import * as velo from "../src/vie/velo.js";
@@ -50,7 +51,8 @@ describe("the layers of /carte", () => {
     for (const c of FIXES) expect([c.nature, c.forme], c.id).toEqual(["fixe", ["marmailles", "canyons", "velo", "velo-osm", "vitesses"].includes(c.id) ? "traces" : "points"]);
     // Each a file of its own, read from a page's copy or built from the bundle; the radar's rain is /meteo's file.
     for (const c of COUCHES) expect([!!c.donnees, !!c.lire, !!c.fichier].filter(Boolean).length, c.id).toBe(1);
-    expect(COUCHES.find((c) => c.id === "pluie")!.fichier).toBe("/meteo/pluie-radar.json");
+    // With its grid asked after the address, as /meteo asks it (GRILLE): never a file of another grid kept in the browser.
+    expect(COUCHES.find((c) => c.id === "pluie")!.fichier).toBe(`/meteo/pluie-radar.json?g=${MARGE}`);
   });
 
   it("send each fixed one its file, cached, with nothing read", async () => {

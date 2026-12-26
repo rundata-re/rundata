@@ -87,7 +87,7 @@ import * as inforoute from "../inforoute.js";
 import { ENDS as LITTORAL_ENDS, forSummary, littoral, NONE as LITTORAL_NONE } from "./littoral.js";
 import { enTete, fit, mieux } from "./representativeness.js";
 import { amateur, natureStation, NETWORKS, OLD_MINUTES, stationCommune } from "./meteo.js";
-import { BOUEE_MAX_KM, SEA_SOURCES } from "./mer.js";
+import { boueeEau, SEA_SOURCES } from "./mer.js";
 import * as candhis from "../providers/candhis.js";
 import { alerteVolcan, releaseDay } from "../web/volcan-alerte.js";
 import { ACCUEIL, NOTE_ACCUEIL } from "../providers/accueils-medias.js";
@@ -327,21 +327,8 @@ function seaSatellite(p: PlacePage, mer: SeaData | undefined, place: PlaceData |
   return m ? { row: { temperature_eau: m.temperature_eau, jour_mesure: m.jour_mesure, mesure: "satellite, au large" }, sources: seaSources(place!.mer!.sources) } : undefined;
 }
 
-/**
- * The nearest Candhis buoy of /mer's copy that measured the water within candhis.MESURE_MAX_HOURS, at most BOUEE_MAX_KM
- * from the commune, as temperature_mer takes it (tools/mer.ts); its distance from the commune's place.
- */
-function seaBuoy(p: PlacePage, mer: SeaData | undefined, now: Date) {
-  const at = new Map(candhis.BOUEES.map((b) => [b.nom, b]));
-  return (mer?.bouees ?? [])
-    .flatMap((b) => {
-      const pos = at.get(b.bouee);
-      if (!b.temperature_eau || !pos?.lon || !pos.lat || now.getTime() - b.t > candhis.MESURE_MAX_HOURS * 3_600_000) return [];
-      const km = distanceKm(p.place.lon, p.place.lat, pos.lon, pos.lat);
-      return km <= BOUEE_MAX_KM ? [{ b, km }] : [];
-    })
-    .sort((x, y) => x.km - y.km)[0];
-}
+/** The nearest buoy of /mer's copy that measured the water, as temperature_mer takes it (boueeEau, tools/mer.ts). */
+const seaBuoy = (p: PlacePage, mer: SeaData | undefined, now: Date) => boueeEau(mer?.bouees ?? [], p.place, now);
 
 /**
  * The water's temperature off the commune: the buoy first when one measures near it, then the satellite (the validated

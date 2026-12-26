@@ -129,15 +129,39 @@ export function releveBlock(r: candhis.Releve, near?: { lon: number; lat: number
 }
 
 /** « Houle MESURÉE à la bouée Saint-Pierre (large) du Cerema, à 3,2 km, le 23/11 à 09:20 : 1,1 m du sud, période 7 s, vagues jusqu'à 1,9 m. » */
-export function releveSaid(b: ReturnType<typeof releveBlock>): string {
+export function releveSaid(b: ReturnType<typeof releveBlock>, dejaDite = false): string {
   const [jour, h] = b.mesuree_a.split(" ");
   const what = [
     b.hauteur_significative && `${b.hauteur_significative}${b.venant ? ` ${b.venant}` : ""}`,
     b.periode && `période ${b.periode}`,
     b.vague_max && `vagues jusqu'à ${b.vague_max}`,
   ].filter(Boolean).join(", ");
+  if (dejaDite) return `Houle MESURÉE à la même bouée\u00a0: ${what || "pas de hauteur mesurée"}.`;
   return `Houle MESURÉE à la bouée ${b.bouee} du Cerema${b.distance_km != null ? `, à ${fr(b.distance_km)} km` : ""}, le ${jour} à ${h}\u00a0: ${what || "pas de hauteur mesurée"}.`;
 }
+
+/**
+ * The nearest buoy that measured the water within candhis.MESURE_MAX_HOURS, at most BOUEE_MAX_KM from a place, and its
+ * distance: its temperature is said before the satellite's (« la bouée d'abord quand elle mesure », 24/11/2026), in
+ * temperature_mer, resume_du_jour and the pages. The satellite passes twice a day and its last pass can be 12 h old.
+ */
+export function boueeEau<T extends { bouee: string; t: number; temperature_eau?: string }>(list: T[], at: { lon: number; lat: number }, now: Date): { b: T; km: number } | undefined {
+  const pos = new Map(candhis.BOUEES.map((b) => [b.nom, b]));
+  return list
+    .flatMap((b) => {
+      const p = pos.get(b.bouee);
+      if (!b.temperature_eau || p?.lon == null || p.lat == null || now.getTime() - b.t > candhis.MESURE_MAX_HOURS * 3_600_000) return [];
+      const km = distanceKm(at.lon, at.lat, p.lon, p.lat);
+      return km <= BOUEE_MAX_KM ? [{ b, km }] : [];
+    })
+    .sort((x, y) => x.km - y.km)[0];
+}
+
+/** « 28,8 °C, MESURÉE à la bouée Saint-Pierre (large) du Cerema, à 2,9 km, le 26/12 à 10:20 » */
+export const eauBoueeDite = (b: { bouee: string; mesuree_a: string; temperature_eau?: string }, km: number) => {
+  const [jour, h] = b.mesuree_a.split(" ");
+  return `${b.temperature_eau}, MESURÉE à la bouée ${b.bouee} du Cerema, à ${fr(Math.round(km * 10) / 10)} km, le ${jour} à ${h}`;
+};
 
 /**
  * The beaches' webcams of Île de la Réunion Tourisme, one link per beach (north to south of the west coast), then its
@@ -676,7 +700,7 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
     return text({
       resume: [
         measured.length ? `Eau de mer, MESURÉE par satellite\u00a0: ${measured.join("\u00a0; ")}.` : "Pas de mesure satellite de l'eau pour le moment.",
-        ...measuredWaves.map(releveSaid),
+        ...measuredWaves.map((b) => releveSaid(b)),
         ...(waves.length ? [`Vagues PRÉVUES maintenant (${modelWords(models)}, pas une mesure) : ${waves.join("\u00a0; ")}.`] : []),
         // Asked about the sea, whether one may swim (24/11/2026), not only in risque_requin.
         ...(requin.regleCourte(now) ? [requin.regleCourte(now)!] : []),
@@ -709,14 +733,18 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
   // The nearest buoy that measured, within BOUEE_MAX_KM: the sea off this place, said with its distance.
   const near = buoys.find((b) => distanceKm(r.lieu.lon, r.lieu.lat, b.lon, b.lat) <= BOUEE_MAX_KM);
   const buoy = near ? releveBlock(near, r.lieu) : undefined;
+  // The water: the nearest buoy that measured it first, the satellite after (boueeEau).
+  const eau = boueeEau(buoys.map((b) => ({ t: b.t, ...releveBlock(b, r.lieu) })), r.lieu, now);
   if (!gs.length && !ps && !w && !buoy) return unavailable();
   const m = gs.length || ps ? reading(r.lieu, gs, now, ps) : null;
   const v = w ? waveBlock(w, r.lieu, now) : null;
   const histo = m || v ? historiqueBlock(courbes(serie, crw, undefined, now), r.lieu, BOUEE_MAX_KM, distanceKm) : undefined;
   const passe = await histoireMer(cache, now, r.lieu, h);
-  const temperature = m
-    ? `Eau de mer près ${de(r.lieu.nom)}\u00a0: ${m.mesure.temperature_eau}, mesurée par satellite ` +
-      `(${measuredOn(m.mesure, now)}${"satellite" in m.mesure ? `, ${m.mesure.satellite}` : ""}, point de mesure à ${fr(m.mesure.distance_km)} km).`
+  const satQuand = m && `(${measuredOn(m.mesure, now)}${"satellite" in m.mesure ? `, ${m.mesure.satellite}` : ""}, point de mesure à ${fr(m.mesure.distance_km)} km)`;
+  const temperature = eau
+    ? `Eau de mer près ${de(r.lieu.nom)}\u00a0: ${eauBoueeDite(eau.b, eau.km)}.${m ? ` Par satellite\u00a0: ${m.mesure.temperature_eau} ${satQuand}.` : ""}`
+    : m
+    ? `Eau de mer près ${de(r.lieu.nom)}\u00a0: ${m.mesure.temperature_eau}, mesurée par satellite ${satQuand}.`
     : gs.length || ps
       ? `Pas de mesure satellite exploitable à moins de 12 km ${de(r.lieu.nom)} sur les derniers jours ` +
         "(nuages, ou lieu trop loin de la mer)."
@@ -729,7 +757,9 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
   return text({
     lieu: placeBlock(lieu, r),
     // On the coast, the swimming rule too, as on /mer; inland, nothing.
-    resume: `${temperature}${buoy ? ` ${releveSaid(buoy)}` : ""} ${waves}${(m || v) && requin.regleCourte(now) ? ` ${requin.regleCourte(now)}` : ""}`,
+    resume: `${temperature}${buoy ? ` ${releveSaid(buoy, eau?.b.bouee === buoy.bouee)}` : ""} ${waves}${(m || v) && requin.regleCourte(now) ? ` ${requin.regleCourte(now)}` : ""}`,
+    // The buoy's water first, as the résumé says it; the satellite's measure after.
+    ...(eau ? { eau_mesuree_bouee: { nature: "mesure", bouee: eau.b.bouee, reseau: eau.b.reseau, distance_km: Math.round(eau.km * 10) / 10, mesuree_a: eau.b.mesuree_a, temperature_eau: eau.b.temperature_eau } } : {}),
     ...(m ? { mesure: said(m.mesure, true) } : {}),
     ...(buoy ? { houle_mesuree: buoy } : {}),
     ...(v ? { etat_de_la_mer: withCoraux ? etatOutil(v.bloc) : v.bloc } : {}),

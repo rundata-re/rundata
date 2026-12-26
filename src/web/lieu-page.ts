@@ -217,10 +217,15 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
         away.port ? html`Horaires officiels du SHOM pour ${away.port}` : "Horaires officiels sur le site du SHOM"}</a></p>`
       : "";
   // The swimming rule of the tool's résumé said once, in the « Baignade et requins » block below.
+  const eauB = d?.mer?.eau_mesuree_bouee;
   const sea = coastal(p) && d?.mer
     ? html`<section aria-labelledby="h-mer"><h2 id="h-mer">Température de la mer ${a(p.nom)}</h2><div class="card">${
-      d.mer.mesure ? html`<ul class="seas"><li><span>Au large, le ${dayMonth(d.mer.mesure.jour_mesure)}</span> <b>${thin(d.mer.mesure.temperature_eau)}</b></li></ul>` : ""}<p>${
-      thin(d.mer.resume.replace(` ${REGLE_COURTE}`, ""))}</p>${tideLine}<p class="note">Température : mesure satellite au large, du jour indiqué (une mesure paraît au plus tôt le lendemain), pas celle du lagon ni du bord.${
+      eauB || d.mer.mesure ? html`<ul class="seas">${
+        eauB ? html`<li><span>Bouée ${eauB.bouee}, à ${eauB.mesuree_a.split(" ").pop()}</span> <b>${thin(eauB.temperature_eau)}</b></li>` : ""}${
+        d.mer.mesure ? html`<li><span>${eauB ? "Satellite" : "Au large"}, le ${dayMonth(d.mer.mesure.jour_mesure)}</span> <b>${thin(d.mer.mesure.temperature_eau)}</b></li>` : ""}</ul>` : ""}<p>${
+      thin(d.mer.resume.replace(` ${REGLE_COURTE}`, ""))}</p>${tideLine}<p class="note">${
+      eauB ? html`Température : d'abord la bouée ${eauB.bouee} du Cerema, au large, à l'heure dite\u00a0; ensuite ` : "Température : "}${
+      eauB ? "la " : ""}mesure satellite au large, du jour indiqué (une mesure paraît au plus tôt le lendemain), pas celle du lagon ni du bord.${
       d.mer.houle_mesuree ? html` Houle mesurée : la bouée ${d.mer.houle_mesuree.bouee} du Cerema, au large, à l'heure dite.` : ""}${
       d.mer.etat_de_la_mer ? html` Vagues : prévision d'un modèle, au large, pas une mesure.` : ""}${
       tides ? html` Marée : calculée d'après les mesures des marégraphes, hauteurs à environ 5 cm près, <a href="/mer">détail sur la page mer</a>.` : ""}</p></div></section>`

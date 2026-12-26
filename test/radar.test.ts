@@ -33,7 +33,9 @@ describe("HDF5 reader", () => {
   it("reads a crop identical to h5py's", async () => {
     const rain = await crop(data(), datasets(data())[0], WINDOW.row0, WINDOW.row1, WINDOW.col0, WINDOW.col1);
     expect(rain.length).toBe((WINDOW.row1 - WINDOW.row0) * (WINDOW.col1 - WINDOW.col0));
-    expect(Math.max(...rain.filter((v) => v < 65534))).toBe(66);
+    // h5py on the same rows and columns: 1053 at most, in a shower at sea (66 over the island alone), 40976 pixels seen.
+    expect(Math.max(...rain.filter((v) => v < 65534))).toBe(1053);
+    expect(rain.filter((v) => v < 65534).length).toBe(40976);
   });
 
   it("refuses a file that is not HDF5", () => {

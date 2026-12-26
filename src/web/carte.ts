@@ -30,9 +30,10 @@ import type { Alerte } from "./data.js";
 import { ACCES, crumbBar, crumbs, webPage } from "./domains.js";
 import { brut, html, type Html } from "./html.js";
 import { FOND_ZOOM, H, islandMap, project, W, zoomIsland } from "./map.js";
-import { RAIN_WASH, VENT_DE, ventDe } from "./meteo-carte.js";
+import { VENT_DE, ventDe } from "./meteo-carte.js";
+import { RAIN_SCALE } from "./pluie-couleurs.js";
 import { anchorId, layout } from "./pages.js";
-import { CLASSES } from "./pluie-radar.js";
+import { CLASSES, ILE_H, ILE_W, MARGE } from "./pluie-radar.js";
 import { VITESSES } from "./carte-style.js";
 import { COMMUNES } from "./commune.js";
 import { communePath as enfantsPath } from "./enfants.js";
@@ -261,7 +262,8 @@ function conf() {
     enfants: Object.fromEntries(COMMUNES.map((p) => [p.nom, enfantsPath(p)])),
     acces: ACCES,
     vent: VENT_DE,
-    pluie: { classes: CLASSES, couleurs: RAIN_WASH },
+    // The radar's scale, the same as /meteo's (pluie-couleurs.ts), opaque.
+    pluie: { classes: CLASSES, couleurs: RAIN_SCALE },
     // The speeds there are, from the slowest: the legend's scale (carte-style.ts, VITESSES).
     vitesses: VITESSES,
     curseur: curseurConf(),
@@ -330,7 +332,9 @@ let built: string | undefined;
 function corps(): string {
   // The rain's canvas under the roads, a group per layer in ORDRE's order over the communes' names: a measure is read
   // before a name of the background, which no longer covers a station's figure.
-  const under = html`<foreignObject class="kpluie" x="0" y="0" width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" class="kpw"><canvas width="1" height="1"></canvas></div></foreignObject>`.texte;
+  // The radar's grid holds the sea around the island (pluie-radar.ts, MARGE): its canvas over it, the map's frame unchanged.
+  const [mx, my] = [(MARGE * W) / ILE_W, (MARGE * H) / ILE_H];
+  const under = html`<foreignObject class="kpluie" x="${-mx}" y="${-my}" width="${W + 2 * mx}" height="${H + 2 * my}"><div xmlns="http://www.w3.org/1999/xhtml" class="kpw"><canvas width="1" height="1"></canvas></div></foreignObject>`.texte;
   // Over the layers, the names that found no place free of their points, drawn again there (NOMS_SCRIPT, map.ts).
   const overlay = html`<g class="kcs">${ORDRE.map((id) => html`<g class="kl kc-${id}" data-c="${id}"></g>`)}</g><g class="nm nmo" aria-hidden="true"></g>`.texte;
   const svg = islandMap({ under, above: overlay, peaks: true, fond: "k", label: "Carte de La Réunion (974) : les couches cochées dans la liste sous la carte" });
@@ -430,7 +434,7 @@ const d="M"+x+" "+y+"h0",i=o.infos||{};a.append(el("circle",{class:"hit",cx:x,cy
 if(c.id==="seismes"){const w=Math.max(7,Math.min(40,8+7*i.magnitude));a.style.setProperty("--w",w+"px")}
 if(c.id==="bornes"&&i.libres===0)a.classList.add("k0");if(i.alerte)a.classList.add("kti");if(c.id==="vitesses")a.classList.add("v"+i.vitesse_kmh);if(c.id==="velo"&&!o.trace)a.classList.add("ka");if(i.ancienne)a.classList.add("kv");
 if(kt){const t=el("text",{x,y,dy:"-.75em",class:"kt"});t.textContent=kt;a.append(t)}return a};
-const rain=(j)=>{const cv=svg.querySelector(".kpluie canvas");if(!cv)return;cv.width=j.w;cv.height=j.h;const g=cv.getContext("2d"),im=g.createImageData(j.w,j.h),P=K.pluie.couleurs.map((s)=>s.match(/[\\d.]+/g).map(Number));
+const rain=(j)=>{const cv=svg.querySelector(".kpluie canvas");if(!cv)return;cv.width=j.w;cv.height=j.h;const g=cv.getContext("2d"),im=g.createImageData(j.w,j.h),P=K.pluie.couleurs.map((s)=>[1,3,5].map((i)=>parseInt(s.slice(i,i+2),16)).concat(1));
 for(let k=0;k<j.w*j.h;k++){const v=j.pluie.charCodeAt(k)-48,mal=j.mal_vu&&j.mal_vu[k]==="1",q=k*4;if(v>=1&&v<=8){const p=P[v-1];im.data[q]=p[0];im.data[q+1]=p[1];im.data[q+2]=p[2];im.data[q+3]=Math.round(p[3]*255)}
 else if(mal&&((k%j.w)+Math.floor(k/j.w))%3===0){im.data[q]=70;im.data[q+1]=80;im.data[q+2]=95;im.data[q+3]=90}}g.putImageData(im,0,0)};
 const fig=svg.closest("figure"),pv=el("svg",{class:"kpv","aria-hidden":"true",focusable:"false"}),cut=${trous};svg.after(pv);

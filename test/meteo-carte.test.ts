@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import type { HomeData, StationNow } from "../src/web/data.js";
-import { apart, esc, inScript, KM, NOMS_SCRIPT, project, W } from "../src/web/map.js";
+import { apart, esc, H, inScript, KM, NOMS_SCRIPT, project, W } from "../src/web/map.js";
 import {
   aheadOf,
   ago,
@@ -38,6 +38,9 @@ import {
   rejeuScript,
   rejeuScriptPath,
   meteoVariant,
+  MARQUES_K,
+  MER_X,
+  MER_Y,
   shownAt,
   soften,
   softenRows,
@@ -52,6 +55,7 @@ import {
 } from "../src/web/meteo-carte.js";
 import { METEOR_CREDIT, stationId } from "../src/web/pages.js";
 import { meteoPage } from "../src/web/meteo-page.js";
+import { MARGE } from "../src/web/pluie-radar.js";
 import { CSS } from "../src/web/style.js";
 import { site } from "../src/web/site.js";
 
@@ -163,7 +167,7 @@ describe("the map of every station on /meteo", () => {
     expect(html).toMatch(/<g class="sh l-v wv">[^]*?rotate\(20\)"\/><text [^>]*>22<\/text><\/g>/);
     expect(html).toContain("3 anémomètres, vent moyen mesuré en km/h, le plus récent le 22/10 à 09:18. La flèche montre où va le vent (un vent d'est vient de l'est). Entre les stations, le mouvement et les couleurs sont <b>estimés</b> à partir des stations voisines : ce n'est pas une mesure.");
     // The rain layer asks the radar's grid when first shown, with a place in its legend for what the radar sees.
-    expect(html).toMatch(new RegExp(`<canvas class="voile" data-pluie="/meteo/pluie-radar.json" data-pz="[^"]+" data-alt="${ALT_PATH}" `));
+    expect(html).toMatch(new RegExp(`<canvas class="voile" data-pluie="/meteo/pluie-radar.json\\?g=27" data-pz="[^"]+" data-alt="${ALT_PATH}" `));
     // The radar's legend first, then the rose zones': the radar's scale never read as theirs.
     expect(html).toContain(`Point blanc : pas de pluie mesurée. <span data-radar hidden></span> <span class="pz-now" hidden> En rose`);
     expect(html).toContain(`</a></span></span> <span class="rj-lg">`);
@@ -259,13 +263,21 @@ describe("the map of every station on /meteo", () => {
     const c = st({ nom: "Pluviomètre C", id: "3", lon: 55.5, lat: -21.109, pluie_1h: 0 });
     const html = stationsMap([a, b, c]);
     const m = html.match(/<circle class="sh l-p" cx="([\d.-]+)" cy="([\d.-]+)" r="49"/)!;
+    // On the page each mark is scaled by MARQUES_K about its station's place (--mk): compared where they are seen.
+    const seen = (s: typeof a, x: number, y: number) => {
+      const [x0, y0] = project(s.lon, s.lat);
+      return [x0 + (x - x0) * MARQUES_K, y0 + (y - y0) * MARQUES_K];
+    };
+    const [dx, dy] = seen(a, +m[1], +m[2]);
     for (const s of [b, c]) {
       const [x0, y0] = project(s.lon, s.lat);
       const link = html.slice(html.indexOf(`href="#${stationId(s.nom)}"`));
       const [, x, y] = /<circle class="sh l-p" cx="([\d.-]+)" cy="([\d.-]+)" r="/.exec(link)!.map(Number);
       expect(Math.hypot(x - x0, y - y0), s.nom).toBeLessThanOrEqual(17);
-      // The dot (19 with its edge), the disc's white edge and some air: never touching.
-      expect(Math.abs(+m[1] - x) >= 49 + 25 || Math.abs(+m[2] - y) >= 49 + 25).toBe(true);
+      // The dot (19 with its edge), the disc's white edge and some air, all as large as seen: never touching (less a
+      // unit seen, the places drawn rounded to the unit).
+      const [sx, sy] = seen(s, x, y), gap = (49 + 25 - 1) * MARQUES_K;
+      expect(Math.abs(dx - sx) >= gap || Math.abs(dy - sy) >= gap, s.nom).toBe(true);
     }
     // Without a dot to avoid, apart() is as it was: the other maps do not change.
     const one = [{ lon: 55.5, lat: -21.1, label: "", name: "a", round: true }];
@@ -532,7 +544,9 @@ describe("the page /meteo with every station", () => {
       `<input type="range" min="0" max="1" step="any" value="1" aria-label="Moment affiché sur la carte" hidden>` +
       `<label class="rj-plus"><input type="checkbox"> Plus d'images</label><select class="rj-j" aria-label="Choisir un jour" hidden><option value="">Choisir un jour</option></select><span class="rj-q" hidden></span>` +
       `<span class="rj-ko" hidden>L'historique n'a pas pu être chargé : la carte reste sur la dernière mesure. <button type="button">Réessayer</button></span><span class="sr" aria-live="polite"></span></div>`);
-    expect(html).toContain(`<g class="rj-st"></g><g class="rj-t" aria-hidden="true"><text class="rj-d" x="24" y="782"></text><text class="rj-h" x="24" y="846"></text><text class="rj-s" x="24" y="886"></text></g>`);
+    // In the bottom left corner of the frame with the sea (-216, 1112), at the marks' size (MARQUES_K, 1.2).
+    expect(html).toContain(`<g class="rj-st"></g><g class="rj-t" aria-hidden="true"><text class="rj-d" x="-187" y="975"></text><text class="rj-h" x="-187" y="1052"></text><text class="rj-s" x="-187" y="1100"></text></g>`);
+    expect([-MER_X, H + MER_Y, MARQUES_K]).toEqual([-216, 1112, 1.2]);
     // A replay legend for each layer, the temperatures' too.
     expect(html.match(/<span class="lg lg-[tpv](?: on)?"><span class="lg-now">/g)).toHaveLength(3);
     expect(html.match(/<span class="rj-lg"><\/span>/g)).toHaveLength(3);
@@ -923,7 +937,9 @@ describe("the rain's edges, its drops and the wind", () => {
     expect(mid[1]).toBeCloseTo(5, 5);
     expect(windAt(400, 400, ws, 50)).toBeNull();
     expect(METEO_SCRIPT).toContain(`const wat=${windAt};`);
-    expect(METEO_SCRIPT).toMatch(/wat\(p\.x\*\d+(\.\d+)?\/cw,p\.y\*\d+(\.\d+)?\/ch,WS,\d+(\.\d+)?\)/);
+    // The drops over the sea too: the canvas runs past the island by the radar's margin on each side (MER_X, MER_Y).
+    expect(METEO_SCRIPT).toContain(`wat(p.x*${W + 2 * MER_X}/cw-${MER_X},p.y*${H + 2 * MER_Y}/ch-${MER_Y},WS,`);
+    expect(METEO_SCRIPT).toMatch(/wat\(p\.x\*\d+(\.\d+)?\/cw-\d+(\.\d+)?,p\.y\*\d+(\.\d+)?\/ch-\d+(\.\d+)?,WS,\d+(\.\d+)?\)/);
     // M1: down the screen, leaning 0.75° a km/h of east-west wind, 30° at most, the way the wind goes; straight without one.
     const m1 = meteoVariant("M1");
     expect(m1).toContain(`const t=w?Math.min(30,Math.abs(w[0])*0.75)*Math.PI/180:0;p.dx=w?Math.sign(w[0])*Math.sin(t):0;p.dy=Math.cos(t)`);
@@ -970,7 +986,7 @@ describe("the rain's edges, its drops and the wind", () => {
   it("asks more images on « Plus d'images », or for a device that keeps up, never on a connection that saves data or is slow", () => {
     const js = rejeuScript();
     // The finer files of 24 hours and 7 days, and a day's.
-    expect(js).toContain(`"24h+":"/meteo/rejeu-24h-5min.json","7j+":"/meteo/rejeu-7j-15min.json"},JP="/meteo/rejeu-jour-JOUR.json"`);
+    expect(js).toContain(`"24h+":"/meteo/rejeu-24h-5min.json?g=27","7j+":"/meteo/rejeu-7j-15min.json?g=27"},JP="/meteo/rejeu-jour-JOUR.json?g=27"`);
     // 288 images in 54 s and 672 in 96 s: 5 and 7 new images of rain a second, faded into each other the whole way.
     const PL = { "24h+": 54_000, "7j+": 96_000, jour: 54_000 }, DU = { "24h+": 864e5, "7j+": 6048e5, jour: 864e5 }, ST = { "24h+": 3e5, "7j+": 9e5, jour: 3e5 };
     expect((Object.keys(PL) as (keyof typeof PL)[]).map((m) => DU[m] / ST[m] * 1e3 / PL[m])).toEqual([16 / 3, 7, 16 / 3]);
@@ -1085,7 +1101,9 @@ describe("the rain's edges, its drops and the wind", () => {
     // A dry gauge keeps its surroundings dry, and nothing is said far from every gauge: 5 mm at one end of 21 cells, 5
     // cells of reach, the rest dry (the evening of 31/10/2026: Saint-Pierre dry, the gauges of the north and east wet).
     expect(gaugeField([[0, 0, 0], [20, 0, 5]], Array(21).fill(1), 21, 1, cl, 5)).toBe("0".repeat(16) + "55555");
-    expect(rejeuScript()).toContain(`field(pts,gr.L,gr.w,gr.h,${JSON.stringify(cl)},${Math.round((10 / KM) * 10) / 10}*gr.w/${W})`);
+    expect(rejeuScript()).toContain(`field(pts,gr.L,gr.w,gr.h,${JSON.stringify(cl)},${Math.round((10 / KM) * 10) / 10}*sc)`);
+    // The island's scale in the radar's grid, the sea's margin left out on each side.
+    expect(rejeuScript()).toContain(`sc=(gr.w-2*${MARGE})/${W}`);
     expect(rejeuScript()).toContain(`field=${gaugeField}`);
     expect(METEO_SCRIPT).toContain(`const g="la pluie mesurée par les pluviomètres de Météo-France pendant les heures écrites sur la carte, étalée entre eux par calcul",
 e=" Entre deux pluviomètres, c'est une estimation, pas une mesure\u00a0: une averse qui tombe loin d'eux peut manquer.";`);

@@ -12,7 +12,7 @@
  * Its reads and writes of KV are outside the run's cost (`unmeasured`), with what the run has left.
  */
 import { count, left } from "../budget.js";
-import { endOf, type Entree, type Historique, type Image, isTrou, maxOf, reader, type Store } from "./pluie-retro.js";
+import { elargi, endOf, type Entree, type Historique, type Image, isTrou, maxOf, reader, type Store } from "./pluie-retro.js";
 
 export const HEURES_KEY = "radar:7j";
 export const JOUR_PREFIX = "radar:j:";
@@ -106,7 +106,7 @@ export async function ajouter(stores: Stores, six: Historique, day: Historique |
   if (left() < COST) return ", semaine : remise, trop peu de sous-requêtes";
   try {
     count();
-    const before = await stores.heures.get();
+    const before = elargi(await stores.heures.get());
     const week = semaine(before, p, six.w, six.h, upTo, now);
     if (!week) {
       added = upTo;
@@ -118,7 +118,7 @@ export async function ajouter(stores: Stores, six: Historique, day: Historique |
     for (const date of days) {
       const store = stores.jour(date);
       count();
-      const next = jour(await store.get(), p, date, six.w, six.h, upTo);
+      const next = jour(elargi(await store.get()), p, date, six.w, six.h, upTo);
       if (next) {
         count(1, true);
         await store.put(next);

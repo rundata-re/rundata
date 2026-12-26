@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MOTS, ZOOM_SCRIPT } from "../src/web/carte-zoom.js";
 import type { StationNow } from "../src/web/data.js";
 import { FIN_SCRIPT, H, NOMS_SCRIPT, project, RELIEF_FIN, RELIEF_FIN_N, RELIEF_PX, W } from "../src/web/map.js";
-import { MARQUES_JS, MARQUES_PX, METEO_SCRIPT, stationsMap, ZOOM_METEO } from "../src/web/meteo-carte.js";
+import { MARQUES_JS, MARQUES_K, MARQUES_PX, METEO_SCRIPT, stationsMap, ZOOM_METEO } from "../src/web/meteo-carte.js";
 import { CSS } from "../src/web/style.js";
 import { pleinEcran } from "../src/web/plein-ecran.js";
 
@@ -66,9 +66,10 @@ describe("/meteo's map in its full screen (the user, 10/11/2026: « une meilleur
   });
 
   /** MARQUES_JS on a map `width` px wide, its viewBox `vb` wide, in its full screen or not: the scale it sets. */
-  function marques(width: number, vb: number, full: boolean) {
+  function marques(width: number, vb: number, full: boolean, box?: number) {
     const props = new Map<string, string>();
     const svg = {
+      dataset: box ? { box: `0 0 ${box} ${box}` } : {},
       clientWidth: width,
       viewBox: { baseVal: { width: vb } },
       closest: (s: string) => (s === ".pe-on" && full ? {} : null),
@@ -97,6 +98,12 @@ describe("/meteo's map in its full screen (the user, 10/11/2026: « une meilleur
     expect(marques(389, W / 2, true)).toBe(String(Math.round((MARQUES_PX * 500 / (W * 389)) * 1000) / 1000));
     // Out of the full screen, never.
     expect(marques(973, W, false)).toBeUndefined();
+    // The frame with the radar's sea, 1.432 times the island's: the marks scaled by MARQUES_K, in the page and in the
+    // full screen of a phone (less than 1.432, for room to stand apart on the island); at 1920 px, at the size they had
+    // on the island's frame.
+    expect(marques(314, 1432, false, 1432)).toBe(String(MARQUES_K));
+    expect(marques(389, 1432, true, 1432)).toBe(String(MARQUES_K));
+    expect(marques(973, 1432, true, 1432)).toBe(String(Math.round((MARQUES_PX * 1432 / (W * 973)) * 1000) / 1000));
   });
 
   /** FIN_SCRIPT on a map `width` px wide, its viewBox `v`, at `dpr`, in its full screen or not: the tiles it lays. */
@@ -149,7 +156,7 @@ describe("/meteo's map in its full screen (the user, 10/11/2026: « une meilleur
 
   it("draws the wind's and the rain's canvases at the whole map's size, never the zoomed one's", () => {
     // Zoomed 4 times, the canvases at the map's size on screen would be 4 times as wide and high: 16 times the memory.
-    expect(METEO_SCRIPT).toContain(`const rect=()=>{const r=o.fl.getBoundingClientRect(),s=o.fl.closest("svg"),z=s&&s.viewBox.baseVal.width?s.viewBox.baseVal.width/${W}:1;return{width:r.width*z,height:r.height*z}};`);
+    expect(METEO_SCRIPT).toContain(`const rect=()=>{const r=o.fl.getBoundingClientRect(),s=o.fl.closest("svg"),b=s&&+(s.dataset.box||"").split(" ")[2]||${W},z=s&&s.viewBox.baseVal.width?s.viewBox.baseVal.width/b:1;return{width:r.width*z,height:r.height*z}};`);
     expect(METEO_SCRIPT).toContain("const r=rect();cw=Math.round(r.width);o.size(r);");
     expect(METEO_SCRIPT).not.toContain("o.fl.getBoundingClientRect().width");
   });

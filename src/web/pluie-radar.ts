@@ -18,9 +18,29 @@ import island from "../places/island.json" with { type: "json" };
 
 export const PATH = "/meteo/pluie-radar.json";
 
-// The altitudes' grid: 125 cells across, the map's proportions.
-export const GW = 125;
-export const GH = Math.round((GW * H) / W);
+// The altitudes' grid: 125 cells across the island's frame, the map's proportions (about 560 m a cell).
+export const ILE_W = 125;
+export const ILE_H = Math.round((ILE_W * H) / W);
+/**
+ * The sea around the island, in cells of that grid on each side: about 15 km, enough to see a shower come with the
+ * trade wind (20 to 30 km/h), the island still 70 % of the map's width on a phone. The radar's grid is the
+ * altitudes' one with this margin: the land's cells are the same.
+ */
+export const MARGE = 27;
+export const GW = ILE_W + 2 * MARGE;
+export const GH = ILE_H + 2 * MARGE;
+/**
+ * Asked by the page's scripts after each file's address: the radar's grid it holds (its sea, MARGE),
+ * so that a browser never mixes a file kept from before a change of the grid with a page after it (they keep them up
+ * to 6 hours). The data center's copies of the replay take it in their key (rejeu.ts).
+ */
+export const GRILLE = `?g=${MARGE}`;
+/** The radar grid's frame in degrees, [west, south, east, north]: the island's with MARGE cells on each side. */
+export const CADRE: [number, number, number, number] = (() => {
+  const [lon0, lat0, lon1, lat1] = island.bbox;
+  const dx = ((lon1 - lon0) / ILE_W) * MARGE, dy = ((lat1 - lat0) / ILE_H) * MARGE;
+  return [lon0 - dx, lat0 - dy, lon1 + dx, lat1 + dy];
+})();
 
 /** Rain rates in mm/h at which a cell goes up a class, « 1 » to « 8 » (the smallest step of the radar is 0.12 mm/h). */
 export const CLASSES = [0.1, 0.5, 1, 2, 4, 8, 16, 32];
@@ -67,7 +87,7 @@ export function mmChar(mm: number): string {
  * mean lame d'eau of the cells with rain besides (`mm`).
  */
 export function grid(img: radar.RadarImage, lame = false): RainGrid {
-  const [lon0, lat0, lon1, lat1] = island.bbox;
+  const [lon0, lat0, lon1, lat1] = CADRE;
   const rain = radar.unb64(img.pluie);
   const quality = radar.unb64(img.qualite);
   const { row0, row1, col0, col1 } = radar.WINDOW;
@@ -113,7 +133,7 @@ export function grid(img: radar.RadarImage, lame = false): RainGrid {
 /** The latest image of the radar's history in the Worker's store (contexte.ts, pluie-retro.ts `derniere`), counted here. Without a store, none. */
 function derniereGardee(): (() => Promise<RainGrid | null>) | undefined {
   const kv = contexte().brut;
-  return kv && (async () => pluieRetro.derniere((await kv.get(pluieRetro.KV_KEY, "json")) as pluieRetro.Historique | null));
+  return kv && (async () => pluieRetro.derniere(pluieRetro.elargi((await kv.get(pluieRetro.KV_KEY, "json")) as pluieRetro.Historique | null)));
 }
 
 /**

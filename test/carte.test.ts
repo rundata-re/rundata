@@ -10,7 +10,9 @@ import { PLEIN_ECRAN_CSS, pleinEcran } from "../src/web/plein-ecran.js";
 import { bornesObjets, COUCHES, RESUME_PATH } from "../src/web/couches.js";
 import { borneRow } from "../src/web/domains.js";
 import { esc } from "../src/web/map.js";
-import { VENT_DE, ventDe } from "../src/web/meteo-carte.js";
+import { METEO_SCRIPT, VENT_DE, ventDe } from "../src/web/meteo-carte.js";
+import { RAIN_GRADIENT, RAIN_SCALE } from "../src/web/pluie-couleurs.js";
+import { CLASSES } from "../src/web/pluie-radar.js";
 
 beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: unknown) => { throw new Error(`lu : ${String(url)}`); }));
@@ -48,6 +50,21 @@ describe("/carte", () => {
     expect(html).toMatch(/<span class="kh" data-c="vitesses"> · mise à jour d'août 2024<\/span>/);
     expect(html).toMatch(/<span class="kh" data-c="canyons"> · inventaire sans date<\/span>/);
     expect(html).toMatch(/<span class="kh" data-c="defibrillateurs"> · lue le \d\d\/\d\d<\/span>/);
+  });
+
+  it("draws the radar's rain with /meteo's scale, one colour a class, opaque, its legend the same steps", async () => {
+    const { html } = await serve("/carte");
+    const conf = JSON.parse(/<script type="application\/json" id="k-conf">(.*?)<\/script>/.exec(html)![1]);
+    expect(conf.pluie).toEqual({ classes: CLASSES, couleurs: RAIN_SCALE });
+    expect(RAIN_SCALE).toHaveLength(CLASSES.length);
+    // /meteo's map, light and dark, from the same scale.
+    expect(METEO_SCRIPT).toContain(`const TI=${JSON.stringify([RAIN_SCALE, RAIN_SCALE])}`);
+    // The page's script reads each colour as red, green, blue, opaque.
+    const parse = /P=(K\.pluie\.couleurs\.map\([^;]*\));/.exec(html)![1];
+    expect(new Function("K", `return ${parse}`)(conf)).toEqual(RAIN_SCALE.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat(1)));
+    // The legend: each colour on its own step, in the classes' order.
+    expect(CARTE_CSS).toContain(`.kgrad{display:inline-block;width:4.5rem;height:.6rem;border-radius:.3rem;background:${RAIN_GRADIENT}}`);
+    expect(RAIN_GRADIENT).toBe(`linear-gradient(90deg,${RAIN_SCALE.map((c, n) => `${c} ${n * 12.5}% ${(n + 1) * 12.5}%`).join(",")})`);
   });
 
   it("says a station's wind with its direction in words when there is one, never « vent undefined »", async () => {

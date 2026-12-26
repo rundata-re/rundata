@@ -24,7 +24,7 @@ import type { Cache } from "../cache.js";
 import { why } from "../types.js";
 import { tokensIssued } from "../providers/mf-auth.js";
 import * as radar from "../providers/radar.js";
-import { grid, type RainGrid } from "./pluie-radar.js";
+import { GH, grid, GW, ILE_H, ILE_W, MARGE, type RainGrid } from "./pluie-radar.js";
 import * as semaine from "./radar-semaine.js";
 
 export const KV_KEY = "radar:6h";
@@ -96,6 +96,53 @@ export function derniere(h: Historique | null): RainGrid | null {
   return { debut: iso(Date.parse(last.fin) - STEP_MS), fin: last.fin, pannes: last.pannes, w: h.w, h: h.h, pluie: unrle(last.pluie), mal_vu: unrle(last.mal_vu) };
 }
 
+/**
+ * A history written before the radar's grid took the sea around the island (pluie-radar.ts, MARGE): its images on
+ * the island's grid, put in the middle of the larger one, the sea « . » (not seen, and not seen badly) around them, so that the replay
+ * and the totals keep them. The lame d'eau (`mm`) is in the order of the rainy cells, which the sea adds none to.
+ * Any other history as it is.
+ */
+export function elargi<T extends Historique | null>(h: T): T {
+  if (!h || h.w !== ILE_W || h.h !== ILE_H) return h;
+  return { ...h, w: GW, h: GH, entrees: h.entrees.map((e) => (isTrou(e) ? e : { ...e, pluie: padRle(e.pluie, "."), mal_vu: padRle(e.mal_vu, "0") })) };
+}
+
+/**
+ * An image of the island's grid (rle) in the middle of the radar's, `c` around it, written as runs without being
+ * unpacked: a run that ends a row is cut there, and the sea's runs join their neighbours of the same character.
+ */
+export function padRle(x: string, c: string): string {
+  if (!x) return x;
+  let out = "", ch = "", n = 0;
+  const put = (k: string, len: number) => {
+    if (len <= 0) return;
+    if (k === ch) n += len;
+    else {
+      if (n) out += ch + n.toString(36) + ",";
+      [ch, n] = [k, len];
+    }
+  };
+  put(c, GW * MARGE + MARGE);
+  let col = 0, rows = 0;
+  for (const run of x.split(",")) {
+    if (!run) continue;
+    let len = parseInt(run.slice(1), 36);
+    while (len > 0) {
+      const take = Math.min(len, ILE_W - col);
+      put(run[0], take);
+      len -= take;
+      col += take;
+      if (col === ILE_W) {
+        col = 0;
+        rows++;
+        put(c, rows < ILE_H ? 2 * MARGE : MARGE + GW * MARGE);
+      }
+    }
+  }
+  put("", 1);
+  return out;
+}
+
 /** The history without the lame d'eau (`mm`): what the replay bar's files show. */
 export const sansLame = (h: Historique): Historique => ({ ...h, entrees: h.entrees.map(sansMm) });
 export const endOf = (e: Entree) => Date.parse(isTrou(e) ? e.a : e.fin);
@@ -164,7 +211,8 @@ export function suivant(before: Historique | null, lu: RainGrid | Error, now: Da
 export async function passage(store: Store, cache: Cache, now = new Date(), long?: Store, wait = sleep, week?: semaine.Stores, clock = Date.now): Promise<string> {
   const tokens = tokensIssued();
   count();
-  const before = await store.get();
+  // A history written before the radar's sea was added is widened to it, as every read of it is (elargi).
+  const before = elargi(await store.get());
   const failed = (err: unknown) => (err instanceof Error ? err : new Error(String(err)));
   let kept = false;
   // How long after the run's start the image kept was read.
@@ -205,7 +253,7 @@ export async function passage(store: Store, cache: Cache, now = new Date(), long
   if (next && long) {
     if (quarterBefore !== lastQuarter(next)) {
       count();
-      const day = auQuart(await long.get(), next, at);
+      const day = auQuart(elargi(await long.get()), next, at);
       count(1, true);
       await long.put(day);
       longSaid = `, 24 h : ${day.entrees.length} entrées écrites`;

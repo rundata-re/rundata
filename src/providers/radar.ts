@@ -2,11 +2,12 @@
  * Rain seen by Météo-France's radars (Le Colorado and Piton Villers), from the API DPRadar: the "lame d'eau" mosaic
  * of La Réunion at 500 m, a new image every 5 minutes, as ODIM HDF5. Each pixel holds the rain of the last 5
  * minutes in hundredths of a millimetre, with a quality index beside it (the relief hides the bottom of the cirques
- * from both radars). Only the island and its near sea are kept: two chunks of the 2000 × 2300 grid.
+ * from both radars). Only the island and the sea around it are kept (WINDOW).
  * Format and georeferencing checked against h5py and pyproj.
  */
 import type { Cache, Cached } from "../cache.js";
 import { BBOX } from "../geo.js";
+import island from "../places/island.json" with { type: "json" };
 import { crop, datasets } from "../hdf5.js";
 import { getBytes } from "../http.js";
 import type { SourceInfo } from "../types.js";
@@ -48,9 +49,14 @@ export function pixel(lon: number, lat: number): { row: number; col: number } {
   return { col: Math.floor(x / PIXEL_M), row: Math.floor((ROWS * PIXEL_M - y) / PIXEL_M) };
 }
 
-// The part of the grid kept: the island's box.
-const NW = pixel(BBOX.lonMin, BBOX.latMax);
-const SE = pixel(BBOX.lonMax, BBOX.latMin);
+/**
+ * The part of the grid kept: the island's box and the sea around it, SEA_DEG beyond the island's frame on each side
+ * (about 17 km), for /meteo's map to show a shower coming (its grid, web/pluie-radar.ts, takes 15 km of it).
+ */
+export const SEA_DEG = 0.16;
+const [ILE_W, ILE_S, ILE_E, ILE_N] = island.bbox;
+const NW = pixel(Math.min(BBOX.lonMin, ILE_W - SEA_DEG), Math.max(BBOX.latMax, ILE_N + SEA_DEG));
+const SE = pixel(Math.max(BBOX.lonMax, ILE_E + SEA_DEG), Math.min(BBOX.latMin, ILE_S - SEA_DEG));
 export const WINDOW = { row0: NW.row, row1: SE.row + 1, col0: NW.col, col1: SE.col + 1 };
 
 export interface RadarImage {
@@ -126,7 +132,7 @@ export async function read(): Promise<RadarImage> {
 }
 
 export async function image(cache: Cache): Promise<Cached<RadarImage>> {
-  return cache.get("radar:2", FRESH_SECONDS, read);
+  return cache.get("radar:3", FRESH_SECONDS, read);
 }
 
 export interface RainAt {

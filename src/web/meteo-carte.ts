@@ -6,6 +6,7 @@
  * and the particles, estimates, say so in their legends.
  */
 import { SOMBRE_JS } from "./theme.js";
+import { RAIN_SCALE } from "./pluie-couleurs.js";
 import { INSEE } from "../places/insee.js";
 import { sun } from "../providers/calendrier.js";
 import altitudes from "./altitudes.json" with { type: "json" };
@@ -17,12 +18,12 @@ import { ZOOM_SCRIPT, zoomButtons } from "./carte-zoom.js";
 // The map is built as text, as map.ts builds the island: each text read elsewhere escaped by echappe.
 import { echappe } from "./html.js";
 import { apart, FIN_SCRIPT, H, inScript, islandMap, KM, nameWithShown, project, W } from "./map.js";
-import { CLASSES, PATH as PLUIE_RADAR } from "./pluie-radar.js";
+import { CLASSES, ILE_H, ILE_W, MARGE, PATH as PLUIE_RADAR } from "./pluie-radar.js";
 import { apresNom, chip, deg, shortName, stationId, thin, leAt, duAt } from "./pages.js";
 import { STOPS } from "./style.js";
 import { hash } from "./pwa.js";
 import { PREMIER_JOUR } from "./radar-semaine.js";
-import { DUREES, FINS, jourPath, JOURS, joursOf, PATHS as REJEU_PATHS } from "./rejeu.js";
+import { DUREES, FINS, GRILLE, jourPath, JOURS, joursOf, PATHS as REJEU_PATHS } from "./rejeu.js";
 import { VITESSE_JS, vitesseBouton } from "./vitesse.js";
 import { script } from "./scripts-declares.js";
 
@@ -77,6 +78,29 @@ export function rainPill(s: StationNow): string {
   return `<span class="pl${v > 0 ? " wet" : ""}${hour ? "" : " six"}" title="${echappe(said)}"><span aria-hidden="true">${seen}</span><span class="sr">${echappe(said)}</span></span>`;
 }
 
+/**
+ * The sea around the island on /meteo's map, in the map's units: the radar's margin (pluie-radar.ts, MARGE, about
+ * 15 km), where a shower is seen coming before it reaches the coast. The map's frame (`CADRE_MER`) holds it on every
+ * tab; the radar's layer covers it, its grid on the island's cells and that sea.
+ */
+export const MER_X = (MARGE * W) / ILE_W;
+export const MER_Y = (MARGE * H) / ILE_H;
+const CADRE_MER = `${-MER_X} ${-MER_Y} ${W + 2 * MER_X} ${H + 2 * MER_Y}`;
+/**
+ * How much wider the frame with the sea is than the island's: at MER_K, the stations' marks would keep on screen the
+ * size they had on the island's frame.
+ */
+export const MER_K = (W + 2 * MER_X) / W;
+/**
+ * The marks' enlargement in that frame (--mk): less than MER_K, so that on the island's smaller place they keep room
+ * enough to stand apart (at MER_K, the rain's discs of a shower in the north and the middle of the island covered each
+ * other, their ties up to 50 px long on a phone). They are laid out at that size (apart(), nudge()), then drawn at
+ * `place + way / MARQUES_K`, which the scale brings back to `place + way`.
+ */
+export const MARQUES_K = 1.2;
+const versPlace = (at: [number, number][], places: [number, number][]) =>
+  at.map(([x, y], i): [number, number] => [Math.round(places[i][0] + (x - places[i][0]) / MARQUES_K), Math.round(places[i][1] + (y - places[i][1]) / MARQUES_K)]);
+
 /** « vent d'est 12 km/h, rafales 20 km/h ». */
 export function ventText(s: StationNow): string | undefined {
   if (s.vent == null) return undefined;
@@ -92,13 +116,8 @@ function rainColor(mm: number): string {
 
 // The veil's colours by temperature, lighter than the dots' (chip()), from the same 8 to 33 °C.
 const VEIL: [number, number[]][] = [[8, [42, 106, 154]], [17, [36, 140, 120]], [24, [214, 168, 40]], [28, [222, 112, 40]], [33, [200, 48, 28]]];
-// The radar's rain, class 1 to 8 (web/pluie-radar.ts), one colour a class, opaque, the same in both themes: four blues
-// for the light rain, then yellow, two oranges and, for the strongest class alone (more than 32 mm/h), the alerts' red
-// (the user, 26/12/2026, after Windy's: « Les couleurs du radar sont plus parlantes »; the four blues going to violet
-// before read badly on the satellite and ran into the rain gauges' rose). No green, the satellite's land, nor violet or
-// rose, the gauges'. Measured: neighbouring classes at least 14 apart (ΔE, CIELAB) seen with each of the three colour
-// blindnesses (Machado 2009), and the drops and the line around the rain, in RAIN_INK, at least 3.5:1 on each class.
-export const RAIN_SCALE = ["#bde8ff", "#7cc4f7", "#4596ee", "#3a6ae0", "#fff59a", "#ffbf3a", "#f9751f", "#df253e"];
+// The radar's rain scale (web/pluie-couleurs.ts), read by /carte too.
+export { RAIN_SCALE };
 const RAIN_INK = "#0b1a3a";
 const rgbOf = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 // Each class's colour as [red, green, blue, opacity], light theme then dark (the same); the drops' and the line's colour.
@@ -116,9 +135,6 @@ const REPLAY_DROPS = true;
 // light cell from shrinking away); how much its edges are rounded, in pixels of the radar's grid spread 4 times.
 const RAIN_CUT = 0.4;
 const RAIN_SOFT = 1;
-// The wash of blue /meteo drew its rain with before the four tiers, kept for /carte's rain layer (web/carte.ts),
-// which reads it from here.
-export const RAIN_WASH = ["rgba(120,170,230,.35)", "rgba(100,155,225,.45)", "rgba(80,135,215,.5)", "rgba(60,115,205,.55)", "rgba(45,95,190,.6)", "rgba(35,75,175,.65)", "rgba(27,60,155,.7)", "rgba(20,46,135,.75)"];
 // The wind's colours by speed, in km/h, after the usual wind maps: blue when calm, red in a storm.
 const WIND: [number, number[]][] = [[0, [70, 104, 176]], [10, [46, 150, 172]], [20, [74, 170, 98]], [30, [222, 184, 62]], [45, [222, 112, 46]], [60, [178, 44, 72]]];
 const STOPS_LO = VEIL[0][0];
@@ -320,11 +336,14 @@ export function nudge(places: [number, number][], r: number[]): [number, number]
 /** A mark to keep clear of: a disc (x, y, r), or a wind pill (windMark(), its centre's x and y, null). */
 type Mark = [number, number, number | null];
 
-/** How far `x`, `y` is from a mark's white edge (0 inside it; the page's 4 units of stroke, half outside): a pill is the line between its two round ends, 24 around it. */
-function gap(x: number, y: number, [mx, my, r]: Mark): number {
-  if (r != null) return Math.max(0, Math.hypot(x - mx, y - my) - r - 2);
-  const cx = Math.min(Math.max(x, mx - 22), mx + 26);
-  return Math.max(0, Math.hypot(x - cx, y - my) - 26);
+/**
+ * How far `x`, `y` is from a mark's white edge (0 inside it; the page's 4 units of stroke, half outside): a pill is the
+ * line between its two round ends, 24 around it. `k`: the marks as large as seen (MARQUES_K).
+ */
+function gap(x: number, y: number, [mx, my, r]: Mark, k = 1): number {
+  if (r != null) return Math.max(0, Math.hypot(x - mx, y - my) - r - 2 * k);
+  const cx = Math.min(Math.max(x, mx - 22 * k), mx + 26 * k);
+  return Math.max(0, Math.hypot(x - cx, y - my) - 26 * k);
 }
 
 /**
@@ -333,12 +352,12 @@ function gap(x: number, y: number, [mx, my, r]: Mark): number {
  * size. A named station, drawn last, took with its 66 units the whole of a neighbour's dot (Palmiste Rouge under
  * Cilaos, Chaudron under Gillot): what is seen is what is touched.
  */
-function hits(marks: Mark[], own: number[], wide: number[]): [number, number, number][] {
+function hits(marks: Mark[], own: number[], wide: number[], k = 1): [number, number, number][] {
   return marks.map(([x, y], i) => {
     const pill = marks[i][2] == null;
-    const cx = pill ? x + 2 : x;
-    const room = marks.slice(0, i).reduce((m, k) => Math.min(m, gap(cx, y, k)), wide[i]);
-    return [cx, y, Math.round(Math.max(own[i], room))];
+    const cx = pill ? x + 2 * k : x;
+    const room = marks.slice(0, i).reduce((m, o) => Math.min(m, gap(cx, y, o, k)), wide[i]);
+    return [cx, y, Math.max(own[i], room)];
   });
 }
 
@@ -381,7 +400,8 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
     // No wind pill covers another (two beacons a few hundred metres apart): those that would are moved apart, each tied
     // to its place by a line and a dot, under every pill, as the home page's (map.ts, apart()); side by side rather than
     // one above the other, which would take the room of « Saint-Paul » on a phone.
-    const placed = apart(w.map((s) => ({ lon: s.lon, lat: s.lat, label: "", name: s.nom })), w.map(() => WIND_W), 3);
+    // Laid out at the size drawn (MARQUES_K), then brought back towards their place by as much (versPlace()).
+    const placed = versPlace(apart(w.map((s) => ({ lon: s.lon, lat: s.lat, label: "", name: s.nom })), w.map(() => WIND_W * MARQUES_K), 3), w.map((s) => project(s.lon, s.lat)));
     const windAt = new Map(w.map((s, i) => [s, placed[i]]));
     const windTies = ties(w, placed);
     // No rain disc with its figure covers another (four over each other in the middle of the island under the rain of
@@ -394,37 +414,73 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
     // Their radius with the white edge: 17 and 2 (dot()).
     // Two of them too near apart, by no more than their radius (nudge()).
     const small = list.filter((s) => mm(s) != null && !r.includes(s));
-    const smallAt = nudge(small.map((s) => project(s.lon, s.lat)), small.map(() => discR()));
-    const dots = smallAt.map(([x, y]): [number, number, number] => [x, y, 19]);
-    const rainPlaced = apart(r.map((s) => ({ lon: s.lon, lat: s.lat, label: "", name: s.nom, round: true })), across, 1, across, dots);
-    // A small dot that a disc still covers (a corner with no free way for the disc: Gillot's over La Mare's, 19 units
-    // apart) steps out of it, by no more than its radius, and is drawn over it: its place stays under it.
-    const lifted = new Set<StationNow>();
-    small.forEach((s, i) => {
-      const place = project(s.lon, s.lat);
-      for (const [k, [cx, cy]] of rainPlaced.entries()) {
-        const [x, y] = smallAt[i], d = Math.hypot(x - cx, y - cy), touch = across[k] / 2 + discR();
-        if (d >= touch) continue;
-        const [ux, uy] = d > 0 ? [(x - cx) / d, (y - cy) / d] : [0, 1];
-        const ox = x + ux * (touch - d) - place[0], oy = y + uy * (touch - d) - place[1];
-        const f = Math.min(1, discR() / (Math.hypot(ox, oy) || 1));
-        smallAt[i] = [Math.round(place[0] + ox * f), Math.round(place[1] + oy * f)];
-        lifted.add(s);
+    const smallAt = nudge(small.map((s) => project(s.lon, s.lat)), small.map(() => discR() * MARQUES_K));
+    // As large as seen (MARQUES_K), the air apart() leaves too: 6 around a dot, 16 between two discs (map.ts GAP).
+    const dots = smallAt.map(([x, y]): [number, number, number] => [x, y, 19 * MARQUES_K + 6 * (MARQUES_K - 1)]);
+    const big = across.map((a) => a * MARQUES_K + 16 * (MARQUES_K - 1));
+    const rainPlaced = apart(r.map((s) => ({ lon: s.lon, lat: s.lat, label: "", name: s.nom, round: true })), big, 1, big, dots);
+    // A disc that apart() sent far off, across a crowd of places (Saint-François's to the south of the island under the
+    // rain of 26/12/2026), takes the nearest room round its own place instead, free of the other discs, dots and places.
+    const places = list.map((s) => project(s.lon, s.lat));
+    rainPlaced.forEach((at, i) => {
+      const [x0, y0] = project(r[i].lon, r[i].lat), far = 2 * big[i];
+      if (Math.hypot(at[0] - x0, at[1] - y0) <= far) return;
+      const room = ([x, y]: [number, number]) =>
+        rainPlaced.every(([ox, oy], k) => k === i || Math.hypot(x - ox, y - oy) >= (big[i] + big[k]) / 2 + 16) &&
+        dots.every(([ox, oy, or]) => Math.hypot(x - ox, y - oy) >= big[i] / 2 + or + 6) &&
+        places.every(([ox, oy]) => (ox === x0 && oy === y0) || Math.hypot(x - ox, y - oy) >= big[i] / 2 + 18);
+      for (let d = big[i] / 2 + 18; d <= far; d += big[i] / 4) {
+        const q = Array.from({ length: 36 }, (_, a): [number, number] => [Math.round(x0 + d * Math.cos((a * Math.PI) / 18)), Math.round(y0 + d * Math.sin((a * Math.PI) / 18))]).find(room);
+        if (q) { rainPlaced[i] = q; return; }
       }
     });
-    const rainAt = new Map([...r.map((s, i): [StationNow, [number, number]] => [s, rainPlaced[i]]), ...small.map((s, i): [StationNow, [number, number]] => [s, smallAt[i]])]);
-    const rainTies = ties(r, rainPlaced);
+    // A small dot that a disc still covers (a corner with no free way for the disc: Gillot's over La Mare's, 19 units
+    // apart) steps all the way out of it, their white edges touching, drawn over it and tied to its place as a disc
+    // moved: half out, it covered the figure of the disc (« 1,4 » near Saint-Denis, the review of 26/12/2026).
+    const lifted = new Set<StationNow>();
+    const touch = (k: number) => (across[k] / 2 + discR() + 4) * MARQUES_K;
+    const free = (i: number, [x, y]: [number, number]) =>
+      rainPlaced.every(([cx, cy], k) => Math.hypot(x - cx, y - cy) >= touch(k) - 0.5) &&
+      smallAt.every(([ox, oy], j) => j === i || Math.hypot(x - ox, y - oy) >= 2 * (discR() + 2) * MARQUES_K - 0.5);
+    small.forEach((s, i) => {
+      if (free(i, smallAt[i]) || rainPlaced.every(([cx, cy], k) => Math.hypot(smallAt[i][0] - cx, smallAt[i][1] - cy) >= touch(k) - 0.5)) return;
+      // The nearest place to its own, all round each disc that covers it and a little further out, free of every disc and dot.
+      const place = project(s.lon, s.lat);
+      const ways: [number, number][] = [];
+      for (const [k, [cx, cy]] of rainPlaced.entries()) {
+        if (Math.hypot(smallAt[i][0] - cx, smallAt[i][1] - cy) >= touch(k) - 0.5) continue;
+        for (let n = 0; n < 6; n++) for (let a = 0; a < 36; a++)
+          ways.push([Math.round(cx + Math.cos((a * Math.PI) / 18) * (touch(k) + 8 * n)), Math.round(cy + Math.sin((a * Math.PI) / 18) * (touch(k) + 8 * n))]);
+      }
+      const far = ([x, y]: [number, number]) => Math.hypot(x - place[0], y - place[1]);
+      const to = ways.filter((q) => free(i, q)).reduce<[number, number] | undefined>((m, q) => (!m || far(q) < far(m) ? q : m), undefined);
+      if (!to) return;
+      smallAt[i] = to;
+      lifted.add(s);
+    });
+    // Back towards their place by the size drawn (versPlace()), as the wind's.
+    const rainBack = versPlace(rainPlaced, r.map((s) => project(s.lon, s.lat))), smallBack = versPlace(smallAt, small.map((s) => project(s.lon, s.lat)));
+    const rainAt = new Map([...r.map((s, i): [StationNow, [number, number]] => [s, rainBack[i]]), ...small.map((s, i): [StationNow, [number, number]] => [s, smallBack[i]])]);
+    const rainTies = ties(r, rainBack) + ties(small.filter((s) => lifted.has(s)), small.flatMap((s, i) => (lifted.has(s) ? [smallBack[i]] : [])));
     // The temperature's discs the same way.
-    const tPlaced = nudge(t.map((s) => project(s.lon, s.lat)), t.map((s) => discR(tFigure(s, named(s)))));
+    const tPlaced = versPlace(nudge(t.map((s) => project(s.lon, s.lat)), t.map((s) => discR(tFigure(s, named(s))) * MARQUES_K)), t.map((s) => project(s.lon, s.lat)));
     const tAt = new Map(t.map((s, i) => [s, tPlaced[i]]));
     // The named ones last, over the dots; the dots lifted over a disc after them.
     const order = (s: StationNow) => (lifted.has(s) ? 2 : named(s) ? 1 : 0);
     const drawn = list.filter((s) => s.temperature != null || mm(s) != null || s.vent != null).sort((a, b) => order(a) - order(b));
     // Each layer's touch areas, in that order (hits()).
     const at = new Map(drawn.map((s): [StationNow, Placed] => [s, { t: tAt.get(s), p: rainAt.get(s), v: windAt.get(s), hit: {} }]));
+    // Worked out where the marks are seen, each scaled by MARQUES_K about its place (--mk), then drawn back to their size.
     const layer = (l: "t" | "p" | "v", of: StationNow[], mark: (s: StationNow) => Mark, own: (s: StationNow) => number) => {
-      const marks = of.map(mark);
-      hits(marks, of.map(own), of.map((s) => (named(s) ? HIT : HIT / 2))).forEach((h, i) => (at.get(of[i])!.hit[l] = h));
+      const ps = of.map((s) => project(s.lon, s.lat));
+      const seen = of.map((s, i): Mark => {
+        const [x, y, r] = mark(s), [px, py] = ps[i];
+        return [px + (x - px) * MARQUES_K, py + (y - py) * MARQUES_K, r == null ? null : r * MARQUES_K];
+      });
+      hits(seen, of.map((s) => own(s) * MARQUES_K), of.map((s) => (named(s) ? HIT : HIT / 2) * MARQUES_K), MARQUES_K).forEach(([hx, hy, hr], i) => {
+        const [px, py] = ps[i];
+        at.get(of[i])!.hit[l] = [Math.round(px + (hx - px) / MARQUES_K), Math.round(py + (hy - py) / MARQUES_K), Math.round(hr / MARQUES_K)];
+      });
     };
     const place = (s: StationNow, m?: [number, number]) => m ?? project(s.lon, s.lat);
     const rainR = (s: StationNow) => (mm(s)! > 0 && r.includes(s) ? discR(rainFigure(mm(s)!)) : discR());
@@ -441,9 +497,12 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   const w = list.filter((s) => s.vent != null);
   const drawn = list.filter((s) => s.temperature != null || mm(s) != null || s.vent != null);
   // The replay's dots, its date, time and what they are (measured or estimated), on the sea at the bottom left, the
-  // widest off the coast; shown only while it plays (REJEU_JS).
+  // widest off the coast; shown only while it plays (REJEU_JS). In the corner of the frame with the sea, as far from its
+  // edges as they were from the island's, at the marks' size (--mk): at the island's corner, the time now lay on the
+  // coast of L'Étang-Salé and Saint-Louis, over their rain.
+  const rj = (dy: number) => `x="${Math.round(-MER_X + 24 * MARQUES_K)}" y="${Math.round(H + MER_Y - dy * MARQUES_K)}"`;
   const top = marks(list, "sts-of") + (amateurs.length ? marks(every, "sts-am") : "") +
-    `<g class="rj-st"></g><g class="rj-t" aria-hidden="true"><text class="rj-d" x="24" y="782"></text><text class="rj-h" x="24" y="846"></text><text class="rj-s" x="24" y="886"></text></g>`;
+    `<g class="rj-st"></g><g class="rj-t" aria-hidden="true"><text class="rj-d" ${rj(114)}></text><text class="rj-h" ${rj(50)}></text><text class="rj-s" ${rj(10)}></text></g>`;
   // The veil's data: each station's place on the map, altitude and temperature; the script does the rest.
   // The amateur stations' apart (`-am`): the script adds them only once « Stations amateur » is ticked.
   const tData = (l: StationNow[]) => JSON.stringify(l.filter((s) => s.temperature != null).map((s) => [...project(s.lon, s.lat), s.altitude_m, s.temperature]));
@@ -473,7 +532,7 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   const fo = (l: string, canvas: string) => `<foreignObject class="l-${l}" width="${W}" height="${H}" clip-path="url(#isl-clip)">${canvas}</foreignObject>`;
   const overlay = fo("t", `<canvas class="voile" data-voile="${echappe(voile)}"${voileAm} data-alt="${echappe(altPath)}" width="1" height="1"></canvas>`) +
     // The radar's layer always: it does not depend on the gauges.
-    (fo("p", `<div class="vt"><canvas class="voile" data-pluie="${PLUIE_RADAR}"${pzWet ? ` data-pz="${echappe(JSON.stringify(pzPts))}"${pzAm.length ? ` data-pz-am="${echappe(JSON.stringify(pzAm))}"` : ""}` : ""} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`)) +
+    (`<foreignObject class="l-p" x="${-MER_X}" y="${-MER_Y}" width="${W + 2 * MER_X}" height="${H + 2 * MER_Y}">` + (`<div class="vt"><canvas class="voile" data-pluie="${PLUIE_RADAR}${GRILLE}"${pzWet ? ` data-pz="${echappe(JSON.stringify(pzPts))}"${pzAm.length ? ` data-pz-am="${echappe(JSON.stringify(pzAm))}"` : ""}` : ""} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) + "</foreignObject>") +
     (wd.length ? fo("v", `<div class="vt"><canvas class="voile" data-vent="${echappe(vent)}"${ventAm} data-alt="${echappe(altPath)}" width="1" height="1"></canvas><canvas class="flux" width="1" height="1"></canvas></div>`) : "");
   const n = (k: number, one: string, many: string) => `${k} ${k > 1 ? many : one}`;
   // Once « Stations amateur » is ticked, each legend counts them apart, after the official ones, and dates the latest
@@ -535,7 +594,10 @@ export function stationsMap(every: StationNow[], altPath = ALT_PATH): string {
   // The map zooms in its full screen only, its buttons in the bar there (the user, 10/11/2026: « plus de commandes comme
   // le zoom »); its relief finer there when the screen asks for it, its marks at a size of their own (MARQUES_JS).
   const map = islandMap({ under: overlay, top, peaks: true, fond: FOND, label: `Carte de La Réunion (974) : la dernière mesure de ${drawn.length} des ${list.length} stations météo, ${leAt(latest)}` })
-    .replace('<svg class="map terrain"', `<svg class="map terrain" data-fd="${FOND}" data-zoom="${ZOOM_METEO}" data-zpe data-fin`);
+    .replace('<svg class="map terrain"', `<svg class="map terrain" data-fd="${FOND}" data-zoom="${ZOOM_METEO}" data-zpe data-fin`)
+    // The sea around the island, where the radar sees a shower coming (MER): the map's frame, its sea with it.
+    .replace(`viewBox="0 0 ${W} ${H}"`, `viewBox="${CADRE_MER}" data-box="${CADRE_MER}"`)
+    .replace(`<rect class="sea" width="${W}" height="${H}"`, `<rect class="sea" x="${-MER_X}" y="${-MER_Y}" width="${W + 2 * MER_X}" height="${H + 2 * MER_Y}"`);
   const amLegend = amateurs.length ? `<span class="amlg">Contour pointillé\u00a0: station amateur.</span>` : "";
   return `<figure class="card mapcard airmap wxmap"><div class="wxbar">${tabs}<div class="wxchk">${values}${box}</div>${pluvio}${zoomButtons(FOND, "ile")}</div>` +
     // Before the map: the class set before its marks are read (set after, the page took 15 % longer to be ready).
@@ -557,13 +619,15 @@ export const ZOOM_METEO = 4;
  * or zoomed, the stations' discs, pills, figures, touch areas and the replay's dots keep the size they would have on a
  * map this wide (`--mk`, CSS: a station's marks scaled about its place, so that one moved off it comes back towards it
  * with its tie; the replay's dots about their centre), never larger than drawn (at 1920 px they were twice the size,
- * the user, 10/11/2026). The names of places avoid them at that size (NOMS_SCRIPT).
+ * the user, 10/11/2026). The names of places avoid them at that size (NOMS_SCRIPT). The map's frame takes the radar's
+ * sea around the island (`data-box`, MER_X): the marks scaled by as much, in the page too, so that the island's smaller
+ * place on the screen never makes them smaller than on the island's frame.
  */
 export const MARQUES_PX = 560;
 
 export const MARQUES_JS = `(()=>{const f=document.currentScript&&document.currentScript.closest("figure"),svg=f&&f.querySelector("svg.map");if(!svg)return;
-const set=()=>{const c=svg.clientWidth,v=svg.viewBox.baseVal,k=svg.closest(".pe-on")&&c&&v&&v.width?Math.min(1,${MARQUES_PX}*v.width/(${W}*c)):1;
-if(k<1)svg.style.setProperty("--mk",String(Math.round(k*1000)/1000));else svg.style.removeProperty("--mk")};
+const set=()=>{const c=svg.clientWidth,v=svg.viewBox.baseVal,b=+((svg.dataset&&svg.dataset.box)||"").split(" ")[2]||${W},top=b>${W}?${MARQUES_K}:1,k=svg.closest(".pe-on")&&c&&v&&v.width?Math.min(top,${MARQUES_PX}*v.width/(${W}*c)):top;
+if(k!==1)svg.style.setProperty("--mk",String(Math.round(k*1000)/1000));else svg.style.removeProperty("--mk")};
 if(window.ResizeObserver)new ResizeObserver(set).observe(svg);new MutationObserver(set).observe(svg,{attributes:true,attributeFilter:["viewBox"]});addEventListener("resize",set);set()})();`;
 
 /**
@@ -716,11 +780,12 @@ const STEP = stepAt();
  * that hides changes its height alone); one still picture for those who ask for less motion, or when nothing moves
  * (`o.moving()`). `o.ready()` says when its data has come; the function returned, called then, starts it; `o.again()`
  * draws it all again, for the replay's images. Its size is the whole map's on screen, out of any zoom of the full
- * screen (`rect()`): zoomed, the canvas grows with the map rather than holding up to 16 times the pixels.
+ * screen (`rect()`, against the map's frame, `data-box`): zoomed, the canvas grows with the map rather than holding up
+ * to 16 times the pixels.
  */
 const ANIM = `const anim=(o)=>{const inp=document.getElementById(o.id);let run=false,seen=false,raf=0,last=0,nx=0,cw=0;
 const pace=${pace},loop=(t)=>{raf=requestAnimationFrame(loop);${STEP}o.frame(k)};
-const rect=()=>{const r=o.fl.getBoundingClientRect(),s=o.fl.closest("svg"),z=s&&s.viewBox.baseVal.width?s.viewBox.baseVal.width/${W}:1;return{width:r.width*z,height:r.height*z}};
+const rect=()=>{const r=o.fl.getBoundingClientRect(),s=o.fl.closest("svg"),b=s&&+(s.dataset.box||"").split(" ")[2]||${W},z=s&&s.viewBox.baseVal.width?s.viewBox.baseVal.width/b:1;return{width:r.width*z,height:r.height*z}};
 const go=()=>{const on=inp&&inp.checked&&seen&&!document.hidden&&o.ready();if(on&&!run){run=true;last=nx=0;const r=rect();cw=Math.round(r.width);o.size(r);
 if(o.moving&&!o.moving()||o.held&&o.held()||matchMedia("(prefers-reduced-motion: reduce)").matches){o.still();return}raf=requestAnimationFrame(loop)}else if(!on&&run){run=false;cancelAnimationFrame(raf)}};
 new IntersectionObserver((e)=>{seen=e[0].isIntersecting;go()}).observe(o.fl.closest("figure"));document.addEventListener("visibilitychange",go);
@@ -1302,21 +1367,21 @@ export const RADAR_SOUS = "Le radar sous-estime la pluie, surtout dans l'Est, le
  * played, the same for every image.
  */
 const pluieScript = (motion: Motion, rd: boolean) => `const pr=document.querySelector("[data-pluie]");if(pr){const fl=pr.nextElementSibling,say=document.querySelector("[data-radar]"),inp=document.getElementById("wxl-p");
-let d=null,live=null,L=null,LW=0,LH=0,Lp=null,P=null,ds=[],cw=0,ch=0,g,asked=false,mx=null;const TI=${inScript([RAIN_SCALE, RAIN_SCALE])},KA=${inScript(RAIN_RGBA)},INK=${inScript(INK_RGB)},DN=${inScript(DROPS.density)},DL=${inScript(DROPS.length)},DW=${inScript(DROPS.width)},SC=${inScript([`${fr(CLASSES[0])}\u202fmm/h`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm/h`])},SM=${inScript([`${fr(CLASSES[0])}\u202fmm`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm en 3\u00a0h`])},Wt=[0,...DN];
+let d=null,live=null,L=null,LW=0,LH=0,Lp=null,P=null,ds=[],cw=0,ch=0,g,asked=false,mx=null;const TI=${inScript([RAIN_SCALE, RAIN_SCALE])},MG=${MARGE},MX=${MER_X},MY=${MER_Y},KA=${inScript(RAIN_RGBA)},INK=${inScript(INK_RGB)},DN=${inScript(DROPS.density)},DL=${inScript(DROPS.length)},DW=${inScript(DROPS.width)},SC=${inScript([`${fr(CLASSES[0])}\u202fmm/h`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm/h`])},SM=${inScript([`${fr(CLASSES[0])}\u202fmm`, `plus de ${CLASSES[CLASSES.length - 1]}\u202fmm en 3\u00a0h`])},Wt=[0,...DN];
 // The theme the map is drawn in; during a replay without drops (rd), none move.
 const dark=()=>${SOMBRE_JS},hush=()=>!${rd}&&!!RJ.on;
 
 const BW="Hachures",BAD=" "+BW+"\u00a0: zones que le radar voit mal, où la pluie peut être manquée.",enough=${badlyEnough},calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const when=(t)=>{const x=loc(t),n=loc(new Date().toISOString());return x.toISOString().slice(0,10)===n.toISOString().slice(0,10)?"de "+hm(t):"du "+p2(x.getUTCDate())+"/"+p2(x.getUTCMonth()+1)+" à "+hm(t)};
 const radars=(l,part)=>{const of=(n)=>(n==="Colorado"?"du ":"de ")+n;return(l.length>1?"Radars ":"Radar ")+l.slice(0,-1).map(of).join(", ")+(l.length>1?" et ":"")+of(l[l.length-1])+" en défaut"+(part?" pendant une partie du rejeu":"")+", selon Météo-France : de la pluie peut manquer sur la carte."};
-// A grid's rainy cells of the island alone (the map shows nothing of the sea, where the radars also see), each weighed
-// by its class, and whether the radars see badly somewhere on it; counted once.
-const DI=new Map(),dist=(j)=>{let r=DI.get(j);if(r)return r;const cells=[],acc=[],bad=enough(L,j.mal_vu,${HACHURES_DITES})?BAD:"";for(let k=0;k<j.w*j.h;k++){if(!L[k])continue;const c=+j.pluie[k];if(c>0){cells.push(k);acc.push((acc[acc.length-1]||0)+Wt[c])}}
+// A grid's rainy cells, the island's and the sea's around it (the map shows both: a shower is seen coming), each weighed
+// by its class, and whether the radars see badly somewhere on the island; counted once.
+const DI=new Map(),dist=(j)=>{let r=DI.get(j);if(r)return r;const cells=[],acc=[],bad=enough(L,j.mal_vu,${HACHURES_DITES})?BAD:"";for(let k=0;k<j.w*j.h;k++){const c=+j.pluie[k];if(c>0){cells.push(k);acc.push((acc[acc.length-1]||0)+Wt[c])}}
 r={j,cells,acc,bad,n:acc[acc.length-1]||0};DI.set(j,r);if(DI.size>8)DI.delete(DI.keys().next().value);return r};
 // The wind the drops follow (windAt): the anemometers of now, or of the replay's hour (RJ.p.wind); each drop takes it
 // where it is born, its way and its pace (DROPS), its size by its class.
 const WV=document.querySelector("[data-vent]"),WL=WV?JSON.parse(WV.dataset.vent):[];let WS=WL,WT=WV?"live":null,SP=[];const wat=${windAt};
-const aim=(p,c)=>{const w=wat(p.x*${W}/cw,p.y*${H}/ch,WS,${WIND_REACH}),q=w?Math.hypot(w[0],w[1]):0;p.w=DW[c-1];p.l=DL[c-1];
+const aim=(p,c)=>{const w=wat(p.x*${W + 2 * MER_X}/cw-${MER_X},p.y*${H + 2 * MER_Y}/ch-${MER_Y},WS,${WIND_REACH}),q=w?Math.hypot(w[0],w[1]):0;p.w=DW[c-1];p.l=DL[c-1];
 p.v=(${DROPS.slow}+${DROPS.fast - DROPS.slow}*Math.min(q,${DROPS.strong})/${DROPS.strong})/30;${motion === "M1"
     ? `const t=w?Math.min(${DROPS.tilt},Math.abs(w[0])*${DROPS.lean})*Math.PI/180:0;p.dx=w?Math.sign(w[0])*Math.sin(t):0;p.dy=Math.cos(t)`
     : `if(q>=${DROPS.calm}){const s=Math.PI*2/${DROPS.ways},a=Math.round(Math.atan2(w[1],w[0])/s)*s;p.dx=Math.cos(a);p.dy=Math.sin(a)}else{p.dx=0;p.dy=1}`}};
@@ -1453,14 +1518,14 @@ gb.type="button";gb.className="gp";gl();gb.addEventListener("click",()=>{stop=!s
 const scale=(mm)=>{const s=document.createElement("span"),i=document.createElement("i");s.className="lgs lgr";i.className="vgrad";i.style.background="linear-gradient(90deg,"+TI[dark()?1:0].map((c,n,a)=>c+" "+n*100/a.length+"% "+(n+1)*100/a.length+"%").join(",")+")";const c=mm?SM:SC;s.append(c[0],i,c[1]);return s};
 const show=(el,t,bad,down,mm)=>{el.textContent=t;if(t.startsWith("En couleur"))el.prepend(scale(mm));if(bad){const i=document.createElement("i"),w=document.createElement("span");i.className="hsw";w.className="hsn";w.append(i,"\u00a0"+BW);el.append(" ",w,bad.slice(BW.length+1))}if(down)el.append(down);el.append(" "+${inScript(RADAR_SOUS)});el.hidden=false};
 const land=()=>Lp||(Lp=new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const x=c.getContext("2d");x.drawImage(im,0,0);
-const a=x.getImageData(0,0,im.width,im.height).data;LW=im.width;LH=im.height;ok(L=a.filter((v,i)=>i%4===0))};im.onerror=ko;im.src=pr.dataset.alt}));
+const a=x.getImageData(0,0,im.width,im.height).data;LW=im.width+2*MG;LH=im.height+2*MG;L=new Uint8Array(LW*LH);for(let y=0;y<im.height;y++)for(let i=0;i<im.width;i++)L[(y+MG)*LW+i+MG]=a[(y*im.width+i)*4];ok(L)};im.onerror=ko;im.src=pr.dataset.alt}));
 // The rose zones live (the user, 16/11/2026): the rain gauges' last hour (data-pz, stationsMap), worked out once on the
 // land's grid and drawn as in the replay (pluvioZone, pluvioBands) on a canvas under the radar's, 640 pixels across at
 // most, again for a new size or theme; its legend shown with them. Hidden while a replay plays (CSS, style.ts). The
 // amateur stations' (data-pz-am) with them while « Stations amateur » is ticked, each way worked out once.
 const PLD=pr.dataset.pz?JSON.parse(pr.dataset.pz):[],PLA=pr.dataset.pzAm?JSON.parse(pr.dataset.pzAm):[],PLB=document.getElementById("wx-am"),PLZ=${PLUVIO_JS},plZone=${pluvioZone},plBands=${pluvioBands},PLN=document.querySelector(".pz-now"),PLG={};let PLC=null,PLK="";
 const rose=()=>{if(!PLD.length||!L||!cw)return;const am=PLA.length&&PLB&&PLB.checked?1:0,th=dark()?1:0,rs=Math.min(1,640/cw),W2=Math.round(cw*rs),H2=Math.round(ch*rs),key=am+"|"+th+"|"+W2+"|"+H2;if(key===PLK)return;PLK=key;
-if(!(am in PLG)){const sc=LW/${W};let z=plZone(PLD.concat(am?PLA:[]).map(([x,y,v,a])=>[x*sc,y*sc,v,a]),L,LW,LH,PLZ.r*sc,PLZ.a,PLZ.m,PLZ.cl),any=false;for(let k=0;k<LW*LH&&!any;k++)any=z[2*k]>0;PLG[am]=any?z:null}
+if(!(am in PLG)){const sc=(LW-2*MG)/${W};let z=plZone(PLD.concat(am?PLA:[]).map(([x,y,v,a])=>[x*sc+MG,y*sc+MG,v,a]),L,LW,LH,PLZ.r*sc,PLZ.a,PLZ.m,PLZ.cl),any=false;for(let k=0;k<LW*LH&&!any;k++)any=z[2*k]>0;PLG[am]=any?z:null}
 const z=PLG[am];if(PLN)PLN.hidden=!z;if(PLC)PLC.style.display=z?"":"none";if(!z)return;
 if(!PLC){PLC=document.createElement("canvas");PLC.className="pvz pvl";pr.before(PLC)}PLC.width=W2;PLC.height=H2;
 PLC.getContext("2d",{willReadFrequently:true}).putImageData(new ImageData(plBands(z,LW,LH,W2,H2,PLZ.cl,th?PLZ.c.dark:PLZ.c.light,th?PLZ.e.dark:PLZ.e.light),W2,H2),0,0)};
@@ -1726,7 +1791,7 @@ function rejeuJs(): string {
   const labels = Object.fromEntries(DUREES.map((d) => [d, REVOIR[d][1]]));
   return `(()=>{const rb=document.querySelector("[data-rejeu]");if(!rb||typeof RJ!=="object")return;
 ${VITESSE_JS}
-const P=${js({ ...REJEU_PATHS, "24h+": FINS["24h"], "7j+": FINS["7j"] })},JP=${js(jourPath("JOUR"))},LB=${js(labels)},N=new Set(${js([...NAMED])}),C=${js(STOPS)},PL=${js(PLAY_MS)},TRAIL=${TRAIL_MS};
+const P=${js(Object.fromEntries(Object.entries({ ...REJEU_PATHS, "24h+": FINS["24h"], "7j+": FINS["7j"] }).map(([k, v]) => [k, v + GRILLE])))},JP=${js(jourPath("JOUR") + GRILLE)},LB=${js(labels)},N=new Set(${js([...NAMED])}),C=${js(STOPS)},PL=${js(PLAY_MS)},TRAIL=${TRAIL_MS};
 // A layer's new images a second at ×1 (the radar's, or one an hour), at the speed one in kk of them (IMAGES_MAX), and so
 // many shown a second (ne); the rain's, up to IM (IMAGES_FAST for a device that keeps up), or one in m of them, its
 // images within WAY_MS, up to IMAGES_OVER times IM (skipNear), unless the device fell behind (DN).
@@ -1767,7 +1832,7 @@ out.push({s,big,c:mk("circle",{cx:s.x,cy:s.y,r:big?34:17},g),t:big?mk("text",{cl
 // amateur » is ticked, with their legend and the association's credit; the hours worked out again when it changes.
 const PZ=${PLUVIO_JS},zone=${pluvioZone},pzBands=${pluvioBands},PZL=${js(PLUVIO_LEGENDE)},PZLA=${js(PLUVIO_LEGENDE_AM)},PZW=${js(PLUVIO_MOT)},
 dk=()=>${SOMBRE_JS},PZG=new Map(),PZI=new Map(),pzA=()=>{const i=document.getElementById("wx-am");return i&&i.checked?SA:[]};let PZC=null,PZK="",PZO=false,SA=[];
-const pzZone=(i,gr)=>{if(PZG.has(i))return PZG.get(i);const sc=gr.w/${W},pts=[];for(const s of st.concat(pzA())){const v=s.rr[i];if(v!=null)pts.push([s.x*sc,s.y*sc,v,s.alt])}
+const pzZone=(i,gr)=>{if(PZG.has(i))return PZG.get(i);const sc=(gr.w-2*${MARGE})/${W},pts=[];for(const s of st.concat(pzA())){const v=s.rr[i];if(v!=null)pts.push([s.x*sc+${MARGE},s.y*sc+${MARGE},v,s.alt])}
 let z=null;if(pts.some((x)=>x[2]>0)){z=zone(pts,gr.L,gr.w,gr.h,PZ.r*sc,PZ.a,PZ.m,PZ.cl);let any=false;for(let k=0;k<gr.w*gr.h&&!any;k++)any=z[2*k]>0;if(!any)z=null}PZG.set(i,z);return z};
 const pzImg=(i,gr,W,H)=>{if(i<0||i>=n)return null;const th=dk()?1:0,key=i+"|"+th+"|"+W;if(PZI.has(key))return PZI.get(key);const z=pzZone(i,gr);
 const c=z?new ImageData(pzBands(z,gr.w,gr.h,W,H,PZ.cl,th?PZ.c.dark:PZ.c.light,th?PZ.e.dark:PZ.e.light),W,H):null;PZI.set(key,c);if(PZI.size>6)PZI.delete(PZI.keys().next().value);return c};
@@ -1826,8 +1891,8 @@ RJ.p.wind(b?(b.i<0?RJ.v&&RJ.v.live:sx("v",b.i)):null,b&&b.t)};
 // A station's rain over 3 hours, with all three measured; and the 3 hours spread between the gauges, as the radar's images.
 const three=(s,k)=>k.w.some((i)=>s.rr[i]==null)?null:k.w.reduce((a,i)=>a+s.rr[i],0);
 const RN=new Map(),field=${gaugeField},enc=(x)=>x.replace(/(.)\\1*/g,(m)=>m[0]+m.length.toString(36)+",");
-const rain=(k)=>{let e=RN.get(k.t);if(e)return e;const gr=RJ.p.dims(),pts=[];for(const s of st){const v=three(s,k);if(v!=null)pts.push([s.x*gr.w/${W},s.y*gr.h/${H},v])}
-e={fin:new Date(k.end).toISOString(),pg:1,pannes:[],pluie:enc(field(pts,gr.L,gr.w,gr.h,${inScript(CLASSES)},${GAUGE_REACH}*gr.w/${W})),mal_vu:"0"+(gr.w*gr.h).toString(36)+","};RN.set(k.t,e);return e};
+const rain=(k)=>{let e=RN.get(k.t);if(e)return e;const gr=RJ.p.dims(),sc=(gr.w-2*${MARGE})/${W},pts=[];for(const s of st){const v=three(s,k);if(v!=null)pts.push([s.x*sc+${MARGE},s.y*sc+${MARGE},v])}
+e={fin:new Date(k.end).toISOString(),pg:1,pannes:[],pluie:enc(field(pts,gr.L,gr.w,gr.h,${inScript(CLASSES)},${GAUGE_REACH}*sc)),mal_vu:"0"+(gr.w*gr.h).toString(36)+","};RN.set(k.t,e);return e};
 // The rain's image shown after z (null after the last): the next pair's way decides whether this one is moved.
 let NX=[];const nxt=(z)=>{const k=sub("p");if(NX[0]!==k||NX[1]!==z){const i=k.indexOf(z);NX=[k,z,i>=0&&k[i+1]?k[i+1].e:null]}return NX[2]};
 // The layer shown at T; what it is, for the word under the time.

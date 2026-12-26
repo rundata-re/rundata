@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BUILD_BUDGET, counted } from "../src/budget.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as meteofrance from "../src/providers/meteofrance.js";
-import type { RainGrid } from "../src/web/pluie-radar.js";
-import { auQuart, type Entree, type Historique, type Image, parHeure, passage, quarters, rle, sansLame, suivant, unrle } from "../src/web/pluie-retro.js";
+import { GH, GW, ILE_H, ILE_W, MARGE, type RainGrid } from "../src/web/pluie-radar.js";
+import { auQuart, elargi, type Entree, type Historique, type Image, parHeure, padRle, passage, quarters, rle, sansLame, suivant, unrle } from "../src/web/pluie-retro.js";
 import { oublier } from "../src/web/radar-semaine.js";
 import { site } from "../src/web/site.js";
 import { meteoFrance } from "./contexte.js";
@@ -37,6 +37,52 @@ describe("the runs of characters of a kept grid", () => {
     expect(unrle(rle(g.pluie))).toBe(g.pluie);
     expect(unrle(rle(g.mal_vu))).toBe(g.mal_vu);
     expect(rle(g.pluie).length).toBeLessThan(40);
+  });
+});
+
+describe("a history kept before the radar saw the sea", () => {
+  // The island's grid in the middle of the radar's, the sea around it: what unpacking, padding and packing again gives.
+  const naive = (x: string, c: string) => {
+    const g = unrle(x);
+    const rows = Array.from({ length: GH }, (_, y) =>
+      y < MARGE || y >= MARGE + ILE_H ? c.repeat(GW) : c.repeat(MARGE) + g.slice((y - MARGE) * ILE_W, (y - MARGE + 1) * ILE_W) + c.repeat(MARGE));
+    return rle(rows.join(""));
+  };
+
+  it("puts each image in the middle of the larger grid, its runs cut at each row's end, without unpacking it", () => {
+    const flat = ".".repeat(ILE_W * ILE_H);
+    expect(padRle(rle(flat), ".")).toBe(rle(".".repeat(GW * GH)));
+    // Runs over several rows, of every character, at the first and last cell.
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 40; k++) {
+      let g = "";
+      while (g.length < ILE_W * ILE_H) g += "0123.".charAt(Math.floor(rnd() * 5)).repeat(1 + Math.floor(rnd() * 300));
+      const x = rle(g.slice(0, ILE_W * ILE_H));
+      expect(padRle(x, ".")).toBe(naive(x, "."));
+      expect(padRle(x, "0")).toBe(naive(x, "0"));
+    }
+    // An image with nothing badly seen keeps its empty field.
+    expect(padRle("", "0")).toBe("");
+  });
+
+  it("widens a history of the island's grid, gaps and the lame d'eau as they were, and leaves any other as it is", () => {
+    const pluie = rle("1".repeat(ILE_W) + ".".repeat(ILE_W * (ILE_H - 1)));
+    const h: Historique = {
+      w: ILE_W,
+      h: ILE_H,
+      entrees: [
+        { fin: "2026-10-22T05:30:00Z", pannes: [], pluie, mal_vu: "", mm: "1" },
+        { trou: true, de: "2026-10-22T05:30:00Z", a: "2026-10-22T05:35:00Z" },
+      ],
+    };
+    const w = elargi(h);
+    expect([w.w, w.h, GW, GH]).toEqual([GW, GH, ILE_W + 2 * MARGE, ILE_H + 2 * MARGE]);
+    expect(unrle((w.entrees[0] as Image).pluie).slice(GW * MARGE + MARGE, GW * MARGE + MARGE + ILE_W)).toBe("1".repeat(ILE_W));
+    expect([(w.entrees[0] as Image).mal_vu, (w.entrees[0] as Image).mm, w.entrees[1]]).toEqual(["", "1", h.entrees[1]]);
+    // Already on the radar's grid, or nothing kept: as it is.
+    expect(elargi(w)).toBe(w);
+    expect(elargi(null)).toBeNull();
   });
 });
 

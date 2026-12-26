@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-26T06:12:00+04:00", texte: "Météo\u00a0: en grand texte sur un petit téléphone, les chiffres d'une commune passent sur une colonne\u00a0; en rando, «\u00a0pas de pluie depuis 1\u00a0h\u00a0»." },
   { date: "2026-12-25T23:34:00+04:00", texte: "Météo\u00a0: si le nom d'une station a une parenthèse, comme «\u00a0Pierrefonds (aéroport)\u00a0», l'altitude et la distance viennent après une virgule." },
   { date: "2026-12-25T23:27:00+04:00", texte: "Météo\u00a0: la date de la pluie sur 7 jours tient dans sa case sur un petit téléphone, et une source n'a plus deux parenthèses côte à côte." },
   { date: "2026-12-25T21:52:00+04:00", texte: "Historique météo\u00a0: le bilan climatique de chaque mois par Météo-France, en PDF, lié sur la page et pour votre IA." },

@@ -2,7 +2,7 @@ import { readdirSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import island from "../src/places/island.json" with { type: "json" };
 import { enfantsCommunePage } from "../src/web/enfants.js";
-import { cadreRelief, FONDS_SCRIPT, H, mapCredit, RELIEF_COMMUNE_PX, RELIEF_FIN, RELIEF_FIN_N, RELIEF_PATH, RELIEF_PX, reliefCommunePath, W } from "../src/web/map.js";
+import { cadreRelief, FONDS_SCRIPT, H, mapCredit, RELIEF_COMMUNE_ECART, RELIEF_COMMUNE_PX, RELIEF_FIN, RELIEF_FIN_N, RELIEF_PATH, RELIEF_PX, reliefCommunePath, W } from "../src/web/map.js";
 import { PAGES } from "../src/web/places.js";
 import relief from "../src/web/relief.json" with { type: "json" };
 
@@ -47,9 +47,20 @@ describe("a commune's map takes its own cut of the finer relief", () => {
     for (const f of names) expect(statSync(new URL(`../public/${f}`, import.meta.url)).size, f).toBeLessThanOrEqual(220 * 1024);
   });
 
+  it("is enough for a computer's screen of density 1: no finer tile over it, on any commune", () => {
+    // The map's width on a screen 1 280 px wide, measured in Chromium: 1 102 px. Over that, the tiles come when the
+    // screen asks more than RELIEF_COMMUNE_ECART times the cut's pixels per unit (FONDS_SCRIPT).
+    for (const { nom, html } of pages) {
+      const svg = map(html);
+      const rp = Number(/data-rpx="([\d.]+)"/.exec(svg)![1]);
+      const vw = Number(/viewBox="[\d.-]+ [\d.-]+ ([\d.]+)/.exec(svg)![1]);
+      if (rp < (RELIEF_PX * RELIEF_FIN_N) / W) expect(1102 / vw, nom).toBeLessThanOrEqual(rp * RELIEF_COMMUNE_ECART);
+    }
+  });
+
   it("keeps the finer tiles for a screen that needs more pixels than the cut has, and none when the cut is as fine", () => {
     expect(FONDS_SCRIPT).toContain(`,RP=${(RELIEF_PX * RELIEF_FIN_N) / W};`);
-    expect(FONDS_SCRIPT).toContain("const rp=+svg.dataset.rpx;if(cur||!rg||(rp?rp>=RP||(svg.clientWidth||svg.getBoundingClientRect().width)*(devicePixelRatio||1)/v.width<=rp*1.1:W/v.width<RZ))return;");
+    expect(FONDS_SCRIPT).toContain("const rp=+svg.dataset.rpx;if(cur||!rg||(rp?rp>=RP||(svg.clientWidth||svg.getBoundingClientRect().width)*(devicePixelRatio||1)/v.width<=rp*1.2:W/v.width<RZ))return;");
     expect(FONDS_SCRIPT).toContain('im.setAttribute("href",RF+id+".webp")');
     expect(RELIEF_FIN).toBe(`/relief-fin-${relief.fin}-`);
   });

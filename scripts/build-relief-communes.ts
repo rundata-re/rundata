@@ -3,7 +3,9 @@
  * (« communes »): each commune's relief cut out of the finer one (scripts/build-relief.py --fin), for its map close up
  * (src/web/map.ts, communeMap(), on /enfants/<commune>). The frame is that of the commune's map (communeFrame(), its
  * outline and its children's places) with RELIEF_COMMUNE_MARGE round it (cadreRelief()), at most RELIEF_COMMUNE_PX
- * wide, at the finer relief's own scale for a small commune. Made from the tiles in public/: no request to anyone.
+ * wide, at the finer relief's own scale for a small commune: then cut out as it is, never resized, its pixels the tiles'
+ * own (the tiles laid side by side are a few pixels taller than the island at that scale, and a resize to the exact
+ * height softened every pixel). Made from the tiles in public/: no request to anyone.
  *
  * To run again after the finer relief is rebuilt, or when a commune's places move its map past its cut's margin (the
  * map then takes the island's relief, as before: test/relief-commune.test.ts says which).
@@ -46,12 +48,16 @@ try {
     if (!frame) continue;
     const c = cadreRelief(frame.box);
     const [x, y, w, h, outW, outH] = c;
-    const crop = `${Math.round(w * sx)}x${Math.round(h * sy)}+${Math.round(x * sx)}+${Math.round(y * sy)}`;
+    const [cw, ch] = [Math.round(w * sx), Math.round(h * sy)];
+    const crop = `${cw}x${ch}+${Math.round(x * sx)}+${Math.round(y * sy)}`;
     const out = join(tmp, `${slugRelief(p.nom)}.webp`);
-    execFileSync("convert", [whole, "-crop", crop, "+repage", "-resize", `${outW}x${outH}!`, "-strip", "-quality", String(QUALITY), out]);
-    cadres[p.nom] = c;
+    // At the finer relief's own scale, the pixels as they are; cut down to RELIEF_COMMUNE_PX, resized.
+    const asIs = Math.abs(outW - cw) <= 1;
+    const resize = asIs ? [] : ["-resize", `${outW}x${outH}!`];
+    execFileSync("convert", [whole, "-crop", crop, "+repage", ...resize, "-strip", "-quality", String(QUALITY), out]);
+    cadres[p.nom] = asIs ? [x, y, w, h, cw, ch] : c;
     files[p.nom] = readFileSync(out);
-    console.log(`${p.nom}: ${outW}×${outH}, ${Math.round(files[p.nom].length / 1024)} Ko`);
+    console.log(`${p.nom}: ${cadres[p.nom][4]}×${cadres[p.nom][5]}${asIs ? " (tel quel)" : ""}, ${Math.round(files[p.nom].length / 1024)} Ko`);
   }
   const names = Object.keys(files).sort();
   const v = createHash("sha256").update(Buffer.concat(names.map((n) => files[n]))).digest("hex").slice(0, 8);

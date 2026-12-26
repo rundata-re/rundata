@@ -507,9 +507,13 @@ background:none;color:var(--muted);cursor:pointer}
 @media (max-width:46rem){.tile.odd,.tile.large{grid-column:span 2}}
 /* Text made larger (150 % on a 320 or 390 px phone): one tile per row, so that a title is never cut by the tile's edge.
    In rem, which follows the root's size where a media query and the body's 17px do not: 280 px at 100 %, under the
-   288 px grid of a 320 px phone, so that two columns stay as they are. Every span back to one, so that no column is added. */
-section:has(>ul.tiles){container-type:inline-size}
+   288 px grid of a 320 px phone, so that two columns stay as they are. Every span back to one, so that no column is added.
+   A tile alone on its row has the height to say its detail whole: never cut after three lines there, where the larger text
+   hid its end, its source or its second value (« ARS » of the water tile, the satellite of a commune's sea tile, 26/12/2026).
+   By the section's name: the nearest container of a detail is its tile (« tuile »), narrower than that at two columns. */
+section:has(>ul.tiles){container:rangee/inline-size}
 @container (max-width:17.5rem){.tiles{grid-template-columns:minmax(0,1fr)}.tiles>li.tile,.tiles.fit>li.tile{grid-column:auto}}
+@container rangee (max-width:17.5rem){.tiles .td{display:block;overflow:visible}}
 /* A tile without a section colour (a commune's, commune.ts) takes the line's: without it, its colour-mix() was invalid, and the
    tile had neither background nor border, its shadow alone on the page (seen 03/12/2026 on /communes/saint-paul). */
 .tile{position:relative;display:flex;flex-direction:column;gap:.3rem;padding:.95rem;border-radius:22px;min-width:0;overflow:hidden;
@@ -553,6 +557,8 @@ background:radial-gradient(closest-side,color-mix(in srgb,var(--k,var(--line)) 2
 .mc{display:inline-block;max-width:100%;text-decoration:inherit}
 .tv .vg,.tv .aq{font:inherit;font-size:.95rem;padding:.15rem .6rem;vertical-align:.12em}
 .td{font-size:.84rem;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.td.all{display:block;overflow:visible}
+/* A detail's first words said in full (Live.tete): the rest under them as the same paragraph, without the tile's gap. */
+.td.tete{margin-bottom:-.3rem}
 .tq{font-size:.92rem;font-style:italic;align-self:flex-start;padding:.4rem .85rem;border-radius:16px 16px 16px 4px;background:var(--surface-2);border:1px solid var(--line)}
 .ta{display:none}
 @media (min-width:66rem){.ta{display:block;font-size:.86rem;line-height:1.45;color:var(--muted);padding-top:.5rem;margin-top:auto;border-top:1px solid var(--line)}}

@@ -80,4 +80,13 @@ describe("en-tête collant et ancres", () => {
     const page = aProposPage("https://rundata.re");
     expect(page.split(ENTETE_SCRIPT).length).toBe(2);
   });
+
+  it("unsticks the side map of /meteo when the header scrolls away or the window is too short for it", () => {
+    // At 1280 px with the text at 200 %, the map is 753 px tall: stuck 293 px down, its last 246 px never showed.
+    expect(CSS).toContain(".live .mapcard{position:sticky;top:calc(var(--entete,4.5rem) + .5rem)}");
+    expect(CSS).toContain("html[data-entete-libre] .live .mapcard{position:static}");
+    // At 100 %, 557 px of map under a 59 px header: a window under 40 rem does not hold it whole.
+    expect(CSS).toContain("@media (min-width:58rem) and (max-height:40rem){.live .mapcard{position:static}}");
+    expect(CSS.indexOf("html[data-entete-libre] .live .mapcard")).toBeGreaterThan(CSS.indexOf(".live .mapcard{position:sticky"));
+  });
 });

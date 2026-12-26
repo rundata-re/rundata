@@ -653,7 +653,7 @@ ${["sortie", "routes", "sentiers", "volcan", "mer", "velos", "meteo", "air"].map
 .facts{display:flex;flex-wrap:wrap;gap:.5rem}
 .facts span{font-size:.92rem;padding:.35rem .85rem;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
 .live{display:grid;gap:1rem;align-items:start}
-@media (min-width:58rem){.live{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.live .mapcard{position:sticky;top:calc(var(--entete,4.5rem) + .5rem)}}
+@media (min-width:58rem){.live{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.live .mapcard{position:sticky;top:calc(var(--entete,4.5rem) + .5rem)}}@media (min-width:58rem) and (max-height:40rem){.live .mapcard{position:static}}html[data-entete-libre] .live .mapcard{position:static}
 .map{width:100%;height:auto;display:block}
 .map .sea{fill:var(--sea)}.map .coast{fill:none;stroke:var(--coast);stroke-width:9;stroke-linejoin:round}
 .map .land{fill:var(--land)}.map .borders{fill:none;stroke:var(--border);stroke-width:1.6}

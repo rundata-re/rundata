@@ -2101,7 +2101,7 @@ export const LISIBLES: Agenda[] = [
   // Its terms ask for « www.ville-port.re » on what is taken from it.
   { ...tribe("le_port", "Ville du Port", "https://www.ville-port.re", "Le Port", LE_PORT), site_commune: "site de la commune du Port (©\u00a0www.ville-port.re)" },
   // Its legal notice asks for TROIS_BASSINS_MENTION as the source of what is taken from it: shown with each of its events.
-  { ...tribe("trois_bassins", "Commune de Trois-Bassins", "https://trois-bassins.re", "Les Trois-Bassins", TROIS_BASSINS), site_commune: `site de la commune des Trois-Bassins (${TROIS_BASSINS_MENTION})`, mention: true },
+  { ...tribe("trois_bassins", "Commune de Trois-Bassins", "https://trois-bassins.re", "Les Trois-Bassins", TROIS_BASSINS), site_commune: `site de la commune de Trois-Bassins (${TROIS_BASSINS_MENTION})`, mention: true },
   // Read by the scheduled event, as Le Séchoir is: read by the questions (04-07/11/2026), 21 of its readings were cut
   // at 6 s, the most after Le Séchoir's, and 213 views waited for it past 1 s.
   { ...tribe("sainte_marie", "Ville de Sainte-Marie", "https://www.ville-saintemarie.re", "Sainte-Marie", SAINTE_MARIE), site_commune: "site de la commune de Sainte-Marie", faits: true, planifie: true },

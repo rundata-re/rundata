@@ -97,3 +97,37 @@ export function le(nom: string): string {
 
 /** « d'Alternéo », « de Citalis » : « de » before a name that has no article, elided before a vowel. */
 export const deNom = (nom: string): string => (/^[aeiouyàâéèêëîïôöûü]/i.test(nom) ? `d'${nom}` : `de ${nom}`);
+
+/**
+ * The first word of a publisher's name, and the article it takes in a sentence (« p »: plural), or `null` for a name
+ * said without one: « le site de la Fédération française de volley », « de la DGFiP », « de l'IGN », « du Territoire de
+ * l'Ouest », « des Eaux de La Possession », but « de Météo-France », « de runéo ». A name whose first word is not here
+ * and does not start with its own article (« Le Quotidien », « La Créole ») is said as `de` says it; every name the
+ * server knows is checked against this table by its test, so that a new one is decided here.
+ */
+export const ORGANISMES: Record<string, Genre | null> = {
+  // Common nouns.
+  Agence: "f", Association: "f", Caisse: "f", Centre: "m", Chambre: "f", Clubs: "p", Comité: "m", Commune: "f", Communes: "p",
+  Communauté: "f", Conseil: "m", Département: "m", Direction: "f", Distributeurs: "p", Eaux: "p", Fédération: "f",
+  Institut: "m", Laboratoire: "m", Ligue: "f", Mairie: "f", Ministère: "m", Ministères: "p", Observatoire: "m", Office: "m",
+  Parc: "m", Préfecture: "f", Rédactions: "p", Région: "f", Régie: "f", Salles: "p", Service: "m", Société: "f",
+  Syndicat: "m", Système: "m", Territoire: "m", Université: "f", Ville: "f",
+  // Acronyms said with their article.
+  ADEME: "f", ANFR: "f", ANIL: "f", Arcep: "f", CASUD: "f", CINOR: "f", CIREST: "f", CIVIS: "f", CMRS: "m", DEAL: "f",
+  DGAFP: "f", DGFiP: "f", DILA: "f", ECMWF: "m", IGN: "m", Insee: "m", LCSQA: "m", NASA: "f", NOAA: "f", ONISEP: "m",
+  OVPF: "m", "OVPF-IPGP": "m", SHOM: "m", TCO: "m",
+  // Names said without one.
+  Atmo: null, Clicanoo: null, Copernicus: null, Dionéo: null, EDF: null, Etalab: null, Freedom: null, Geovelo: null,
+  Imaz: null, "Météo-France": null, MétéoR: null, Parallèle: null, runéo: null, "Santé.fr": null, "Sensor.Community": null,
+  Sudéau: null, Témoignages: null, "pitonlive.com": null, "sensors.social": null, "transport.data.gouv.fr": null,
+};
+
+/** The first word of a publisher's name, as ORGANISMES knows it: « OVPF-IPGP », « Météo-France », « DGFiP ». */
+export const premierMot = (nom: string): string => nom.split(/[\s,;(/]/u)[0];
+
+/** « de la Fédération française de volley », « de la DGFiP », « de l'IGN », « du TCO », « de Météo-France », « du Quotidien ». */
+export function deOrganisme(nom: string): string {
+  const genre = ORGANISMES[premierMot(nom)];
+  if (!genre) return genre === null ? deNom(nom) : de(nom);
+  return `${genre === "p" ? "des " : voyelle(nom) ? "de l'" : genre === "m" ? "du " : "de la "}${nom}`;
+}

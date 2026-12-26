@@ -466,10 +466,10 @@ export function parseSainteMarie(posts: Omit<Post, "categories">[]): Avis[] {
     // A post that is a picture or a PDF, with at most its file's name for text.
     if (texte.replace(/\s+/g, " ").length < 120 && /<img|\.pdf/i.test(html)) {
       const forme: Avis["forme"] = /\.pdf/i.test(html) ? "PDF" : "image";
-      return [{ distributeur: "CISE Réunion, par la ville de Sainte-Marie", titre: `Communiqué de la CISE du ${p.date.slice(8, 10)}/${p.date.slice(5, 7)} (${forme})`, communes: ["Sainte-Marie"], publie, forme, secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "", lien }];
+      return [{ distributeur: "CISE Réunion, sur le site de la ville de Sainte-Marie", titre: `Communiqué de la CISE du ${p.date.slice(8, 10)}/${p.date.slice(5, 7)} (${forme})`, communes: ["Sainte-Marie"], publie, forme, secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "", lien }];
     }
     return [{
-      distributeur: "CISE Réunion, par la ville de Sainte-Marie",
+      distributeur: "CISE Réunion, sur le site de la ville de Sainte-Marie",
       titre,
       communes: ["Sainte-Marie"],
       publie,
@@ -508,7 +508,7 @@ export function parseSaintLeu(posts: Omit<Post, "categories">[]): Avis[] {
     if (!SAINT_LEU_WATER.test(titre)) return [];
     const html = p.content.rendered;
     const texte = lines(html);
-    const base = { distributeur: "Derichebourg Aqua OI, par la commune de Saint-Leu", titre, communes: ["Saint-Leu"], publie: new Date(`${p.date}+04:00`).toISOString(), lien: httpUrl(p.link) };
+    const base = { distributeur: "Derichebourg Aqua OI, sur le site de la commune de Saint-Leu", titre, communes: ["Saint-Leu"], publie: new Date(`${p.date}+04:00`).toISOString(), lien: httpUrl(p.link) };
     // A post that is a picture: its title and link only.
     if (texte.replace(/\s+/g, " ").length < 120) return [{ ...base, forme: "image", secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "" }];
     // No list of streets: the posts mix streets and long lines (« RD13, Quartier Bras Mouton et rues adjacentes jusque … »), and a list cut short would mislead.
@@ -607,7 +607,7 @@ function communePosts(posts: Omit<Post, "categories">[], distributeur: string, c
 }
 
 /** Saint-Philippe's posts about its water: Sudéau's notices. */
-export const parseSaintPhilippe = (posts: Omit<Post, "categories">[]) => communePosts(posts, "Sudéau, par la commune de Saint-Philippe", "Saint-Philippe");
+export const parseSaintPhilippe = (posts: Omit<Post, "categories">[]) => communePosts(posts, "Sudéau, sur le site de la commune de Saint-Philippe", "Saint-Philippe");
 /** Cilaos's posts about its water (RECIL, or the CIVIS when the reservoir of Bras Sec runs low). */
 export const parseCilaos = (posts: Omit<Post, "categories">[]) => communePosts(posts, "la ville de Cilaos", "Cilaos");
 
@@ -621,7 +621,7 @@ export function parseTroisBassins(xml: string): Avis[] {
     // La Créole's notices name it rather than the water (« Information La créole – Lavage du réservoir Cocâtre »).
     if (!surLEau(titre, texte) && !(/la cr[ée]ole/i.test(titre) && DRINKING.test(texte))) return [];
     return [{
-      distributeur: "La Créole, par la commune de Trois-Bassins",
+      distributeur: "La Créole, sur le site de la commune de Trois-Bassins",
       titre,
       communes: ["Les Trois-Bassins"],
       publie: new Date(item(it, "pubDate")).toISOString(),
@@ -653,7 +653,7 @@ export function parseLeTampon(xml: string): Avis[] {
     const texte = notice.replace(/^[\s\S]*?\bDate\s*:\s*\d\d\/\d\d\/\d{4}\s*/, "").replace(/\s*Retrouvez l.ensemble[\s\S]*$/, "").trim();
     if (!SUDEAU_WATER.test(texte)) return [];
     return [{
-      distributeur: "Sudéau, par la ville du Tampon",
+      distributeur: "Sudéau, sur le site de la ville du Tampon",
       titre,
       communes: ["Le Tampon"],
       publie: new Date(item(it, "pubDate")).toISOString(),
@@ -676,7 +676,7 @@ export function parseSaintJoseph(xml: string): Avis[] {
     const publie = new Date(item(it, "dc:date"));
     if (Number.isNaN(publie.getTime())) return [];
     return [{
-      distributeur: "Sudéau, par la ville de Saint-Joseph",
+      distributeur: "Sudéau, sur le site de la ville de Saint-Joseph",
       titre,
       communes: ["Saint-Joseph"],
       publie: publie.toISOString(),
@@ -789,7 +789,7 @@ const PETITE_ILE_SITE: ParPage = {
   parseListe: parsePetiteIleFeed,
   parsePage: parsePetiteIlePage,
   avis: (f, texte) => {
-    const base = { distributeur: "SPL Sources et Eaux, par la ville de Petite-Île", titre: f.titre, communes: ["Petite-Île"], publie: f.publie, lien: f.lien };
+    const base = { distributeur: "SPL Sources et Eaux, sur le site de la ville de Petite-Île", titre: f.titre, communes: ["Petite-Île"], publie: f.publie, lien: f.lien };
     return texte
       ? { ...base, ...communeTimes(texte), ...sectorList(texte, false), ne_pas_boire: drinkSaid(f.titre, texte), ...cut(texte) }
       : { ...base, forme: "page", secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "" };
@@ -837,7 +837,7 @@ const AVIRONS_SITE: ParPage = {
   parseListe: parseAvironsSitemap,
   parsePage: parseAvironsPage,
   // Its title and link only, the page's own title once read: the notice is in the Facebook post the page shows.
-  avis: (f, titre) => ({ distributeur: "CISE Réunion, par la commune des Avirons", titre: titre ?? f.titre, communes: ["Les Avirons"], publie: f.publie, lien: f.lien, forme: "page", secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "" }),
+  avis: (f, titre) => ({ distributeur: "CISE Réunion, sur le site de la commune des Avirons", titre: titre ?? f.titre, communes: ["Les Avirons"], publie: f.publie, lien: f.lien, forme: "page", secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "" }),
 };
 
 /** Les Avirons's notices: its sitemap, then each notice's page once for its title (`unePage`). */

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type * as Jeux from "../src/vie/collecte-jeux.js";
 
 // The year of the day at La Réunion picks each intercommunality's calendars: the year's own up to the 31st of December,
@@ -70,6 +70,12 @@ describe("one intercommunality on 2027 while the others stay on 2026", () => {
     col = await import("../src/vie/collecte.js");
     collecteAnswer = (await import("../src/tools/collecte.js")).collecteAnswer;
     collectePage = (await import("../src/web/collecte.js")).collectePage;
+  });
+  // The made-up 2027 dropped after: the files after this one in the same modules (vitest.config.ts, isolate false)
+  // load the real calendars, not this one (test/collecte.test.ts said 2027's out on the 1st of January).
+  afterAll(() => {
+    vi.doUnmock("../src/vie/collecte-jeux.js");
+    vi.resetModules();
   });
 
   it("gives the TCO's 2026 days on the 31st of December at 23:59, its 2027 days from the 1st at 00:00", () => {

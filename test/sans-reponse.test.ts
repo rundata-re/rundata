@@ -107,7 +107,11 @@ describe("a failed read", () => {
     // What the tool and the page say.
     expect(typo(sansReponsePage("https://rundata.re", await sr.lignes(), T))).toContain(typo("dernier essai le 27/10 à 03:59"));
     const tool = JSON.parse((await sitesSansReponse(new Cache(), undefined, new Date("2026-10-27T01:00:00Z"))).content[0].text);
-    expect(tool.sites.find((x: { site: string }) => x.site.includes("saintjoseph"))).toMatchObject({ dernier_essai: "27/10 à 03:59", constat: "pas de réponse dans le délai" });
+    // Found by its host's name as the module says it at this moment: « saintjoseph.re » alone, the commune's site once
+    // the sources are registered (worker.ts, at each request of a test before this one, in this file or another in
+    // the same modules).
+    const nom = sr.publiques(await sr.lignes()).find((l) => l.hote === "saintjoseph.re")!.nom;
+    expect(tool.sites.find((x: { site: string }) => x.site === sr.siteDe(nom))).toMatchObject({ dernier_essai: "27/10 à 03:59", constat: "pas de réponse dans le délai" });
   });
 
   it("brings a host that had come back to « a_verifier » again, with this failure's address", async () => {

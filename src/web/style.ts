@@ -113,6 +113,9 @@ const ZOOM_PAGE_CSS =
  * touched (« 12:0000:00 », 2 px apart, 26/12; 38 px apart at 390 px), one graduation in three from the top (21 px tall, 16 px apart), and the top one's unit under
  * its number, rather than « 500 MW » cut by the card; « Ce week-end → » a little smaller, whole on its line (it is never
  * cut at its hyphen) and still within its tile (261 px for 226 on a commune's page).
+ * Up to 10.5 rem only (320 px at 200 %, never 390 px): the « Votre IA, branchée sur … » titles at 1.4 rem, whose
+ * longest word (« l'historique », 268 px at 1.6 rem) had 243 px and was cut in the middle like the page titles before;
+ * /electricite's sector titles at .9 rem, where the icon and « renouvelable » (51 + 207 px) had 241 px.
  */
 const ZOOM_320_CSS =
   "@media (max-width:12.5rem){.pitch>h1{font-size:1.45rem}" +
@@ -126,7 +129,7 @@ const ZOOM_320_CSS =
   ".rows.eau li{grid-template-columns:minmax(0,1fr)}.rows.eau .du{max-width:none;text-align:left}.cplie>summary .nw{white-space:normal}" +
   ".ech-p{margin-left:2rem;margin-right:1rem}.ech-p :is(.cy,.cx){font-size:.75rem}.ech-p .cy[data-u]::after{content:attr(data-u);display:block}" +
   ".ech-p .cx:nth-child(even of .cx),.ech-p .cy:not(:nth-last-child(3n+1 of .cy)){display:none}.lien-entier{font-size:.85em}}" +
-  "@media (max-width:10.5rem){.ech-p .cx:not(:nth-child(4n+1 of .cx)){display:none}}";
+  "@media (max-width:10.5rem){.ech-p .cx:not(:nth-child(4n+1 of .cx)){display:none}.cta>h2{font-size:1.4rem}.fil-l h3{font-size:.9rem}}";
 
 export const CSS = narrowTwins(`
 @font-face{font-family:"Bricolage";src:url(${FONT_PATH}) format("woff2");font-weight:600 800;font-display:swap}

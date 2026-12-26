@@ -143,6 +143,7 @@ export function sportPage(origin: string, data: Cached<SportAnswer> | null, now 
   const body = html`<section aria-labelledby="h-venir">
   <div class="sec-h"><p class="eyebrow">Quinze prochains jours</p><h2 id="h-venir">À venir</h2>
   <p>Les matchs des championnats régionaux de handball (D1) et de volley (R1) et le calendrier de la Ligue du sport automobile. Heures de La Réunion.</p></div>
+  ${d?.volley_indisponible ? html`<p class="card note">${d.volley_indisponible}</p>` : ""}
   ${d ? (d.a_venir?.length ? bySport(d.a_venir, false) : html`<p class="card">Aucun rendez-vous trouvé dans les quinze prochains jours.</p>`) : brut(loading("Le calendrier", "card"))}
   ${brut(clubsLink())}
 </section>

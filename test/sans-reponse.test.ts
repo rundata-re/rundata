@@ -196,6 +196,14 @@ describe("the morning's recheck", () => {
     expect(await sr.essayer({ url: "https://hubeau.eaufrance.fr/x", verifier }, MORNING, answers({ "hubeau.eaufrance.fr": feed("2026-10-25T20:00:00Z") }))).toEqual({ issue: "repond" });
   });
 
+  it("reads a maintenance page answered 503 as a maintenance, a bare 503 as a server's error", async () => {
+    // 26/12/2026: the FFVB's sites answered 503 « Maintenance en cours | FFvolley », listed as « erreur du serveur (503) ».
+    const page = (body: string): typeof fetch => (async () => new Response(body, { status: 503 })) as typeof fetch;
+    const l = { url: "https://www.ffvbbeach.org/ffvbapp/resu/vbspo_calendrier.php", verifier: null };
+    expect(await sr.essayer(l, MORNING, page("<title>Maintenance en cours | FFvolley</title><h1>Serveur en maintenance</h1>"))).toEqual({ issue: "echec", constat: "maintenance" });
+    expect(await sr.essayer(l, MORNING, page("<title>Service Unavailable</title>"))).toEqual({ issue: "echec", constat: "http_503" });
+  });
+
   it("asks Météo-France's API at an address of its API, its root never answering", async () => {
     // 31/10/2026: the root closed the connection every morning (520 through Cloudflare), the vigilance read all along.
     const asked: string[] = [];

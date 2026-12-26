@@ -104,7 +104,15 @@ const ZOOM_PAGE_CSS =
  * « 2 069 GWh · 67,5 % » no longer held on one line, 79 px out); /trafic's Waze button grows its cover rather than going out of
  * it, 87 px, over the next lines; on /bus a network's count goes under its name, whole, rather than « 16 ligne|s » in
  * 81 px; a card folded in a .pli, /meteo's stations and /collecte's streets get back the sides they lost (185 to 207 px
- * for their words).
+ * for their words). /secheresse's order number (one word, « n°2026-2094/SG/SCOPP/BCPE ») cut in its line rather
+ * than 43 px out of the screen; a card in a card with narrower sides, as in a .pli; /mer's reefs and /meteo's map tabs
+ * within their card; a day of a place's forecast as wide as the strip at most (10.5 rem is 336 px, the strip 288); /emploi's offers on one column, their count under
+ * their title, which had 78 px (« Cons|eillèr|e »); a commune's folded titles free to wrap (« à La Plaine-des-Palmistes »
+ * kept on one line made the page 477 px wide); /electricite's 24 h chart with one hour in two, which ran into each other
+ * (« 06:12:18:00:06:0 »), and one in four (the 1st, 5th…) up to 10.5 rem, 320 px at 200 %, where one in two still
+ * touched (« 12:0000:00 », 2 px apart, 26/12; 38 px apart at 390 px), one graduation in three from the top (21 px tall, 16 px apart), and the top one's unit under
+ * its number, rather than « 500 MW » cut by the card; « Ce week-end → » a little smaller, whole on its line (it is never
+ * cut at its hyphen) and still within its tile (261 px for 226 on a commune's page).
  */
 const ZOOM_320_CSS =
   "@media (max-width:12.5rem){.pitch>h1{font-size:1.45rem}" +
@@ -112,7 +120,13 @@ const ZOOM_320_CSS =
   ".wz-box:not(.on){display:grid}.wz-box:not(.on)>*{grid-area:1/1}.wz-cover{position:relative;inset:auto}" +
   ".lignes summary{flex-wrap:wrap;row-gap:0}.lignes summary .note{white-space:nowrap}" +
   "details.pli{padding:.5rem}details.pli .card{padding:.4rem}" +
-  ":is(.stz>.stations,#sta>.stations) .st{padding:.55rem .5rem}}";
+  ":is(.stz>.stations,#sta>.stations) .st{padding:.55rem .5rem}" +
+  ".now>*{min-width:0;max-width:100%}.card .card{padding:.4rem}.reefs li{grid-template-columns:minmax(0,1fr);padding:.5rem}" +
+  ".wxbar>.aqtabs{flex-wrap:wrap;min-width:0;max-width:100%}.days{grid-auto-columns:minmax(min(10.5rem,100%),1fr)}" +
+  ".rows.eau li{grid-template-columns:minmax(0,1fr)}.rows.eau .du{max-width:none;text-align:left}.cplie>summary .nw{white-space:normal}" +
+  ".ech-p{margin-left:2rem;margin-right:1rem}.ech-p :is(.cy,.cx){font-size:.75rem}.ech-p .cy[data-u]::after{content:attr(data-u);display:block}" +
+  ".ech-p .cx:nth-child(even of .cx),.ech-p .cy:not(:nth-last-child(3n+1 of .cy)){display:none}.lien-entier{font-size:.85em}}" +
+  "@media (max-width:10.5rem){.ech-p .cx:not(:nth-child(4n+1 of .cx)){display:none}}";
 
 export const CSS = narrowTwins(`
 @font-face{font-family:"Bricolage";src:url(${FONT_PATH}) format("woff2");font-weight:600 800;font-display:swap}
@@ -1274,6 +1288,7 @@ footer.foot .pied-plus>summary{cursor:pointer;min-height:44px;display:block;padd
 footer.foot .pied-plus>summary::-webkit-details-marker{display:none}footer.foot .pied-plus>summary::after{content:"\\a0▸"}footer.foot .pied-plus[open]>summary::after{content:"\\a0▾"}
 footer.foot .pied-plus>p,footer.foot .pied-plus>h3{margin-top:.6rem}
 .ia-pli>summary+*{margin-top:.6rem}
+.lien-entier{white-space:nowrap}
 `.replace(/\n/g, "") + AVIS_CSS + AIDE_CSS + FORMS_CSS + PWA_CSS + FOND_CSS + MOTIF_CSS + POINTS_CSS + LEGENDE_CSS + ELECTRICITE_CSS + CARTE_CSS + PLEIN_ECRAN_CSS + ZOOM_PAGE_CSS + ZOOM_320_CSS);
 /**
  * The stylesheet, a file of its own (web/site.ts) rather than copied into every page: its address changes with its

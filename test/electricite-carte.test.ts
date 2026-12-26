@@ -1,3 +1,4 @@
+import { CSS } from "../src/web/style.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import data from "../src/electricite/installations.json" with { type: "json" };
@@ -75,7 +76,10 @@ describe("the 24 hours of /electricite", () => {
     const axis = html.match(/<span class="ech-ax" aria-hidden="true">(.*?)<\/span><\/div>/)![1];
     // Nothing but its tags: no text between them.
     expect(axis).toMatch(/^(?:<[^<>]*>)+$/);
-    expect(axis).toContain('class="cy" style="top:0.00%" data-v="300\u00a0MW"');
+    // The top one's unit apart, after its number at every width, under it on a narrow screen.
+    expect(axis).toContain('class="cy" style="top:0.00%" data-v="300" data-u="MW"');
+    expect(axis.match(/data-u/g)).toHaveLength(1);
+    expect(CSS).toContain('.ech-p .cy[data-u]::after{content:"\\a0" attr(data-u)}');
     expect(axis).not.toMatch(/>\d/);
   });
 

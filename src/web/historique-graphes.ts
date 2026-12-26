@@ -28,9 +28,10 @@ const data = (kind: string, days: Day[], series: (number | null | undefined)[][]
 /** The last day measured, for what a chart says. */
 const lastOf = (days: Day[], has: (j: Day) => boolean) => [...days].reverse().find(has)?.date;
 
+/** The unit after « · » when the name ends with its own parenthesis (« Saint-Denis Gillot (aéroport) · mm »), as apresNom. */
 function card(r: Row, unit: string, svg: string, note = ""): string {
   // svg, note: HTML the site writes itself, from our figures.
-  return html`<figure class="card"><h3>${r.station} <small>(${unit})</small></h3>${brut(svg)}<p class="ch-v" aria-hidden="true"></p>${note ? html`<p class="note nn">${brut(note)}</p>` : ""}</figure>`.texte;
+  return html`<figure class="card"><h3>${r.station} <small>${r.station.endsWith(")") ? `· ${unit}` : `(${unit})`}</small></h3>${brut(svg)}<p class="ch-v" aria-hidden="true"></p>${note ? html`<p class="note nn">${brut(note)}</p>` : ""}</figure>`.texte;
 }
 
 /** The rain summed since the first day, and the normal summed the same way. */

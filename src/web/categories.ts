@@ -316,5 +316,7 @@ export function byUse<T extends { key: string }>(list: T[], u: Urgent, quietLast
 /**
  * The two pages cut from the agenda (web/evenements.ts), from the Sorties tile of a commune's page and the Événements tile
  * of the home page (search audit of 26/12/2026): no page of the site led to them, the menu and the tiles to /evenements.
+ * Each link whole on its line (`.lien-entier`, style.ts), never « Ce » alone at a line's end, its arrow alone on the
+ * next, nor « Ce week- » / « end → » at the hyphen (26/12/2026: seen at 1280 px and at 320 px with text at 200 %).
  */
-export const LIENS_SORTIR = `<a href="/evenements/concerts">Concerts →</a> · <a href="/evenements/ce-week-end">Ce week-end →</a>`;
+export const LIENS_SORTIR = `<a href="/evenements/concerts" class="lien-entier">Concerts\u00a0→</a> · <a href="/evenements/ce-week-end" class="lien-entier">Ce\u00a0week-end\u00a0→</a>`;

@@ -8,7 +8,7 @@ import chaud from "../src/historique/plus-chaud.json" with { type: "json" };
 import * as climat from "../src/providers/climat.js";
 import { historiqueMeteo } from "../src/tools/historique.js";
 import type { HistoriqueAnswer } from "../src/web/data.js";
-import { heroHistorique, historiquePage } from "../src/web/historique.js";
+import { heroHistorique, historiqueLive, historiquePage } from "../src/web/historique.js";
 import { GRAPHES_SCRIPT, graphes, warmer } from "../src/web/historique-graphes.js";
 import { CSS } from "../src/web/style.js";
 import { bases } from "./contexte.js";
@@ -29,6 +29,18 @@ const at = (value: HistoriqueAnswer) => ({ value, fetchedAt: NOW, stale: false }
 const svgs = (html: string, id: string) => html.match(new RegExp(`<section aria-labelledby="${id}">.*?</section>`, "s"))![0].match(/<svg .*?<\/svg>/gs) ?? [];
 
 describe("the days of /historique", () => {
+  it("puts a unit after « · » when the station's name ends with its own parenthesis, never two side by side", async () => {
+    plug();
+    const d = await island(true);
+    expect(d.stations[0].station).toBe("Saint-Denis Gillot (aéroport)");
+    const h = graphes(d);
+    expect(h).toContain("<h3>Saint-Denis Gillot (aéroport) <small>· mm</small></h3>");
+    expect(h).toContain("<h3>Saint-Denis Gillot (aéroport) <small>· °C</small></h3>");
+    expect(h).not.toMatch(/\) <small>\(/);
+    const tuile = historiqueLive(at({ ...d, stations: [{ ...d.stations[0], pluie: { ...d.stations[0].pluie!, rapport_a_la_normale: "80\u00a0%", total_mm: 149.5 } }] }), NOW);
+    expect(tuile?.detail).toMatch(/Gillot \(aéroport\) · 149,5 mm$/);
+  });
+
   it("gives the six stations day by day, with the normal of each day, for the page only", async () => {
     plug();
     const d = await island(true);

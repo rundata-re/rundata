@@ -43,7 +43,7 @@ describe("the titles of the audit", () => {
 });
 
 describe("the concerts and the weekend, linked from the tiles that lead to the agenda", () => {
-  const liens = ['<a href="/evenements/concerts">Concerts →</a>', '<a href="/evenements/ce-week-end">Ce week-end →</a>'];
+  const liens = ['<a href="/evenements/concerts" class="lien-entier">Concerts\u00a0→</a>', '<a href="/evenements/ce-week-end" class="lien-entier">Ce\u00a0week-end\u00a0→</a>'];
 
   it("on a commune's page, in its Sorties tile", () => {
     const html = communePage(O, pageOf("saint-paul")!, { place: null, commune: null }, NOW);

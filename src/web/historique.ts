@@ -203,5 +203,6 @@ export function historiqueLive(data: Cached<HistoriqueAnswer> | null, now = new 
   if (!d) return undefined;
   const r = d.stations.find((x) => x.pluie?.rapport_a_la_normale);
   if (!r?.pluie) return empty(`Rapport à la normale pas encore calculé pour les 30 derniers jours (lecture ${readAt(data!.fetchedAt, now).de}).`);
-  return { valeur: `${r.pluie.rapport_a_la_normale} de la normale`, detail: `pluie des 30 derniers jours ${echappe(a(r.station))} (${fr(r.pluie.total_mm)} mm)` };
+  // After a name ending with its own parenthesis, « · 149,5 mm » rather than a second one (as apresNom).
+  return { valeur: `${r.pluie.rapport_a_la_normale} de la normale`, detail: `pluie des 30 derniers jours ${echappe(a(r.station))}${r.station.endsWith(")") ? " · " : " ("}${fr(r.pluie.total_mm)} mm${r.station.endsWith(")") ? "" : ")"}` };
 }

@@ -296,9 +296,10 @@ export function productionChart(j: Journee): string {
     html`<g class="cg">${grid}</g><path class="ar ar-non" d="${area((p) => p[1] + p[2])}"/><path class="ar ar-ren" d="${area((p) => p[1])}"/>`,
     html`<line class="cur" x1="${X(last[0])}" x2="${X(last[0])}" y1="0" y2="${CH}" vector-effect="non-scaling-stroke"/></svg>`,
   ]}`;
+  // The top one's unit apart (`data-u`), so that a narrow screen puts it under its number (style.ts, ZOOM_320_CSS).
   // The graduations drawn by the style (`data-v`), not written in the page: one after the other, « 400 MW300200100 »
   // and the hours read as a phone number to iOS, which underlined them as a link (the user's iPhone, 31/10/2026).
-  const ys = levels.map((mw) => html`<span class="cy" style="top:${at(Y(mw) / CH)}" data-v="${mw === top ? `${mw}\u00a0MW` : mw}"></span>`);
+  const ys = levels.map((mw) => html`<span class="cy" style="top:${at(Y(mw) / CH)}" data-v="${mw}"${brut(mw === top ? ' data-u="MW"' : "")}></span>`);
   const xs = hours.map((t) => html`<span class="cx" style="left:${at(X((t - t0) / 60_000) / CW)}" data-v="${hm(t)}"></span>`);
   // ESPACE_LU and vitesseBouton are the site's.
   const keys = html`${[
@@ -373,7 +374,7 @@ b.addEventListener("click",()=>{if(run)return stop();const P=J.p;let x=at,t0=0;i
 const step=(now)=>{if(t0)x+=(now-t0)/${PLAY_MS}*(P.length-1)*V;t0=now;const i=Math.min(P.length-1,Math.round(x));show(i,1);if(i>=P.length-1)return stop();run=requestAnimationFrame(step)};run=requestAnimationFrame(step)});
 rg.addEventListener("input",()=>{if(run)stop();show(+rg.value,1)});x.hidden=false});vbind(bars.map((x)=>x.querySelector(".rj-v")).filter(Boolean));
 if(ip){ip.hidden=false;ip.querySelector(".ip-re").addEventListener("click",()=>{if(run)stop();on=false;est.hidden=true;map()});document.addEventListener("carte",()=>{if(on)map()})}
-const NS="http://www.w3.org/2000/svg",sp=(c,st,v)=>{const e=document.createElement("span");e.className=c;e.setAttribute("style",st);e.dataset.v=v;return e};
+const NS="http://www.w3.org/2000/svg",sp=(c,st,v,u)=>{const e=document.createElement("span");e.className=c;e.setAttribute("style",st);e.dataset.v=v;if(u)e.dataset.u=u;return e};
 const draw=()=>{const P=J.p,last=P[P.length-1],top=Math.max(100,Math.ceil(Math.max(...P.map((p)=>p[1]+p[2]))/100)*100),X=(v)=>1e3*v/J.s,Y=(v)=>480-480*v/top;
 const area=(g)=>"M"+Math.round(X(P[0][0]))+" 480L"+P.map((p,i)=>Math.round(X(p[0]))+" "+Math.round(Y(g(p,i)))).join("L")+"L"+Math.round(X(last[0]))+" 480Z";
 const F=fil();svg.querySelector(".ar-non").setAttribute("d",F?"":area((p)=>p[1]+p[2]));svg.querySelector(".ar-ren").setAttribute("d",F?"":area((p)=>p[1]));
@@ -382,7 +383,7 @@ gf.replaceChildren(...(F?PILE.map((g,n)=>{const e=document.createElementNS(NS,"p
 if(kf){kr.hidden=F;kf.hidden=!F}svg.setAttribute("aria-label",F?"Production d'électricité de l'île sur "+DUREE[k]+", par filière\\u00a0: "+LEG.map((g)=>MIX[g][0]).join(", ")+".":SUR[k]);
 const lv=[];for(let v=0;v<=top;v+=100)lv.push(v);svg.querySelector(".cg").replaceChildren(...lv.map((v)=>{const l=document.createElementNS(NS,"line");l.setAttribute("x1",0);l.setAttribute("x2",1e3);l.setAttribute("y1",Y(v));l.setAttribute("y2",Y(v));return l}));
 const H=k==="j1"?216e5:k==="j7"?864e5:432e6,lab=k==="j1"?hm:dm,t1=J.t0+last[0]*6e4,ts=[];for(let t=Math.ceil((J.t0+144e5)/H)*H-144e5;t<=t1;t+=H)ts.push(t);
-ax.replaceChildren(...lv.map((v)=>sp("cy","top:"+(Y(v)/4.8).toFixed(2)+"%",v===top?v+"\\u00a0MW":v)),...ts.map((t)=>sp("cx","left:"+(X((t-J.t0)/6e4)/10).toFixed(2)+"%",lab(t))));
+ax.replaceChildren(...lv.map((v)=>sp("cy","top:"+(Y(v)/4.8).toFixed(2)+"%",v,v===top?"MW":"")),...ts.map((t)=>sp("cx","left:"+(X((t-J.t0)/6e4)/10).toFixed(2)+"%",lab(t))));
 src.hidden=k!=="j1";note.hidden=k==="j1"};
 if(vw){vw.hidden=false;vw.querySelectorAll("button").forEach((b)=>b.addEventListener("click",()=>{if(b.dataset.v===v)return;v=b.dataset.v;vw.querySelectorAll("button").forEach((x)=>x.setAttribute("aria-pressed",x===b));draw();show(at)}))}
 du.querySelectorAll("button").forEach((b)=>b.addEventListener("click",()=>{const n=b.dataset.d;if(!D[n]||n===k)return;if(run)stop();k=n;J=D[n];du.querySelectorAll("button").forEach((x)=>x.setAttribute("aria-pressed",x===b));draw();show(J.p.length-1);stop()}));
@@ -409,7 +410,7 @@ export const ELECTRICITE_CSS = `.ipm{aspect-ratio:${W}/${H}}` +
   `.iprw{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:.3rem 0 .5rem}.iprw svg{height:auto;flex:none}.iprw circle{fill:none;stroke:var(--muted);stroke-width:4}.iprw>span{color:var(--muted);font-weight:600;font-size:.82rem;white-space:nowrap;margin-right:.9rem}` +
   `.ech-g{display:grid;gap:1rem}@media (min-width:58rem){.ech-g{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}}` +
   `.ech-p{position:relative;margin:.6rem 0 1.9rem 3.1rem}.ech{display:block;width:100%;height:auto;aspect-ratio:${CW}/${CH};overflow:visible}.ech .cg line{stroke:var(--line);stroke-width:2;vector-effect:non-scaling-stroke}` +
-  `.ech-p .cy,.ech-p .cx{position:absolute;color:var(--muted);font-size:.8rem;font-weight:600;line-height:1;white-space:nowrap}.ech-p .cy::before,.ech-p .cx::before{content:attr(data-v)}.ech-p .cy{right:calc(100% + .4rem);transform:translateY(-50%)}.ech-p .cx{top:calc(100% + .45rem);transform:translateX(-50%)}` +
+  `.ech-p .cy,.ech-p .cx{position:absolute;color:var(--muted);font-size:.8rem;font-weight:600;line-height:1;white-space:nowrap}.ech-p .cy::before,.ech-p .cx::before{content:attr(data-v)}.ech-p .cy[data-u]::after{content:"\\a0" attr(data-u)}.ech-p .cy{right:calc(100% + .4rem);transform:translateY(-50%)}.ech-p .cx{top:calc(100% + .45rem);transform:translateX(-50%)}` +
   `.ar-ren{fill:var(--a-ren)}.ar-non{fill:var(--a-non)}.ech .cur{stroke:var(--ink);stroke-width:2.5}.ech-m{font-weight:700;font-size:1.05rem;color:var(--ink);margin:0 0 .5rem}` +
   `.ech-rj{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.4rem 0}.ech-rj[hidden]{display:none}` +
   `.ech-rj button{min-height:44px;padding:.35rem .95rem;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}` +

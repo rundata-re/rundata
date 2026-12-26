@@ -49,6 +49,11 @@ const GEORISQUES = "https://www.georisques.gouv.fr/mes-risques/connaitre-les-ris
 // Never « sans risque » nor « zone sûre ».
 const HORS_PPR = "hors des zones réglementées des plans de prévention des risques";
 const NON_LU = `Source momentanément indisponible${N}: rechargez la page dans un instant.`;
+/**
+ * A part of the risks not read, in the tool's words when it gives a reason of its own (the service in maintenance,
+ * 26/12/2026: never « dans un instant » for it), else NON_LU. The page says « vous »: « réessayez », where the tool keeps the infinitive. Without « Indisponible : » nor a final point: the row already has its « : » (26/12/2026).
+ */
+const luDe = (dit: string) => (dit.startsWith("indisponible") ? dit.replace(/^indisponible\u00a0: /, "").replace(/^./, (x) => x.toUpperCase()).replace(/réessayer plus tard$/, "réessayez plus tard") : NON_LU);
 // The area's sales alone not read, the street's shown above it.
 const SECTEUR_MUET = `Ventes du secteur alentour (environ 600${N}m sur 600${N}m)${N}: source momentanément indisponible, rechargez la page dans un instant.`;
 
@@ -151,10 +156,11 @@ function risques(fiche: O, vague: boolean): Html {
   const cat = obj(r.catastrophes_naturelles);
   if (cat) {
     const last = Array.isArray(cat.derniers) ? cat.derniers.map(obj).filter(Boolean) as O[] : [];
-    rows.push(li("Catastrophes naturelles dans la commune", html`${String(cat.arretes_dans_la_commune)} arrêté${Number(cat.arretes_dans_la_commune) > 1 ? "s" : ""}${last.length ? html`, les derniers${N}: ${last.map((c, i) => html`${i ? `${N}; ` : ""}${String(c.evenement)} du ${String(c.du)} au ${String(c.au)}`)}` : ""}`));
-  } else if (typeof r.catastrophes_naturelles === "string") rows.push(li("Catastrophes naturelles", NON_LU));
+    rows.push(li("Catastrophes naturelles dans la commune", html`${String(cat.arretes_dans_la_commune)} arrêté${Number(cat.arretes_dans_la_commune) > 1 ? "s" : ""}${last.length ? html`, les derniers${N}: ${last.map((c, i) => html`${i ? `${N}; ` : ""}${String(c.evenement)} du ${String(c.du)} au ${String(c.au)}`)}` : ""}${cat.lu ? ` (${String(cat.lu)})` : ""}`));
+  } else if (typeof r.catastrophes_naturelles === "string") rows.push(li("Catastrophes naturelles", luDe(r.catastrophes_naturelles)));
   const mvt = obj(r.mouvements_de_terrain_recenses);
-  if (mvt) rows.push(li("Mouvements de terrain recensés à moins de 500 m", String(mvt.nombre)));
+  if (mvt) rows.push(li("Mouvements de terrain recensés à moins de 500 m", `${String(mvt.nombre)}${mvt.lu ? ` (${String(mvt.lu)})` : ""}`));
+  else if (typeof r.mouvements_de_terrain_recenses === "string") rows.push(li("Mouvements de terrain recensés", luDe(r.mouvements_de_terrain_recenses)));
   for (const [k, name] of [["seisme", "Séisme"], ["radon", "Radon"], ["cyclone_et_volcan", "Cyclone et volcan"]] as const) if (str(r[k])) rows.push(li(name, str(r[k])!));
   return html`<section aria-labelledby="h-risques"><div class="sec-h"><h2 id="h-risques">Risques</h2></div><div class="card">${top}<ul class="plain">${rows}</ul></div></section>`;
 }

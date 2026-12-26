@@ -1,4 +1,4 @@
-import { illisible, type Cache } from "../cache.js";
+import { illisible, type Cache, type Cached } from "../cache.js";
 import { outOfBudget } from "../budget.js";
 import { distanceKm, localTime } from "../geo.js";
 import { INSEE } from "../places/insee.js";
@@ -12,7 +12,7 @@ import * as internet from "../vie/internet.js";
 import * as loyers from "../vie/loyers.js";
 import { bounded, LectureTardive } from "../lectures.js";
 import type { SourceInfo } from "../types.js";
-import { why } from "../types.js";
+import { EN_MAINTENANCE, UpstreamError, why } from "../types.js";
 import { lieuIntrouvable } from "../vide.js";
 import { a, a as aCommune, credits, de, nombre, text } from "./format.js";
 
@@ -379,17 +379,41 @@ const PARTIES: Record<string, string> = {
  * the fiche: on 21/11/2026 three calls in a row took 19,5 to 19,9 s. The source not read goes in `missed`.
  */
 async function settle<T>(source: SourceInfo, p: Promise<{ value: T }>, missed?: Manque[], partie?: string): Promise<T | undefined> {
+  return (await settleCopy(source, p, missed, partie))?.value;
+}
+
+/** As `settle`, with the copy's time and whether it is the last one kept because the source failed (`stale`). */
+async function settleCopy<T>(source: SourceInfo, p: Promise<Cached<T> | { value: T }>, missed?: Manque[], partie?: string): Promise<(Partial<Cached<T>> & { value: T }) | undefined> {
   try {
-    return (await bounded(source.id, p, true)).value;
+    return await bounded(source.id, p, true);
   } catch (err) {
     console.error(`source ${source.id} indisponible:`, why(err));
-    const raison = err instanceof LectureTardive ? `pas de réponse en ${Math.round(err.ms / 1000)} s\u00a0; réessayer dans un instant` : illisible(err) && !outOfBudget(err) ? UNREAD : DOWN;
+    const raison = err instanceof LectureTardive
+      ? `pas de réponse en ${Math.round(err.ms / 1000)} s\u00a0; réessayer dans un instant`
+      : err instanceof UpstreamError && err.code === EN_MAINTENANCE ? maintenance(source) : illisible(err) && !outOfBudget(err) ? UNREAD : DOWN;
     if (missed && !missed.some((m) => m.source === source.nom)) missed.push({ partie: partie ?? PARTIES[source.id] ?? source.nom, source: source.nom, raison });
     return undefined;
   }
 }
 
 const DOWN = "service momentanément indisponible : réessayer dans un instant";
+/**
+ * The service sent us to its maintenance page (http.ts EN_MAINTENANCE; Géorisques, 26/12/2026): no « dans un instant »
+ * for a maintenance that can last days, nor « n'a pas pu lire » for a page that is not its answer.
+ */
+const maintenance = (source: SourceInfo) => `indisponible\u00a0: ${nomCourt(source)} est en maintenance\u00a0; réessayer plus tard`;
+/** The source's name as said in a sentence: its `nom` before « : » (« Géorisques »), the whole `nom` when it has none. */
+const nomCourt = (source: SourceInfo) => source.nom.split(" : ")[0];
+/** What a part read from `source` says when it was not read: the reason kept in `missed`, else DOWN. */
+const ditPour = (missed: Manque[], source: SourceInfo) => missed.find((m) => m.source === source.nom)?.raison ?? DOWN;
+/** The last copy's time, when it is served because its source failed (`stale`): « dernière lecture réussie le 20/12 à 14:05 : … ». */
+const derniereLecture = (source: SourceInfo, c: { fetchedAt?: Date; stale?: boolean; maintenance?: true; illisible?: true } | undefined): string | undefined => {
+  if (!c?.stale || !c.fetchedAt) return undefined;
+  const [day, hour] = localTime(c.fetchedAt).split(" ");
+  const nom = nomCourt(source);
+  const raison = c.maintenance ? `${nom} est en maintenance` : c.illisible ? `${nom} répond, mais rundata.re n'a pas pu lire sa réponse` : `${nom} n'a pas répondu à cette lecture`;
+  return `dernière lecture réussie le ${day} à ${hour}\u00a0: ${raison}`;
+};
 /** The service answered, and our read of its answer failed (cache.ts `illisible`): never said as a service that does not answer (01/12/2026). */
 const UNREAD = "le service répond, mais rundata.re n'a pas pu lire sa réponse\u00a0; réessayer plus tard";
 /** Whether `source` is in `missed` because its answer could not be read (UNREAD), not because it did not answer. */
@@ -612,12 +636,18 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
       return { ventes: y, source: y ? terrain.SOURCES.dvfVoie : undefined, asked: ["Cerema", "Etalab"] as ("Cerema" | "Etalab")[] };
     }),
     vague ? undefined : settle(terrain.SOURCES.ppr, terrain.plans(cache, lon, lat), missed),
-    inseeP.then((c) => (c ? settle(terrain.SOURCES.georisques, terrain.catnat(cache, c), missed) : undefined)),
-    vague ? undefined : settle(terrain.SOURCES.georisques, terrain.landslides(cache, lon, lat), missed),
+    inseeP.then((c) => (c ? settleCopy(terrain.SOURCES.georisques, terrain.catnat(cache, c), missed) : undefined)),
+    vague ? undefined : settleCopy(terrain.SOURCES.georisques, terrain.landslides(cache, lon, lat), missed),
     inseeP,
     voie ? streetSalesOf(cache, voie, fromYear, year, missed) : undefined,
   ]);
 
+  // What Géorisques's parts say when it was not read (its reason), and the time of a last copy served instead.
+  const geoOf = (c: typeof cat, v: typeof mvt): Georisques => ({
+    dit: ditPour(missed, terrain.SOURCES.georisques),
+    catLu: derniereLecture(terrain.SOURCES.georisques, c),
+    mvtLu: derniereLecture(terrain.SOURCES.georisques, v),
+  });
   const s = dvf.ventes;
   // Every service asked for the sales answered, and our read of each failed: said so, never « n'a pas répondu ».
   const ventesIllisibles = dvf.asked.every((a) => unreadIn(missed, a === "Cerema" ? terrain.SOURCES.dvf.nom : terrain.SOURCES.dvfVoie.nom));
@@ -669,7 +699,7 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
     ...(couv ? [couverture.SOURCE_COUVERTURE] : []),
   ];
   if (vague) {
-    const r_ = risksBlock(lon, lat, insee, undefined, cat, undefined);
+    const r_ = risksBlock(lon, lat, insee, undefined, cat?.value, undefined, geoOf(cat, undefined));
     return { fiche: {
       ...(doute ? { avertissement: doute } : {}),
       ...(perdue ? { avertissement: (banMuette ? nonLue : introuvable)(adresse, `le centre ${where.precision === "centre de la commune" ? "de la commune de" : "de"} ${where.label}`, banIllisible) } : {}),
@@ -718,7 +748,7 @@ export async function ficheDonnees(cache: Cache, adresse: string, now = new Date
     ...(net ? { internet_dans_la_commune: net.bloc } : {}),
     antennes_a_moins_de_500_m: point.bloc,
     couverture_mobile_declaree: couv!.bloc,
-    risques: risksBlock(lon, lat, insee, ppr, cat, mvt),
+    risques: risksBlock(lon, lat, insee, ppr, cat?.value, mvt?.value, geoOf(cat, mvt)),
     avertissements: [
       "Le cadastre est un document fiscal : il ne prouve pas la propriété ni les limites exactes (bornage par un géomètre).",
       "La zone du PLU ne dit pas tout : son règlement, les servitudes et les plans de prévention des risques (PPR) s'ajoutent. Se renseigner auprès du service urbanisme de la mairie.",
@@ -752,6 +782,13 @@ export function riskLine(plans: terrain.Plan[]): string {
   return inZone.length ? `dans une zone réglementée (rouge ou bleue) du ${listed}` : `dans le périmètre du ${listed}`;
 }
 
+/** Géorisques's parts not read or read from a last copy (`geoOf`). */
+interface Georisques {
+  dit: string;
+  catLu?: string;
+  mvtLu?: string;
+}
+
 const SINCE = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 export function risksBlock(
@@ -761,6 +798,7 @@ export function risksBlock(
   ppr: terrain.Plan[] | undefined,
   cat: terrain.Catnat[] | undefined,
   mvt: terrain.Landslide[] | undefined,
+  geo: Georisques = { dit: DOWN },
 ) {
   const near = mvt
     ?.map((x) => ({ ...x, d: distanceKm(lon, lat, x.lon, x.lat) * 1000 }))
@@ -784,15 +822,17 @@ export function risksBlock(
       insee === undefined
         ? undefined
         : cat === undefined
-          ? DOWN
+          ? geo.dit
           : {
+              ...(geo.catLu && { lu: geo.catLu }),
               arretes_dans_la_commune: cat.length,
               derniers: cat.slice(0, 5).map((c) => ({ evenement: c.risques.join(", "), du: SINCE(c.debut), au: SINCE(c.fin), arrete_publie_le: SINCE(c.arrete) })),
             },
     mouvements_de_terrain_recenses:
       near === undefined
-        ? DOWN
+        ? geo.dit
         : {
+            ...(geo.mvtLu && { lu: geo.mvtLu }),
             rayon_m: 500,
             nombre: near.length,
             plus_proches: near.slice(0, 5).map((x) => ({ type: x.type, date: x.date ? SINCE(x.date) : undefined, distance_m: Math.round(x.d / 10) * 10, fiabilite: x.fiabilite || undefined })),

@@ -4,6 +4,7 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import { codesByName, codeVoie, GARDE_TAPEE, gardeTapee, latestAct, nomVoie, planOf, SOURCES, streetSales, VEFA as VEFA_NATURE } from "../src/providers/terrain.js";
 import { SOURCES as TRACES } from "../src/providers/traces.js";
 import { withVide } from "../src/vide.js";
+import { terrainPage } from "../src/web/terrain.js";
 import { communeOf, ficheLieu, incertain, nonLues, lieuOf, market, riskLine, sameStreet, SCORE_FAIBLE, streetLine, streetMarket, townHallOf } from "../src/tools/terrain.js";
 
 // Real answers of 23/10/2026 for 7 rue de la Buse, Saint-Paul: parcel BO 552, zone U1c, 115 sales since 2021.
@@ -469,6 +470,48 @@ describe("fiche terrain", () => {
     vi.stubGlobal("fetch", async (url: string) => (String(url).includes("catnat") && fails-- > 0 ? new Response("", { status: 520 }) : inner(url)));
     const r = body(await ficheLieu(new Cache(new MemoryStore(), () => NOW.getTime()), "7 rue de la Buse, Saint-Paul", NOW));
     expect(r.risques.catastrophes_naturelles.arretes_dans_la_commune).toBeGreaterThan(5);
+  });
+
+  // georisques.gouv.fr sent every call to maintenance.brgm.fr on 26/12/2026: the fiche said « momentanément indisponible :
+  // réessayer dans un instant » and « le service répond, mais rundata.re n'a pas pu lire sa réponse ».
+  const enMaintenance = () => {
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (!String(url).includes("georisques.gouv.fr")) return inner(url);
+      const res = new Response("<!doctype html><title>Maintenance</title>", { headers: { "content-type": "text/html" } });
+      Object.defineProperties(res, { redirected: { value: true }, url: { value: "https://maintenance.brgm.fr/georisques" } });
+      return res;
+    });
+  };
+  const MAINT = "indisponible\u00a0: Géorisques est en maintenance\u00a0; réessayer plus tard";
+
+  it("says Géorisques in maintenance, on the page as in the tool, rather than « dans un instant » or an answer not read", async () => {
+    enMaintenance();
+    const t = await ficheLieu(new Cache(new MemoryStore(), () => NOW.getTime()), "7 rue de la Buse, Saint-Paul", NOW);
+    const r = body(t);
+    expect(r.risques.catastrophes_naturelles).toBe(MAINT);
+    expect(r.risques.mouvements_de_terrain_recenses).toBe(MAINT);
+    expect(r.non_inclus).toContainEqual({ partie: "catastrophes naturelles et mouvements de terrain", source: SOURCES.georisques.nom, raison: MAINT });
+    const page = terrainPage("https://rundata.re", "7 rue de la Buse, Saint-Paul", { fiche: r });
+    expect(page).toContain("<li><b>Catastrophes naturelles</b>\u00a0: Géorisques est en maintenance\u00a0; réessayez plus tard</li>");
+    expect(page).toContain("<li><b>Mouvements de terrain recensés</b>\u00a0: Géorisques est en maintenance\u00a0; réessayez plus tard</li>");
+    expect(page).not.toContain("dans un instant");
+    expect(page).not.toContain("réessayer");
+  });
+
+  it("gives Géorisques's last copy with its time while the service is in maintenance", async () => {
+    let clock = NOW.getTime();
+    const cache = new Cache(new MemoryStore(), () => clock);
+    await ficheLieu(cache, "7 rue de la Buse, Saint-Paul", NOW);
+    clock += 8 * 24 * 3600_000;
+    enMaintenance();
+    const r = body(await ficheLieu(cache, "7 rue de la Buse, Saint-Paul", new Date(clock)));
+    const lu = "dernière lecture réussie le 23/10 à 09:00\u00a0: Géorisques est en maintenance";
+    expect(r.risques.catastrophes_naturelles).toMatchObject({ lu });
+    expect(r.risques.catastrophes_naturelles.arretes_dans_la_commune).toBeGreaterThan(5);
+    expect(r.risques.mouvements_de_terrain_recenses).toMatchObject({ lu });
+    const page = terrainPage("https://rundata.re", "7 rue de la Buse, Saint-Paul", { fiche: r });
+    expect(page).toContain(`(${lu})</li>`);
   });
 });
 

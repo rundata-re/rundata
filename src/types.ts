@@ -51,6 +51,9 @@ export interface SourceInfo {
 }
 
 /** Thrown when an upstream source cannot be reached and nothing is cached. */
+/** The code of an UpstreamError whose source sent us to its maintenance page (http.ts `get`, 26/12/2026). */
+export const EN_MAINTENANCE = "maintenance";
+
 export class UpstreamError extends Error {
   /** `code`: the OAuth error a token endpoint gave with its refusal (RFC 6749, 5.2), when the caller asked for it. */
   constructor(public source: string, message: string, public status?: number, public code?: string) {

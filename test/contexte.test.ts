@@ -435,6 +435,9 @@ describe("what a module keeps from one request to the next (src/contexte.ts)", (
     };
     await requete({ STORE: store });
     expect(contexte().brut).toBe(store);
+    // The maps' reads from here: the request's own read of the volcano banner (web/volcan-alerte.ts `volcanNow`) is made
+    // or not by whether a test before this one made a request in the same minute, in the same modules.
+    gets.length = 0;
     const png = await counted(50, () => vigilanceCarte.fichier("png", "abc"));
     expect([new Uint8Array(png.value!)[1], png.used]).toEqual([2, 1]);
     expect(gets).toEqual([["vigilance:carte:png:abc", "arrayBuffer"]]);

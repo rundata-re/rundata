@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-26T20:57:00+04:00", texte: "Météo\u00a0: le radar de pluie passe en couleurs, du bleu pour la pluie faible au rouge pour la plus forte, plus lisible sur la carte." },
   { date: "2026-12-26T19:22:00+04:00", texte: "Brancher mon IA\u00a0: l'onglet Gemini donne les conditions de Google et le chemin exact pour y ajouter rundata.re." },
   { date: "2026-12-26T16:27:00+04:00", texte: "Accueil et pages des communes\u00a0: avec le texte agrandi sur un téléphone, le détail de chaque tuile se lit en entier, source comprise." },
   { date: "2026-12-26T12:02:00+04:00", texte: "Mer\u00a0: près des bouées de Saint-Pierre et de Sainte-Marie, l'eau mesurée il y a moins de 6\u00a0h passe avant celle du satellite." },

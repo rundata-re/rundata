@@ -294,7 +294,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // /meteo's map of the stations drawn once, at the copy's build (`carte`, buildMeteo), no longer at each view (23/12/2026).
   // A station whose name says its altitude, « Bois-de-Nèfles (350 m) », no longer has it said again on the map (`carte`, 25/12/2026).
   // The rain's tab and the radar always on the map; a gauge without its full hour said over its 6 minutes, drawn apart (`carte`, 25/12/2026).
-  meteo: 20,
+  // The radar's rain in colours, from blue for light rain to red for the heaviest (`carte`, 26/12/2026).
+  meteo: 21,
   // The communes of the hikes' trails, from their outlines (24/11/2026).
   // « Le parcours en détail »: the places, communes, trails and reception areas along a trace (`parcours`, 08/12/2026).
   // A hike's figures from its profile's series, none when its pieces are broken (`profil_casse`); places within 300 m and

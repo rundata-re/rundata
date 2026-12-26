@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import type { HomeData, StationNow } from "../src/web/data.js";
-import { apart, esc, KM, NOMS_SCRIPT, project, W } from "../src/web/map.js";
+import { apart, esc, inScript, KM, NOMS_SCRIPT, project, W } from "../src/web/map.js";
 import {
   aheadOf,
   ago,
@@ -576,9 +576,9 @@ describe("the page /meteo with every station", () => {
     expect(CSS).toContain(`@media (min-width:58rem){.intro{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.intro.haut{align-items:start}}`);
     expect(() => new Function(METEO_SCRIPT)).not.toThrow();
     // What the radar sees, said by the script once its grid has come: rain, none, or an image too old to show.
-    expect(METEO_SCRIPT).toContain(`"En bleu\u00a0: la pluie estimée par le radar de Météo-France "+at_(j.fin)+"\u00a0; "+fo()`);
-    // The blues darken with the rain in light, lighten in dark: the legend says which.
-    expect(METEO_SCRIPT).toContain(`const fo=()=>(dark()?"plus c'est clair":"plus c'est foncé")+", plus elle est forte.";`);
+    expect(METEO_SCRIPT).toContain(`"En couleur\u00a0: la pluie estimée par le radar de Météo-France "+at_(j.fin)+"\u00a0; "+fo()`);
+    // One colour a class, the same in both themes, from blue to red: the legend says which way.
+    expect(METEO_SCRIPT).toContain(`const fo=()=>"du bleu pour la pluie faible au rouge pour la plus forte.";`);
     expect(METEO_SCRIPT).toContain(`"Le radar de Météo-France ne voit pas de pluie "+at_(j.fin)+"."`);
     expect(METEO_SCRIPT).toContain(`" et n'est pas affichée."`);
     // The hatches' sentence comes after a hatched square, styled by the page, which ties it to the hatches on the map.
@@ -596,23 +596,24 @@ describe("the page /meteo with every station", () => {
     expect(badlyEnough(land, mal(1), 1)).toBe(true);
     expect(CSS).toContain(".wxmap .hsw{");
     expect(CSS).not.toContain(".hsv");
-    // The radar's rain in blues only, deeper class after class: the two strongest were violet and magenta, which the
-    // legend did not have (31/10/2026). Its scale before the sentence, from its first class to its last.
-    // Four blues a theme, two classes each, opaque: darker as it rains harder in light, lighter in dark (31/10/2026).
+    // The radar's scale before the sentence, from its first class to its last: one colour a class, the same in both
+    // themes (26/12/2026), four blues getting deeper, then the warm colours, red last (« the radar's colours » below).
     const TI: string[][] = JSON.parse(METEO_SCRIPT.match(/const TI=(\[\[[^\]]*\],\[[^\]]*\]\])/)![1]);
     const sum = (c: string) => [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(i, i + 2), 16), 0);
-    for (const [k, t] of TI.entries()) {
-      expect(t).toHaveLength(4);
-      for (const c of t) expect(parseInt(c.slice(5, 7), 16)).toBeGreaterThan(Math.max(parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16)));
-      for (let i = 1; i < t.length; i++) expect(k ? sum(t[i]) > sum(t[i - 1]) : sum(t[i]) < sum(t[i - 1])).toBe(true);
+    for (const t of TI) {
+      expect(t).toHaveLength(8);
+      expect(t).toEqual(TI[0]);
+      for (const c of t.slice(0, 4)) expect(parseInt(c.slice(5, 7), 16)).toBeGreaterThan(Math.max(parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16)));
+      for (let i = 1; i < 4; i++) expect(sum(t[i]) < sum(t[i - 1])).toBe(true);
+      for (let i = 5; i < 8; i++) expect(sum(t[i]) < sum(t[i - 1])).toBe(true);
     }
     const KA: number[][][] = JSON.parse(METEO_SCRIPT.match(/KA=(\[\[\[.*?\]\]\])/)![1]);
     for (const t of KA) expect(t.map((c) => c[3])).toEqual(Array(8).fill(1));
-    expect(METEO_SCRIPT).toContain(`SC=["0,1\u202fmm/h","plus de 32\u202fmm/h"]`);
+    expect(METEO_SCRIPT).toContain(`SC=["0,1\u202fmm\\u002fh","plus de 32\u202fmm\\u002fh"]`);
     // On its own line, above the sentence.
     expect(METEO_SCRIPT).toContain(`s.className="lgs lgr"`);
     expect(CSS).toContain(".wxmap .lgr{display:flex;");
-    expect(METEO_SCRIPT).toContain(`if(t.startsWith("En bleu"))el.prepend(scale(mm))`);
+    expect(METEO_SCRIPT).toContain(`if(t.startsWith("En couleur"))el.prepend(scale(mm))`);
     // More drops as it rains harder, about ten times more in the strongest class than in the lightest.
     expect(METEO_SCRIPT).toContain(`DN=[3,4,6,8,12,16,23,32]`);
     expect(METEO_SCRIPT).toContain(`Wt=[0,...DN]`);
@@ -1071,7 +1072,9 @@ describe("the rain's edges, its drops and the wind", () => {
 
   it("says under the rain's legend what the radar misses, live and in the replay, with its dates and share", () => {
     expect(RADAR_SOUS).toBe("Le radar sous-estime la pluie, surtout dans l'Est, le Sud-Est et les hauts\u00a0: du 01 au 13/11, il a vu en médiane 17\u00a0% de la pluie mesurée par les pluviomètres de Météo-France. Là où il ne montre rien, il peut pleuvoir fort\u00a0: les pluviomètres font foi.");
-    expect(METEO_SCRIPT).toContain(`if(down)el.append(down);el.append(" "+${JSON.stringify(RADAR_SOUS)});el.hidden=false};`);
+    expect(METEO_SCRIPT).toContain(`if(down)el.append(down);el.append(" "+${inScript(RADAR_SOUS)});el.hidden=false};`);
+    // Its words reach the script escaped, as every other datum of it (no « </ », no line separator).
+    expect(METEO_SCRIPT).toContain("du 01 au 13\\u002f11");
   });
 
   it("spreads the week's rain gauges between them by 3 hours, one every hour, said estimated, without their dots", () => {
@@ -1087,7 +1090,7 @@ describe("the rain's edges, its drops and the wind", () => {
     expect(METEO_SCRIPT).toContain(`const g="la pluie mesurée par les pluviomètres de Météo-France pendant les heures écrites sur la carte, étalée entre eux par calcul",
 e=" Entre deux pluviomètres, c'est une estimation, pas une mesure\u00a0: une averse qui tombe loin d'eux peut manquer.";`);
     // Before the radar's first image, in the same blues, in mm over 3 hours.
-    expect(METEO_SCRIPT).toContain(`(o.g?" Aux heures sans image du radar, "+g+" (mêmes bleus, de "+SM[0]+" à "+SM[1]+")."+e:"")`);
+    expect(METEO_SCRIPT).toContain(`(o.g?" Aux heures sans image du radar, "+g+" (mêmes couleurs, de "+SM[0]+" à "+SM[1]+")."+e:"")`);
     expect(METEO_SCRIPT).toContain(`plus de 32\u202fmm en 3\u00a0h`);
     // The time and the legend: the 3 hours drawn, switched half way between two, never ahead of the map.
     expect(rejeuScript()).toContain(`r=at("g");const k=r?r.m||(r.f<.5?r.a:r.z):null;if(gr){blow(k?k.t:T);`);
@@ -1232,5 +1235,18 @@ describe("the replay played at an even pace", () => {
     expect(GRIDS_KEPT).toBeGreaterThanOrEqual(2 * 25);
     expect(r).toContain(`const gkeep=(key,g)=>{G.delete(key);G.set(key,g);if(G.size>${GRIDS_KEPT})G.delete(G.keys().next().value)};`);
     expect(r).toContain(`G.clear();HQ=[];HJ.clear();HZ={};`);
+  });
+});
+
+describe("the radar's colours", () => {
+  it("go from four blues to yellow, oranges and the alerts' red for the strongest class alone, the same in both themes", async () => {
+    const { RAIN_SCALE } = await import("../src/web/meteo-carte.js");
+    expect(RAIN_SCALE).toHaveLength(8);
+    // Red (a red well above its green and blue) on the last class only.
+    const red = RAIN_SCALE.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))).map(([r, g, b]) => r > 200 && g < 80 && b < 80);
+    expect(red).toEqual([false, false, false, false, false, false, false, true]);
+    expect(METEO_SCRIPT).toContain(`TI=${JSON.stringify([RAIN_SCALE, RAIN_SCALE])}`);
+    // The legend in clear-cut steps, a colour a class, never blended from blue into yellow.
+    expect(METEO_SCRIPT).toContain(`TI[dark()?1:0].map((c,n,a)=>c+" "+n*100/a.length+"% "+(n+1)*100/a.length+"%")`);
   });
 });

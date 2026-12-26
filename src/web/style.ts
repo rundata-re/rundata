@@ -97,6 +97,23 @@ const ZOOM_PAGE_CSS =
   ".rows>li{min-width:0}.stcard .t{padding:.3rem .5rem;font-size:1.1rem}" +
   ".kch>summary{padding:0 .6rem;flex-wrap:wrap}}";
 
+/**
+ * A 320 px phone with its text at 200 % (10 rem of 32 px), as the pass of 26/12/2026 measured it: no word cut into
+ * pieces, nothing out of its box, nothing changed at the text's own size. The page's title smaller (« Circulatio|n »
+ * at 288 px); /electricite's buttons and figures narrower (« Renouvelable » 319 px in 241, the page then 359 px wide;
+ * « 2 069 GWh · 67,5 % » no longer held on one line, 79 px out); /trafic's Waze button grows its cover rather than going out of
+ * it, 87 px, over the next lines; on /bus a network's count goes under its name, whole, rather than « 16 ligne|s » in
+ * 81 px; a card folded in a .pli, /meteo's stations and /collecte's streets get back the sides they lost (185 to 207 px
+ * for their words).
+ */
+const ZOOM_320_CSS =
+  "@media (max-width:12.5rem){.pitch>h1{font-size:1.45rem}" +
+  ".ecard{padding:.5rem}.ech-d button{padding-inline:.5rem;font-size:.85rem}.an-l b{white-space:normal}" +
+  ".wz-box:not(.on){display:grid}.wz-box:not(.on)>*{grid-area:1/1}.wz-cover{position:relative;inset:auto}" +
+  ".lignes summary{flex-wrap:wrap;row-gap:0}.lignes summary .note{white-space:nowrap}" +
+  "details.pli{padding:.5rem}details.pli .card{padding:.4rem}" +
+  ":is(.stz>.stations,#sta>.stations) .st{padding:.55rem .5rem}}";
+
 export const CSS = narrowTwins(`
 @font-face{font-family:"Bricolage";src:url(${FONT_PATH}) format("woff2");font-weight:600 800;font-display:swap}
 :root{--bg:#edf2f7;--surface:#fff;--surface-2:#f5f8fb;--ink:#0f1d2b;--muted:#4a5a6b;--line:#d8e1ea;--link:#1d4ea6;
@@ -1257,7 +1274,7 @@ footer.foot .pied-plus>summary{cursor:pointer;min-height:44px;display:block;padd
 footer.foot .pied-plus>summary::-webkit-details-marker{display:none}footer.foot .pied-plus>summary::after{content:"\\a0▸"}footer.foot .pied-plus[open]>summary::after{content:"\\a0▾"}
 footer.foot .pied-plus>p,footer.foot .pied-plus>h3{margin-top:.6rem}
 .ia-pli>summary+*{margin-top:.6rem}
-`.replace(/\n/g, "") + AVIS_CSS + AIDE_CSS + FORMS_CSS + PWA_CSS + FOND_CSS + MOTIF_CSS + POINTS_CSS + LEGENDE_CSS + ELECTRICITE_CSS + CARTE_CSS + PLEIN_ECRAN_CSS + ZOOM_PAGE_CSS);
+`.replace(/\n/g, "") + AVIS_CSS + AIDE_CSS + FORMS_CSS + PWA_CSS + FOND_CSS + MOTIF_CSS + POINTS_CSS + LEGENDE_CSS + ELECTRICITE_CSS + CARTE_CSS + PLEIN_ECRAN_CSS + ZOOM_PAGE_CSS + ZOOM_320_CSS);
 /**
  * The stylesheet, a file of its own (web/site.ts) rather than copied into every page: its address changes with its
  * content, so that browsers keep it a year and fetch it again only once it changes.

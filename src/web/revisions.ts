@@ -262,7 +262,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The airport's present weather and sky (METAR) beside the Météo-France station at the same spot (`aeroport`, 23/12/2026).
   // The day's highest UV index from Météo-France (PHEALTH) for today and tomorrow when its copy has them, CAMS's otherwise, each said with its source (25/12/2026).
   // The forecast's UV warning names the days Météo-France's index is for, and says when tomorrow's comes (26/12/2026).
-  lieu: 50,
+  // The sea: the nearest buoy that measured the water first, the satellite after (`eau_mesuree_bouee`, 26/12/2026).
+  lieu: 51,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   "marches-publics": 7,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.

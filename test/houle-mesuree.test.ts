@@ -88,11 +88,16 @@ describe("the waves measured by the Candhis buoys", () => {
     const sp = body(await temperatureMer(cache, "Plage de Saint-Pierre", NOW));
     expect(sp.houle_mesuree).toMatchObject({ bouee: "Saint-Pierre (large)", distance_km: expect.any(Number), mesuree_a: "22/10 09:20" });
     expect(sp.houle_mesuree.distance_km).toBeLessThan(5);
-    expect(sp.resume).toMatch(/mesurée par satellite.*Houle MESURÉE à la bouée Saint-Pierre \(large\) du Cerema, à [\d,]+ km, le 22\/10 à 09:20.*Vagues PRÉVUES/);
+    // Its water too, first: the buoy measured 40 minutes ago, the satellite after; the swell then said of the same buoy.
+    expect(sp.resume).toMatch(/^Eau de mer près de la plage de Saint-Pierre\u00a0: 26,8[\s\u00a0]°C, MESURÉE à la bouée Saint-Pierre \(large\) du Cerema, à [\d,]+ km, le 22\/10 à 09:20\. Par satellite\u00a0: [\d,]+[\s\u00a0]°C \((moyenne|passage) [^)]*\)\. Houle MESURÉE à la même bouée\u00a0: 1,1[\s\u00a0]m du sud.*Vagues PRÉVUES/);
+    expect(sp.eau_mesuree_bouee).toEqual({ nature: "mesure", bouee: "Saint-Pierre (large)", reseau: "Candhis (Cerema)", distance_km: sp.houle_mesuree.distance_km, mesuree_a: "22/10 09:20", temperature_eau: "26,8\u00a0°C" });
+    expect(Object.keys(sp).indexOf("eau_mesuree_bouee")).toBeLessThan(Object.keys(sp).indexOf("mesure"));
     expect(sp.sources.map((s: { source: string }) => s.source)).toContain(candhis.SOURCE.nom);
     // Saint-Gilles, about 40 km away: not its sea.
     const sg = body(await temperatureMer(cache, "Saint-Gilles", NOW));
     expect(sg.houle_mesuree).toBeUndefined();
+    expect(sg.eau_mesuree_bouee).toBeUndefined();
+    expect(sg.resume).toMatch(/^Eau de mer près de Saint-Gilles[^:]*: [\d,]+[\s\u00a0]°C, mesurée par satellite/);
     expect(JSON.stringify(sg.sources)).not.toContain("Candhis");
     expect(BOUEE_MAX_KM).toBe(25);
     // No request to the API from an answer: only what the scheduled event keeps.
@@ -123,6 +128,10 @@ describe("the waves measured by the Candhis buoys", () => {
     dansLeWorker({ [candhis.KEY]: async () => placed }, { candhis: KEY });
     const ile = body(await temperatureMer(await withSea(), undefined, NOW));
     expect(ile.houle_mesuree.map((b: { bouee: string }) => b.bouee)).toEqual(["Sainte-Marie"]);
+    // Saint-Pierre's buoy silent for 6 hours: the satellite first again near it.
+    const sp = body(await temperatureMer(await withSea(), "Plage de Saint-Pierre", NOW));
+    expect(sp.eau_mesuree_bouee).toBeUndefined();
+    expect(sp.resume).toMatch(/^Eau de mer près de la plage de Saint-Pierre\u00a0: [\d,]+[\s\u00a0]°C, mesurée par satellite/);
   });
 
   it("are on /mer as the tool reads them at the view, though the page's copy was made before the last measurement", async () => {

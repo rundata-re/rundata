@@ -230,6 +230,8 @@ export interface MerAnswer {
   etat_de_la_mer?: { maintenant: { heures: string; hauteur: string; periode?: string; venant?: string }; jours: { jour: string; hauteur_max: string }[] };
   /** The nearest Candhis buoy that measured, within 25 km (tools/mer.ts): said in `resume` with its hour and distance. */
   houle_mesuree?: { bouee: string; distance_km?: number; mesuree_a: string };
+  /** The nearest buoy that measured the water (boueeEau, tools/mer.ts): said before the satellite, in `resume` too. */
+  eau_mesuree_bouee?: { bouee: string; distance_km: number; mesuree_a: string; temperature_eau: string };
   sources: Credit[];
 }
 

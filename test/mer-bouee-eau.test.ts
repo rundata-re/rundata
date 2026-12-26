@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { boueeEau } from "../src/tools/mer.js";
+import { communePage } from "../src/web/commune.js";
+import { placePage } from "../src/web/lieu-page.js";
+import { pageOf } from "../src/web/places.js";
+
+// The water off a place: the nearest buoy that measured it within 6 hours first, the satellite after, in the tool
+// (test/houle-mesuree.test.ts), on the place's page and in the commune's sea tile, in the same order.
+const now = new Date("2026-12-26T06:30:00Z");
+const t = now.getTime() - 70 * 60_000;
+const bouee = (nom: string, at = t) => ({ t: at, nature: "mesure", bouee: nom, reseau: "Candhis (Cerema)", mesuree_a: "26/12 09:20", temperature_eau: "28,8 °C" });
+
+describe("la température de l'eau près d'un lieu : la bouée d'abord", () => {
+  it("takes the nearest buoy that measured the water within 6 hours and 25 km, on any coast", () => {
+    const sp = pageOf("saint-pierre")!.place;
+    expect(boueeEau([bouee("Saint-Pierre (large)"), bouee("Sainte-Marie")], sp, now)).toMatchObject({ b: { bouee: "Saint-Pierre (large)" } });
+    expect(boueeEau([bouee("Sainte-Marie")], pageOf("sainte-marie")!.place, now)?.b.bouee).toBe("Sainte-Marie");
+    // Six hours and a minute: not the sea of now. Without a temperature: not its water.
+    expect(boueeEau([bouee("Saint-Pierre (large)", now.getTime() - 6 * 3600_000 - 60_000)], sp, now)).toBeUndefined();
+    expect(boueeEau([{ ...bouee("Saint-Pierre (large)"), temperature_eau: undefined }], sp, now)).toBeUndefined();
+    // Saint-Paul is more than 25 km from either buoy: its satellite only.
+    expect(boueeEau([bouee("Saint-Pierre (large)"), bouee("Sainte-Marie")], pageOf("saint-paul")!.place, now)).toBeUndefined();
+  });
+
+  it("is said first on the place's page, the satellite after, as in the tool's résumé", () => {
+    const resume = "Eau de mer près de Saint-Pierre : 28,8 °C, MESURÉE à la bouée Saint-Pierre (large) du Cerema, à 2,9 km, le 26/12 à 09:20. Par satellite : 28,1 °C (passage de cette nuit à 01:39, NOAA-20, point de mesure à 3,3 km).";
+    const data = {
+      value: { mer: {
+        resume,
+        eau_mesuree_bouee: { bouee: "Saint-Pierre (large)", distance_km: 2.9, mesuree_a: "26/12 09:20", temperature_eau: "28,8 °C" },
+        mesure: { temperature_eau: "28,1 °C", jour_mesure: "2026-12-26", distance_km: 3.3 },
+        sources: [],
+      } },
+      fetchedAt: now, stale: false,
+    } as never;
+    const page = placePage("https://rundata.re", pageOf("saint-pierre")!, data, now);
+    const sea = page.slice(page.indexOf('id="h-mer"'));
+    const boueeAt = sea.indexOf("Bouée Saint-Pierre (large), à 09:20");
+    const satAt = sea.indexOf("Satellite, le 26/12");
+    expect(boueeAt).toBeGreaterThan(0);
+    expect(satAt).toBeGreaterThan(boueeAt);
+    expect(sea).toContain("Température : d'abord la bouée Saint-Pierre (large) du Cerema, au large, à l'heure dite");
+    // Without the buoy: the satellite alone, as before.
+    const sans = placePage("https://rundata.re", pageOf("saint-pierre")!, { value: { mer: { resume: "Eau de mer près de Saint-Pierre : 28,1 °C, mesurée par satellite.", mesure: { temperature_eau: "28,1 °C", jour_mesure: "2026-12-26", distance_km: 3.3 }, sources: [] } }, fetchedAt: now, stale: false } as never, now);
+    expect(sans).toContain("Au large, le 26/12");
+    expect(sans).not.toContain("d'abord la bouée");
+  });
+
+  it("is the value of the commune's sea tile, the satellite said after it", () => {
+    const mer = { value: { plages: [{ nom: "Saint-Pierre", commune: "Saint-Pierre", valeur: 28.1, jour: "2026-12-26" }], bouees: [bouee("Saint-Pierre (large)")], maree: [], sources: [] }, fetchedAt: now, stale: false } as never;
+    const page = communePage("https://rundata.re", pageOf("saint-pierre")!, { place: null, commune: null, mer }, now);
+    expect(page).toMatch(/28,8[\s\u00a0\u202f]*°C[\s\S]{0,400}bouée Saint-Pierre \(large\) à 09:20 · satellite : 28[\s\u00a0\u202f]*°C · bouée du Cerema à 3 km/);
+  });
+});

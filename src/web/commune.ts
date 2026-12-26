@@ -20,6 +20,7 @@ import * as elections from "../vie/elections.js";
 import * as accidents from "../routes/accidents.js";
 import * as creches from "../vie/creches.js";
 import { epciDit, offreDite, SEUIL } from "../tools/creches.js";
+import { boueeEau } from "../tools/mer.js";
 import * as parcoursup from "../vie/parcoursup.js";
 import * as decouvrir from "../vie/decouvrir.js";
 import * as monuments from "../vie/monuments.js";
@@ -242,10 +243,18 @@ function sea(p: PlacePage, mer: Cached<SeaData> | null | undefined, place: Cache
   const placeWaves = place?.value.mer?.etat_de_la_mer?.maintenant.hauteur;
   const swell = waves.length ? `${fr(Math.max(...waves))} m` : placeWaves;
   const prevue = swell ? html` · houle prévue : ${thin(swell)}` : "";
+  // The buoy first when one measured the water near the commune, as temperature_mer and resume_du_jour say it; the satellite after.
+  const eau = boueeEau(mer?.value.bouees ?? [], p.place, now);
+  const lo = Math.round(Math.min(...beaches.map((b) => b.valeur!)));
+  const hi = Math.round(Math.max(...beaches.map((b) => b.valeur!)));
+  const sat = beaches.length ? (lo === hi ? thin(deg(lo)) : `${lo} à ${thin(deg(hi))}`) : place?.value.mer?.mesure && thin(place.value.mer.mesure.temperature_eau);
+  if (eau) {
+    return {
+      valeur: echappe(thin(eau.b.temperature_eau!)),
+      detail: html`bouée ${eau.b.bouee} à ${eau.b.mesuree_a.split(" ").pop()}${sat ? html` · satellite : ${sat}` : ""} · bouée du Cerema à ${fr(Math.round(eau.km))} km${prevue}${tide}`.texte,
+    };
+  }
   if (beaches.length) {
-    const v = beaches.map((b) => b.valeur!);
-    const lo = Math.round(Math.min(...v));
-    const hi = Math.round(Math.max(...v));
     return {
       valeur: lo === hi ? thin(deg(lo)) : `${lo} à ${thin(deg(hi))}`,
       detail: html`au large ${beaches.length > 1 ? "des plages" : "de la plage"} ${beaches.map((b) => seaName(b.nom)).join(", ")}, par satellite ${lesJours(beaches.map((b) => b.jour!))}${prevue}${tide}`.texte,

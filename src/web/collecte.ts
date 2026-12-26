@@ -25,8 +25,11 @@ const META = `Ordures ménagères, tri, déchets verts : le jour de collecte rue
 /** Who collects in a commune whose calendars are read, as the sentences say it; all five on /collecte. */
 const qui = (c?: string) => (c ? col.epciOf(col.STREETS.find((s) => s.commune === c)!).nom : "le TCO, la CIREST, la CINOR, la CASUD et la CIVIS");
 const des = (c?: string) => (c ? col.epciOf(col.STREETS.find((s) => s.commune === c)!).du : "du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS");
-// A long name (Les Trois-Bassins) without « jours par rue ».
-const titleOf = (c: string, y: number) => [`Collecte des déchets ${c} ${y} : jours par rue · 974`].find((t) => t.length <= TITLE_MAX) ?? `Collecte des déchets ${c} ${y} · 974`;
+// Who collects named (« calendrier tco », search audit of 26/12/2026); a long name (La Plaine-des-Palmistes) without it.
+const titleOf = (c: string, y: number) => {
+  const e = col.epciOf(col.STREETS.find((s) => s.commune === c)!).id.toUpperCase();
+  return [`Collecte des déchets ${c} (${e}) : jours par rue · ${y}`, `Collecte des déchets ${c} : jours par rue · ${y}`].find((t) => t.length <= TITLE_MAX) ?? `Collecte des déchets ${c} ${y} · 974`;
+};
 const h1Of = (c: string) => `Quel jour passent les poubelles ${a(c)} ?`;
 const COLLECTE = { name: "Collecte des déchets", path: "/collecte" };
 // Past 160 signs (La Plaine-des-Palmistes, 166), without « (974) »: the commune's name says the island.

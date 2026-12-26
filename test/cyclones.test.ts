@@ -278,7 +278,7 @@ describe("cyclones", () => {
     const live = page.slice(0, page.indexOf('id="h-alerte"'));
     expect(live).not.toMatch(/Au plus près|Déplacement|Vent moyen|Cercles à 500|km au |rafales|hPa|Pression/);
     expect(page).toContain("<h3>Fytia <span class=\"note\">tempête tropicale modérée</span></h3><p>Dernier avis du CMRS : 03/02 à 10:00 (heure de La Réunion).</p>");
-    expect(page).toContain("<title>Cyclone en ce moment : trajectoire, alerte · 974</title>");
+    expect(page).toContain("<title>Cyclone à La Réunion en ce moment : trajectoire, alerte</title>");
     expect(page).toContain("Siklone i ariv ? Gèt si <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>cyclones</span> é di amwin sak Météo-France é la préfektir i di.");
     expect(page).toContain("Y a-t-il un cyclone près de La Réunion ? Lis <span class=\"adrweb\">https://<wbr>rundata.<wbr>re/<wbr>cyclones</span> et dis-moi ce qu'en disent Météo-France et la préfecture.");
     const out = body(await cyclones(await prepared(OCTOBER), undefined, OCTOBER)) as CyclonesAnswer;

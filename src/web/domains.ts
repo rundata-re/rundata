@@ -49,7 +49,7 @@ import { T as FERRY } from "../tools/ferries.js";
 import { BUILT as DAE_BUILT, DAES } from "../providers/dae.js";
 import { SANS_FORMATION as DAE_SANS_FORMATION, SE_FORMER as DAE_SE_FORMER } from "../tools/dae.js";
 import DAE_LIST from "../dae/liste.json" with { type: "json" };
-import { adressesCoupables, anchorId, ask, credits, dayMonth, DESCRIPTION_MAX, empty, FOLD_ROWS, folded, icon, layout, type Live, leAt, duAt, leJour, readAt, regionOf, REGIONS, SITE, webPageLd } from "./pages.js";
+import { adressesCoupables, anchorId, ask, auDernierMot, credits, dayMonth, DESCRIPTION_MAX, empty, FOLD_ROWS, folded, icon, layout, type Live, leAt, duAt, leJour, readAt, regionOf, REGIONS, SITE, webPageLd } from "./pages.js";
 import { pageOf, slugify } from "./places.js";
 import { cycloneWater, distributeursLus } from "./eau-cyclone.js";
 import { lues } from "../eau/distributeurs.js";
@@ -64,6 +64,8 @@ import { script } from "./scripts-declares.js";
 const FOURNAISE = { lon: 55.7083, lat: -21.2444, name: "Piton de la Fournaise" };
 // What a search engine shows of a title.
 const TITLE_MAX = 60;
+// A hike's own title where people search it by what it is (search audit of 26/12/2026), within TITLE_MAX.
+const TITRES_RANDONNEE: Record<string, string> = { "gr-r2": "GR R2, la traversée de l'île : trace GPX · La Réunion (974)" };
 
 /** `full` when it fits in what search engines show, else `short`. */
 const describe = (full: string, short: string) => (full.length <= DESCRIPTION_MAX ? full : short);
@@ -87,7 +89,7 @@ export const traceShort = (nom: string) =>
   [`${nom} (La Réunion, 974) : trace GPS à télécharger (GPX), longueur, dénivelé, profil et état du sentier d'après l'ONF.`,
     `${nom} (La Réunion, 974) : trace GPS (GPX), longueur, dénivelé, profil et état d'après l'ONF.`,
     `${nom} (974) : trace GPS (GPX), longueur, dénivelé, profil et état d'après l'ONF.`]
-    .find((d) => d.length <= DESCRIPTION_MAX) ?? `${nom} (974) : trace GPS (GPX), longueur, dénivelé et état d'après l'ONF.`;
+    .find((d) => d.length <= DESCRIPTION_MAX) ?? auDernierMot(`${nom} (974) : trace GPS (GPX), longueur, dénivelé et état d'après l'ONF.`);
 
 /** `parent`: the page between the home page and this one (« Clubs et associations » above its form). */
 function crumbs(origin: string, name: string, path: string, parent?: { name: string; path: string }) {
@@ -635,7 +637,7 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
       })}</ul><p class="note">${d!.temps_reel?.length ? html`${d!.temps_reel.map((t) => t.reseau).join(", ")} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${leJour(d!.temps_reel[0].heure)}). ` : ""}Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${leAt(data!.fetchedAt)}.</p>`
     : html`<p class="card">Les prochains départs à n'importe quel arrêt de l'île sont donnés par le connecteur : demandez à votre assistant « le prochain bus à la gare de Saint-Pierre ? ».</p>`;
 
-  const title = "Horaires bus, prochains départs en gare · La Réunion (974)";
+  const title = "Horaires bus Car Jaune, Citalis, Kar'Ouest · La Réunion";
   const description = "Bus à La Réunion (974) : prochains départs dans les gares routières, d'après les horaires de Car Jaune, Citalis, Kar'Ouest, Alternéo, CarSud et Estival.";
 
   const band = html`${brut(crumbBar("Bus"))}
@@ -1582,7 +1584,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
   // to a long name.
   // A trail's own title and description, from its figures and the ONF's map (each page different, 09/12/2026); the
   // former ones when a datum is missing or nothing fits.
-  const own = kind === "sentier" && d ? titreSentier(d, nom, TITLE_MAX, twin) : undefined;
+  const own = kind === "sentier" && d ? titreSentier(d, nom, TITLE_MAX, twin) : kind === "randonnee" ? TITRES_RANDONNEE[slug] : undefined;
   const title = own ?? [`${which} : trace GPX · La Réunion (974)`, `${which} · La Réunion (974)`, `${bare} : trace GPX · La Réunion (974)`,
     `${bare} · La Réunion (974)`, `${bare} : trace GPX · 974`]
     .find((t) => t.length <= TITLE_MAX) ?? `${bare} · 974`;

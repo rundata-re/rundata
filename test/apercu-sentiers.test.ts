@@ -36,7 +36,7 @@ describe("aperçu d'un sentier fermé", () => {
     // Kapor's notice is long: it stays whole, the figures go.
     expect(traceDescription(KAPOR, KAPOR.nom, "Volcan, La Réunion", "repli")).toBe("Fermé : Éruption en cours (Sentier instable pour cause d'éruption récente, risques d'intoxication et de brulures). Sentier Kapor (La Réunion).");
     // Longer: the notice alone, the page's title names the trail.
-    const longer = { ...KAPOR, etat: `${KAPOR.etat}, et encore quelques mots de l'avis de l'ONF` };
+    const longer = { ...KAPOR, etat: `${KAPOR.etat}, et quelques mots de l'ONF` };
     expect(traceDescription(longer, KAPOR.nom, "Volcan, La Réunion", "repli")).toBe(`${longer.etat}.`);
     // Longer than a preview: « Fermé » alone, then the name and the figures.
     const longest = { ...KAPOR, etat: `${longer.etat}, puis d'autres encore, assez pour dépasser la place d'un aperçu` };
@@ -121,7 +121,8 @@ describe("aperçu d'un sentier fermé", () => {
     const d = trail("Sentier Bayonne", "sentier-bayonne", etat, troncons.map(({ etat, cause, info }) => ({ etat, cause, precision: info })));
     const said = page(d);
     expect(said).toMatch(/^Hors gestion ONF ; sur la carte de l'ONF : « Fermé le 02\/06\/26/);
-    expect(said).toBe(`${etat}.`);
+    // Cut between two words, within 155 characters at most (web/pages.ts DESCRIPTION_MAX, search audit of 26/12/2026).
+    expect(said).toBe(`${etat.slice(0, etat.indexOf(" randonneurs"))}…`);
     expect(said).not.toContain("état non connu");
     expect(said.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
   });

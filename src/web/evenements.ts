@@ -234,7 +234,7 @@ export function concertsPage(origin: string, data: Cached<AgendaAnswer> | null, 
 
   const title = "Concerts à La Réunion (974) : ce soir et dans les 15 jours";
   // The same window and sources as the line under the title (CONCERTS_HOOK), in words reviewed before they went in.
-  const description = "Concerts à La Réunion ce soir et dans les deux semaines à venir : salles, mairies et offices de tourisme.";
+  const description = "Concerts à La Réunion ce soir et dans les 15 jours : date, salle, commune et lien de chaque concert, d'après les salles, mairies et offices de tourisme.";
   const { bar, jsonld } = trail(origin, "Concerts", path);
 
   const band = html`${bar}

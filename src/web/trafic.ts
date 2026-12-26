@@ -220,7 +220,7 @@ export function traficPage(origin: string, data: Cached<TraficAnswer> | null, no
 
   const crash = accidentsSection();
 
-  const title = "Circulation, trafic : routes, bus, médias · La Réunion (974)";
+  const title = "Trafic et circulation à La Réunion (974) : routes, bus";
   const short = "Circulation à La Réunion (974) : carte officielle des bouchons, accidents et travaux sur infotrafic.re, retards des bus et routes forestières fermées.";
   // An announcement of the last hours leads the description; otherwise, what the page has.
   const fresh = lit && lit.annonces.length === 1 && lit.age_h < littoral.RECENT_HOURS ? lit.annonces[0] : undefined;

@@ -75,7 +75,8 @@ describe("the dated pages, the end", () => {
     const sea: SeaData = { plages: [beach("Plage de Boucan Canot", 25.1, "2026-11-05", 1.2, "1,5 m"), beach("Plage de Saint-Leu", 25.6, "2026-11-05", 1.8, "2,3 m")], sources: [] };
     // The served page puts its non-breaking spaces (typoPage), read here as spaces.
     const meta = /<meta name="description" content="([^"]*)"/.exec(seaPage(O, copy(sea), NOW))![1].replace(/\u00a0/g, " ");
-    expect(meta).toContain("mesurée par satellite le 05/11, et la houle prévue à partir du 06/11, jusqu&#39;à 2,3 m.");
+    // Within 155 characters (web/pages.ts DESCRIPTION_MAX, search audit of 26/12/2026): cut after its last whole clause.
+    expect(meta).toContain("mesurée par satellite le 05/11, et la houle prévue à partir du 06/11.");
     // Two days of measures: the swell's height goes first, its day stays.
     const two: SeaData = { ...sea, plages: [{ ...sea.plages[0], jour: "2026-11-04" }, sea.plages[1]] };
     const short = /<meta name="description" content="([^"]*)"/.exec(seaPage(O, copy(two), NOW))![1].replace(/\u00a0/g, " ").replace(/&#39;/g, "'");

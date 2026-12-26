@@ -104,7 +104,7 @@ export function cyclonesPage(origin: string, data: Cached<CyclonesAnswer> | null
   // No track of ours: the official map is on Météo-France's site, and above the basin's map while a system is active.
   const official = html`<p class="lead">Trajectoire et bulletins officiels : <a href="${lienSur(mf.OFFICIEL_CYCLONE)}" rel="noopener">consulter le site officiel de Météo-France</a>.</p>`;
 
-  const title = "Cyclone en ce moment : trajectoire, alerte · 974";
+  const title = "Cyclone à La Réunion en ce moment : trajectoire, alerte";
   const short = "Cyclones autour de La Réunion (974) : systèmes actifs et leur stade selon le CMRS de Météo-France, alerte cyclonique, saisons passées, lien officiel.";
   // The time of the vigilance's read is said beside the alert, not in the description search engines keep for days.
   const description = d ? describe(d.lecture_alerte ? d.resume.replace(`${d.lecture_alerte} `, "") : d.resume, short) : short;

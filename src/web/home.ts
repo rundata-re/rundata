@@ -7,7 +7,7 @@ import type { Cached } from "../cache.js";
 import type * as mf from "../providers/vigilance.js";
 import { PATH as A_PROPOS, QUI } from "./a-propos.js";
 import icons from "./icons.json" with { type: "json" };
-import { byUse, CATEGORIES, type Category, type Urgent } from "./categories.js";
+import { byUse, CATEGORIES, LIENS_SORTIR, type Category, type Urgent } from "./categories.js";
 import type { ActualitesAnswer, AgendaAnswer, AirAnswer, Alerte, BusData, CalendrierAnswer, CruesAnswer, ElectriciteAnswer, HomeData, VelosAnswer, VolcanAnswer, BornesAnswer, CoupuresAnswer, EauAnswer, SecheresseAnswer, SentiersAnswer, SportAnswer, CyclonesAnswer, HistoriqueAnswer, TraficAnswer } from "./data.js";
 import { actualitesLive, atDay, bornesLive, coupable, feuxLive, busLive, coupuresLive, daeLive, eauLive, secheresseLive, randonneesLive, electriciteLive, velosLive, saidNow, soulignesCoupables, stillToCome } from "./domains.js";
 import { imageLinks, volcanLive } from "./volcan.js";
@@ -277,7 +277,7 @@ function tile(c: Category, l: Live | undefined, odd = false, large = false): str
       // No copy at all: the read is under way (a copy with nothing to show says so, `vide`).
       : `<p class="td all">Se met à jour : rechargez la page dans quelques secondes.</p>`;
   const more = c.path ? `<span class="go" aria-hidden="true">→</span>` : "";
-  const foot = c.path ? "" : `<a class="tl" href="#assistant">Demandez à votre IA →</a>`;
+  const foot = c.path ? (c.key === "agenda" ? `<p class="tl">${LIENS_SORTIR}</p>` : "") : `<a class="tl" href="#assistant">Demandez à votre IA →</a>`;
   return `<li class="tile k-${c.key}${c.path ? "" : " wide"}${odd ? " odd" : ""}${large ? " large" : ""}"><div class="th"><span class="kb">${icon(c.icon)}</span>${name}${more}</div>${now}` +
     `<p class="ta">${esc(c.about)}</p>${foot}</li>`;
 }

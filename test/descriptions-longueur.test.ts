@@ -58,7 +58,8 @@ describe("descriptions", () => {
       expect(traceShort(n).startsWith(`${n} (`), n).toBe(true);
     }
     expect(traceShort("x".repeat(75))).toBe(`${"x".repeat(75)} (974) : trace GPS (GPX), longueur, dénivelé, profil et état d'après l'ONF.`);
-    expect(traceShort("x".repeat(90))).toBe(`${"x".repeat(90)} (974) : trace GPS (GPX), longueur, dénivelé et état d'après l'ONF.`);
+    // Past 155 characters even so (search audit of 26/12/2026): cut after its last whole clause.
+    expect(traceShort("x".repeat(90))).toBe(`${"x".repeat(90)} (974) : trace GPS (GPX), longueur.`);
   });
 
   it("of the defibrillators count them from the bundled base, by the hundred below", () => {

@@ -147,7 +147,7 @@ describe("the concerts", () => {
     expect(html).toContain("Aujourd&#39;hui, mardi 27 octobre");
     // The Kabar of Tuesday and of Saturday: one Event a date.
     expect(html.match(/"@type":"Event"/g)).toHaveLength(3);
-    expect(html).toContain(`<meta name="description" content="Concerts à La Réunion ce soir et dans les deux semaines à venir\u00a0: salles, mairies et offices de tourisme.">`);
+    expect(html).toContain(`<meta name="description" content="Concerts à La Réunion ce soir et dans les 15 jours\u00a0: date, salle, commune et lien de chaque concert, d&#39;après les salles, mairies et offices de tourisme.">`);
   });
 
   it("have their own line under the title, not the events page's", () => {

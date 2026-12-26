@@ -101,9 +101,9 @@ describe("one intercommunality on 2027 while the others stay on 2026", () => {
     expect(all).toContain("calendrier ESSAI_2027 du TCO (PDF)");
     expect(all).not.toMatch(/calendrier (2026_|SA\d|BP\d)/);
     const sa = collectePage("https://rundata.re", NEW_YEAR, "Saint-André");
-    expect(sa).toContain("<title>Collecte des déchets Saint-André 2026 : jours par rue · 974</title>");
+    expect(sa).toContain("<title>Collecte des déchets Saint-André : jours par rue · 2026</title>");
     expect(sa).not.toContain('class="card groupe"');
-    expect(collectePage("https://rundata.re", NEW_YEAR, "Saint-Paul")).toContain("<title>Collecte des déchets Saint-Paul 2027 : jours par rue · 974</title>");
+    expect(collectePage("https://rundata.re", NEW_YEAR, "Saint-Paul")).toContain("<title>Collecte des déchets Saint-Paul (TCO) : jours par rue · 2027</title>");
   });
 
   it("never reads a 2027 day in a 2026 calendar, nor the reverse", () => {

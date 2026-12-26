@@ -23,6 +23,26 @@ describe("who makes rundata.re, the connector's page, the legal notice, the 404 
     expect(page).toContain("Ensuite, dans une conversation (appli comprise), nommez <span class=\"ident\">rundata.re</span> dans la question, par exemple <b>«\u00a0Avec <span class=\"ident\">rundata.re</span>\u00a0: il fait combien à Cilaos en ce moment\u00a0?\u00a0»</b>, ou tapez <b>@</b> et choisissez <span class=\"ident\">rundata.re</span>. Sinon, ChatGPT peut répondre avec sa propre météo, sans station ni heure de mesure. Testé avec l'offre ChatGPT Go.");
   });
 
+  it("puts each assistant's steps in a block of its own on /mcp, never a bare paragraph the tab's grid would split", async () => {
+    // 26/12/2026: a <p class="tab"> shown as a grid put each <b> on its own line (« ouvrez » / « Settings → Connected Apps » / …).
+    const mcp = await (await handle(get("/mcp", BROWSER), new Cache())).text();
+    expect(mcp).not.toContain('<p class="tab');
+    for (const t of ["chatgpt", "claude", "gemini", "meta", "lechat", "local"]) expect(mcp).toContain(`<div class="tab t-${t}"><p>`);
+  });
+
+  it("gives Gemini's custom apps with Google's own conditions and path, no paid plan said, on /mcp", async () => {
+    const mcp = await (await handle(get("/mcp", BROWSER), new Cache())).text();
+    const tab = mcp.slice(mcp.indexOf('<div class="tab t-gemini">'), mcp.indexOf('<div class="tab t-meta">'));
+    expect(tab).toContain("<b>Aux États-Unis seulement, pour l'instant.</b> Google ouvre les applications personnalisées de Gemini aux personnes de 18 ans et plus");
+    expect(tab).toContain("compte Google personnel (pas un compte professionnel ou scolaire), avec l'historique de Gemini activé et Gemini en anglais.");
+    expect(tab).toContain("<b>Settings → Connected Apps</b>, cliquez sur <b>Add a custom app</b>, collez l'adresse, puis <b>Next</b>.");
+    expect(tab).toContain("tapez <b>@</b> et choisissez");
+    // Not tried: the option was not offered outside the United States (26/12/2026); said, nothing claimed.
+    expect(tab).toContain("Nous n'avons pas pu l'essayer nous-mêmes.</p></div>");
+    // Google's help names no plan: none is said (26/12/2026, it was « certains abonnés Google AI Pro ou Ultra »).
+    expect(tab).not.toMatch(/AI Pro|Ultra|abonn|payant|gratuit/);
+  });
+
   it("sends Claude's users to its directory's card first, the custom connector as the other way, on /mcp", async () => {
     const FICHE = "https://claude.ai/directory/rundata-re";
     const AUTRE = "<p><b>Autre façon\u00a0:</b> <b>Personnaliser → Connecteurs → + → Ajouter un connecteur personnalisé</b>, avec l'adresse ci-dessus (sur l'offre gratuite, un seul connecteur personnalisé).</p>";
@@ -33,7 +53,7 @@ describe("who makes rundata.re, the connector's page, the legal notice, the 404 
     const mcp = await (await handle(get("/mcp", BROWSER), new Cache())).text();
     expect(mcp).toContain(`<div class="card"><h3>Claude</h3><p><b>Offre\u00a0:</b> toutes, y compris la gratuite.</p><p><b>Où\u00a0:</b> <span class="ident">rundata.re</span> est disponible dans l'annuaire des connecteurs de Claude\u00a0: <a href="${FICHE}">ouvrez sa fiche</a>, puis <b>Connecter</b>.</p>${AUTRE}</div>`);
     // The steps: the card first, then the address.
-    const step = mcp.slice(mcp.indexOf('<div class="tab t-claude">'), mcp.indexOf('<p class="tab t-gemini">'));
+    const step = mcp.slice(mcp.indexOf('<div class="tab t-claude">'), mcp.indexOf('<div class="tab t-gemini">'));
     expect(step).toContain(`<div class="tab t-claude"><p><b>Toutes les offres, y compris la gratuite.</b> <span class="ident">rundata.re</span> est disponible dans l'annuaire des connecteurs de Claude\u00a0: ouvrez <a href="${FICHE}">sa fiche</a>, puis <b>Connecter</b>. Il marche ensuite aussi dans l'appli iPhone et Android.</p>`);
     expect(step.indexOf(FICHE)).toBeGreaterThan(0);
     expect(step.indexOf(AUTRE)).toBeGreaterThan(step.indexOf(FICHE));

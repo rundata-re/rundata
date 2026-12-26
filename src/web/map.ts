@@ -45,6 +45,39 @@ export const RELIEF_PX = 1200;
 export const finLayer = (key: string) => `<g id="rf-${key}" class="rf" clip-path="url(#isl-clip)"></g>`;
 
 /**
+ * A commune's relief cut out of the finer one (scripts/build-relief-communes.ts), for its map close up: the frame of its
+ * map with a margin, at most RELIEF_COMMUNE_PX wide, the finer relief's own scale for a small commune. It alone covers
+ * all the map shows: neither the island's picture nor the finer tiles are asked while the screen needs no more pixels
+ * than it has (/enfants/cilaos at 390 px: 199 Ko instead of the island's 166 Ko and two tiles of 206 and 235 Ko).
+ * `cadres`: by commune, its place in the map's units and its size in pixels, [x, y, width, height, px wide, px high].
+ */
+export const RELIEF_COMMUNE_PX = 1100;
+/** The margin round a commune's frame that its cut keeps, a share of the frame's width: a place added near its edge. */
+export const RELIEF_COMMUNE_MARGE = 0.05;
+type Cadre = [number, number, number, number, number, number];
+const DECOUPES = (relief as unknown as { communes?: { v: string; cadres: Record<string, Cadre> } }).communes;
+export const slugRelief = (nom: string) => nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const reliefCommunePath = (nom: string) => `/relief-commune-${DECOUPES?.v}-${slugRelief(nom)}.webp`;
+
+/** The cut a commune's map takes: its frame with RELIEF_COMMUNE_MARGE, within the island's, and its size in pixels. */
+export function cadreRelief(box: number[]): Cadre {
+  const m = box[2] * RELIEF_COMMUNE_MARGE;
+  const x0 = Math.max(0, Math.floor(box[0] - m)), y0 = Math.max(0, Math.floor(box[1] - m));
+  const x1 = Math.min(W, Math.ceil(box[0] + box[2] + m)), y1 = Math.min(H, Math.ceil(box[1] + box[3] + m));
+  const px = Math.min((RELIEF_PX * RELIEF_FIN_N) / W, RELIEF_COMMUNE_PX / (x1 - x0));
+  return [x0, y0, x1 - x0, y1 - y0, Math.round((x1 - x0) * px), Math.round((y1 - y0) * px)];
+}
+
+/** The commune's cut when it covers its map's frame (within the island's), else none: the island's relief, as before. */
+function reliefCommune(nom: string, box: number[]): Cadre | undefined {
+  const c = DECOUPES?.cadres[nom];
+  if (!c) return undefined;
+  const e = 0.01;
+  const [x0, y0] = [Math.max(0, box[0]), Math.max(0, box[1])], [x1, y1] = [Math.min(W, box[0] + box[2]), Math.min(H, box[1] + box[3])];
+  return x0 >= c[0] - e && y0 >= c[1] - e && x1 <= c[0] + c[2] + e && y1 <= c[1] + c[3] + e ? c : undefined;
+}
+
+/**
  * The credit of the island's map, for a page that names its own sources (the footer then names none): the communes'
  * contours (scripts/build-island.py), and what the IGN gives when it is drawn: the relief (scripts/build-relief.py),
  * the BD ORTHO too on a map that zooms (its finer relief), the roads and the names of places (scripts/build-routes.py).
@@ -1440,7 +1473,8 @@ export const inScript = (v: unknown) => JSON.stringify(v).replace(/[<>&\/\u2028\
  * screen times the screen's density and its zoom (the island's width over its viewBox's), needs no more than
  * RELIEF_LEGER_W pixels, else RELIEF_PATH. Again when the map changes size or zooms, and for a map put in the page later
  * (laterMap(), the event `carte`); never back from RELIEF_PATH to the light one. RELIEF_PATH not there (offline, not
- * kept by the service worker): the light one.
+ * kept by the service worker): the light one. A commune's cut (`data-relief-commune`, communeMap()) not there: the light
+ * relief again, over the whole island, and the finer tiles by the zoom as on any map.
  */
 export const RELIEF_SCRIPT = `(()=>{const F=${inScript(RELIEF_PATH)},L=${inScript(RELIEF_LEGER)},LW=${RELIEF_LEGER_W},W=${W},seen=new Set();
 const pick=(im)=>{const s=im.ownerSVGElement,h=im.getAttribute("href");if(!s||h===F)return;const c=s.clientWidth||s.getBoundingClientRect().width;if(!c)return;
@@ -1450,7 +1484,9 @@ const ro=window.ResizeObserver&&new window.ResizeObserver((es)=>es.forEach((e)=>
 const take=(r)=>r.querySelectorAll("image[data-relief]").forEach((im)=>{const s=im.ownerSVGElement;if(seen.has(im)||!s)return;seen.add(im);
 im.addEventListener("error",()=>{if(im.getAttribute("href")===F){im.dataset.ko="1";im.setAttribute("href",L)}});
 if(!seen.has(s)){seen.add(s);if(ro)ro.observe(s);if(mo)mo.observe(s,{attributes:true,attributeFilter:["viewBox"]})}pick(im)});
-const go=()=>{take(document);document.addEventListener("carte",(e)=>{if(e.target.querySelectorAll)take(e.target)})};
+const cut=(r)=>r.querySelectorAll("image[data-relief-commune]").forEach((im)=>{if(seen.has(im))return;seen.add(im);const p=new window.Image();
+p.onerror=()=>{im.removeAttribute("data-relief-commune");[["x",0],["y",0],["width",W],["height",${H}]].forEach(([a,v])=>im.setAttribute(a,v));im.setAttribute("href",L);im.setAttribute("data-relief","");const s=im.ownerSVGElement;if(s)delete s.dataset.rpx;take(r)};p.src=im.getAttribute("href")});
+const go=()=>{cut(document);take(document);document.addEventListener("carte",(e)=>{if(e.target.querySelectorAll){cut(e.target);take(e.target)}})};
 if(document.readyState==="complete")go();else addEventListener("load",go,{once:true})})();`;
 
 /**
@@ -1470,8 +1506,10 @@ const later=()=>{clearTimeout(q);q=setTimeout(fin,250)};new MutationObserver(lat
 // come (`sweep`, after each tile): those of the latest view only, so that a view's last tile, coming after the
 // next view was asked, takes nothing of the next one away. A tile refused (the Géoplateforme's limit, a lost
 // connection) is asked again 1.5 s, then 3 s later, the old tiles kept meanwhile; after a third refusal, the relief shows
-// under its place until the map moves.
-export const FONDS_SCRIPT = `(()=>{const T=${inScript(Object.fromEntries(FONDS.filter((f) => f.layer).map((f) => [f.id, { credit: f.credit, attente: f.attente, layer: f.layer, format: f.format, max: f.max }])))},A=${LON0},B=${LAT0},C=${LON1},D=${LAT1},W=${W},H=${H},NS="http://www.w3.org/2000/svg",RF=${inScript(RELIEF_FIN)},RN=${RELIEF_FIN_N},RZ=${RELIEF_FIN_ZOOM};
+// under its place until the map moves. The finer relief's tiles come once the map is RELIEF_FIN_ZOOM times closer than the
+// whole island; on a commune's map with its own cut (`data-rpx`, its pixels per unit), only once the screen needs more
+// pixels than the cut has, by a tenth, and never when the cut is as fine as they are.
+export const FONDS_SCRIPT = `(()=>{const T=${inScript(Object.fromEntries(FONDS.filter((f) => f.layer).map((f) => [f.id, { credit: f.credit, attente: f.attente, layer: f.layer, format: f.format, max: f.max }])))},A=${LON0},B=${LAT0},C=${LON1},D=${LAT1},W=${W},H=${H},NS="http://www.w3.org/2000/svg",RF=${inScript(RELIEF_FIN)},RN=${RELIEF_FIN_N},RZ=${RELIEF_FIN_ZOOM},RP=${(RELIEF_PX * RELIEF_FIN_N) / W};
 const X=(o)=>(o-A)/(C-A)*W,Y=(a)=>(D-a)/(D-B)*H,lon=(x)=>A+x/W*(C-A),lat=(y)=>D-y/H*(D-B),n=(z)=>2**z,
 tlon=(t,z)=>t/n(z)*360-180,tlat=(t,z)=>Math.atan(Math.sinh(Math.PI*(1-2*t/n(z))))*180/Math.PI,
 tx=(o,z)=>Math.floor((o+180)/360*n(z)),ty=(a,z)=>{const r=a*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n(z))},r3=(v)=>String(Math.round(v*1000)/1000);
@@ -1479,7 +1517,7 @@ document.querySelectorAll(".fonds[data-fd]:not([data-on])").forEach((f)=>{const 
 let cur=null,timer=0,slow=0,pend=0,epoch=0,want=new Set();const have=new Map(),tries=new Map(),again=new Set(),quiet=()=>{clearTimeout(slow);slow=0;if(msg)msg.textContent=""},
 sweep=()=>{for(const key of want){const im=have.get(key);if(im?!im.dataset.ok:again.has(key))return}have.forEach((im,key)=>{if(!want.has(key)){im.remove();have.delete(key)}})},
 place=()=>{const p=msg&&msg.offsetParent;if(!p)return;const a=p.getBoundingClientRect(),b=svg.getBoundingClientRect();msg.style.left=b.left-a.left-p.clientLeft+8+"px";msg.style.top=b.bottom-a.top-p.clientTop-msg.offsetHeight-8+"px"};
-const rg=document.getElementById("rf-"+k),fin=()=>{const v=svg.viewBox.baseVal,s=W/RN,t=H/RN;if(cur||!rg||W/v.width<RZ)return;
+const rg=document.getElementById("rf-"+k),fin=()=>{const v=svg.viewBox.baseVal,s=W/RN,t=H/RN;const rp=+svg.dataset.rpx;if(cur||!rg||(rp?rp>=RP||(svg.clientWidth||svg.getBoundingClientRect().width)*(devicePixelRatio||1)/v.width<=rp*1.1:W/v.width<RZ))return;
 for(let c=Math.max(0,Math.floor(v.x/s));c<=Math.min(RN-1,Math.floor((v.x+v.width)/s));c++)for(let r=Math.max(0,Math.floor(v.y/t));r<=Math.min(RN-1,Math.floor((v.y+v.height)/t));r++){const id=c+"-"+r;if(rg.querySelector('[data-t="'+id+'"]'))continue;
 const im=document.createElementNS(NS,"image");im.dataset.t=id;im.setAttribute("x",c*s);im.setAttribute("y",r*t);im.setAttribute("width",s);im.setAttribute("height",t);im.setAttribute("preserveAspectRatio","none");im.setAttribute("href",RF+id+".webp");rg.appendChild(im)}};
 const draw=()=>{if(!cur)return;const v=svg.viewBox.baseVal,px=svg.getBoundingClientRect().width||340,dpp=v.width/W*(C-A)/px;
@@ -1532,6 +1570,24 @@ export interface Spot {
 const PHONE_PX = 340;
 
 /**
+ * A commune's map frame: its outline's bounds and its spots', with 8 % more, 1:1 to 4:3; `at`, the spots in the map's
+ * units (a tenth of a unit is 7 m: enough for a dot). The cut of its relief (scripts/build-relief-communes.ts) is made
+ * from the same frame.
+ */
+export function communeFrame(commune: string, spots: { lon: number; lat: number }[]): { at: number[][]; box: number[] } | undefined {
+  const shape = island.paths.find((p) => p.nom === commune);
+  if (!shape) return undefined;
+  const at = spots.map((s) => exact(s.lon, s.lat).map((v) => Math.round(v * 10) / 10));
+  let [x0, y0, x1, y1] = boundsOf(shape.d);
+  for (const [x, y] of at) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+  let w = (x1 - x0) * 1.08;
+  let h = (y1 - y0) * 1.08;
+  if (w / h < 1) w = h;
+  else if (w / h > 4 / 3) h = (w * 3) / 4;
+  return { at, box: [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h].map((v) => Math.round(v * 100) / 100) };
+}
+
+/**
  * A commune close up (the children's page of a commune): the relief and the coast as on the island's map, the other
  * communes dimmed, its outline marked, and a dot per spot. The dots keep their size on screen when the page's script
  * zooms (a stroke that does not scale); each is a link to its row, its hit area as wide as a finger on a phone and no
@@ -1541,15 +1597,8 @@ const PHONE_PX = 340;
 export function communeMap(opts: { commune: string; spots: Spot[]; label: string; id?: string; listed?: boolean }): string {
   const shape = island.paths.find((p) => p.nom === opts.commune);
   if (!shape) return "";
-  // A tenth of the map's unit is 7 m: enough for a dot.
-  const at = opts.spots.map((s) => exact(s.lon, s.lat).map((v) => Math.round(v * 10) / 10));
-  let [x0, y0, x1, y1] = boundsOf(shape.d);
-  for (const [x, y] of at) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
-  let w = (x1 - x0) * 1.08;
-  let h = (y1 - y0) * 1.08;
-  if (w / h < 1) w = h;
-  else if (w / h > 4 / 3) h = (w * 3) / 4;
-  const box = [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h].map((v) => Math.round(v * 100) / 100);
+  const { at, box } = communeFrame(opts.commune, opts.spots)!;
+  const [, , w, h] = box;
   const unit = w / PHONE_PX;
   const radii = spaced(at, at.map(() => true), 22 * unit, 9 * unit);
   const paths = island.paths.map((p) => `<path d="${p.d}"/>`).join("");
@@ -1561,14 +1610,20 @@ export function communeMap(opts: { commune: string; spots: Spot[]; label: string
       `<circle class="hit" cx="${x}" cy="${y}" r="${r2(radii[k])}"/><path class="rg" d="M${x} ${y}h0"/><path class="pt f-${esc(s.f)}" d="M${x} ${y}h0"/></a>`;
   }).join("");
   const fd = esc(opts.id ?? "c");
-  return `<svg${opts.id ? ` id="${opts.id}"` : ""} class="map terrain zoom commune" viewBox="${box.join(" ")}" data-box="${box.join(" ")}" data-fd="${fd}" data-zoom="12" role="group" aria-label="${esc(opts.label)}">` +
+  // The commune's own cut when it covers the frame, named in the page so that it comes at once (it is the page's LCP);
+  // the finer tiles then only past its scale (data-rpx, its pixels per unit of the map, FONDS_SCRIPT).
+  const cut = reliefCommune(opts.commune, box);
+  const relief = (clip: string) => cut
+    ? `<image data-relief-commune x="${cut[0]}" y="${cut[1]}" width="${cut[2]}" height="${cut[3]}" preserveAspectRatio="none" clip-path="url(#${clip})" href="${reliefCommunePath(opts.commune)}"/>`
+    : reliefImage(clip);
+  return `<svg${opts.id ? ` id="${opts.id}"` : ""} class="map terrain zoom commune" viewBox="${box.join(" ")}" data-box="${box.join(" ")}" data-fd="${fd}" data-zoom="12"${cut ? ` data-rpx="${r2(cut[4] / cut[2])}"` : ""} role="group" aria-label="${esc(opts.label)}">` +
     `<defs><g id="isl">${paths}</g><clipPath id="isl-clip">${paths}</clipPath><clipPath id="com-clip"><path d="${shape.d}"/></clipPath></defs>` +
     `<rect class="sea" x="${r2(box[0] - w)}" y="${r2(box[1] - h)}" width="${r2(w * 3)}" height="${r2(h * 3)}"/>` +
     `<use href="#isl" class="coast"/><use href="#isl" class="land"/>` +
-    reliefImage("isl-clip") +
+    relief("isl-clip") +
     // The island dimmed, then the commune's relief again over it, clear; the finer relief and the IGN's tiles likewise.
     finLayer(fd) + `<g id="fd-${fd}" class="fd"></g>` +
-    `<use href="#isl" class="dim"/>${reliefImage("com-clip")}` +
+    `<use href="#isl" class="dim"/>${relief("com-clip")}` +
     `<use href="#rf-${fd}" clip-path="url(#com-clip)"/>` +
     `<use href="#fd-${fd}" clip-path="url(#com-clip)"/>` +
     roadsLayer(box) + `<path class="hl" d="${shape.d}"/>` +

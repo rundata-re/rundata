@@ -26,20 +26,37 @@ function map(width: number, vb = W, href?: string) {
   return { svg, image, href: () => attrs.get("href"), fail: () => on.get("error")!() };
 }
 
+/** A commune's map with its own cut (communeMap()), `width` px on screen, its viewBox `vb` wide. */
+function cut(width: number, vb: number) {
+  const attrs = new Map<string, string>([["href", "/relief-commune-x-cilaos.webp"], ["data-relief-commune", ""], ["x", "140"], ["y", "190"]]);
+  const svg = { clientWidth: width, getBoundingClientRect: () => ({ width }), viewBox: { baseVal: { width: vb } }, dataset: { rpx: "5" } as Record<string, string>, querySelectorAll: () => [image] };
+  const image = {
+    ownerSVGElement: svg,
+    dataset: {} as Record<string, string>,
+    getAttribute: (k: string) => attrs.get(k) ?? null,
+    setAttribute: (k: string, v: string) => void attrs.set(k, String(v)),
+    removeAttribute: (k: string) => void attrs.delete(k),
+    addEventListener: () => {},
+  };
+  return { svg, image, attrs };
+}
+
 /** RELIEF_SCRIPT run on `maps`, the page `state` (« complete » once loaded), at `dpr`. */
-function run(maps: ReturnType<typeof map>[], dpr = 2, state = "complete") {
+function run(maps: ReturnType<typeof map>[], dpr = 2, state = "complete", cuts: ReturnType<typeof cut>[] = []) {
   const resized: Fn[] = [];
   const mutated: Fn[] = [];
   const page = new Map<string, Fn>();
   const doc = new Map<string, Fn>();
+  const probes: { src: string; fail: () => void }[] = [];
   const window = {
     devicePixelRatio: dpr,
     ResizeObserver: class { constructor(f: Fn) { resized.push(f); } observe() {} },
     MutationObserver: class { constructor(f: Fn) { mutated.push(f); } observe() {} },
+    Image: class { onerror?: Fn; set src(u: string) { probes.push({ src: u, fail: () => this.onerror!() }); } },
   };
   const document = {
     readyState: state,
-    querySelectorAll: () => maps.map((m) => m.image),
+    querySelectorAll: (q: string) => (q.includes("data-relief-commune") ? cuts.map((c) => c.image) : maps.map((m) => m.image)),
     addEventListener: (t: string, f: Fn) => void doc.set(t, f),
   };
   new Function("window", "document", "addEventListener", RELIEF_SCRIPT)(window, document, (t: string, f: Fn) => void page.set(t, f));
@@ -50,7 +67,8 @@ function run(maps: ReturnType<typeof map>[], dpr = 2, state = "complete") {
       m.svg.viewBox.baseVal.width = vb;
       mutated.forEach((f) => (f as (e: unknown) => void)([{ target: m.svg }]));
     },
-    comes: (m: ReturnType<typeof map>) => (doc.get("carte") as (e: unknown) => void)({ target: { querySelectorAll: () => [m.image] } }),
+    comes: (m: ReturnType<typeof map>) => (doc.get("carte") as (e: unknown) => void)({ target: { querySelectorAll: (q: string) => (q.includes("data-relief-commune") ? [] : [m.image]) } }),
+    probes,
   };
 }
 
@@ -117,5 +135,18 @@ describe("the relief's file of a map, named once the page has loaded", () => {
     const page = run([]);
     page.comes(m);
     expect(m.href()).toBe(RELIEF_LEGER);
+  });
+
+  it("leaves a commune's own cut alone, and takes the light relief over the whole island when the cut cannot be had", () => {
+    const c = cut(340, 200);
+    const page = run([], 3, "complete", [c]);
+    expect(c.attrs.get("href")).toBe("/relief-commune-x-cilaos.webp");
+    expect(page.probes.map((p) => p.src)).toEqual(["/relief-commune-x-cilaos.webp"]);
+    page.probes[0].fail();
+    expect(c.attrs.has("data-relief-commune")).toBe(false);
+    expect([c.attrs.get("x"), c.attrs.get("y"), c.attrs.get("width")]).toEqual(["0", "0", String(W)]);
+    expect(c.attrs.get("href")).toBe(RELIEF_LEGER);
+    // The finer tiles by the zoom again, as on any map.
+    expect(c.svg.dataset.rpx).toBeUndefined();
   });
 });

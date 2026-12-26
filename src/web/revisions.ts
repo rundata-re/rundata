@@ -74,8 +74,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Azenda.re's read with its day when its copy is not of the day, « lu le 02/12 à 10:19 » (luAzenda, 24/12/2026).
   // Azenda.re's read with its day always, « lu le 31/12 à 10:19 », its day left out at the view on that day (luDuJour, 25/12/2026).
   // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
+  // « site de la commune de Trois-Bassins », as the commune writes its name (26/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  agenda: 69,
+  agenda: 70,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
@@ -124,7 +125,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // the address, with « Position d'après … » (position_annuaire, 24/11/2026); the journée of the commune reads this copy.
   // The fibre's share at the end of September 2026 (Arcep) and the places for the children under 3 of the Cnaf's latest release (14/12/2026).
   // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
-  commune: 36,
+  // « site de la commune de Trois-Bassins », as the commune writes its name (26/12/2026).
+  commune: 37,
   // A La Créole notice with the hours and the streets it writes (« de 8h à 15h », « secteur suivant : »).
   // A commune whose water the ARS shares between distributors read when one of them is (L'Étang-Salé, runéo's notices).
   // What to know after a cut in the words of the ARS La Réunion's leaflet, with its link (14/11/2026).
@@ -216,8 +218,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The mairies' news: their illuminations announced with their days (22/12/2026).
   // Azenda.re's read with its day always in the rows' `source_due`, as /evenements (25/12/2026).
   // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
+  // « site de la commune de Trois-Bassins », as the commune writes its name (26/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 28,
+  enfants: 29,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).

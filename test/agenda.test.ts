@@ -1490,11 +1490,11 @@ describe("agenda", () => {
     expect(by("Ville du Port").some((e) => e.description)).toBe(true);
     // Les Trois-Bassins's legal notice asks for « Commune de Trois-Bassins – trois-bassins.re » as the source.
     expect(by("Commune de Trois-Bassins").length).toBeGreaterThan(0);
-    expect(by("Commune de Trois-Bassins").every((e) => e.source === "site de la commune des Trois-Bassins (Commune de Trois-Bassins \u2013 trois-bassins.re), lu le samedi 24/10 à 08:00")).toBe(true);
+    expect(by("Commune de Trois-Bassins").every((e) => e.source === "site de la commune de Trois-Bassins (Commune de Trois-Bassins \u2013 trois-bassins.re), lu le samedi 24/10 à 08:00")).toBe(true);
     // The rows of the pages say them with the hour the terms ask; the others' hour once per source under the list (web/agenda.ts luesNote).
     const due = (p: string) => by(p).map((e) => (e as Row & { source_due?: string }).source_due);
     expect(due("Ville du Port").every((x) => x === "site de la commune du Port (©\u00a0www.ville-port.re), lu le samedi 24/10 à 08:00")).toBe(true);
-    expect(due("Commune de Trois-Bassins").every((x) => x === "site de la commune des Trois-Bassins (Commune de Trois-Bassins \u2013 trois-bassins.re), lu le samedi 24/10 à 08:00")).toBe(true);
+    expect(due("Commune de Trois-Bassins").every((x) => x === "site de la commune de Trois-Bassins (Commune de Trois-Bassins \u2013 trois-bassins.re), lu le samedi 24/10 à 08:00")).toBe(true);
     expect(due("Ville de Saint-André").every((x) => x === "site de la commune de Saint-André, lu le samedi 24/10 à 08:00")).toBe(true);
     expect(due("Ville du Tampon").every((x) => x === undefined)).toBe(true);
     expect(by("Mairie de Saint-Paul")[0].source).toBe("site de la commune de Saint-Paul, lu le samedi 24/10 à 08:00");
@@ -1517,7 +1517,7 @@ describe("agenda", () => {
     const inTool = (p: string): (Row & { lu_le?: string; image?: string })[] => tool.evenements.filter((e: Row) => e.publie_par === p);
     expect(inTool("Ville du Port").every((e) => e.source === "site de la commune du Port (©\u00a0www.ville-port.re), lu le samedi 24/10 à 08:00")).toBe(true);
     expect(inTool("Commune de Trois-Bassins").length).toBeGreaterThan(0);
-    expect(inTool("Commune de Trois-Bassins").every((e) => e.source === "site de la commune des Trois-Bassins (Commune de Trois-Bassins \u2013 trois-bassins.re), lu le samedi 24/10 à 08:00")).toBe(true);
+    expect(inTool("Commune de Trois-Bassins").every((e) => e.source === "site de la commune de Trois-Bassins (Commune de Trois-Bassins \u2013 trois-bassins.re), lu le samedi 24/10 à 08:00")).toBe(true);
     expect(tool.sources.some((s: { attribution: string }) => s.attribution === "Commune de Trois-Bassins \u2013 trois-bassins.re")).toBe(true);
     expect(inTool("Ville du Tampon").every((e) => e.source === undefined && e.lu_le === "samedi 24/10 à 08:00")).toBe(true);
     expect(inTool("Mairie de Saint-Paul").every((e) => e.source === undefined)).toBe(true);

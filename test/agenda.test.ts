@@ -294,6 +294,44 @@ describe("agenda", () => {
     expect(COVERED).not.toContain(undefined);
   });
 
+  // 26/12/2026: petite-ile.re did not answer from 24/12 at 16:11. Its agenda, read at the question, served its copy for 47
+  // hours: /evenements said « d'après les agendas lus le 24/12 à 16:11 », the tool dated its answer by it, and neither
+  // named it among the agendas without a recent read.
+  it("names an agenda read at the question whose readings fail since its copy, and leaves its time out of the answer's", async () => {
+    let t = NOW.getTime();
+    const store = new MemoryStore();
+    const at = () => new Cache(store, () => t);
+    // The scheduled event's agendas, never read here, are named whatever happens: only Petite-Île's line is looked at.
+    const petite = (b: { non_lus?: string[] }) => (b.non_lus ?? []).filter((x) => x.startsWith("Ville de Petite-Île"));
+    expect(petite(body(await agenda(at(), "Petite-Île", undefined, undefined, NOW)))).toEqual([]);
+    t += 47 * 3600_000;
+    down = /petite-ile/;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const later = new Date(t);
+      const said = "Ville de Petite-Île : lu le 24/10 à 08:00, sans succès depuis (dernier essai le 26/10 à 07:00)";
+      const b = body(await agenda(at(), "Petite-Île", undefined, undefined, later));
+      expect(petite(b)).toEqual([said]);
+      expect(b.resume).toContain("sans lecture récente : Ville de Petite-Île, lu le 24/10 à 08:00, sans succès depuis (dernier essai le 26/10 à 07:00)");
+      // Its events still given, the answer dated by the agendas read since.
+      expect(b.evenements.some((e: { publie_par: string }) => e.publie_par === "Ville de Petite-Île")).toBe(true);
+      const copy = await buildAgenda(at(), later);
+      expect(copy.lus_le).toBe(later.toISOString());
+      const html = agendaPage("https://rundata.re", { value: copy, fetchedAt: later, stale: false }, later);
+      expect(html).toContain("Ville de Petite-Île, lu le 24/10 à 08:00, sans succès depuis (dernier essai le 26/10 à 07:00)");
+      expect(html).toContain("Agendas sans lecture récente : ");
+      expect(html).not.toContain("agendas lus le 24/10 à 08:00");
+      // Read again: no longer said.
+      down = undefined;
+      t += 3600_000;
+      expect(petite(body(await agenda(at(), "Petite-Île", undefined, undefined, new Date(t))))).toEqual([]);
+    } finally {
+      err.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   describe("an agenda read by the scheduled event (the volley league)", () => {
     let urls: string[];
     let league: () => Response;

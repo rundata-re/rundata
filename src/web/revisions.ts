@@ -75,8 +75,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Azenda.re's read with its day always, « lu le 31/12 à 10:19 », its day left out at the view on that day (luDuJour, 25/12/2026).
   // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
   // « site de la commune de Trois-Bassins », as the commune writes its name (26/12/2026).
+  // An agenda read at the question still served but whose readings fail since, in non_lus, its time left out of « agendas lus le » (26/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  agenda: 70,
+  agenda: 71,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
@@ -222,8 +223,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Azenda.re's read with its day always in the rows' `source_due`, as /evenements (25/12/2026).
   // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
   // « site de la commune de Trois-Bassins », as the commune writes its name (26/12/2026).
+  // An agenda read at the question still served but whose readings fail since, in non_lus, its time left out of « agendas lus le » (26/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 29,
+  enfants: 30,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).

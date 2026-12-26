@@ -73,8 +73,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The rows name their source without the hour of the read, said once per source under the list (`source_due`, 23/12/2026).
   // Azenda.re's read with its day when its copy is not of the day, « lu le 02/12 à 10:19 » (luAzenda, 24/12/2026).
   // Azenda.re's read with its day always, « lu le 31/12 à 10:19 », its day left out at the view on that day (luDuJour, 25/12/2026).
+  // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  agenda: 68,
+  agenda: 69,
   // The sensors of sensors.social besides Sensor.Community's: each value with its network, and its credit (09/11/2026).
   // Tomorrow's index by commune, when Atmo Réunion diffused it, under the day's (21/11/2026).
   // The communes at the worst « pour Le Port et Saint-Pierre », counted beyond 3; tomorrow « Pas une mesure : … » (21/11/2026).
@@ -122,7 +123,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its mairie and justice at the point of OpenStreetMap or the Base adresse nationale when the annuaire's is far from
   // the address, with « Position d'après … » (position_annuaire, 24/11/2026); the journée of the commune reads this copy.
   // The fibre's share at the end of September 2026 (Arcep) and the places for the children under 3 of the Cnaf's latest release (14/12/2026).
-  commune: 35,
+  // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
+  commune: 36,
   // A La Créole notice with the hours and the streets it writes (« de 8h à 15h », « secteur suivant : »).
   // A commune whose water the ARS shares between distributors read when one of them is (L'Étang-Salé, runéo's notices).
   // What to know after a cut in the words of the ARS La Réunion's leaflet, with its link (14/11/2026).
@@ -143,8 +145,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Sudéau's communiqués named after « Pas d'avis » there (GUIDES_AVIS, 27/11/2026).
   // A distributor's site that answered and could not be read said apart (`injoignable[].illisible`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   // The day of a CISE Réunion cut read in its start sentence, not the notice's own date above it (22/12/2026).
+  // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
   // Built again with Saint-Joseph's water notices from its feed, kept with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  coupures: 31,
+  coupures: 32,
   // Saint-André's notices read again, with its written agreement of 16/11/2026.
   // The notices of Cilaos, Saint-Philippe and Sainte-Suzanne read as the communes' public information (20/11/2026).
   // A notice written in the bold letters of Unicode read (Saint-André's of 19/11/2026, typographie.ts `unstyled`).
@@ -212,8 +215,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // pool's hours by month, not read, leave it its sentence « non publiés ».
   // The mairies' news: their illuminations announced with their days (22/12/2026).
   // Azenda.re's read with its day always in the rows' `source_due`, as /evenements (25/12/2026).
+  // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
   // Built again with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  enfants: 27,
+  enfants: 28,
   // Un jour incomplet dit jusqu'à quelle heure, jamais présenté entier (10/11/2026).
   // Les records des six stations de référence rangés dans la copie (`records_reference`), pour le bloc Records de /meteo.
   // Hier heure par heure aux pluviomètres d'une commune, gardé à 00:20, tant que l'archive horaire ne l'a pas (avis n° 22).
@@ -417,7 +421,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   "agenda:lrvb": 7,
   "agenda:saint_paul": 6,
   "agenda:le_port": 6,
-  "agenda:trois_bassins": 6,
+  // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
+  "agenda:trois_bassins": 7,
   "agenda:sainte_marie": 6,
   // A show without a venue in its field placed where its text says (lieuDit, « Bouches Cousues »); the events not yet
   // over, as the WordPress agendas above, a show of tonight included (« Bouches Cousues » of 05/11 20:00).
@@ -462,7 +467,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // Saint-Joseph's feed and Les Avirons's sitemap, two sites more (24/11/2026).
   // Saint-Joseph's notices from the hourly read of its news, with the hour of that read (`lu_le`, 27/11/2026).
   // The day of a CISE Réunion cut read in its start sentence, not the notice's own date above it (22/12/2026).
-  "avis-eau:flux": 10,
+  // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
+  "avis-eau:flux": 11,
   // The date and the cause of a notice parted by « · » (avis(), Sentier Bayonne).
   "onf:sentiers": 1,
   // The index of that map for the trails' pages (tools/sentiers.ts `repere`): it keeps `horsCarte`'s sentence, so a

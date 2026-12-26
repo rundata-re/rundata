@@ -20,7 +20,7 @@
  * A site of a commune whose source is not read (autorisations.ts) is never shown: nothing is missing here because of
  * its silence, it is not read anyway. The table may not exist yet: every call then does nothing.
  */
-import { de } from "./articles.js";
+import { deOrganisme } from "./articles.js";
 import { UA_RUNDATA } from "./http.js";
 import { count } from "./budget.js";
 import { contexte } from "./contexte.js";
@@ -482,11 +482,11 @@ export const jourHeure = (t: number) => `${jour(t)} à ${iso(t).slice(11, 16)}`;
 
 /**
  * « le site du Quotidien », « le site d'Imaz Press », « le site de l'OVPF », « le site de Sudéau », « le site de la Ville
- * de Saint-Denis », « le site du TCO », « le site des Eaux de La Possession » (the publisher's article, as tools/appel.ts
- * says it).
+ * de Saint-Denis », « le site du TCO », « le site des Eaux de La Possession », « le site de la Fédération française de
+ * volley », « le site de la DGFiP »: the publisher's article from its first word (articles.ts ORGANISMES), for the page
+ * and the tool alike.
  */
-export const siteDe = (nom: string) =>
-  `le site ${/^(?:Ville|Mairie|Commune|CINOR|CIREST|CIVIS|CASUD)\b/u.test(nom) ? `de la ${nom}` : /^TCO\b/u.test(nom) ? `du ${nom}` : /^Eaux\b/u.test(nom) ? `des ${nom}` : de(nom)}`;
+export const siteDe = (nom: string) => `le site ${deOrganisme(nom)}`;
 
 /** The words of a row's state: « sans réponse depuis le 24/10 »… */
 export function statutEnMots(l: Public): string {

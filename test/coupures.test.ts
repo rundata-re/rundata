@@ -7,7 +7,7 @@ import { communesIn, cut, extract, lecture, lifts, operatorOf, parseCilaos, pars
 import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
-import { arretesSection, coupuresCommunePage, waterLive } from "../src/web/coupures.js";
+import { arretesSection, coupuresCommunePage, derniersAvis, waterLive } from "../src/web/coupures.js";
 import { enCours, parseArretes } from "../src/providers/arretes-travaux.js";
 import { buildCoupures } from "../src/web/data.js";
 import { couvertureCourte, coupuresLive, coupuresPage, noticeCard, noticesHead } from "../src/web/domains.js";
@@ -1185,7 +1185,7 @@ describe("coupures d'eau", () => {
       "Travaux de maintenance : la distribution d’eau interrompue ce mercredi sur plusieurs secteurs",
     ]);
     expect(list[0]).toMatchObject({ forme: "image", texte: "", communes: ["Saint-Leu"], lien: "https://www.saintleu.re/actualite/coupure-deau-pointe-des-chateaux.php" });
-    expect(list[2]).toMatchObject({ distributeur: "Derichebourg Aqua OI, par la commune de Saint-Leu", publie: "2026-07-08T10:30:23.000Z", secteurs: [], ne_pas_boire: false });
+    expect(list[2]).toMatchObject({ distributeur: "Derichebourg Aqua OI, sur le site de la commune de Saint-Leu", publie: "2026-07-08T10:30:23.000Z", secteurs: [], ne_pas_boire: false });
     // The sentence that says the cut, cut short: never the whole notice.
     // Stopped right after the colon, never in the middle of the streets: those are in the notice, its link says so.
     expect(list[2]).toMatchObject({ texte: "Cette intervention nécessite l’interruption de la distribution en eau, le jeudi 09 juillet et vendredi 10 juillet 2026 de 08h à 18h, sur les secteurs suivants : […]", extrait_coupe: true });
@@ -1266,7 +1266,7 @@ describe("coupures d'eau", () => {
     const sp = body(await coupuresEau(c(), "Saint-Philippe", new Date(t)));
     expect(sp.avis).toHaveLength(1);
     expect(sp.avis[0]).toMatchObject({
-      titre: "Sudéau – interruption de la distribution en eau le 25 novembre 2026", distributeur: "Sudéau, par la commune de Saint-Philippe",
+      titre: "Sudéau – interruption de la distribution en eau le 25 novembre 2026", distributeur: "Sudéau, sur le site de la commune de Saint-Philippe",
       coupure: { de: "mercredi 25/11 à 07:00", a: "mercredi 25/11 à 14:00" }, secteurs_dits: "Tamaka, Tremblet",
       lien: "https://saintphilippe.re/sudeau-interruption-de-la-distribution-en-eau-le-25-novembre-2026/",
     });
@@ -1280,12 +1280,16 @@ describe("coupures d'eau", () => {
     expect(tb.map((n) => n.titre)).toEqual(["Information La créole – Lavage du réservoir Cocâtre"]);
     expect(tb[0]).toMatchObject({ communes: ["Les Trois-Bassins"], debut: "2026-11-05T09:00", fin: "2026-11-05T17:00", lien: "https://trois-bassins.re/information-la-creole-lavage-du-reservoir-cocatre/" });
     expect(tb[0].texte).toContain("principalement le chemin Hibon et le chemin Marocain");
+    // Said after « publié le … par » on the page, and after « d'après » by the tool: « par » once (26/12/2026).
+    expect(tb[0].distributeur).toBe("La Créole, sur le site de la commune de Trois-Bassins");
+    const w = { coupures: { value: { derniers_avis: { "Les Trois-Bassins": [{ publie: tb[0].publie, titre: tb[0].titre, distributeur: tb[0].distributeur, lien: tb[0].lien }] } }, fetchedAt: new Date(), stale: false } } as never;
+    expect(derniersAvis("Les Trois-Bassins", w, [])).toMatch(/publié le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2} par La Créole, sur le site de la commune de Trois-Bassins<\/span>/);
     // Le Tampon: Sudéau's notices among the town's news (its search feed for « sudéau »), the notice alone, without its
     // reference lines nor the page around it; the agency's closing and the Insee's survey left out.
     const lt = parseLeTampon(fixture("le-tampon.xml"));
     expect(lt.map((n) => n.titre)).toEqual(["Communiqué : SUDÉAU – Dégradation de l’eau", "Communiqué : SUDÉAU – Travaux de raccordement"]);
     expect(lt[1]).toMatchObject({
-      distributeur: "Sudéau, par la ville du Tampon", communes: ["Le Tampon"], publie: "2026-06-05T11:46:52.000Z", debut: "2026-06-12T08:00", fin: "2026-06-12T15:30",
+      distributeur: "Sudéau, sur le site de la ville du Tampon", communes: ["Le Tampon"], publie: "2026-06-05T11:46:52.000Z", debut: "2026-06-12T08:00", fin: "2026-06-12T15:30",
       secteurs: ["Rue Gorbatchev partie basse", "Rue du Général Bigeard", "Rue Victor Hugo"], ne_pas_boire: false,
       lien: "https://letampon.fr/actualites/communique-sudeau-travaux-de-raccordement-050626/",
     });
@@ -1305,7 +1309,7 @@ describe("coupures d'eau", () => {
     pi = await petite();
     // One page of its site per read, never two: the notice's page, the feed kept from the read before.
     expect(asked.filter((u) => u.includes("petite-ile"))).toEqual(["https://www.petite-ile.re/taxonomy/term/301/feed", "https://www.petite-ile.re/actualites/news/coupures-deau-45"]);
-    expect(pi[0]).toMatchObject({ titre: "Coupures d’eau", debut: "2026-11-16T10:00", distributeur: "SPL Sources et Eaux, par la ville de Petite-Île" });
+    expect(pi[0]).toMatchObject({ titre: "Coupures d’eau", debut: "2026-11-16T10:00", distributeur: "SPL Sources et Eaux, sur le site de la ville de Petite-Île" });
     expect(pi[0].forme).toBeUndefined();
     expect(pi[0].texte).toContain("Rue Karl de Lavergne");
     // The next read: the feed again, every page of the last 60 days' 3 newest read; no notice's page read twice.
@@ -1324,7 +1328,7 @@ describe("coupures d'eau", () => {
     const sj = parseSaintJoseph(fixture("saint-joseph.xml"));
     expect(sj).toHaveLength(1);
     expect(sj[0]).toMatchObject({
-      titre: "Sudéau : Perturbations et coupures d’eau sur certains secteurs", distributeur: "Sudéau, par la ville de Saint-Joseph", communes: ["Saint-Joseph"],
+      titre: "Sudéau : Perturbations et coupures d’eau sur certains secteurs", distributeur: "Sudéau, sur le site de la ville de Saint-Joseph", communes: ["Saint-Joseph"],
       publie: "2015-05-26T03:03:00.000Z", lien: "https://saintjoseph.re/Sudeau-Perturbations-et-coupures-d",
       texte: "Perturbations et coupures d’eau à prévoir en raison des problèmes de production électrique sur la Centrale du Gol :",
     });
@@ -1358,7 +1362,7 @@ describe("coupures d'eau", () => {
     const avirons = async () => (await enCron(() => lecture(c()))).value.find((f) => f.de === "de la commune des Avirons")!.avis;
     let av = await avirons();
     expect(av).toHaveLength(4);
-    expect(av[0]).toMatchObject({ titre: "Distribution exceptionnelle de pack deau au tevelave le mardi 19 novembre 2024", forme: "page", distributeur: "CISE Réunion, par la commune des Avirons", communes: ["Les Avirons"], texte: "" });
+    expect(av[0]).toMatchObject({ titre: "Distribution exceptionnelle de pack deau au tevelave le mardi 19 novembre 2024", forme: "page", distributeur: "CISE Réunion, sur le site de la commune des Avirons", communes: ["Les Avirons"], texte: "" });
     t += 16 * 60_000;
     av = await avirons();
     expect(asked.filter((u) => u.includes("mairie-avirons"))).toEqual([

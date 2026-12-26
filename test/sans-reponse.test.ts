@@ -2,8 +2,14 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
+import { ORGANISMES, premierMot } from "../src/articles.js";
+import { HOTES_MEDIAS } from "../src/providers/actualites.js";
+import { HOTES_AGENDAS } from "../src/providers/agenda.js";
 import { AUTORISATIONS } from "../src/providers/autorisations.js";
+import { HOTES_EAU } from "../src/providers/avis-eau.js";
+import { HOTES_COURANT } from "../src/providers/coupures-courant.js";
 import * as sr from "../src/sans-reponse.js";
+import { toutesLesSources } from "../src/server.js";
 import { matches, sitesSansReponse } from "../src/tools/sans-reponse.js";
 import { sansReponsePage } from "../src/web/sans-reponse.js";
 import { typo } from "../src/web/typo.js";
@@ -376,7 +382,7 @@ describe("what is shown", () => {
     const all = JSON.parse((await sitesSansReponse(new Cache(), undefined, MORNING)).content[0].text);
     expect(all.resume).toBe("1 site public sans réponse ce 26/10, revérifié chaque jour\u00a0; le plus ancien depuis le 21/10 (le site de l'OVPF-IPGP).");
     expect(all.sites[0]).toEqual({ site: "le site de l'OVPF-IPGP", statut: "sans réponse", depuis: "21/10", constat: "pas de réponse dans le délai", manque_ici: "les bulletins et communiqués de l'OVPF sur le Piton de la Fournaise", lien: "https://www.ipgp.fr/" });
-    expect(all.sites[1]).toMatchObject({ site: "le site de NOAA CoastWatch", statut: "répond de nouveau", depuis: "25/10" });
+    expect(all.sites[1]).toMatchObject({ site: "le site de la NOAA CoastWatch", statut: "répond de nouveau", depuis: "25/10" });
     expect(all.page).toBe("https://rundata.re/sites-sans-reponse");
     const volcan = JSON.parse((await sitesSansReponse(new Cache(), "volcan", MORNING)).content[0].text);
     expect(volcan.sites.map((s: { site: string }) => s.site)).toEqual(["le site de l'OVPF-IPGP"]);
@@ -404,6 +410,18 @@ describe("a site's name in a sentence", () => {
     expect(["Le Quotidien", "Imaz Press", "l'OVPF", "Sudéau", "Clicanoo"].map(sr.siteDe)).toEqual(["le site du Quotidien", "le site d'Imaz Press", "le site de l'OVPF", "le site de Sudéau", "le site de Clicanoo"]);
     // As listed live: « le site de Ville de Saint-Denis ».
     expect(["Ville de Saint-Denis", "TCO"].map(sr.siteDe)).toEqual(["le site de la Ville de Saint-Denis", "le site du TCO"]);
+    // As listed live on 26/12/2026: « le site de Fédération française de volley », « de DGFiP », « de NASA », « de Territoire de l'Ouest ».
+    expect(["Fédération française de volley", "DGFiP, Cerema", "NASA GSFC OBPG, diffusé par NOAA CoastWatch West Coast (PFEG)", "Territoire de l'Ouest (TCO)", "IGN", "Ministères économiques et financiers (DGCCRF)", "Météo-France", "OVPF-IPGP", "runéo", "La Créole"].map(sr.siteDe)).toEqual([
+      "le site de la Fédération française de volley", "le site de la DGFiP, Cerema", "le site de la NASA GSFC OBPG, diffusé par NOAA CoastWatch West Coast (PFEG)", "le site du Territoire de l'Ouest (TCO)", "le site de l'IGN",
+      "le site des Ministères économiques et financiers (DGCCRF)", "le site de Météo-France", "le site de l'OVPF-IPGP", "le site de runéo", "le site de La Créole",
+    ]);
+  });
+
+  it("knows the article of every publisher the server names, with its first word or its own article", () => {
+    const noms = new Set([...toutesLesSources().map((s) => s.organisme), ...[HOTES_MEDIAS, HOTES_EAU, HOTES_COURANT, HOTES_AGENDAS].flatMap((d) => Object.values(d).map((h) => h.nom))]);
+    expect(noms.size).toBeGreaterThan(100);
+    // A new publisher: its first word goes into ORGANISMES (articles.ts), with its article or `null`.
+    expect([...noms].filter((n) => !(premierMot(n) in ORGANISMES) && !/^(?:(?:Le|La|Les)\s|L')/u.test(n))).toEqual([]);
     const lq: sr.Ligne = { hote: "lequotidien.re", url: "https://www.lequotidien.re/", nom: "Le Quotidien", theme: "Actualités", manque: null, page: null, sources: [], statut: "injoignable", premier_echec: T, constat: "delai", revenu_le: null, dernier_essai: T, n403: 0, verifier: null } as unknown as sr.Ligne;
     expect(sansReponsePage("https://rundata.re", [lq], T)).toContain(">le site du Quotidien</a>");
   });

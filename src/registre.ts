@@ -130,6 +130,7 @@ const SHARED_FROM: Record<string, string[]> = {
   "web:calendrier": ["src/tools/calendrier.ts"],
   "web:sport": ["src/tools/sport.ts", "src/providers/sport.ts"],
   seismes: ["src/providers/seismes.ts"],
+  "tco:communiques": ["src/providers/tco-communiques.ts"],
   "onf:sentiers": ["src/providers/sentiers.ts"],
   "web:volcan": ["src/tools/volcan.ts", "src/providers/ovpf-pdf.ts", "src/providers/ovpf-bulletin.ts"],
   "web:courant": ["src/tools/courant.ts"],
@@ -160,7 +161,7 @@ const SHARED_KV: Record<string, number> = { "web:air": 2, "web:electricite": 1, 
 const SHARED_KV_WRITES: Record<string, number> = { "web:electricite": 1, "web:volcan": 1 };
 
 // Never built alone over MEASURED: their CPU is that of the page that shows them; the vigilance's and the rivers', measured in Node; the earthquakes' and the ONF's map's, estimated from /volcan's and /sentiers's.
-const SHARED_ESTIMATED = new Set(["web:coupures", "metar", "vigilance", "seismes", "onf:sentiers", "web:crues", "mer:satellites", "web:calendrier", "web:chiffres", "web:chiffres:evenements"]);
+const SHARED_ESTIMATED = new Set(["web:coupures", "metar", "vigilance", "seismes", "onf:sentiers", "web:crues", "mer:satellites", "web:calendrier", "web:chiffres", "web:chiffres:evenements", "tco:communiques"]);
 
 const sharedEntry = (s: Shared, after: boolean): Entry => ({
   id: s.key,

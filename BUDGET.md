@@ -18,8 +18,8 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 
 | contrôle | valeur | limite |
 |---|---:|---:|
-| pire passage planifié, sous-requêtes | 578 | 720 |
-| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 570 | 8 500 |
+| pire passage planifié, sous-requêtes | 580 | 720 |
+| pire passage planifié, queues comprises, sous-requêtes (limite de la plateforme moins 15 %) | 3 572 | 8 500 |
 | queue « envoi des alertes », sous-requêtes | 2 032 | 2 300 |
 | queue « carte du CMRS », sous-requêtes | 23 | 100 |
 | queue « trace du CMRS », sous-requêtes | 10 | 100 |
@@ -43,8 +43,8 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | queue « connecteurs », sous-requêtes | 22 | 100 |
 | queue « veille », sous-requêtes | 2 | 100 |
 | queue « espace club », sous-requêtes | 4 | 100 |
-| pire passage planifié, appels KV et D1 | 223 | 1 000 |
-| pire passage planifié, CPU (ms) | 12 498 | 30 000 |
+| pire passage planifié, appels KV et D1 | 224 | 1 000 |
+| pire passage planifié, CPU (ms) | 12 513 | 30 000 |
 | pire passage planifié, mémoire déclarée (Mo) | 124 | 128 |
 | passage le plus chargé (cadences les plus courtes), sous-requêtes | 229 | 720 |
 | vue la plus chère, sous-requêtes | 100 | 200 |
@@ -55,19 +55,19 @@ Les chiffres « mesuré » sont le plus haut relevé du 23/10/2026 23:07 au 25
 | tâche planifiée à part meteor:jours, sous-requêtes | 2 | 100 |
 
 - Pire passage planifié : toutes les entrées planifiées dues ensemble, à froid (après un déploiement), sauf les queues, contre 720.
-- Queues : 23 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 570), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
+- Queues : 23 lectures lancées après celles de la tâche, chacune dans son propre budget, de 100 sous-requêtes sauf mention dans le tableau ci-dessus (src/worker.ts), dans la même invocation. Elles ne prennent rien aux 720. Le pire passage, queues comprises (3 572), reste sous la limite de la plateforme, 10 000 sous-requêtes par invocation, moins 15 % de marge ; les appels KV et D1, le CPU et la mémoire se comptent aussi queues comprises.
 - Mémoire : déclarée par les lectures d'un fichier de plusieurs Mo (irve:etat, 30 Mo au pic, antennes:hors-service, 15 Mo au pic, cpf:formations, 10 Mo au pic, uv:meteofrance, 12 Mo au pic, radar:6h, 7 Mo au pic, radar:7j, 10 Mo au pic, emploi:offres, 5 Mo au pic, marches-publics:textes, 25 Mo au pic, clubs:annuaire, 10 Mo au pic), face aux 128 Mo d'un isolat ; les autres ne la déclarent pas.
 - Passage le plus chargé selon les décalages, cadences habituelles : 02:10 UTC, 163 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, web:actualites, web:coupures, web:mer, web:calendrier, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
 - Le même, cadences les plus courtes (volcan en alerte, satellites en retard, carburants en fin de mois) : 00:30 UTC, 229 sous-requêtes (arome:veille, partagees:liste, vigilance, actualites:fil, web:bus, web:crues, mer:passages, web:volcan, web:enfants, web:chiffres:evenements, alertes:etat, vigilance:carte, agendas:planifies, sans-reponse:echecs, copies:echecs, meteofrance:jeton, meteofrance:stations).
-- Sans les décalages des copies partagées (toutes dues à 00:00 UTC), cadences les plus courtes : 530 sous-requêtes à 06:00 UTC.
+- Sans les décalages des copies partagées (toutes dues à 00:00 UTC), cadences les plus courtes : 532 sous-requêtes à 06:00 UTC.
 - Vue la plus chère : /communes/*, 100. Question la plus chère : resume_du_jour, 82. Construction la plus chère : web:chiffres:evenements, 48.
 
 | | sous-requêtes | lectures KV | écritures KV | appels D1 | lignes D1 lues | lignes D1 écrites | CPU (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| pire passage planifié | 3 570 | 83 | 83 | 57 | 4 006 | 2 294 | 12 498 |
-| tâche planifiée, par jour | 100 761 | 8 452 | 6 220 | 3 321 | 348 457 | 61 861 | 396 405 |
-| tâche planifiée, par jour, cadences les plus courtes | 121 717 | 10 276 | 8 956 | 3 801 | 353 497 | 61 861 | 544 685 |
-| tâche planifiée, par mois (30 jours) | 3 022 827 | 253 560 | 186 600 | 99 643 | 10 453 701 | 1 855 821 | 11 892 147 |
+| pire passage planifié | 3 572 | 83 | 84 | 57 | 4 006 | 2 294 | 12 513 |
+| tâche planifiée, par jour | 100 809 | 8 452 | 6 244 | 3 321 | 348 457 | 61 861 | 396 765 |
+| tâche planifiée, par jour, cadences les plus courtes | 121 765 | 10 276 | 8 980 | 3 801 | 353 497 | 61 861 | 545 045 |
+| tâche planifiée, par mois (30 jours) | 3 024 267 | 253 560 | 187 320 | 99 643 | 10 453 701 | 1 855 821 | 11 902 947 |
 | tâches planifiées à part, par jour | 5 810 | 169 | 169 |  |  |  | 2 933 |
 | tâches planifiées à part, par mois (30 jours) | 174 300 | 5 070 | 5 070 |  |  |  | 87 990 |
 | tâches GitHub, par jour | 0 |  | 5 | 2 |  | 28 700 |  |
@@ -77,7 +77,7 @@ Les visites et les questions sont comptées par vue : leur total dépend du tra
 
 CPU mesuré dans les journaux du Worker du 22/12/2026 07:55 au 23/12/2026 07:55, heure de La Réunion : 154 678 ms pour les tâches planifiées (432 invocations, 892 ms au 95e centile pour celle des 5 minutes). Les totaux par jour ci-dessus additionnent le pire passage de chaque entrée, à froid : ils majorent cette mesure.
 
-Écritures KV par mois (30 jours) : 191 820 pour les tâches ci-dessus, et 475 200 au plus pour les copies de pages de l'île (web/data.ts ISLAND_PAGES : 55 clés, une écriture par clé toutes les 5 minutes au plus, quel que soit le trafic). Soit 667 020 au pire, face aux 1 000 000 incluses par mois. Les visites qui écrivent une copie d'une source de l'île (ISLAND_READS) s'y ajoutent selon le trafic.
+Écritures KV par mois (30 jours) : 192 540 pour les tâches ci-dessus, et 475 200 au plus pour les copies de pages de l'île (web/data.ts ISLAND_PAGES : 55 clés, une écriture par clé toutes les 5 minutes au plus, quel que soit le trafic). Soit 667 740 au pire, face aux 1 000 000 incluses par mois. Les visites qui écrivent une copie d'une source de l'île (ISLAND_READS) s'y ajoutent selon le trafic.
 
 ## Tâche planifiée
 
@@ -102,6 +102,7 @@ CPU mesuré dans les journaux du Worker du 22/12/2026 07:55 au 23/12/2026 07:55,
 | web:calendrier | copie partagée (KV) | 360 min | 02:10 | 9 |  | 1 |  |  |  | 40 | estimé |
 | metar | copie partagée (KV) | 10 min | 00:05 | 2 |  | 1 |  |  |  | 5 | estimé |
 | seismes | copie partagée (KV) | 10 min | 00:05 | 3 |  | 1 |  |  |  | 10 | estimé |
+| tco:communiques | copie partagée (KV) | 60 min | 00:25 | 2 |  | 1 |  |  |  | 15 | estimé |
 | onf:sentiers | copie partagée (KV) | 60 min | 00:45 | 5 |  | 1 |  |  |  | 40 | estimé |
 | web:volcan | copie partagée (KV) | 30 min (5 au plus court) | 00:15 | 40 | 3 | 5 | 2 | 21 |  | 110 | mesuré |
 | web:courant | copie partagée (KV) | 120 min (30 au plus court) | 00:20 | 8 |  | 1 |  |  |  | 30 | mesuré |
@@ -330,6 +331,7 @@ Les fichiers qui lisent un site (par src/http.ts), atteints par les imports de c
 | web:calendrier | providers/calendrier |
 | metar | providers/metar |
 | seismes | providers/seismes |
+| tco:communiques | providers/actualites, providers/avis-eau, providers/tco-communiques |
 | onf:sentiers | providers/sentiers |
 | web:volcan | connecteurs/helloasso, providers/actualites, providers/agenda-azenda, providers/agenda, providers/avis-eau, providers/ovpf-bulletin, providers/ovpf-pdf, providers/prefecture, providers/salles, providers/seismes, providers/sentiers, providers/sport, providers/traces, providers/volcan |
 | web:courant | providers/avis-eau, providers/coupures-courant |

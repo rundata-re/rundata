@@ -7,7 +7,10 @@
  * when it names none),
  * shown until the last day it gives, else three days; a closure « à partir du » with no end, a month.
  *
- * The feed weighs about 60 KB: read at most every two hours, only when a page or a question asks.
+ * The feed weighs about 60 KB, and the TCO's site takes seconds to send it (3.5 s for the slowest views of /collecte,
+ * 26/12/2026): it is read every SHARED_EVERY minutes by the scheduled event, its copy kept in KV for every data center
+ * (web/partagees.ts), so that a page or a question reads that copy, and the feed only when the copy is older than
+ * FRESH_SECONDS (the scheduled event failing).
  */
 import type { Cache, Cached } from "../cache.js";
 import { getText, httpUrl, UA_RUNDATA } from "../http.js";
@@ -24,6 +27,8 @@ export const SOURCE: SourceInfo = {
 };
 
 export const FRESH_SECONDS = 2 * 3600;
+export const KEY = "tco:communiques";
+export const SHARED_EVERY = 60;
 export const TCO_COMMUNES = ["Le Port", "La Possession", "Saint-Paul", "Les Trois-Bassins", "Saint-Leu"] as const;
 const CATEGORY = "Communiqués & infos pratiques";
 const BINS = /\b(collectes?|tournées?|bacs?|ramassages?|encombrants|déchets verts)\b/iu;
@@ -105,8 +110,13 @@ export function parse(xml: string): Communique[] {
   return out;
 }
 
+/** The feed read now, its notices kept: the scheduled event's read (web/partagees.ts), and a view's when the copy is old. */
+export async function lire(): Promise<Communique[]> {
+  return parse(await getText(SOURCE.id, SOURCE.url, 15_000, { "User-Agent": UA_RUNDATA }));
+}
+
 export function communiques(cache: Cache): Promise<Cached<Communique[]>> {
-  return cache.get("tco:communiques", FRESH_SECONDS, async () => parse(await getText(SOURCE.id, SOURCE.url, 15_000, { "User-Agent": UA_RUNDATA })));
+  return cache.get(KEY, FRESH_SECONDS, lire);
 }
 
 /** The notices still running at `now`, about `sujet`, for `commune` (any of the TCO's when none). */

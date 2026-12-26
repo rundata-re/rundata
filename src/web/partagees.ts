@@ -22,6 +22,7 @@ import { alerteVolcan } from "./volcan-alerte.js";
 import { type CourantAnswer, followed } from "../tools/courant.js";
 import { buildSatellites, SATELLITES, satellitesEvery } from "../tools/mer.js";
 import * as viirs from "../providers/viirs.js";
+import * as tcoCommuniques from "../providers/tco-communiques.js";
 import { buildChiffres, buildEvenements, EVENEMENTS_KEY, evenementsEvery, KEY as CHIFFRES } from "../chiffres.js";
 
 /** The part of a KV namespace binding used here. */
@@ -183,6 +184,9 @@ export const SHARED: Shared[] = [
   // 10 minutes; one request, its copy the one the visits and questions read (same key), its CPU the parse of two stations' few lines (estimated).
   { key: metar.KEY, build: () => metar.lire(), every: metar.SHARED_EVERY, cold: 1, cpu: 5, offset: 5, alongside: true },
   { key: seismes.KEY, build: (_cache, now) => seismes.read(now), every: 10, cold: 2, cpu: 10, offset: 5, before: ["web:volcan"] },
+  // The TCO's notices (/collecte, /decheteries, the tools): its site takes seconds to send its feed, which a view no
+  // longer waits for. Alongside the others, for the same reason.
+  { key: tcoCommuniques.KEY, build: () => tcoCommuniques.lire(), every: tcoCommuniques.SHARED_EVERY, cold: 1, cpu: 15, offset: 25, alongside: true },
   { key: onf.KEY, build: () => onf.lire(), every: 60, cold: 4, cpu: 40, offset: 45, before: ["web:volcan", CHIFFRES] },
   // The PDF of the OVPF's newest release, read here only (providers/ovpf-pdf.ts), once the copy is built and outside its
   // cost: three more, with what is left, when there is a new one or a failed one to ask again.

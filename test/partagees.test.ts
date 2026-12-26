@@ -188,9 +188,9 @@ describe("the shared copies after a deploy", () => {
     const cache = new Cache(new TieredStore(new MemoryStore(), edge), () => now, false, undefined, "2.0.0");
     const events: { written: string[]; used: number; rest: number; at: number }[] = [];
     // The news, the satellites' grids and passes, the vigilance, the earthquakes, the ONF's map and the airports' METAR are
-    // a source's, not a page's: no version, kept.
+    // a source's, not a page's: no version, kept. The TCO's communiqués too (26/12/2026).
     const pages = list.filter((s) => isCopy(s.key));
-    expect(pages.length).toBe(list.length - 7);
+    expect(pages.length).toBe(list.length - 8);
     const done = () => pages.every((s) => JSON.parse(kv.data.get(kvKey(s.key))!).version === "2.0.0");
     while (events.length < 12 && !done()) {
       const run = await counted(SCHEDULED_BUDGET, async () => ({ warmed: await warmShared(cache, kv, new Date(now), list), rest: left() }));
@@ -308,9 +308,9 @@ describe("the scheduled refresh of the shared copies", () => {
     const passes = kv.writes.get(kvKey(viirs.KEY))!;
     expect(passes).toBe(112);
     // /bus's copy every 5 minutes (288, since 22/11/2026). /evenements's and /enfants's copies every 30 minutes (48 each, since 03/12
-    // and 04/12/2026).
-    expect(total - passes).toBeLessThanOrEqual(1188 + 49 + 144 + 48 + 289 + 48 + 48);
-    expect(total - passes).toBeGreaterThanOrEqual(1145 + 49 + 144 + 48 + 285);
+    // and 04/12/2026). The TCO's communiqués every hour (24, since 26/12/2026).
+    expect(total - passes).toBeLessThanOrEqual(1188 + 49 + 144 + 48 + 289 + 48 + 48 + 24);
+    expect(total - passes).toBeGreaterThanOrEqual(1145 + 49 + 144 + 48 + 285 + 24);
   });
 
   it("refreshes a copy at each of its slots, though written a few seconds into the event before", async () => {
@@ -537,8 +537,9 @@ describe("the scheduled refresh of the shared copies", () => {
     // copy (42 from cold, 20/11/2026) left 78: the budget raised to 600 with it. /evenements's (40 from cold, 03/12/2026)
     // left 59: raised to 680. /enfants's (40 from cold, 04/12/2026) left 70: raised to 720.
     // 100 since 16/12/2026: one request more for the vigilance, its second try after an HTTP 5xx. 99 since 20/12/2026:
-    // the camera's last picture kept in KV by /volcan's build.
-    expect(run.value.rest).toBeGreaterThanOrEqual(99);
+    // the camera's last picture kept in KV by /volcan's build. 95 since 26/12/2026: the TCO's communiqués' copy, its feed
+    // and its reads and write in KV.
+    expect(run.value.rest).toBeGreaterThanOrEqual(95);
     expect(run.used).toBeLessThanOrEqual(SCHEDULED_BUDGET);
   });
 

@@ -52,6 +52,13 @@ export const finLayer = (key: string) => `<g id="rf-${key}" class="rf" clip-path
  * `cadres`: by commune, its place in the map's units and its size in pixels, [x, y, width, height, px wide, px high].
  */
 export const RELIEF_COMMUNE_PX = 1100;
+/**
+ * How much a commune's cut may be stretched on screen before the finer tiles come over it. A cut RELIEF_COMMUNE_PX
+ * wide covers its map's frame and margin, a tenth more: on a computer, where the map is about as wide (1 102 px at
+ * 1 280), the screen asks some 10 % more pixels than the cut has. At 1.1, the tiles came for every commune cut down to
+ * that width, the cut loaded for nothing; at 1.2, a screen of density 1 keeps the cut, a denser one still takes the tiles.
+ */
+export const RELIEF_COMMUNE_ECART = 1.2;
 /** The margin round a commune's frame that its cut keeps, a share of the frame's width: a place added near its edge. */
 export const RELIEF_COMMUNE_MARGE = 0.05;
 type Cadre = [number, number, number, number, number, number];
@@ -1508,7 +1515,7 @@ const later=()=>{clearTimeout(q);q=setTimeout(fin,250)};new MutationObserver(lat
 // connection) is asked again 1.5 s, then 3 s later, the old tiles kept meanwhile; after a third refusal, the relief shows
 // under its place until the map moves. The finer relief's tiles come once the map is RELIEF_FIN_ZOOM times closer than the
 // whole island; on a commune's map with its own cut (`data-rpx`, its pixels per unit), only once the screen needs more
-// pixels than the cut has, by a tenth, and never when the cut is as fine as they are.
+// pixels than the cut has, by RELIEF_COMMUNE_ECART, and never when the cut is as fine as they are.
 export const FONDS_SCRIPT = `(()=>{const T=${inScript(Object.fromEntries(FONDS.filter((f) => f.layer).map((f) => [f.id, { credit: f.credit, attente: f.attente, layer: f.layer, format: f.format, max: f.max }])))},A=${LON0},B=${LAT0},C=${LON1},D=${LAT1},W=${W},H=${H},NS="http://www.w3.org/2000/svg",RF=${inScript(RELIEF_FIN)},RN=${RELIEF_FIN_N},RZ=${RELIEF_FIN_ZOOM},RP=${(RELIEF_PX * RELIEF_FIN_N) / W};
 const X=(o)=>(o-A)/(C-A)*W,Y=(a)=>(D-a)/(D-B)*H,lon=(x)=>A+x/W*(C-A),lat=(y)=>D-y/H*(D-B),n=(z)=>2**z,
 tlon=(t,z)=>t/n(z)*360-180,tlat=(t,z)=>Math.atan(Math.sinh(Math.PI*(1-2*t/n(z))))*180/Math.PI,
@@ -1517,7 +1524,7 @@ document.querySelectorAll(".fonds[data-fd]:not([data-on])").forEach((f)=>{const 
 let cur=null,timer=0,slow=0,pend=0,epoch=0,want=new Set();const have=new Map(),tries=new Map(),again=new Set(),quiet=()=>{clearTimeout(slow);slow=0;if(msg)msg.textContent=""},
 sweep=()=>{for(const key of want){const im=have.get(key);if(im?!im.dataset.ok:again.has(key))return}have.forEach((im,key)=>{if(!want.has(key)){im.remove();have.delete(key)}})},
 place=()=>{const p=msg&&msg.offsetParent;if(!p)return;const a=p.getBoundingClientRect(),b=svg.getBoundingClientRect();msg.style.left=b.left-a.left-p.clientLeft+8+"px";msg.style.top=b.bottom-a.top-p.clientTop-msg.offsetHeight-8+"px"};
-const rg=document.getElementById("rf-"+k),fin=()=>{const v=svg.viewBox.baseVal,s=W/RN,t=H/RN;const rp=+svg.dataset.rpx;if(cur||!rg||(rp?rp>=RP||(svg.clientWidth||svg.getBoundingClientRect().width)*(devicePixelRatio||1)/v.width<=rp*1.1:W/v.width<RZ))return;
+const rg=document.getElementById("rf-"+k),fin=()=>{const v=svg.viewBox.baseVal,s=W/RN,t=H/RN;const rp=+svg.dataset.rpx;if(cur||!rg||(rp?rp>=RP||(svg.clientWidth||svg.getBoundingClientRect().width)*(devicePixelRatio||1)/v.width<=rp*${RELIEF_COMMUNE_ECART}:W/v.width<RZ))return;
 for(let c=Math.max(0,Math.floor(v.x/s));c<=Math.min(RN-1,Math.floor((v.x+v.width)/s));c++)for(let r=Math.max(0,Math.floor(v.y/t));r<=Math.min(RN-1,Math.floor((v.y+v.height)/t));r++){const id=c+"-"+r;if(rg.querySelector('[data-t="'+id+'"]'))continue;
 const im=document.createElementNS(NS,"image");im.dataset.t=id;im.setAttribute("x",c*s);im.setAttribute("y",r*t);im.setAttribute("width",s);im.setAttribute("height",t);im.setAttribute("preserveAspectRatio","none");im.setAttribute("href",RF+id+".webp");rg.appendChild(im)}};
 const draw=()=>{if(!cur)return;const v=svg.viewBox.baseVal,px=svg.getBoundingClientRect().width||340,dpp=v.width/W*(C-A)/px;

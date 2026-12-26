@@ -431,6 +431,15 @@ try{navigator.clipboard.writeText(a.dataset.copie||new URL(a.href).searchParams.
 export const UNFOLD_SCRIPT = `(()=>{const unfold=()=>{const t=location.hash&&document.getElementById(location.hash.slice(1));const d=t&&(t.closest("details")||t.querySelector(":scope>details"));if(d&&!d.open){d.open=true;if(d.contains(t)&&d!==t)t.scrollIntoView()}};unfold();addEventListener("hashchange",unfold)})();`;
 
 /**
+ * The header's height in --entete, kept as it wraps or the window turns: the page's scroll-padding-top (style.ts), so
+ * that what an anchor or the focus brings up is not under it. Taller than a quarter of the window, `data-entete-libre`:
+ * the header scrolls away with the page. Without the script, 5 rem and the rule in em on the window's height.
+ */
+export const ENTETE_SCRIPT = `(()=>{const h=document.querySelector("header.top");if(!h)return;const r=document.documentElement;
+const f=()=>{const n=h.offsetHeight;r.style.setProperty("--entete",n+"px");r.toggleAttribute("data-entete-libre",n>innerHeight/4)};
+f();if(window.ResizeObserver)new ResizeObserver(f).observe(h);addEventListener("resize",f)})();`;
+
+/**
  * « Aller au contenu »: the focus to the first thing read in the main landmark, the vigilance's or the volcano's band as
  * shown (its short line on a phone, its text on a computer), else the title. Never to <main> itself (no tabindex): TalkBack
  * reads a landmark that takes the focus as one block, then again element by element (24/11/2026, TalkBack 14.2). Without
@@ -445,6 +454,7 @@ ${THEME_SCRIPT}
 const menu=document.querySelector("details.menu");if(menu){document.addEventListener("click",(e)=>{if(menu.open&&!menu.contains(e.target))menu.open=false});
 document.addEventListener("keydown",(e)=>{if(e.key==="Escape"&&menu.open){menu.open=false;menu.querySelector("summary").focus()}});
 menu.querySelectorAll('a[href^="#"]').forEach((a)=>a.addEventListener("click",()=>{menu.open=false}))}
+${ENTETE_SCRIPT}
 ${UNFOLD_SCRIPT}
 document.querySelectorAll("[data-copy]").forEach((b)=>b.addEventListener("click",async()=>{const t=document.getElementById(b.dataset.copy);
 const o=b.textContent;if(b.dataset.signal&&location.pathname==="/mcp")sig("c");try{await navigator.clipboard.writeText(t.textContent);b.textContent="Copié ✓";setTimeout(()=>b.textContent=o,2500)}catch{getSelection().selectAllChildren(t)}}));

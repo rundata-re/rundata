@@ -177,7 +177,7 @@ describe("the whole page, the text grown by a page zoom of 250 % and more", () =
       ".pill{padding:.3rem .5rem;letter-spacing:0}", ".pitch>*,.badge{max-width:100%}", ".badge{letter-spacing:.02em}",
       ".ech-rj input{min-width:0}", ".big.span{font-size:1.5rem}", "table.niveaux{width:100%;table-layout:fixed}",
       ".wrap{padding-left:max(.5rem,env(safe-area-inset-left,0px));padding-right:max(.5rem,env(safe-area-inset-right,0px))}",
-      ".card{padding:.7rem}", ":where(ul,ol){padding-left:1.2rem}.kchips{margin-inline:-.5rem;padding-inline:.5rem}}"])
+      ".card{padding:.7rem}", ":where(ul,ol){padding-left:1.2rem}.kchips{margin-inline:-.5rem;padding-inline:.5rem}.cta-ia{padding-inline:.45rem;gap:.3rem}.theme{gap:.4rem;padding-inline:.45rem;max-width:100%}.theme .lune{display:none}}"])
       expect(rules).toContain(r);
     expect(rules).not.toContain("anywhere");
     expect(320 / 2).toBeLessThanOrEqual(12.5 * 16);

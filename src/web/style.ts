@@ -76,7 +76,10 @@ export function narrowTwins(css: string): string {
  * 44 px for its words, and most of them were cut without a hyphen. A card folded in a .pli (/collecte's groups, in their
  * commune) has the paddings of both: at 128 px its heading had 44 px, each word cut (« Or|dur|es »), and WebKit widened
  * the page; the fold's and the card's sides are narrower (.7 and .5 rem, .4 rem under 9 rem). Placed at the end of the
- * sheet, after the rules they adjust (avis, install), and inside narrowTwins for their twins.
+ * sheet, after the rules they adjust (avis, install), and inside narrowTwins for their twins. « Mon IA » a little
+ * narrower under 12.5 rem, so that it shares the header's second line with « Menu »: at 320 px with the text at 200 %, the
+ * logo, the button and the menu were three lines, 254 px of the 640. The menu's « Thème sombre » switch without its moon, which says
+ * nothing the words do not: with it, the switch could not be narrower than 354 px, in a sheet of 320.
  */
 const ZOOM_PAGE_CSS =
   "@media (max-width:12.5rem){.status{grid-template-columns:minmax(0,1fr)}.status .big{font-size:1.5rem}" +
@@ -85,7 +88,7 @@ const ZOOM_PAGE_CSS =
   ".pill{padding:.3rem .5rem;letter-spacing:0}.pitch>*,.badge{max-width:100%}.badge{letter-spacing:.02em}.ech-rj input{min-width:0}" +
   ".big.span{font-size:1.5rem}table.niveaux{width:100%;table-layout:fixed}" +
   ".wrap{padding-left:max(.5rem,env(safe-area-inset-left,0px));padding-right:max(.5rem,env(safe-area-inset-right,0px))}" +
-  ".card{padding:.7rem}details.pli{padding:.7rem}details.pli .card{padding:.5rem}:where(ul,ol){padding-left:1.2rem}.kchips{margin-inline:-.5rem;padding-inline:.5rem}}" +
+  ".card{padding:.7rem}details.pli{padding:.7rem}details.pli .card{padding:.5rem}:where(ul,ol){padding-left:1.2rem}.kchips{margin-inline:-.5rem;padding-inline:.5rem}.cta-ia{padding-inline:.45rem;gap:.3rem}.theme{gap:.4rem;padding-inline:.45rem;max-width:100%}.theme .lune{display:none}}" +
   "@media (max-width:9rem){.cta-ia{padding-inline:.45rem}" +
   ".tabs label{padding:.3rem .55rem}.connect{padding-left:.5rem}.connect button,.avis button{padding:.55rem .6rem}" +
   "details.pli,details.pli .card{padding:.4rem}.tq,.qs li{padding:.35rem .5rem;min-width:0;max-width:100%}.badge{letter-spacing:0;max-width:100%;overflow-wrap:anywhere}.pill{overflow-wrap:anywhere}" +
@@ -105,7 +108,7 @@ ${sombre(`:root{--bg:#08121d;--surface:#0f1d2c;--surface-2:#0c1926;--ink:#e7eef5
 --night-2:#0f2c4b;--sea:#0d2236;--land:#1a2a36;--coast:#3b6170;--gauge-calme:#56707a;--border:#2d4152;--hl:#4a3f17;--zone-on:#a8913a;--warn-bg:#2a1712;--vert:#4cc765;--vert-ink:#08121d;--pluie:#7aa5ff;--chaud:#ff9a52;--frais:#6cb4ee;--soleil:#ffd84d;
 --barre:#7d8a94;--q-moyenne:#e8590c;--shadow:0 1px 2px rgb(0 0 0/.3),0 10px 30px -8px rgb(0 0 0/.5);color-scheme:dark}`)}
 *{box-sizing:border-box}
-html{scroll-padding-top:5rem;-webkit-text-size-adjust:100%;container:page/inline-size}
+html{scroll-padding-top:calc(var(--entete,4.5rem) + .5rem);-webkit-text-size-adjust:100%;container:page/inline-size}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 font-variant-numeric:tabular-nums;overflow-wrap:break-word}
@@ -169,6 +172,10 @@ border-bottom:1px solid rgb(255 255 255/.07);color:var(--on-night)}
    rather than staying on top, where at 200 % it is 254 px tall, a third to almost half of the screen. In em, so that it
    follows the text size the reader chose; relative, as the menu's sheet is placed under it. */
 @media (max-height:29.99em){header.top{position:relative}html{scroll-padding-top:.5rem}:is(.tgt,.stations li.stv,.sttools .stp,html #alertes-precedentes){scroll-margin-top:0}}
+/* The header's real height (ENTETE_SCRIPT): a title reached by an anchor or the focus stops under it at any width and text
+   size, where 5 rem was 17 px short at 320 px and 117 px with the text at 200 % without the rule above (a browser whose
+   media queries do not follow the text size). Taller than a quarter of the window, it scrolls away as above. */
+html[data-entete-libre] header.top{position:relative}html[data-entete-libre]{scroll-padding-top:.5rem}html[data-entete-libre] :is(.tgt,.stations li.stv,.sttools .stp,#alertes-precedentes){scroll-margin-top:0}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;min-height:3.6rem;padding-block:.45rem}
 .brand{display:flex;align-items:center;gap:.6rem;font:800 min(1.2rem,9vw)/1 Bricolage,system-ui,sans-serif;color:inherit;text-decoration:none;letter-spacing:-.02em;margin-right:auto}
 .brand .tld{color:var(--sun)}
@@ -222,7 +229,9 @@ ${sombre(".theme .sw{background:var(--sun);box-shadow:none}.theme .sw::after{tra
 border-bottom:1px solid rgb(255 255 255/.08);box-shadow:0 30px 60px -20px rgb(0 0 0/.7);max-height:calc(100dvh - 3.6rem);overflow:auto}
 @media (prefers-reduced-motion:no-preference){.menu[open] .sheet{animation:drop .22s ease-out}}
 @keyframes drop{from{opacity:0;transform:translateY(-8px)}}
-.sheet .wrap{padding-block:1rem 1.4rem;display:grid;gap:.9rem}
+/* One column as wide as the sheet: without it, the column took the width of its widest child that cannot wrap, and at
+   320 px with the text at 200 % the search field, the theme switch and the tiles ran 50 px past the screen's edge. */
+.sheet .wrap{padding-block:1rem 1.4rem;display:grid;gap:.9rem;grid-template-columns:minmax(0,1fr)}
 .sheet-h{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--on-night-muted)}
 /* Six accounts in 2rem squares, their 24 px logo unchanged: in 2.4rem ones the bar ran onto a second line at every width
    from 75rem, where it is never wider than .wrap. The five calm categories count the buses: with a sixth (an urgent
@@ -627,7 +636,7 @@ ${["sortie", "routes", "sentiers", "volcan", "mer", "velos", "meteo", "air"].map
 .facts{display:flex;flex-wrap:wrap;gap:.5rem}
 .facts span{font-size:.92rem;padding:.35rem .85rem;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
 .live{display:grid;gap:1rem;align-items:start}
-@media (min-width:58rem){.live{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.live .mapcard{position:sticky;top:5rem}}
+@media (min-width:58rem){.live{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.live .mapcard{position:sticky;top:calc(var(--entete,4.5rem) + .5rem)}}
 .map{width:100%;height:auto;display:block}
 .map .sea{fill:var(--sea)}.map .coast{fill:none;stroke:var(--coast);stroke-width:9;stroke-linejoin:round}
 .map .land{fill:var(--land)}.map .borders{fill:none;stroke:var(--border);stroke-width:1.6}
@@ -963,6 +972,7 @@ overflow-x:auto;scroll-snap-type:x mandatory}
 [data-court]>.wrap,[data-court]>.card{display:none}
 [data-court]>.ligne{display:flex;align-items:center;gap:.45rem;margin:0;padding:.5rem 16px;color:inherit;font-size:.95rem;font-weight:700;line-height:1.3;text-decoration:none}
 .ligne .txt{flex:1;min-width:0}.ligne .nw{white-space:nowrap}
+[data-court]>.ligne:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
 .volcan-une[data-court]{padding:0;max-width:none}
 .volcan-une>.ligne{background:#8c2410;color:#fff}}
 .vg{display:inline-block;font-weight:700;font-size:.9rem;border-radius:8px;padding:.1rem .6rem;color:#fff;background:var(--vg0)}

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 26 décembre 2026
 
+- Avec le texte agrandi, un lien vers une partie d'une page ne la cache plus sous l'en-tête, et le menu ouvert tient dans l'écran.
 - Météo : en grand texte sur un petit téléphone, les chiffres d'une commune passent sur une colonne ; en rando, « pas de pluie depuis 1 h ».
 
 ## Vendredi 25 décembre 2026

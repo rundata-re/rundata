@@ -10,7 +10,7 @@ import { site } from "../src/web/site.js";
 // small-screen rules follow it through their twin on the page's container, the rest of the sheet is as before.
 describe("small-screen rules on the page's container", () => {
   it("makes the whole page the container, html, so that the header, the menu and the footer are inside it", () => {
-    expect(CSS).toContain("html{scroll-padding-top:5rem;-webkit-text-size-adjust:100%;container:page/inline-size}");
+    expect(CSS).toContain("html{scroll-padding-top:calc(var(--entete,4.5rem) + .5rem);-webkit-text-size-adjust:100%;container:page/inline-size}");
   });
 
   it("follows each @media (max-width:…rem) of the sheet by its twin @container page, with the same content", () => {

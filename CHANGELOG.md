@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Samedi 26 décembre 2026
+
+- Météo : en grand texte sur un petit téléphone, les chiffres d'une commune passent sur une colonne ; en rando, « pas de pluie depuis 1 h ».
+
 ## Vendredi 25 décembre 2026
 
 - Météo : si le nom d'une station a une parenthèse, comme « Pierrefonds (aéroport) », l'altitude et la distance viennent après une virgule.

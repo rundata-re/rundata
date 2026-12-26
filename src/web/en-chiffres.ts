@@ -529,6 +529,7 @@ export const CSS_CHIFFRES = `.mx{margin:0 0 1.6rem}.mx h2{margin:0 0 .2rem}.mx-l
 .mk[data-x] .mk-tip{display:none}.mk .nw{white-space:nowrap}
 @media (min-width:641px){.mx-chips>.mk .mk-tip{right:auto;width:min(27rem,calc(200% - .4rem))}.mx-chips>.mk:nth-child(3n+2) .mk-tip{left:50%;transform:translateX(-50%)}.mx-chips>.mk:nth-child(3n) .mk-tip{left:auto;right:.5rem}}
 @media (max-width:640px){.mx-chips>.mk:nth-child(odd) .mk-tip{right:calc(-100% - .6rem)}.mx-chips>.mk:nth-child(even) .mk-tip{left:calc(-100% - .6rem)}.mk-v{font-size:1.08rem}}
+.mx{container-type:inline-size}@container (max-width:16.6rem){.mx-chips{grid-template-columns:minmax(0,1fr)}.mx-chips>.mk:nth-child(n) .mk-tip{left:.5rem;right:.5rem}}
 .mx-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.9rem .9rem .6rem;margin-top:.75rem}
 .mx-ch{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}.mx-ch h3{margin:0;font-size:1rem}
 .mx .tabs{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px}.mx .tabs button{font:inherit;font-weight:700;font-size:.85rem;border:0;background:none;padding:.45rem .8rem;border-radius:999px;color:var(--ink);cursor:pointer;min-height:40px}

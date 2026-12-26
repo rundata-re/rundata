@@ -26,6 +26,17 @@ export const routesIn = (d: RandonneesAnswer, s: Secteur) => {
 // The lines of the map open the page of the hike or trail clicked, from the lists below it.
 const MAP_SCRIPT = `(()=>{const m=document.getElementById("hmap");if(m)m.addEventListener("click",(e)=>{const k=e.target.dataset?.k,a=k&&document.querySelector('li[data-k="'+k+'"] a');if(a)location.href=a.href})})();`;
 
+// The rain said as on the place's weather page: rain in the last 6 minutes first, then the hour, and « no rain » for 0 mm.
+// The measures come as text (« 0,4 mm en 1 h »): only their number is read, the duration is said once.
+const rainSaid = (m: Record<string, string>): string | undefined => {
+  const mm = (x?: string) => (x ? /^\d+(?:,\d+)?(?= mm)/.exec(x)?.[0] : undefined);
+  const six = mm(m.pluie_6min), hour = mm(m.pluie_1h);
+  if (six && Number(six.replace(",", ".")) > 0) return `il pleut\u00a0: ${six}\u202fmm en 6\u00a0min`;
+  if (hour && Number(hour.replace(",", ".")) > 0) return `${hour}\u202fmm de pluie dans l'heure`;
+  if (hour) return "pas de pluie depuis 1\u00a0h";
+  return undefined;
+};
+
 /** The weather of the sector's page: the measure and the next days' forecast, from that page's last copy. */
 function weather(s: Secteur, data: Cached<PlaceData> | null, now: Date): string {
   const p = s.meteo ? pageOf(s.meteo) : undefined;
@@ -34,7 +45,7 @@ function weather(s: Secteur, data: Cached<PlaceData> | null, now: Date): string 
   const st = data?.value.meteo?.stations.find((x) => x.mesures.temperature && x.pertinence !== "faible");
   const days = data ? joursDuJour(data.value.prevision?.jours, data.fetchedAt, now).slice(0, 2) : [];
   const range = (lo?: string, hi?: string) => (lo && hi ? `${thin(lo)} / ${thin(hi)}` : "");
-  return html`<div class="card">${brut(icon("mountain"))}<h3>Météo ${p.nom}</h3>${st ? html`<p><b>${thin(st.mesures.temperature!)}</b> mesurés ${leJour(st.heure_mesure)} par la station ${st.station}${entreParentheses(st.station, [...(nomDitAltitude(st.station) ? [] : [`${st.altitude_m.toLocaleString("fr-FR")} m`]), ...(st.distance_km != null ? [`à ${String(st.distance_km).replace(".", ",")} km`] : [])])}${st.mesures.pluie_1h ? html`, pluie sur une heure ${thin(st.mesures.pluie_1h)}` : ""}.</p>` : ""}${days.length ? html`<p>Prévision, pas une mesure : ${days.map((j, i) => html`${i ? " ; " : ""}${j.jour}${j.periode ? html` (${j.periode})` : ""} ${range(j.temperature_min, j.temperature_max)}${j.ciel_en_journee ? html`, ${j.ciel_en_journee}` : ""}`)}.</p>` : ""}<p><a href="/meteo/${p.slug}">Météo ${p.nom} en direct et prévision →</a> · <a href="/vigilance">vigilance</a></p></div>`.texte;
+  return html`<div class="card">${brut(icon("mountain"))}<h3>Météo ${p.nom}</h3>${st ? html`<p><b>${thin(st.mesures.temperature!)}</b> mesurés ${leJour(st.heure_mesure)} par la station ${st.station}${entreParentheses(st.station, [...(nomDitAltitude(st.station) ? [] : [`${st.altitude_m.toLocaleString("fr-FR")} m`]), ...(st.distance_km != null ? [`à ${String(st.distance_km).replace(".", ",")} km`] : [])])}${rainSaid(st.mesures) ? `, ${rainSaid(st.mesures)}` : ""}.</p>` : ""}${days.length ? html`<p>Prévision, pas une mesure : ${days.map((j, i) => html`${i ? " ; " : ""}${j.jour}${j.periode ? html` (${j.periode})` : ""} ${range(j.temperature_min, j.temperature_max)}${j.ciel_en_journee ? html`, ${j.ciel_en_journee}` : ""}`)}.</p>` : ""}<p><a href="/meteo/${p.slug}">Météo ${p.nom} en direct et prévision →</a> · <a href="/vigilance">vigilance</a></p></div>`.texte;
 }
 
 export function secteurPage(origin: string, s: Secteur, data: Cached<RandonneesAnswer> | null, meteo: Cached<PlaceData> | null, now = new Date(), alerte?: Alerte): string {

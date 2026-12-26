@@ -884,7 +884,7 @@ details.amdet{margin-top:.8rem}details.amdet .stations{margin-top:.6rem}
 /* The station bubble (.mtip) is placed by the script against its parent, the figure: the figure must be its containing block. */
 .wxmap{position:relative}
 /* The scale no wider than its caption: its bar shrinks (to 1.5 rem), the values stay whole. */
-.wxmap .lgs{display:inline-flex;align-items:center;gap:.35rem;margin-right:.5rem;white-space:nowrap;max-width:100%}.wxmap .lgs .vgrad{min-width:1.5rem}.wxmap .lgr{display:flex;width:max-content;margin:.15rem 0 .2rem}
+.wxmap .lgs{display:inline-flex;align-items:center;gap:.35rem;margin-right:.5rem;white-space:nowrap;max-width:calc(100% - .5rem)}.wxmap .lgs .vgrad{min-width:1.5rem}.wxmap .lgr{display:flex;width:max-content;margin:.15rem 0 .2rem}
 /* /meteo's « Pluie tombée » (pluie-cumuls.ts): its place, its lengths, the radar's rain on the island; the colours, the map's rain above. */
 .cumap{--cu0:#abd8f3;--cu1:#7cb5f8;--cu2:#738be9;--cu3:#7561c5;display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem}.cu-c{display:flex;align-items:center;gap:.5rem;min-width:0}.cu-c select{flex:1;min-width:0;font:inherit;max-width:100%;padding:.3rem .5rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface);color:var(--ink)}
 .cu-d{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}.cu-d legend{float:left;margin-right:.3rem;font-size:.9rem;color:var(--muted)}.cu-d label[hidden]{display:none}

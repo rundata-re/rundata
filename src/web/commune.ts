@@ -251,7 +251,7 @@ function sea(p: PlacePage, mer: Cached<SeaData> | null | undefined, place: Cache
   if (eau) {
     return {
       valeur: echappe(thin(eau.b.temperature_eau!)),
-      detail: html`bouée ${eau.b.bouee} à ${eau.b.mesuree_a.split(" ").pop()}${sat ? html` · satellite : ${sat}` : ""} · bouée du Cerema à ${fr(Math.round(eau.km))} km${prevue}${tide}`.texte,
+      detail: html`bouée ${eau.b.bouee}, à ${eau.b.mesuree_a.split(" ").pop()}${sat ? html` · satellite : ${sat}` : ""}${prevue}${tide}`.texte,
     };
   }
   if (beaches.length) {

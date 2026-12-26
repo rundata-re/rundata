@@ -49,6 +49,7 @@ describe("la température de l'eau près d'un lieu : la bouée d'abord", () => {
   it("is the value of the commune's sea tile, the satellite said after it", () => {
     const mer = { value: { plages: [{ nom: "Saint-Pierre", commune: "Saint-Pierre", valeur: 28.1, jour: "2026-12-26" }], bouees: [bouee("Saint-Pierre (large)")], maree: [], sources: [] }, fetchedAt: now, stale: false } as never;
     const page = communePage("https://rundata.re", pageOf("saint-pierre")!, { place: null, commune: null, mer }, now);
-    expect(page).toMatch(/28,8[\s\u00a0\u202f]*°C[\s\S]{0,400}bouée Saint-Pierre \(large\) à 09:20 · satellite : 28[\s\u00a0\u202f]*°C · bouée du Cerema à 3 km/);
+    expect(page).toMatch(/28,8[\s\u00a0\u202f]*°C[\s\S]{0,400}bouée Saint-Pierre \(large\), à 09:20 · satellite : 28[\s\u00a0\u202f]*°C/);
+    expect(page).not.toContain("bouée du Cerema à");
   });
 });

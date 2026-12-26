@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-26T07:32:00+04:00", texte: "Volley-ball\u00a0: quand le site de la Fédération ne répond plus, la page Sport dit pourquoi le calendrier manque et la dernière lecture réussie." },
   { date: "2026-12-26T06:22:00+04:00", texte: "Avec le texte agrandi, un lien vers une partie d'une page ne la cache plus sous l'en-tête, et le menu ouvert tient dans l'écran." },
   { date: "2026-12-26T06:12:00+04:00", texte: "Météo\u00a0: en grand texte sur un petit téléphone, les chiffres d'une commune passent sur une colonne\u00a0; en rando, «\u00a0pas de pluie depuis 1\u00a0h\u00a0»." },
   { date: "2026-12-25T23:34:00+04:00", texte: "Météo\u00a0: si le nom d'une station a une parenthèse, comme «\u00a0Pierrefonds (aéroport)\u00a0», l'altitude et la distance viennent après une virgule." },

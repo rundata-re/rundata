@@ -8,7 +8,8 @@ import * as ffck from "../src/providers/ffck.js";
 import { championnats, frenchDays, parisDay, parseGolf, parseLsar, parseVolley } from "../src/providers/sport.js";
 import { avisBeach, avisIn, avisOf, avisPresse, daysIn, parseLrvb } from "../src/providers/sport-avis.js";
 import { clubOf, clubsNamed, zoneOf } from "../src/sport/clubs.js";
-import { dateLigue, joursDuTitre, liensCommuns, sets, sportTool, RESULTS_OUTIL, RESULTS_TOUS, UPCOMING_OUTIL, UPCOMING_TOUS, window, type SportRow } from "../src/tools/sport.js";
+import { dateLigue, FFVB_RETOUR, joursDuTitre, liensCommuns, sets, sportTool, RESULTS_OUTIL, RESULTS_TOUS, UPCOMING_OUTIL, UPCOMING_TOUS, volleyIndisponible, window, type SportRow } from "../src/tools/sport.js";
+import type { Public } from "../src/sans-reponse.js";
 import { handle } from "../src/app.js";
 import { ouvrir } from "../src/web/associations-drapeau.js";
 import { libelleProchain, sportLive, sportPage } from "../src/web/sport.js";
@@ -700,6 +701,65 @@ describe("sport", () => {
     expect([late.fetchedAt.getTime(), late.stale, late.value.every((x) => x.muet)]).toEqual([t, false, true]);
     expect((await c.peek<unknown>("sport:handball"))?.fetchedAt.getTime()).toBe(t);
     expect(late.value[0].lu_a).toBe(`24/10 ${new Date(read + 4 * 3600_000).toISOString().slice(11, 16)}`);
+  });
+
+  it("says the volley championships unavailable when the FFVB's pages are not read, never « no match » (26/12/2026)", async () => {
+    let t = NOW.getTime();
+    const c = new Cache(new MemoryStore(), () => t);
+    await sportTool(c, "volley", undefined, undefined, NOW);
+    expect(body(await sportTool(c, "volley", undefined, undefined, NOW)).volley_indisponible).toBeUndefined();
+    // Past its hour the FFVB's five pages do not answer: one sentence for them, with the last read that worked.
+    t += 3600_000 + 60_000;
+    down = /ffvbbeach/;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const b = body(await sportTool(c, "volley", undefined, undefined, new Date(t)));
+    const dit = "Calendrier et classements des championnats de volley (R1, R2) indisponibles\u00a0: le site de la Fédération française de volley n'a pas répondu à la dernière lecture de rundata.re. Dernière lecture réussie\u00a0: le 24/10 à 08:00.";
+    expect(b.volley_indisponible.startsWith(dit)).toBe(true);
+    expect(b.resume).toContain(dit.slice(0, -1));
+    expect(b.resume).not.toContain("Championnat de volley-ball");
+    // The whole island too: the page's answer.
+    expect(body(await sportTool(c, undefined, undefined, undefined, new Date(t))).volley_indisponible).toBe(b.volley_indisponible);
+    // Nothing read before: no last read to give.
+    const none = body(await sportTool(cache(), "volley", undefined, undefined, NOW)).volley_indisponible;
+    expect(none).toMatch(/^Calendrier et classements des championnats de volley \(R1, R2\) indisponibles\u00a0: le site de la Fédération française de volley n'a pas répondu à la dernière lecture de rundata\.re\.( Les résultats|$)/);
+    expect(none).not.toContain("Dernière lecture");
+    // Handball alone: nothing said of the volley.
+    expect(body(await sportTool(cache(), "handball", undefined, undefined, NOW)).volley_indisponible).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  it("says why, from the list of silent sites, and the FFVB's announced return only while its maintenance page is seen", () => {
+    const champ = { sport: "volley" as const, nom: "R1 masculine", matchs: [], classement: [], lien: "https://www.ffvbbeach.org/", muet: true as const, lu_a: "15/12 14:12" };
+    const champs = [champ, { ...champ, nom: "R2 masculine, poule A", lu_a: "16/12 14:12" }];
+    // 24/12/2026 at 10:00 in La Réunion.
+    const row = (statut: Public["statut"], constat: string) => ({ statut, constat, premier_echec: Date.parse("2026-12-24T06:00:00Z") / 1000 }) as Public;
+    expect(volleyIndisponible(champs, false, row("injoignable", "maintenance"), true)).toBe(
+      "Calendrier et classements des championnats de volley (R1, R2) indisponibles\u00a0: le site de la Fédération française de volley est en maintenance depuis le 24/12\u00a0; " +
+        `le ${FFVB_RETOUR.lu}, il annonçait son retour «\u00a0début 2027 au plus tard\u00a0». Dernière lecture réussie\u00a0: le 16/12 à 14:12. Les résultats de la semaine viennent des articles de la Ligue réunionnaise de volley-ball.`,
+    );
+    expect(volleyIndisponible(champs, false, row("injoignable", "http_503"), false)).toBe(
+      "Calendrier et classements des championnats de volley (R1, R2) indisponibles\u00a0: le site de la Fédération française de volley ne répond pas depuis le 24/12. Dernière lecture réussie\u00a0: le 16/12 à 14:12.",
+    );
+    expect(volleyIndisponible(champs, false, row("bloque", "http_403"), false)).toContain("répond, mais pas aux lectures de rundata.re, depuis le 24/12.");
+    // Back in the list (« revenu ») while our read still fails, or its pages answering and not read: not said silent.
+    expect(volleyIndisponible(champs, false, row("revenu", "http_503"), false)).toContain("n'a pas répondu à la dernière lecture de rundata.re.");
+    expect(volleyIndisponible(champs, true, undefined, false)).toContain("répond, mais rundata.re n'arrive pas à le lire.");
+    // One of its pages read: nothing to say.
+    expect(volleyIndisponible([...champs, { ...champ, muet: undefined, lu_a: undefined }], false, undefined, false)).toBeUndefined();
+  });
+
+  it("shows the volley's sentence on /sport, under « À venir », as the tool says it", async () => {
+    down = /ffvbbeach/;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const b = body(await sportTool(cache(), undefined, undefined, undefined, NOW));
+    expect(b.volley_indisponible).toBeDefined();
+    const html = sportPage("https://rundata.re", { value: { ...b, classements: [] } as SportAnswer, fetchedAt: NOW, stale: false }, NOW);
+    const venir = html.slice(html.indexOf('id="h-venir"'), html.indexOf("</section>", html.indexOf('id="h-venir"')));
+    expect(venir).toContain(`<p class="card note">${b.volley_indisponible.replace(/'/g, "&#39;")}</p>`);
+    down = undefined;
+    const ok = body(await sportTool(cache(), undefined, undefined, undefined, NOW));
+    expect(sportPage("https://rundata.re", { value: { ...ok, classements: [] } as SportAnswer, fetchedAt: NOW, stale: false }, NOW)).not.toContain("championnats de volley (R1, R2) indisponibles");
+    vi.restoreAllMocks();
   });
 
   it("answers without a source that is down, and names it", async () => {

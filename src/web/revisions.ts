@@ -328,8 +328,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A championship's page that answered and could not be read said apart (`injoignable`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   // The volley results of the week from the league's articles (lrvb.re), its week or its day, with its article (23/12/2026).
   // The volley league's articles among its sources only with one of their results shown (24/12/2026).
+  // The volley championships said unavailable when the FFVB's pages are not read, why and the last read (26/12/2026).
   // Built again with the leagues' programmes among the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  sport: 38,
+  sport: 39,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
   station: 3,
   // Its copy keeps the bus feeds' times (`temps_reel`, data.ts `feedTimes`), now with their day.

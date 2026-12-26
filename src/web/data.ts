@@ -1499,6 +1499,8 @@ export interface SportAnswer {
   classements: { competition: string; lignes: sportSource.Rang[]; lien: string; muet?: { texte: string; site: string } }[];
   /** The competitions whose page did not answer (tools/injoignable.ts). */
   injoignable?: { competition: string; texte: string; site: string }[];
+  /** The volley championships' calendar and standings unavailable, why and the last read (tools/sport.ts `volleyIndisponible`). */
+  volley_indisponible?: string;
   grand_raid?: ReturnType<typeof grandRaidRow>;
   programmes_communes?: { type: string; commune?: string; titre: string; dates: string; lien: string; source: string; publie_par: string; lu_le: string }[];
   programmes_a_savoir?: string;

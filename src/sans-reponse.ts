@@ -272,9 +272,11 @@ export async function essayer(l: Pick<Ligne, "url" | "verifier">, now: Date, fet
   // and at the address a host is asked at (ADRESSES), the site answers; only the network, the delay and a 5xx count, as
   // for the reads (constatDe).
   const racine = !l.verifier && (!!adresse || new URL(l.url).pathname === "/");
-  if (!res.ok && !(racine && res.status < 500)) return { issue: "echec", constat: `http_${res.status}` };
-  const body = await res.text().catch(() => "");
+  const body = res.ok || res.status >= 500 ? await res.text().catch(() => "") : "";
+  // A maintenance page, answered 200 or 503: said so, as the site says it (26/12/2026: the FFVB's « Maintenance en cours »,
+  // answered 503, was listed as a server's error, and the sport could not say why its calendar was missing).
   if (MAINTENANCE.test(body.slice(0, 65_536))) return { issue: "echec", constat: "maintenance" };
+  if (!res.ok && !(racine && res.status < 500)) return { issue: "echec", constat: `http_${res.status}` };
   if (l.verifier) {
     const dates = [...body.matchAll(new RegExp(l.verifier.date, "g"))].map((m) => Date.parse(m[1] ?? "")).filter((t) => !Number.isNaN(t));
     const latest = dates.length ? Math.max(...dates) : undefined;

@@ -14,7 +14,8 @@ import { type SourceInfo, why } from "../types.js";
 import { a, credits, de, enumeration, fr, notFound, placeBlock, text } from "./format.js";
 import { deNom } from "../articles.js";
 import { mentionLa1ere, mentionSports } from "./non-repris.js";
-import { injoignable } from "./injoignable.js";
+import { injoignable, when } from "./injoignable.js";
+import { etatHote, jour, type Public } from "../sans-reponse.js";
 import { rienTrouve } from "../vide.js";
 
 export type Sport = "grand_raid" | "handball" | "volley" | "beach_volley" | "basket" | "voile" | "golf" | "sport_auto" | "canoe_kayak" | "football";
@@ -542,6 +543,41 @@ const PROGRAMMES =
 const BEACH_CALENDAR =
   "Le calendrier du beach-volley est celui de la Ligue réunionnaise de volley-ball (ses épreuves « beach »). Ses résultats sont dans ses articles, pas dans un tableau que rundata.re lit.";
 
+/**
+ * The FFVB's maintenance page as read on 26/12/2026 (« Il sera de retour début 2027 au plus tard »): its announced
+ * return, said with that day and only while the morning's recheck still finds that page (sans-reponse.ts, « maintenance »).
+ */
+export const FFVB_RETOUR = { annonce: "début 2027 au plus tard", lu: "26/12" };
+
+const FFVB_SITE = "le site de la Fédération française de volley";
+
+/** « 15/12 14:12 » → « 12/15 14:12 », to compare two times of the same season. */
+const ordre = (t: string) => `${t.slice(3, 5)}/${t.slice(0, 2)}${t.slice(5)}`;
+
+/**
+ * The volley championships when the FFVB's pages are not read (each one silent, or none read at all): their calendar
+ * and standings unavailable, never « no match » (26/12/2026: its sites in maintenance « until early 2027 at the
+ * latest »). Why, as the list of silent sites knows it (sans-reponse.ts), and the last read that worked, with its time,
+ * when one is kept. `site`: the FFVB's row there; `ligue`: the week's results read in the league's articles. Undefined
+ * while one of its pages is read. The page /sport says the same sentence (web/sport.ts).
+ */
+export function volleyIndisponible(champs: src.Championnat[] | undefined, illisibles: boolean, site: Public | undefined, ligue: boolean): string | undefined {
+  if (champs?.length && !champs.every((c) => c.muet)) return undefined;
+  const dernier = (champs ?? []).flatMap((c) => (c.lu_a ? [c.lu_a] : [])).sort((x, y) => ordre(x).localeCompare(ordre(y))).at(-1);
+  const raison = site && site.statut !== "revenu"
+    ? site.statut === "bloque"
+      ? `${FFVB_SITE} répond, mais pas aux lectures de rundata.re, depuis le ${jour(site.premier_echec)}`
+      : site.constat === "maintenance"
+        ? `${FFVB_SITE} est en maintenance depuis le ${jour(site.premier_echec)}\u00a0; le ${FFVB_RETOUR.lu}, il annonçait son retour «\u00a0${FFVB_RETOUR.annonce}\u00a0»`
+        : `${FFVB_SITE} ne répond pas depuis le ${jour(site.premier_echec)}`
+    : illisibles
+      ? `${FFVB_SITE} répond, mais rundata.re n'arrive pas à le lire`
+      : `${FFVB_SITE} n'a pas répondu à la dernière lecture de rundata.re`;
+  return `Calendrier et classements des championnats de volley (R1, R2) indisponibles\u00a0: ${raison}.` +
+    (dernier ? ` Dernière lecture réussie\u00a0: ${when(dernier)}.` : "") +
+    (ligue ? " Les résultats de la semaine viennent des articles de la Ligue réunionnaise de volley-ball." : "");
+}
+
 const COMMON = {
   non_couvert:
     "Football (Régionale 1 et coupes), basket, rugby, tennis et courses à pied : pas de source ouverte lisible en direct. Les heures sont celles de La Réunion.",
@@ -706,9 +742,16 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
   // A competition whose page did not answer: what was read before, said with its hour, or that its read failed.
   const silent = data.championnats.flatMap((g) => (g.value?.value ?? []).filter((c) => c.muet).map((c) => ({
     competition: `${NAMES[c.sport]}, ${c.nom}`,
+    de: g.source.id,
     ...injoignable(`le site de la ${g.source.organisme}`, c.lu_a, localTime(g.value!.fetchedAt), now, true, !!c.illisible),
     site: c.lien,
   })));
+  // The FFVB's pages not read: one sentence for its championships, why and since when, in place of one line each.
+  const ffvb = data.championnats.find((g) => g.source.id === src.SOURCES.ffvb.id);
+  const ffvbMuet = !!ffvb && (!ffvb.value || ffvb.value.value.every((c) => c.muet));
+  const ffvbSite = ffvbMuet ? await etatHote(cache, new URL(src.SOURCES.ffvb.url).hostname).catch((err: unknown) => (console.error("sport : état du site de la FFVB illisible:", why(err)), undefined)) : undefined;
+  const ligueLue = data.championnats.some((g) => g.source.id === src.SOURCES.lrvb_resultats.id && !!g.value?.value.some((c) => c.matchs.length));
+  const volley = ffvbMuet ? volleyIndisponible(ffvb!.value?.value, !!ffvb!.illisible || !!ffvb!.value?.value.some((c) => c.illisible), ffvbSite, ligueLue) : undefined;
   // The sport of a federation not read (golf, voile): its answer is the mention (tools/non-repris.ts).
   const federation = sport && FEDERATION[sport] && !autorisee(`sport:${FEDERATION[sport]}`) ? mentionSports([sport], false).join(" ") : undefined;
   const resume = federation
@@ -719,6 +762,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
       ? gr ? `${gr.edition} : ${gr.courses.map((c) => `${c.nom} ${c.statut}${c.podium[0] ? `, vainqueur ${c.podium[0].nom} en ${c.podium[0].temps}` : ""}`).join("\u00a0; ")}.` : data.grandRaid?.illisible ? "Le suivi du Grand Raid répond, mais rundata.re n'arrive pas à le lire pour le moment." : "Le suivi du Grand Raid ne répond pas pour le moment."
       : [
           q === "resultats" ? "" : upcomingText,
+          volley?.replace(/\.$/, "") ?? "",
           // All of them, not only the ones listed (5/11/2026: « 30 » said for more).
           results.length
             ? `${resultsAll.length} résultat${resultsAll.length > 1 ? "s" : ""} depuis le ${quand(du)}` +
@@ -726,7 +770,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
             : q === "resultats" ? `Aucun résultat de ${what}${place} depuis le ${quand(du)}` : "",
           programmes.length ? `${programmes.length} programme${programmes.length > 1 ? "s" : ""} sportif${programmes.length > 1 ? "s" : ""} de commune (${programmes.map((p) => p.commune).join(", ")}), en lien seulement` : "",
           nextBeach ? `Prochain rendez-vous de beach-volley : ${nextBeach.epreuve}, ${nextBeach.quand}` : "",
-          ...silent.map((x) => `Championnat de ${x.competition.replace(", ", " ")} : ${x.court} (voir injoignable)`),
+          ...silent.filter((x) => !volley || x.de !== src.SOURCES.ffvb.id).map((x) => `Championnat de ${x.competition.replace(", ", " ")} : ${x.court} (voir injoignable)`),
         ].filter(Boolean).join(". ") + ".";
 
   // The notices behind the matches called off, once each.
@@ -778,6 +822,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
     mise_a_jour: freshness(credited),
     injoignable: silent.length ? silent.map(({ competition, texte, site }) => ({ competition, texte, site })) : undefined,
     indisponible: failed.length ? failed : undefined,
+    volley_indisponible: volley,
     non_lus: data.nonLus.length ? data.nonLus : undefined,
     a_savoir: w
       ? "Matchs retenus : ceux qui se jouent dans le lieu demandé (commune du club qui reçoit) et ceux de ses clubs à l'extérieur (champ « deplacement »). Les clubs sont reconnus par leur sigle (VBSP = Volley-Ball de Saint-Pierre, TGV = Tampon Gecko Volley)."

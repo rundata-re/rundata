@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as candhis from "../src/providers/candhis.js";
 import * as crwSerie from "../src/providers/crw-serie.js";
-import { chiffresBouee, chiffresBlock, chiffresJours, courbes, degres, heures, historiqueBlock, metres, minuitLocal } from "../src/tools/mer-courbes.js";
+import { chiffresBouee, chiffresBlock, chiffresJours, courbes, degres, degresBouee, heures, historiqueBlock, metres, minuitLocal } from "../src/tools/mer-courbes.js";
 import { chart } from "../src/web/graphe.js";
 import { courbesSection as buoysSection, satelliteSection } from "../src/web/mer-courbes.js";
 
@@ -284,7 +284,8 @@ describe("« En courbes » on /mer", () => {
     expect(Object.values(b.bouees![0]).some((x) => typeof x === "object" && x && "mesuree" in x)).toBe(false);
     expect(html).toContain(`<b>${h.derniere.replace(/ /g, "\u202f")}</b>`);
     expect(html).toContain(`en 24\u00a0h\u00a0: ${h.evolution_24h!.replace(/ /g, "\u202f")}`);
-    const t = chiffresBlock(c.bouees[0].chiffres.temperature!, degres, "°C");
+    const t = chiffresBlock(c.bouees[0].chiffres.temperature!, degresBouee, "°C");
+    expect(b.bouees![0].temperature_eau).toMatchObject({ derniere: t.derniere });
     expect(html).toContain(`moyenne ${t.sur_la_periode!.moyenne.replace(/ /g, "\u202f")}`);
     // Near Saint-Pierre, its beach only by satellite; the island, all four.
     expect(b.satellite!.map((s) => s.au_large_de)).toEqual(["Saint-Pierre"]);
@@ -573,3 +574,16 @@ describe("the corals beside the curves", () => {
     expect(avec.coraux).toBe(sans.coraux);
   });
 });
+
+describe("la température d'une bouée en courbes", () => {
+  it("is said to the tenth even on a whole degree, as in the list of buoys; the satellite's as before", () => {
+    // Sainte-Marie at 29,0 °C (26/12, 15:20): « 29,0 °C » in the list, « 29 °C » in the curves, in one answer.
+    expect(degresBouee(29)).toBe("29,0\u00a0°C");
+    expect(degresBouee(28.96)).toBe("29,0\u00a0°C");
+    expect(degresBouee(28.84)).toBe("28,8\u00a0°C");
+    const c = chiffresBlock({ derniere: 29, le: 0, max_7j: { valeur: 30, le: 0 }, periode: { jours: 7, moyenne: 29, min: 28, max: 30 } } as never, degresBouee, "°C");
+    expect(JSON.stringify(c)).not.toMatch(/(?<![\d,])(28|29|30)\u00a0°C/);
+    expect(degres(29)).toBe("29\u00a0°C");
+  });
+});
+

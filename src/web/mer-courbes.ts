@@ -7,7 +7,7 @@
 import * as candhis from "../providers/candhis.js";
 import * as crwSerie from "../providers/crw-serie.js";
 import * as houle from "../providers/houle.js";
-import { type Chiffres, type CourbeBouee, type Courbes, APRES, AVANT, boueesDites, degres, ecartDit, jourMois, leQuand, metres, secondes } from "../tools/mer-courbes.js";
+import { type Chiffres, type CourbeBouee, type Courbes, APRES, AVANT, boueesDites, degres, degresBouee, ecartDit, jourMois, leQuand, metres, secondes } from "../tools/mer-courbes.js";
 import { chart, known } from "./graphe.js";
 import { brut, html } from "./html.js";
 
@@ -112,14 +112,14 @@ function temperatureCarte(b: CourbeBouee, now: Date): string {
   const t = b.chiffres.temperature;
   if (!t) return "";
   const vs = known(b.temperature);
-  const said = `Température de la mer mesurée à la bouée de ${b.nom} ${couvreTemperature(b)}, ${degres(t.derniere)} ${leQuand(t.le)}.`;
+  const said = `Température de la mer mesurée à la bouée de ${b.nom} ${couvreTemperature(b)}, ${degresBouee(t.derniere)} ${leQuand(t.le)}.`;
   const svg = chart({
     label: said, labels: jours(b.debut_t, b.temperature.length), every: b.temperature.length > 10 * 24 ? 24 * 7 : 24, h: H,
     min: Math.floor(Math.min(...vs) - 0.5), max: Math.ceil(Math.max(...vs) + 0.5),
     lines: [{ pts: b.temperature, cls: "ln-t" }],
   });
   return html`<figure class="card"><h3>Température de la mer à la bouée de ${b.nom} <small>(°C)</small></h3>${brut(svg)}
-  <ul class="crb">${brut(chiffresDits(`Mer à la bouée de ${b.nom}`, t, degres, "°C"))}</ul>
+  <ul class="crb">${brut(chiffresDits(`Mer à la bouée de ${b.nom}`, t, degresBouee, "°C"))}</ul>
   ${brut(silence(b, now))}</figure>`.texte;
 }
 

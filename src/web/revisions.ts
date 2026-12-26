@@ -265,7 +265,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The day's highest UV index from Météo-France (PHEALTH) for today and tomorrow when its copy has them, CAMS's otherwise, each said with its source (25/12/2026).
   // The forecast's UV warning names the days Météo-France's index is for, and says when tomorrow's comes (26/12/2026).
   // The sea: the nearest buoy that measured the water first, the satellite after (`eau_mesuree_bouee`, 26/12/2026).
-  lieu: 51,
+  // The buoy's water temperature always to the tenth, « 29,0 °C » beside the satellite's « 28,3 °C » (26/12/2026).
+  lieu: 52,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   "marches-publics": 7,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.
@@ -278,7 +279,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each beach's forecast with its wave model's name (28/11/2026).
   // « En courbes »: a buoy's temperature from its first day, its figures up to the last measurement said at the top (28/11/2026).
   // NOAA's grid kept because its server answered and could not be read said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
-  mer: 15,
+  // The buoy's water temperature always to the tenth, « 29,0 °C » (26/12/2026).
+  mer: 16,
   // The sea's history: the summary of the archive in D1 (tools/mer-historique.ts), first listed 24/11/2026.
   "mer-historique": 1,
   // The stations of MétéoR Océan Indien besides the others, each with its credit (09/11/2026).

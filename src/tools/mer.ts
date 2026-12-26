@@ -124,7 +124,7 @@ export function releveBlock(r: candhis.Releve, near?: { lon: number; lat: number
     ...(r.periode != null ? { periode: `${Math.round(r.periode)} s`, periode_selon: r.periode_selon } : {}),
     ...(r.periode_pic != null ? { periode_pic: `${Math.round(r.periode_pic)} s` } : {}),
     ...(r.direction != null ? { venant: from(r.direction), direction_deg: Math.round(r.direction) } : {}),
-    ...(r.temperature != null ? { temperature_eau: `${fr(Math.round(r.temperature * 10) / 10)}\u00a0°C` } : {}),
+    ...(r.temperature != null ? { temperature_eau: `${(Math.round(r.temperature * 10) / 10).toFixed(1).replace(".", ",")}\u00a0°C` } : {}),
   };
 }
 

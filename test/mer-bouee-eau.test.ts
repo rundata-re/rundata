@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boueeEau } from "../src/tools/mer.js";
+import { boueeEau, releveBlock } from "../src/tools/mer.js";
 import { communePage } from "../src/web/commune.js";
 import { placePage } from "../src/web/lieu-page.js";
 import { pageOf } from "../src/web/places.js";
@@ -60,6 +60,17 @@ describe("la température de l'eau près d'un lieu : la bouée d'abord", () => {
     // Nothing after them: no empty detail.
     expect(tile(false)).toMatch(/satellite[\s\u00a0]: 28,1/);
     expect(tile(false)).not.toMatch(/satellite[\s\u00a0]: 28,1[^<]*<\/p><p class="td">/);
+  });
+
+  it("says the buoy to the tenth even on a whole degree, as the satellite beside it", () => {
+    const releve = (temperature: number | null) => ({ nom: "Saint-Pierre (large)", lat: -21.36, lon: 55.46, t, temperature } as never);
+    // « 29 °C » beside « satellite : 28,3 °C » read less precise than the satellite.
+    expect(releveBlock(releve(29)).temperature_eau).toBe("29,0\u00a0°C");
+    expect(releveBlock(releve(28.84)).temperature_eau).toBe("28,8\u00a0°C");
+    expect(releveBlock(releve(28.96)).temperature_eau).toBe("29,0\u00a0°C");
+    expect(releveBlock(releve(null)).temperature_eau).toBeUndefined();
+    const tile = communePage("https://rundata.re", pageOf("saint-pierre")!, { place: null, commune: null, mer: { value: { plages: [{ nom: "Saint-Pierre", commune: "Saint-Pierre", valeur: 28.3, jour: "2026-12-26" }], bouees: [{ ...bouee("Saint-Pierre (large)"), temperature_eau: releveBlock(releve(29)).temperature_eau }], maree: [], sources: [] }, fetchedAt: now, stale: false } as never }, now);
+    expect(tile).toMatch(/29,0[\s\u00a0\u202f]*°C[\s\S]{0,400}satellite[\s\u00a0]: 28,3[\s\u00a0\u202f]*°C/);
   });
 
   it("says the satellite to the tenth beside the buoy, and leaves the tile without a buoy rounded", () => {

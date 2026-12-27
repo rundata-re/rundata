@@ -268,7 +268,8 @@ describe("the daily bulletin", () => {
 
   it("puts first the communiqués of the last 24 hours, then what ends first, and last the communiqué that says a closure is over", () => {
     // 04/12 14:00: the weekend's events of the bulletin were folded under works lasting until 11/12, in arrival order.
-    const [accident, finAccident] = [ACCIDENT, FIN_ACCIDENT].map((c) => ({ ...c, emis: c.emis.replace("12-05", "12-04") }));
+    // The accident elsewhere on the RD27: its « Fin accident » at Saint-Pierre would replace it (`remplacePar`).
+    const [accident, finAccident] = [{ ...ACCIDENT, titre: "RD27 Ravine des Cabris - Accident" }, FIN_ACCIDENT].map((c) => ({ ...c, emis: c.emis.replace("12-05", "12-04") }));
     const list = inforoute.enCours([finAccident, ...BULLETIN, accident, ...SEPT], APRES);
     const premiers = inforoute.ordre(list, APRES).filter((x) => x.groupe === undefined).map((x) => x.c);
     const recents = premiers.filter((c) => inforoute.genre(c) === "communique" && !inforoute.ditLaFin(c) && c.emis >= "2026-12-03T14:00");
@@ -399,9 +400,14 @@ describe("the daily bulletin", () => {
   });
 
   it("never count on /trafic the communiqué that says a closure is over, and say nothing when there is none", () => {
-    const deux = inforoute.enCours([ACCIDENT, FIN_ACCIDENT], MIDI);
+    // The same road and place: the end replaces the accident, and nothing is counted.
+    expect(inforoute.enCours([ACCIDENT, FIN_ACCIDENT], MIDI)).toEqual([FIN_ACCIDENT]);
+    expect(inforoute.enCoursOuProches(inforoute.enCours([ACCIDENT, FIN_ACCIDENT], MIDI), MIDI)).toEqual([]);
+    // An accident elsewhere on the road stays, and is counted alone.
+    const ailleurs = { ...ACCIDENT, titre: "RD27 Ravine des Cabris - Accident" };
+    const deux = inforoute.enCours([ailleurs, FIN_ACCIDENT], MIDI);
     expect(deux).toHaveLength(2);
-    expect(inforoute.enCoursOuProches(deux, MIDI)).toEqual([ACCIDENT]);
+    expect(inforoute.enCoursOuProches(deux, MIDI)).toEqual([ailleurs]);
     const page = traficPage("https://rundata.re", null, MIDI, undefined, deux);
     expect(page).toContain('<div class="now"><span class="big">1</span><p>annonce de la Région en cours ou dans les 48 heures');
     expect(page).toContain('<a href="#h-inforoute">La voir</a>');
@@ -422,7 +428,8 @@ describe("the communiqué that says a closure is over", () => {
     expect((await send(ACCIDENT)).status).toBe(201);
     expect((await send(FIN_ACCIDENT)).status).toBe(201);
     const titres = async () => (await inforoute.enVigueur(cache(MIDI), MIDI)).map((c) => c.titre);
-    expect(await titres()).toEqual(["RD27 Saint Pierre - Fin accident", "RD27 Saint Pierre - Accident"]);
+    // Written without `remplace`: the newer communiqué of the same road and place replaces it all the same (`remplacePar`).
+    expect(await titres()).toEqual(["RD27 Saint Pierre - Fin accident"]);
     // Sent again with `remplace`: the row is already there (« deja »), the accident ends at 10:30.
     const r = await send({ ...FIN_ACCIDENT, remplace: ACCIDENT.cle });
     expect(r.status).toBe(200);
@@ -499,5 +506,53 @@ describe("the end of a closure said under another heading", () => {
     expect(inforoute.lieux("entre le giratoire de la Caserne Lambert et le carrefour Labourdonnais")).toEqual(["caserne lambert", "labourdonnais"]);
     expect(inforoute.lieux("entre les échangeurs La Balance et Petit Bazar, par l'échangeur de la Balance")).toEqual(["balance"]);
     expect(inforoute.lieux("dans le secteur de Petit Bazar, la Route de Bois de Nèfles")).toEqual([]);
+  });
+});
+
+// The Région's communiqués in force on 27/12/2026 at 08:14, as /trafic and actualites gave them: « RN5 Route de Cilaos -
+// Fermeture par mesure de sécurité » (25/12 at 17:35, « jusqu'à nouvel ordre ») came before its « Réouverture » (26/12 at
+// 07:30), as the list put first the one shown until the earliest day; and three older communiqués of the RN1 route du Littoral
+// before the one that says it is open again on 4 lanes.
+const CILAOS_LITTORAL: inforoute.Communique[] = JSON.parse(readFileSync(new URL("./fixtures/inforoute/cilaos-littoral.json", import.meta.url), "utf8"));
+const MATIN_2712 = new Date("2026-12-27T04:14:00Z");
+const deCilaos = (fin: string) => CILAOS_LITTORAL.find((c) => c.titre === `RN5 Route de Cilaos - ${fin}`)!;
+
+describe("a newer communiqué of the same road and place replaces the older one", () => {
+  it("shows the reopening of the RN5 route de Cilaos, never its closure before it, on /trafic and in the tools", () => {
+    const fermeture = deCilaos("Fermeture par mesure de sécurité"), reouverture = deCilaos("Réouverture");
+    expect(inforoute.remplacePar(fermeture, reouverture)).toBe(true);
+    expect(inforoute.remplacePar(reouverture, fermeture)).toBe(false);
+    const titres = inforoute.enCours(CILAOS_LITTORAL, MATIN_2712).map((c) => c.titre);
+    expect(titres).toEqual([
+      "RN1 Route du Littoral - Réouverture sur 4 voies effective",
+      "RN5 Route de Cilaos - Réouverture",
+      "RN2 Sainte Suzanne – Accident terminé",
+      "RD48 Route de Salazie – Réouverture par alternat",
+    ]);
+    const page = traficPage("https://rundata.re", null, MATIN_2712, undefined, CILAOS_LITTORAL);
+    expect(page).toContain("RN5 Route de Cilaos - Réouverture");
+    expect(page).not.toContain("Fermeture par mesure de sécurité");
+    expect(page).not.toContain("prévision de basculement");
+    const outil = inforoute.pourOutils(inforoute.enCours(CILAOS_LITTORAL, MATIN_2712), MATIN_2712);
+    const dit = outil.communiques_region!.map((x) => x.titre);
+    expect(dit).toContain("RN5 Route de Cilaos - Réouverture");
+    expect(dit).not.toContain("RN5 Route de Cilaos - Fermeture par mesure de sécurité");
+    expect(outil.communiques_region_en_cours).toBe(2);
+  });
+
+  it("replaces only a communiqué of the same place, issued earlier, never an entry of the bulletin", () => {
+    const fermeture = deCilaos("Fermeture par mesure de sécurité");
+    const plus = (o: Partial<inforoute.Communique>) => inforoute.remplacePar(fermeture, { ...fermeture, cle: "autre", emis: "2026-12-26T09:00", ...o });
+    expect(plus({ titre: "RN5 Route de Cilaos - Travaux de nettoyage" })).toBe(true);
+    // « Rte », « St »: the Région's abbreviations, the same place.
+    expect(plus({ titre: "RN5 Rte de Cilaos - Réouverture" })).toBe(true);
+    // Another place of the same road, or the road alone: not the same closure.
+    expect(plus({ titre: "RN5 Saint Louis - Accident" })).toBe(false);
+    expect(plus({ titre: "RN5 - Réouverture" })).toBe(false);
+    expect(inforoute.remplacePar({ ...fermeture, titre: "RN5 - Fermeture" }, { ...fermeture, cle: "autre", emis: "2026-12-26T09:00", titre: "RN5 - Réouverture" })).toBe(false);
+    expect(plus({ titre: "RN5 Route de Cilaos - Réouverture", routes: ["RN3"] })).toBe(false);
+    expect(plus({ titre: "RN5 Route de Cilaos - Réouverture", emis: fermeture.emis })).toBe(false);
+    expect(plus({ titre: "RN5 Route de Cilaos - Réouverture", cle: "bulletin|0|rn5" })).toBe(false);
+    expect(plus({ titre: "RECTIFICATIF" })).toBe(false);
   });
 });

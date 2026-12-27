@@ -189,9 +189,34 @@ export async function enVigueur(cache: Cache, now = new Date()): Promise<Communi
 
 /**
  * Not ended at `now`: a copy read minutes ago may hold one that ended since. Nor one a later communiqué says is over
- * (`finiPar`), also when that one was sent without `remplace`.
+ * (`finiPar`), also when that one was sent without `remplace`, nor one a newer communiqué of the same road and place
+ * replaces (`remplacePar`).
  */
-export const enCours = (list: Communique[], now: Date) => list.filter((c) => c.fin >= local(now) && !list.some((f) => finiPar(c, f)));
+export const enCours = (list: Communique[], now: Date) => list.filter((c) => c.fin >= local(now) && !list.some((f) => finiPar(c, f) || remplacePar(c, f)));
+
+/** The Région's abbreviations in a heading, written in full: « Rte de Cilaos » is « Route de Cilaos ». */
+const ABREGES: [RegExp, string][] = [[/\brte\b/g, "route"], [/\bst\b/g, "saint"], [/\bste\b/g, "sainte"], [/\bbd\b/g, "boulevard"]];
+/**
+ * The road and place a communiqué's heading names, before what happened: « rn5 route de cilaos » for « RN5 Route de Cilaos -
+ * Réouverture »; none for a heading without one (« RECTIFICATIF ») or that names only roads (« RN5 - Réouverture »), too wide.
+ */
+const sujet = (titre: string): string | undefined => {
+  const parts = titre.split(/\s[-–—]\s/);
+  if (parts.length < 2) return undefined;
+  const s = ABREGES.reduce((x, [re, mot]) => x.replace(re, mot), normalize(parts.slice(0, -1).join(" ")));
+  return s.split(" ").some((w) => !/^(?:r?[ndf]|m)\d+[a-z]?$/.test(w)) ? s : undefined;
+};
+
+/**
+ * `f` replaces `c`: two communiqués of the same road and place (`sujet`), `f` issued later; whatever each says, the newer is
+ * the state of that road. On 27/12/2026, « RN5 Route de Cilaos - Fermeture par mesure de sécurité » (25/12 at 17:35, « jusqu'à
+ * nouvel ordre ») came before its « Réouverture » (26/12 at 07:30) on /trafic and in the tools, as it was shown until an earlier day.
+ */
+export function remplacePar(c: Communique, f: Communique): boolean {
+  if (genre(c) !== "communique" || genre(f) !== "communique" || f.emis <= c.emis || !f.routes.some((r) => c.routes.includes(r))) return false;
+  const s = sujet(c.titre);
+  return s !== undefined && s === sujet(f.titre);
+}
 
 /**
  * The places where a closure is that a communiqué names, as the Région writes them: « l’échangeur de Franche Terre »,

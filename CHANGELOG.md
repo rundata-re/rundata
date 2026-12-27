@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Dimanche 27 décembre 2026
+
+- Circulation : un communiqué plus récent sur la même route, au même endroit, remplace l’ancien ; une route rouverte ne paraît plus fermée.
+
 ## Samedi 26 décembre 2026
 
 - Météo : le radar montre aussi la pluie en mer, sur une quinzaine de kilomètres autour de l'île, pour voir arriver les averses.

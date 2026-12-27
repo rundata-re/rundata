@@ -412,7 +412,7 @@ describe("prevision_meteo with Météo-France's UV index", () => {
     // Only the day Météo-France's copy has is said as its own, and when tomorrow's comes.
     expect(w).toContain(`Indice UV maximal prévu ${r.jours[0].jour} : PRÉVISION de Météo-France`);
     expect(w).not.toMatch(/aujourd'hui et demain : PRÉVISION de Météo-France/);
-    expect(w).toContain("Celui de Météo-France pour le lendemain arrive chaque jour vers 12\u00a0h\u00a030, heure de La Réunion.");
+    expect(w).toContain("Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.");
     expect(w).toMatch(/Les autres jours et chaque créneau de 3\u00a0h \(le plus fort de ses heures\)\u00a0: PRÉVISION du service européen Copernicus/);
     const sources = r.sources.map((s: { source: string }) => s.source);
     expect(sources).toContain(uvMf.SOURCE.nom);

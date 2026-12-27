@@ -370,7 +370,7 @@ type UvOf = (date: string) => { v: number; source: string } | undefined;
 const uvText = (v: number) => `${v} (${uv.level(v)})`;
 
 /**
- * Météo-France's for the days its copy has (today, and tomorrow from about 12:30, providers/uv-mf.ts), else CAMS's. None for today when
+ * Météo-France's for the days its copy has (today, and tomorrow from about 13:00, providers/uv-mf.ts), else CAMS's. None for today when
  * its hours left (restOfDay()) start at the place's sunset or after, as calendrier gives it: the day's highest is past,
  * and « de 22 h à minuit, UV 13 » would read as a UV of the night.
  */
@@ -606,7 +606,7 @@ export const uvMesureAt = (cache: Cache, place: Place, now: Date): Promise<uvMes
 /**
  * Whose UV indexes an answer says: Météo-France's for a day's highest (today, and tomorrow once its run of the day is
  * read), CAMS's for the other days and the 3-hour steps. `mfJours`: the days Météo-France's are for, as the answer
- * names them; tomorrow is CAMS's until about 12:30 in La Réunion (26/12/2026: « demain » said Météo-France's at 00:35
+ * names them; tomorrow is CAMS's until about 13:00 in La Réunion (26/12/2026: « demain » said Météo-France's at 00:35
  * while the day after gave CAMS's).
  */
 export interface UvDits {
@@ -629,7 +629,7 @@ const UV_CONSEILS = "Il est plus fort en altitude, d'environ 10 % " +
 const UV_CAMS = `PRÉVISION du service européen Copernicus (${uv.MODEL.nom}, maille d'environ ${uv.MODEL.maille_km} km), nuages compris`;
 
 /** Météo-France's index for the next day comes with its run of 0 h UTC, read from 08:20 UTC (providers/uv-mf.ts). */
-export const UV_MF_LENDEMAIN = "Celui de Météo-France pour le lendemain arrive chaque jour vers 12\u00a0h\u00a030, heure de La Réunion.";
+export const UV_MF_LENDEMAIN = "Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.";
 
 /** The days of Météo-France's index, as the answer names them: « samedi 26/12 et dimanche 27/12 ». */
 const uvMfDays = (jours: string[] = []) =>

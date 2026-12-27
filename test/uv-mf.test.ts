@@ -93,7 +93,7 @@ describe("Météo-France's UV index (PHEALTH)", () => {
     expect(both).toHaveLength(1);
     expect(both[0]).toMatch(/^Indice UV maximal prévu samedi 26\/12 : PRÉVISION de Météo-France \(PHEALTH de Météo-France, maille d'environ 2,5 km\), nuages compris, le plus fort de la journée ; pas une mesure\. Les autres jours et chaque créneau de 3 h/);
     // Before Météo-France's run of the day is read, tomorrow is CAMS's: said, and when Météo-France's comes.
-    expect(both[0]).toContain("Celui de Météo-France pour le lendemain arrive chaque jour vers 12\u00a0h\u00a030, heure de La Réunion.");
+    expect(both[0]).toContain("Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.");
     const deux = uvWarnings(cams, uvDits([{ jour: "samedi 26/12", source_uv: "Météo-France" }, { jour: "dimanche 27/12", source_uv: "Météo-France" }, { jour: "lundi 28/12", source_uv: "Copernicus CAMS" }]));
     expect(deux[0]).toMatch(/^Indice UV maximal prévu samedi 26\/12 et dimanche 27\/12 : PRÉVISION de Météo-France/);
     expect(deux[0]).not.toContain("lendemain arrive");

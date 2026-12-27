@@ -921,10 +921,10 @@ async function pages(request: Request, cache: Cache, background: Background, now
   if (collecte) {
     const commune = collecte[1] ? communeOf(collecte[1]) : undefined;
     if (collecte[1] && !commune) return (await missing());
-    const a = await alerte(cache, background, now);
     // The TCO's notices, on /collecte and its communes' pages only (a collection put off); a feed that fails said as such.
+    // Read alongside the banner, not after it: one after the other, their two reads of KV added up (about 0.2 s).
     const west = !commune || (tcoCommuniques.TCO_COMMUNES as readonly string[]).includes(commune);
-    const avis = west ? await tcoCommuniques.communiques(cache).then((r) => r.value, () => null) : undefined;
+    const [a, avis] = await Promise.all([alerte(cache, background, now), west ? tcoCommuniques.communiques(cache).then((r) => r.value, () => null) : undefined]);
     return new Response(collectePage(origin, now, commune, a, avis), { headers: HTML });
   }
   // A past cyclone: the bundled measures, nothing read but the vigilance's banner.

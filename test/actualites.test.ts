@@ -224,6 +224,16 @@ describe("actualités", () => {
     expect(sujetsOf("Les agriculteurs mobilisés face à la préfecture", "Les agriculteurs mobilisés face à la préfecture")).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » for the firefighters thanked for their night at work, but for their protest (27/12/2026)", () => {
+    // Freedom, 27/12/2026 at 12:14, with the lead the copy keeps: « mobilisation en cours » on the home's tile above it.
+    const titre = "Noël : le SDIS 974 salue la mobilisation des sapeurs-pompiers du secteur Nord-Est";
+    const chapeau = " À l’occasion du réveillon de Noël, le 24 décembre 2026, une délégation officielle est partie à la rencontre des équipes de secours restées mobilisées pour veiller sur la population réunionnaise.";
+    expect(sujetsOf(titre + chapeau, titre)).not.toContain("mobilisation");
+    expect(sujetsOf("Cyclone : mobilisation des pompiers dans l'Est", "Cyclone : mobilisation des pompiers dans l'Est")).not.toContain("mobilisation");
+    for (const t of ["Mobilisation des sapeurs-pompiers contre la réforme des retraites", "Pompiers : mobilisation pour les effectifs devant le SDIS"])
+      expect(sujetsOf(t, t), t).toContain("mobilisation");
+  });
+
   it("files a headline under its subjects by whole words, not « panneaux » for a power cut nor « les fêtes » for culture (23/12/2026)", () => {
     // On the site on 23/12/2026 at 15:00, their headline and lead as the feed keeps them.
     const alcool = "De l’alcool à foison sur les affiches publicitaires à l’approche des fêtes : qu’en pensent les réunionnais ?";
@@ -777,7 +787,7 @@ describe("actualités", () => {
   // A change that keeps something else (a link, a field, a medium, a filter) changes it: add its fingerprint here and
   // raise SOURCE_REVISION["actualites:fil"] (and RENDU_REVISION.actualites), so that the entry read by the old code is
   // read again after the deploy. A fixture changed alone: add its fingerprint and raise the number all the same.
-  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c"];
+  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8"];
 
   it("keeps, from the same pages, what its revision says: one fingerprint per revision of actualites:fil", async () => {
     const { value } = await fil(cache(), NOW);
@@ -786,7 +796,9 @@ describe("actualités", () => {
     // Since revision 15, with two headlines filed by a part of a word (« panneaux », « les fêtes », 23/12/2026).
     const alcool = "De l’alcool à foison sur les affiches publicitaires à l’approche des fêtes : qu’en pensent les réunionnais ? Alors que les fêtes de fin d’année approchent, les panneaux publicitaires, eux, nous vendent des bons plans alcool.";
     const edf = "Météo de l’électricité : EDF Réunion annonce un réseau au vert jusqu’à samedi Bonne nouvelle à l’approche des fêtes de Noël.";
-    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf)])).digest("hex").slice(0, 16);
+    // Since revision 16, with firefighters thanked for their night at work (Freedom, 27/12/2026).
+    const pompiers = "Noël : le SDIS 974 salue la mobilisation des sapeurs-pompiers du secteur Nord-Est";
+    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers)])).digest("hex").slice(0, 16);
     expect(FIL).toHaveLength(SOURCE_REVISION["actualites:fil"]);
     expect(new Set(FIL).size).toBe(FIL.length);
     expect(now, "ce que garde actualites:fil a changé : ajoute son empreinte à FIL et monte SOURCE_REVISION").toBe(FIL.at(-1));

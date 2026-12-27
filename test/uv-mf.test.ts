@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as uvMf from "../src/providers/uv-mf.js";
-import { uvDits, uvWarnings } from "../src/tools/prevision.js";
+import { UV_DEMAIN_ATTENDU, uvDits, uvWarnings } from "../src/tools/prevision.js";
 
 // Météo-France's PHEALTH file of 25/12/2026 at 0 h UTC cut to the island (test/aec.test.ts): the UV index of 25/12 and
 // 26/12, and the clear-sky one.
@@ -89,20 +89,21 @@ describe("Météo-France's UV index (PHEALTH)", () => {
 
   it("says Météo-France's index as the day's highest, without an hour, and CAMS's for the rest", () => {
     const cams = { value: [], fetchedAt: NOW, stale: false };
-    const both = uvWarnings(cams, uvDits([{ jour: "samedi 26/12", source_uv: "Météo-France" }, { jour: "dimanche 27/12", source_uv: "Copernicus CAMS" }], [{ indice_uv: "9 (très élevé)" }]));
-    expect(both).toHaveLength(1);
+    const both = uvWarnings(cams, uvDits([{ jour: "samedi 26/12", source_uv: "Météo-France" }, { jour: "dimanche 27/12", indice_uv_attendu: UV_DEMAIN_ATTENDU }, { jour: "lundi 28/12", source_uv: "Copernicus CAMS" }], [{ indice_uv: "9 (très élevé)" }]));
+    expect(both).toHaveLength(2);
     expect(both[0]).toMatch(/^Indice UV maximal prévu samedi 26\/12 : PRÉVISION de Météo-France \(PHEALTH de Météo-France, maille d'environ 2,5 km\), nuages compris, le plus fort de la journée ; pas une mesure\. Les autres jours et chaque créneau de 3 h/);
-    // Before Météo-France's run of the day is read, tomorrow is CAMS's: said, and when Météo-France's comes.
-    expect(both[0]).toContain("Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.");
+    // Before Météo-France's run of the day is read, tomorrow's is to come, never CAMS's (27/12/2026): said apart.
+    expect(both[1]).toBe("Indice UV de demain\u00a0: pas encore de chiffre. Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.");
+    expect(both[0]).toContain("PRÉVISION de Copernicus CAMS, maille d'environ 45\u00a0km qui voit peu les nuages de l'île\u00a0: proche de l'indice par ciel clair, plutôt un maximum possible que la valeur attendue.");
     const deux = uvWarnings(cams, uvDits([{ jour: "samedi 26/12", source_uv: "Météo-France" }, { jour: "dimanche 27/12", source_uv: "Météo-France" }, { jour: "lundi 28/12", source_uv: "Copernicus CAMS" }]));
     expect(deux[0]).toMatch(/^Indice UV maximal prévu samedi 26\/12 et dimanche 27\/12 : PRÉVISION de Météo-France/);
-    expect(deux[0]).not.toContain("lendemain arrive");
+    expect(deux.join(" ")).not.toContain("lendemain arrive");
     expect(both[0]).toContain("Copernicus");
     expect(both[0].split("Les autres jours")[0]).not.toMatch(/midi|\d+ h/);
     const mf = uvWarnings(null, uvDits([{ source_uv: "Météo-France" }]));
     expect(mf[0]).not.toContain("Copernicus");
     expect(mf[0]).toContain("l'OMS, qui ne fixe pas d'heures");
-    expect(uvWarnings(cams, uvDits([{ source_uv: "Copernicus CAMS" }]))[0]).toMatch(/^Indice UV : PRÉVISION du service européen Copernicus/);
+    expect(uvWarnings(cams, uvDits([{ source_uv: "Copernicus CAMS" }]))[0]).toMatch(/^Indice UV, pour le plus fort de la journée \(vers midi\) et pour chaque créneau de 3\u00a0h \(le plus fort de ses heures\)\u00a0: PRÉVISION de Copernicus CAMS, maille d.environ 45\u00a0km/);
     expect(uvWarnings(cams, uvDits([{}]))).toEqual([]);
   });
 

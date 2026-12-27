@@ -10,7 +10,7 @@ import * as uv from "../src/providers/uv.js";
 import * as uvMf from "../src/providers/uv-mf.js";
 import { readTiff } from "../src/tiff.js";
 import { UpstreamError } from "../src/types.js";
-import { AROME_WAIT_MS, MAXIMALES_AROME, previsionMeteo } from "../src/tools/prevision.js";
+import { AROME_WAIT_MS, MAXIMALES_AROME, UV_DEMAIN_ATTENDU, previsionMeteo } from "../src/tools/prevision.js";
 import { dansLeWorker, horsWorker, meteoFrance } from "./contexte.js";
 
 // Grids recorded from the AROME outre-mer run of 21/10/2026 18:00 UTC: the step starting 22/10 08:00 UTC
@@ -144,9 +144,14 @@ describe("prevision_meteo with AROME", () => {
     expect(Number(r.jours[0].temperature_max.replace(",", ".").replace(" °C", ""))).toBeGreaterThanOrEqual(t + 1.5);
     // The UV index comes from its own forecast, credited and explained apart.
     expect(r.jours[0].indice_uv_max).toMatch(/^\d+ \((faible|modéré|élevé|très élevé|extrême)\)$/);
-    expect(w).toMatch(/Indice UV : PRÉVISION du service européen Copernicus/);
-    // And by 3-hour step, the highest of its three hours in the same forecast (avis n° 32), said in the summary too.
-    expect(r.pas_de_3h.map((s: { indice_uv?: string }) => s.indice_uv)).toEqual(r.pas_de_3h.map(() => expect.stringMatching(/^\d+ \((faible|modéré|élevé|très élevé|extrême)\)$/)));
+    expect(w).toMatch(/Indice UV, pour le plus fort de la journée.*PRÉVISION de Copernicus CAMS/);
+    // And by 3-hour step, the highest of its three hours in the same forecast (avis n° 32), said in the summary too;
+    // none in tomorrow's steps while its day's index is to come (27/12/2026).
+    const auj = r.pas_de_3h.filter((s: { heures: string }) => s.heures.startsWith(`${r.jours[0].jour} `));
+    const dem = r.jours[1] ? r.pas_de_3h.filter((s: { heures: string }) => s.heures.startsWith(`${r.jours[1].jour} `)) : [];
+    expect(auj.length).toBeGreaterThan(0);
+    expect(auj.map((s: { indice_uv?: string }) => s.indice_uv)).toEqual(auj.map(() => expect.stringMatching(/^\d+ \((faible|modéré|élevé|très élevé|extrême)\)$/)));
+    expect(dem.map((s: { indice_uv?: string }) => s.indice_uv)).toEqual(dem.map(() => undefined));
     expect(r.resume).toContain(`UV ${r.pas_de_3h[0].indice_uv}`);
     // Its source said in each step and each day, next to the step's model (AROME, Météo-France): read alone, a step
     // gave its UV index as Météo-France's.
@@ -405,15 +410,17 @@ describe("prevision_meteo with Météo-France's UV index", () => {
     dansLeWorker({ [uvMf.KV_KEY]: copie });
     const r = body(await previsionMeteo(await offlineCache(), "Cilaos", undefined, NOW));
     expect(r.jours[0]).toMatchObject({ indice_uv_max: "11 (extrême)", source_uv: "Météo-France" });
-    // Tomorrow, which the copy lacks: CAMS's, said as such.
-    expect(r.jours[1].source_uv).toBe("Copernicus CAMS");
+    // Tomorrow, which the copy lacks: to come, never CAMS's (27/12/2026); the day after, CAMS's, said as such.
+    expect(r.jours[1]).toMatchObject({ indice_uv_attendu: UV_DEMAIN_ATTENDU });
+    expect(r.jours[1].indice_uv_max).toBeUndefined();
+    expect(r.jours[2].source_uv).toBe("Copernicus CAMS");
     for (const s of r.pas_de_3h as { indice_uv?: string; source_uv?: string }[]) if (s.indice_uv) expect(s.source_uv).toBe("Copernicus CAMS");
     const w = r.avertissements.join(" ");
     // Only the day Météo-France's copy has is said as its own, and when tomorrow's comes.
     expect(w).toContain(`Indice UV maximal prévu ${r.jours[0].jour} : PRÉVISION de Météo-France`);
     expect(w).not.toMatch(/aujourd'hui et demain : PRÉVISION de Météo-France/);
-    expect(w).toContain("Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.");
-    expect(w).toMatch(/Les autres jours et chaque créneau de 3\u00a0h \(le plus fort de ses heures\)\u00a0: PRÉVISION du service européen Copernicus/);
+    expect(w).toContain("Indice UV de demain\u00a0: pas encore de chiffre. Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.");
+    expect(w).toMatch(/Les autres jours et chaque créneau de 3\u00a0h \(le plus fort de ses heures\)\u00a0: PRÉVISION de Copernicus CAMS/);
     const sources = r.sources.map((s: { source: string }) => s.source);
     expect(sources).toContain(uvMf.SOURCE.nom);
     expect(sources).toContain(uv.SOURCE.nom);

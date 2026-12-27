@@ -364,13 +364,20 @@ function daySky(f: Forecast, date: string, now: Date): string | undefined {
 /** The days of the default summary (today and the next two): the week stays in `jours`. */
 const RESUME_JOURS = 3;
 
-/** The day's highest UV index over a place, and whose forecast it is (`source_uv`). */
-type UvOf = (date: string) => { v: number; source: string } | undefined;
+/**
+ * The day's highest UV index over a place, and whose forecast it is (`source_uv`); or, for tomorrow before Météo-France's
+ * is read, that it is to come (`attendu`): CAMS's then said 14 at Saint-Denis where Météo-France's gave 6 an hour later
+ * (27/12/2026), its 45 km cell seeing few of the island's clouds.
+ */
+type UvDay = { v: number; source: string } | { attendu: true };
+type UvOf = (date: string) => UvDay | undefined;
+const uvValue = (u: UvDay | undefined) => (u && "v" in u ? u : undefined);
 
 const uvText = (v: number) => `${v} (${uv.level(v)})`;
 
 /**
- * Météo-France's for the days its copy has (today, and tomorrow from about 13:00, providers/uv-mf.ts), else CAMS's. None for today when
+ * Météo-France's for the days its copy has (today, and tomorrow from about 13:00, providers/uv-mf.ts), else CAMS's, but
+ * never CAMS's for tomorrow: until Météo-France's comes, tomorrow's is to come (UvDay). None for today when
  * its hours left (restOfDay()) start at the place's sunset or after, as calendrier gives it: the day's highest is past,
  * and « de 22 h à minuit, UV 13 » would read as a UV of the night.
  */
@@ -384,6 +391,7 @@ function uvAt(u: Cached<uv.UvCell[]> | null, mf: Cached<uvMf.Copie> | null, plac
     if (night && date === today) return undefined;
     const m = uvMf.maxAt(mf?.value, place.lon, place.lat, date);
     if (m != null) return { v: m, source: uvMf.SOURCE_COURTE };
+    if (date === addDays(today, 1)) return { attendu: true };
     const c = cell?.max[date];
     return c == null ? undefined : { v: c, source: uv.SOURCE_COURTE };
   };
@@ -397,7 +405,8 @@ function confAt(e: ensemble.Ensemble | null, place: Place, now: Date): ConfOf {
 }
 
 function dayBlock(f: Forecast, d: ForecastDay, now: Date, uvOf?: UvOf, confOf?: ConfOf) {
-  const u = uvOf?.(d.date);
+  const held = uvOf?.(d.date);
+  const u = uvValue(held);
   const c = confOf?.(d.date);
   return {
     jour: dayLabel(d.date),
@@ -410,6 +419,8 @@ function dayBlock(f: Forecast, d: ForecastDay, now: Date, uvOf?: UvOf, confOf?: 
     rafales_max: d.rafales_max_kmh == null ? undefined : `${Math.round(d.rafales_max_kmh)} km/h`,
     indice_uv_max: u == null ? undefined : uvText(u.v),
     source_uv: u?.source,
+    /** Tomorrow's, before Météo-France's is read: none of CAMS's in its place (uvAt). */
+    indice_uv_attendu: held && "attendu" in held ? UV_DEMAIN_ATTENDU : undefined,
     confiance: c?.niveau,
     confiance_pourquoi: c?.pourquoi,
     modeles: d.modeles,
@@ -421,7 +432,7 @@ function daySentence(f: Forecast, d: ForecastDay, now: Date, uvOf?: UvOf, confOf
   const rest = restOfDay(d, now);
   const parts = [rest, daySky(f, d.date, now), d.tmin != null && d.tmax != null ? `${fourchette(fr(d.tmin), fr(d.tmax))} °C` : undefined, rain(d.pluie_mm)];
   if (d.rafales_max_kmh != null) parts.push(`rafales jusqu'à ${Math.round(d.rafales_max_kmh)} km/h`);
-  const u = uvOf?.(d.date);
+  const u = uvValue(uvOf?.(d.date));
   if (u != null) parts.push(`UV ${uvText(u.v)}`);
   const c = confOf?.(d.date);
   return parts.filter(Boolean).join(", ") + (c ? ` (confiance ${c.niveau})` : "");
@@ -448,11 +459,12 @@ export function stepSky(hours: ForecastHour[], code: number | null): string | un
  * Three hours: temperature at the start, rain summed, the worst weather and gust. The UV index, the highest of its
  * three hours in CAMS's own forecast (avis n° 32, 07/12/2026), said from 1: a night's 0 says nothing.
  */
-function stepBlock(hours: ForecastHour[], mixed: boolean, uvCell?: uv.UvCell) {
+function stepBlock(hours: ForecastHour[], mixed: boolean, uvCell?: uv.UvCell, uvHeld?: (day: string) => boolean) {
   const first = hours[0];
   const day = localDate(first.time);
   const from = localHour(first.time);
-  const u = uv.hoursMax(uvCell, [0, 1, 2].map((i) => uv.hourKey(day, from + i)).filter((k) => Number(k.slice(11)) < 24));
+  // Tomorrow's steps say no index of CAMS's while the day's is to come (uvAt).
+  const u = uvHeld?.(day) ? undefined : uv.hoursMax(uvCell, [0, 1, 2].map((i) => uv.hourKey(day, from + i)).filter((k) => Number(k.slice(11)) < 24));
   const end = new Date(first.time.getTime() + hours.reduce((s, h) => s + h.duree_h, 0) * HOUR);
   const sum = hours.reduce((s, h) => s + (h.pluie_mm ?? 0), 0);
   const codes = hours.map((h) => h.code).filter((c): c is number => c != null);
@@ -473,13 +485,13 @@ function stepBlock(hours: ForecastHour[], mixed: boolean, uvCell?: uv.UvCell) {
 }
 
 /** Steps of three hours starting on hours 0, 3, 6…, keeping those not over yet. */
-function steps(f: Forecast, keep: (h: ForecastHour) => boolean, now: Date, uvCell?: uv.UvCell) {
+function steps(f: Forecast, keep: (h: ForecastHour) => boolean, now: Date, uvCell?: uv.UvCell, uvHeld?: (day: string) => boolean) {
   const out = [];
   for (const h of f.hours) {
     if (localHour(h.time) % 3 !== 0 || !keep(h)) continue;
     const start = h.time.getTime();
     if (start + 3 * HOUR <= now.getTime()) continue;
-    out.push(stepBlock(f.hours.filter((x) => x.time.getTime() >= start && x.time.getTime() < start + 3 * HOUR), Boolean(f.relais), uvCell));
+    out.push(stepBlock(f.hours.filter((x) => x.time.getTime() >= start && x.time.getTime() < start + 3 * HOUR), Boolean(f.relais), uvCell, uvHeld));
   }
   return out;
 }
@@ -606,30 +618,44 @@ export const uvMesureAt = (cache: Cache, place: Place, now: Date): Promise<uvMes
 /**
  * Whose UV indexes an answer says: Météo-France's for a day's highest (today, and tomorrow once its run of the day is
  * read), CAMS's for the other days and the 3-hour steps. `mfJours`: the days Météo-France's are for, as the answer
- * names them; tomorrow is CAMS's until about 13:00 in La Réunion (26/12/2026: « demain » said Météo-France's at 00:35
- * while the day after gave CAMS's).
+ * names them (26/12/2026: « demain » said Météo-France's at 00:35 while the day after gave CAMS's); tomorrow's is to
+ * come until about 13:00 in La Réunion (`attendu`).
  */
 export interface UvDits {
   mf: boolean;
   cams: boolean;
   mfJours?: string[];
+  /** Tomorrow's is to come (uvAt). */
+  attendu?: boolean;
 }
-export const uvDits = (jours: { source_uv?: string; jour?: string }[], pas: { indice_uv?: string }[] = []): UvDits => {
+export const uvDits = (jours: { source_uv?: string; jour?: string; indice_uv_attendu?: string }[], pas: { indice_uv?: string }[] = []): UvDits => {
   const mfDays = jours.filter((j) => j.source_uv === uvMf.SOURCE_COURTE);
   return {
     mf: mfDays.length > 0,
     cams: jours.some((j) => j.source_uv === uv.SOURCE_COURTE) || pas.some((s) => s.indice_uv),
     mfJours: [...new Set(mfDays.flatMap((j) => (j.jour ? [j.jour] : [])))],
+    attendu: jours.some((j) => j.indice_uv_attendu),
   };
 };
 
 const UV_CONSEILS = "Il est plus fort en altitude, d'environ 10 % " +
   "par 1 000 m. Dès 3, se protéger\u00a0; à 8 et plus, éviter le soleil autour de midi, de 10\u00a0h à 14\u00a0h environ à La Réunion " +
   "(seuils de l'échelle de l'OMS, qui ne fixe pas d'heures).";
-const UV_CAMS = `PRÉVISION du service européen Copernicus (${uv.MODEL.nom}, maille d'environ ${uv.MODEL.maille_km} km), nuages compris`;
+/**
+ * CAMS's, as it is: its cell of about 45 km sees few of the island's clouds. At Saint-Denis it stays near its clear sky
+ * (90 % in the median over 31 days, 95 % for 28/12/2026) where Météo-France's took 56 % off for the clouds (27/12/2026).
+ */
+const UV_CAMS = `Copernicus CAMS, maille d'environ ${uv.MODEL.maille_km}\u00a0km qui voit peu les nuages de l'île\u00a0: proche de l'indice par ciel clair, plutôt un maximum possible que la valeur attendue`;
+
+/** CAMS's said beside its index on the place page, when the days mix two forecasts (web/lieu-page.ts). */
+export const UV_CAMS_PAGE = `${uv.SOURCE_COURTE}, proche du ciel clair`;
+/** The place page's word for tomorrow before Météo-France's is read (`indice_uv_attendu`). */
+export const UV_DEMAIN_PAGE = "Indice UV de demain\u00a0: celui de Météo-France arrive vers 13\u00a0h.";
 
 /** Météo-France's index for the next day comes with its run of 0 h UTC, read from 08:20 UTC (providers/uv-mf.ts). */
 export const UV_MF_LENDEMAIN = "Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.";
+/** Said of tomorrow before Météo-France's is read (uvAt): no index of CAMS's in its place. */
+export const UV_DEMAIN_ATTENDU = `Indice UV de demain\u00a0: pas encore de chiffre. ${UV_MF_LENDEMAIN}`;
 
 /** The days of Météo-France's index, as the answer names them: « samedi 26/12 et dimanche 27/12 ». */
 const uvMfDays = (jours: string[] = []) =>
@@ -641,13 +667,13 @@ const uvMfDays = (jours: string[] = []) =>
  */
 export function uvWarnings(u: Cached<uv.UvCell[]> | null, dits: UvDits): string[] {
   const cams = dits.cams && !!u;
-  if (!dits.mf && !cams) return [];
+  const attendu = dits.attendu ? [UV_DEMAIN_ATTENDU] : [];
+  if (!dits.mf && !cams) return attendu;
   const said = dits.mf
     ? [`Indice UV maximal prévu ${uvMfDays(dits.mfJours)} : PRÉVISION de Météo-France (${uvMf.MODEL.nom}, maille d'environ ${fr(uvMf.MODEL.maille_km)} km), nuages compris, le plus fort de la journée\u00a0; pas une mesure.` +
-        (cams ? ` Les autres jours et chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0: ${UV_CAMS}.` : "") +
-        (cams && dits.mfJours?.length === 1 ? ` ${UV_MF_LENDEMAIN}` : "") + ` ${UV_CONSEILS}`]
-    : [`Indice UV : ${UV_CAMS}, pour le plus fort de la journée (vers midi) et pour chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0; pas une mesure. ${UV_CONSEILS}`];
-  return [...said, ...(cams && u!.stale ? ["Indice UV : service momentanément injoignable, prévision précédente."] : [])];
+        (cams ? ` Les autres jours et chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0: PRÉVISION de ${UV_CAMS}.` : "") + ` ${UV_CONSEILS}`]
+    : [`Indice UV, pour le plus fort de la journée (vers midi) et pour chaque créneau de 3\u00a0h (le plus fort de ses heures)\u00a0: PRÉVISION de ${UV_CAMS}\u00a0; pas une mesure. ${UV_CONSEILS}`];
+  return [...said, ...attendu, ...(cams && u!.stale ? ["Indice UV : service momentanément injoignable, prévision précédente."] : [])];
 }
 
 function unavailable() {
@@ -728,6 +754,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   const mesure = await mesureP;
   const uvMesure_ = mesure && uvMesure.avecPrevision(mesure, enCours && { nature: "prevision", lieu: r.lieu.nom, heure: heure(enCours.heure * 60), valeur: uvText(enCours.v), source: uv.SOURCE_COURTE });
   const uvOf = uvAt(u, mf, r.lieu, now);
+  const uvHeld = (day: string) => { const x = uvOf(day); return !!x && "attendu" in x; };
   const confOf = confAt(ens, r.lieu, now);
   if (results[0].status === "rejected") {
     console.error("prévision indisponible:", why(results[0].reason));
@@ -753,7 +780,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
   let dates: string[];
   if (period.defaut) {
     const horizon = now.getTime() + 24 * HOUR;
-    pas = steps(f, (h) => h.time.getTime() < horizon, now, uvCell);
+    pas = steps(f, (h) => h.time.getTime() < horizon, now, uvCell, uvHeld);
     const days = f.days.filter((d) => d.date >= today);
     dates = days.map((d) => d.date);
     jours = days.map((d) => dayBlock(f, d, now, uvOf, confOf));
@@ -776,7 +803,7 @@ export async function previsionMeteo(cache: Cache, lieu: string | undefined, qua
     const days = f.days.filter((d) => inRange.some((s) => s.jour === d.date));
     dates = days.map((d) => d.date);
     jours = days.map((d) => dayBlock(f, d, now, uvOf, confOf));
-    pas = steps(f, (h) => inRange.some((s) => s.jour === localDate(h.time) && localHour(h.time) >= s.de && localHour(h.time) < s.a), now, uvCell);
+    pas = steps(f, (h) => inRange.some((s) => s.jour === localDate(h.time) && localHour(h.time) >= s.de && localHour(h.time) < s.a), now, uvCell, uvHeld);
     const partial = inRange.some((s) => s.de > 0 || s.a < 24);
     resume = partial && pas.length
       ? `${HEADER} pour ${le(r.lieu.nom)}, ${period.libelle} : ` +

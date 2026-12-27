@@ -32,6 +32,8 @@ import { REGLE_COURTE } from "../eau/requin.js";
 import * as meteorOi from "../providers/meteor-oi.js";
 import { OLD_MINUTES, reseauAmateur, stationKind } from "../tools/meteo.js";
 import { enTete } from "../tools/representativeness.js";
+import { UV_CAMS_PAGE, UV_DEMAIN_PAGE } from "../tools/prevision.js";
+import { SOURCE_COURTE as CAMS_COURTE } from "../providers/uv.js";
 import { CONFIANCE_ANCRE } from "./meteo-page.js";
 import { adressesCoupables, ask, chip, connector, credits, dayMonth, fit, ISLAND, jourDit, layout, leAt, leJour, METEOR_CREDIT, metres, nomDitAltitude, entreParentheses, since, SITE, thin } from "./pages.js";
 
@@ -261,9 +263,12 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   // The days' UV indexes from two forecasts (Météo-France's, then CAMS's): each day says whose, as the tool does.
   // In the value's own brackets, « 10 (très élevé, Météo-France) », never two side by side. The source with its closing
   // bracket never breaks (.day .nw): a 124 px card cut it into « Météo- / France) » or left « CAMS) » alone.
+  // CAMS's says what it is, near the clear sky (UV_CAMS_PAGE, 27/12/2026); the unbroken span keeps only its name.
   const withSource = (v: string, src: string) => {
     const head = v.endsWith(")") ? `${v.slice(0, -1)}, ` : `${v} (`;
-    return html`${head}<span class="nw">${`${src})`}</span>`;
+    return src === CAMS_COURTE
+      ? html`${head}<span class="nw">${src}</span>${UV_CAMS_PAGE.slice(src.length)})`
+      : html`${head}<span class="nw">${`${src})`}</span>`;
   };
   const uvMixed = new Set((f?.jours ?? []).filter((j) => j.indice_uv_max).map((j) => j.source_uv)).size > 1;
   const range = (lo?: string, hi?: string) => (lo && hi ? fourchette(lo.replace(/ °C$/, "°"), hi.replace(/ °C$/, "°"), " / ") : "—");
@@ -273,6 +278,7 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
         j.ciel_en_journee ?? "—"}</p><p>Pluie : ${thin(j.pluie ?? "—")}</p><p>Rafales : ${thin(j.rafales_max ?? "—")}</p>${
         j.indice_uv_max ? html`<p>UV : ${uvMixed && j.source_uv ? withSource(j.indice_uv_max, j.source_uv) : j.indice_uv_max}</p>` : ""}${uvLine(j.jour, j.indice_uv_max)}${
         j.confiance ? html`<p>Confiance : <b>${j.confiance}</b></p>${whyNot(j.confiance_pourquoi)}` : ""}</li>`)}</ul>${
+      f.jours.some((j) => j.indice_uv_attendu) ? html`<p class="note">${UV_DEMAIN_PAGE}</p>` : ""}${
       confidenceNote ? html`<p class="note">Plus l'échéance est lointaine, moins la prévision est sûre : <a href="/meteo#${CONFIANCE_ANCRE}">comment rundata.re l'indique →</a></p>` : ""}<p class="note">${
       f.modele ? `Modèle ${f.modele.nom}, maille de ${fr(f.modele.maille_km)} km${f.modele.run_du_modele ? `, calcul du ${f.modele.run_du_modele.replace(" ", " à ")}` : ""}. ` : ""}Un modèle ne voit pas tous les microclimats de l'île. Cyclone, fortes pluies : seule compte la vigilance de <a href="https://meteofrance.re/fr">Météo-France La Réunion</a>.</p></section>`
     : "";

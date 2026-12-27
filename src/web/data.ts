@@ -262,6 +262,8 @@ export interface PrevisionAnswer {
     indice_uv_max?: string;
     /** Whose forecast the day's UV index is: Météo-France's today and tomorrow, Copernicus CAMS's after (tools/prevision.ts). */
     source_uv?: string;
+    /** Tomorrow's index to come, before Météo-France's is read: none of CAMS's in its place (tools/prevision.ts uvAt). */
+    indice_uv_attendu?: string;
     confiance?: string;
     confiance_pourquoi?: string;
   }[];

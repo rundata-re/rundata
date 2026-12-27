@@ -46,6 +46,9 @@ export const INFOROUTE_OUVERTES = 4;
 /** The heading of the first ones (`inforoute.ordre`), before the bulletin's sections. */
 export const INFOROUTE_PREMIERS = "En cours ou dans les 48 heures";
 
+/** The heading of the last ones (`inforoute.TERMINES`): the communiqués that say a closure is over, folded. */
+export const INFOROUTE_TERMINES = "Terminés";
+
 /**
  * The Région's communiqués and the entries of its daily bulletin in force (src/inforoute.ts), in `inforoute.ordre`,
  * each group under its heading: the first INFOROUTE_OUVERTES as cards (each text as the Région wrote it, its
@@ -57,7 +60,7 @@ export const INFOROUTE_PREMIERS = "En cours ou dans les 48 heures";
 export function inforouteSection(list: inforoute.Communique[], now = new Date()): string {
   if (!list.length) return "";
   const rangees = inforoute.ordre(list, now);
-  const titreDe = (g: number | undefined) => html`<p class="eyebrow inforoute-groupe">${g === undefined ? INFOROUTE_PREMIERS : inforoute.SECTIONS[g]}</p>`.texte;
+  const titreDe = (g: number | undefined) => html`<p class="eyebrow inforoute-groupe">${g === undefined ? INFOROUTE_PREMIERS : g === inforoute.TERMINES ? INFOROUTE_TERMINES : inforoute.SECTIONS[g]}</p>`.texte;
   const texte = (c: inforoute.Communique) => html`${c.texte.split("\n").map((l) => html`<p>${l}</p>`)}`.texte;
   const lien = html`<a href="${lienSur(inforoute.INFOTRAFIC)}" rel="noopener">${brut(adresseCoupable("info\u00ADtrafic.re ↗"))}</a>`.texte;
   const carte = (c: inforoute.Communique) => html`<article class="card">${brut(icon("car"))}<h3>${c.titre}</h3>
@@ -70,12 +73,14 @@ export function inforouteSection(list: inforoute.Communique[], now = new Date())
   // Each group's heading before its first one, open or folded; the fold repeats the heading of a group it continues.
   const rendu = (debut: number, fin: number, forme: (c: inforoute.Communique) => string) => rangees.slice(debut, fin)
     .map(({ c, groupe }, k) => (k === 0 || rangees[debut + k - 1].groupe !== groupe ? titreDe(groupe) : "") + forme(c)).join("\n");
-  const reste = rangees.length - INFOROUTE_OUVERTES;
+  // The ended ones always folded, under their own heading, but when there is nothing else to show.
+  const ouvertes = Math.min(INFOROUTE_OUVERTES, rangees.filter((r) => r.groupe !== inforoute.TERMINES).length || rangees.length);
+  const reste = rangees.length - ouvertes;
   return html`<section aria-labelledby="h-inforoute">
   <div class="sec-h"><p class="eyebrow">Région Réunion</p><h2 id="h-inforoute">Routes fermées et travaux annoncés par la Région</h2></div>
-  ${brut(rendu(0, INFOROUTE_OUVERTES, carte))}
+  ${brut(rendu(0, ouvertes, carte))}
   ${reste > 0 ? html`<details class="pli"><summary>${reste > 1 ? `Les ${reste} autres annonces de la Région` : "Une autre annonce de la Région"}</summary>
-  ${brut(rendu(INFOROUTE_OUVERTES, rangees.length, pli))}
+  ${brut(rendu(ouvertes, rangees.length, pli))}
   </details>` : ""}
 </section>`.texte;
 }

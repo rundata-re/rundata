@@ -268,6 +268,9 @@ export const genre = (c: Pick<Communique, "cle">): "bulletin" | "communique" => 
 /** The bulletin's sections, in its order: an entry's is the number in its key. */
 export const SECTIONS = ["Chantiers en cours", "Travaux à venir", "Restrictions permanentes", "Événements hors chantiers"] as const;
 
+/** The group of `ordre` after the bulletin's sections: the communiqués that say a closure is over, last and apart. */
+export const TERMINES = SECTIONS.length;
+
 /** An entry's section (0 to 3); undefined for a communiqué, or a key without one. */
 export function section(c: Pick<Communique, "cle">): number | undefined {
   const m = /^bulletin\|(\d)\|/.exec(c.cle);
@@ -292,18 +295,19 @@ export const ditLaFin = (c: Pick<Communique, "cle" | "titre" | "texte">) =>
 /**
  * The order of /trafic and of the tools: first, open, the communiqués, the works in progress and what ends by the
  * day 48 hours from now; then the bulletin's other sections, in its order (works to come, permanent restrictions, events), each
- * newest first. `groupe` is that of each: undefined for the first ones. Within the first ones: the communiqués of a
- * closure issued in the last 24 hours, newest first; then the others, the one that ends first first; then the
- * communiqués that say a closure is over. In arrival order, the weekend's events of the bulletin of 04/12/2026 (Marché de nuit, Rallye,
+ * newest first; last, the communiqués that say a closure is over (`TERMINES`). `groupe` is that of each: undefined for the
+ * first ones. Within the first ones: the communiqués of a closure issued in the last 24 hours, newest first; then the
+ * others, the one that ends first first. On 27/12/2026, with four communiqués, two « terminé » read open under « En cours
+ * ou dans les 48 heures », which the count beside it did not take. In arrival order, the weekend's events of the bulletin of 04/12/2026 (Marché de nuit, Rallye,
  * Diagonale de Am) were folded under works lasting until 11/12, and a « Fin accident » held an open place three days.
  */
 export function ordre(list: Communique[], now: Date): { c: Communique; groupe?: number }[] {
   // The day 48 hours from now, whole: an event on Sunday is first from Friday afternoon on.
   const bientot = local(new Date(now.getTime() + 48 * 3600_000)).slice(0, 10);
-  const groupe = (c: Communique) => (genre(c) === "communique" || c.fin.slice(0, 10) <= bientot ? undefined : section(c) === 0 ? undefined : (section(c) ?? 3));
+  const groupe = (c: Communique) => (ditLaFin(c) ? TERMINES : genre(c) === "communique" || c.fin.slice(0, 10) <= bientot ? undefined : section(c) === 0 ? undefined : (section(c) ?? 3));
   const rang = (g: number | undefined) => (g === undefined ? -1 : g);
   const hier = local(new Date(now.getTime() - 24 * 3600_000));
-  const place = (c: Communique) => (ditLaFin(c) ? 2 : genre(c) === "communique" && c.emis >= hier ? 0 : 1);
+  const place = (c: Communique) => (genre(c) === "communique" && c.emis >= hier ? 0 : 1);
   const premiers = (a: Communique, b: Communique) => place(a) - place(b) || (place(a) === 1 ? a.fin.localeCompare(b.fin) : 0);
   return list
     .map((c, i) => ({ c, groupe: groupe(c), i }))

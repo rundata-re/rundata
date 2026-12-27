@@ -17,7 +17,8 @@
  * day. And some robots that read the stops' pages by the thousands are forbidden them by robots.txt (ROBOTS_SANS_ARRETS),
  * in a group of their own that keeps everything the other robots are forbidden: from 16 to 22/12/2026, Amazonbot,
  * SERankingBacklinksBot, ExaSearchBot, Epochal-Search and MirendilBot read 60 000 ms of CPU a day of stops. The search
- * engines keep the stops.
+ * engines keep the stops, but Baiduspider: on 26/12/2026 it read 36 000 ms of CPU of stops' pages, for an engine almost no
+ * one on the island searches with.
  *
  * Some robots are of no use to rundata.re and are refused everything but robots.txt (ROBOTS_REFUSES), which tells them
  * so: on 07/11/2026, 146 pages for DotBot (Moz) and 478 for ElevenlabsCrawler, 27 000 ms of CPU together; on 11/12/2026,
@@ -49,7 +50,7 @@ export const ROBOTS_REFUSES = ["DotBot", "ElevenlabsCrawler", "SemrushBot", "Riv
 export const ROBOTS_NOMMES = ["meta-externalagent", "GPTBot", "ClaudeBot", "Bytespider", "CCBot", "Amazonbot", "PerplexityBot"];
 
 /** Robots forbidden the stops' pages too, as their own group of robots.txt says (web/site.ts), and refused them. */
-export const ROBOTS_SANS_ARRETS = ["Amazonbot", "SERankingBacklinksBot", "ExaSearchBot", "Epochal-Search", "MirendilBot"];
+export const ROBOTS_SANS_ARRETS = ["Amazonbot", "SERankingBacklinksBot", "ExaSearchBot", "Epochal-Search", "MirendilBot", "Baiduspider"];
 
 /** What robots.txt forbids the robots of ROBOTS_SANS_ARRETS: what it forbids every robot, and the stops' pages. */
 export const INTERDITS_SANS_ARRETS = [...INTERDITS, `${STOP_PATH}/`];

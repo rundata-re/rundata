@@ -71,7 +71,7 @@ describe("named robots on what robots.txt forbids them", () => {
     expect(robots).toBe(
       "User-agent: Googlebot\nUser-agent: GoogleOther\nUser-agent: Bingbot\nDisallow: /*?maj=\nDisallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nAllow: /\n\n" +
         "User-agent: *\nDisallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nAllow: /\n\n" +
-        "User-agent: Amazonbot\nUser-agent: SERankingBacklinksBot\nUser-agent: ExaSearchBot\nUser-agent: Epochal-Search\nUser-agent: MirendilBot\n" +
+        "User-agent: Amazonbot\nUser-agent: SERankingBacklinksBot\nUser-agent: ExaSearchBot\nUser-agent: Epochal-Search\nUser-agent: MirendilBot\nUser-agent: Baiduspider\n" +
         "Disallow: /bus/arret?q=\nDisallow: /bus/trajet/\nDisallow: /vigilance/bulletin-rendu\nDisallow: /essais/uv-moufia/\nDisallow: /bus/arret/\nAllow: /\n\n" +
         "User-agent: DotBot\nUser-agent: ElevenlabsCrawler\nUser-agent: SemrushBot\nUser-agent: RiverBot\nDisallow: /\n\nSitemap: https://rundata.re/sitemap.xml\n",
     );
@@ -183,6 +183,7 @@ describe("robots forbidden the stops' pages", () => {
     ExaSearchBot: "Mozilla/5.0 (compatible; ExaSearchBot/1.0; +https://crawler.exa.ai/)",
     "Epochal-Search": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 (compatible; Epochal-Search/1.0; +https://epochal.ai/)",
     MirendilBot: "MirendilBot/1.0 (+https://crawler.mirendil.dev/bot)",
+    Baiduspider: "Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)",
   };
   const STOP = "https://rundata.re/bus/arret/saint-benoit/gare-de-saint-benoit";
 

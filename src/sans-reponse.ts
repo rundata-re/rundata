@@ -203,8 +203,11 @@ WHERE sans_reponse.statut = 'revenu'`;
 
 /** A silent site's last try dated by the day's failed reads at most this often (seconds): a write per half hour. */
 export const ESSAI_MIN_S = 1800;
-const ESSAYER = `UPDATE sans_reponse SET dernier_essai = ?, constat = ?
-WHERE hote = ? AND statut = 'injoignable' AND (dernier_essai IS NULL OR dernier_essai <= ?)`;
+// A read's 5xx never sees the page: the maintenance the recheck read on it stays (27/12/2026, the FFVB's 503 at 06:35
+// put the row back to « erreur du serveur » after the recheck had read « Maintenance en cours » at 06:02).
+const ESSAYER = `UPDATE sans_reponse SET dernier_essai = ?1,
+  constat = CASE WHEN constat = 'maintenance' AND substr(?2, 1, 6) = 'http_5' THEN constat ELSE ?2 END
+WHERE hote = ?3 AND statut = 'injoignable' AND (dernier_essai IS NULL OR dernier_essai <= ?4)`;
 const essais = new Map<string, number>();
 
 /**

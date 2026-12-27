@@ -307,6 +307,27 @@ describe("the morning's recheck", () => {
     expect(sr.heureDuPassage(new Date("2026-10-26T02:05:00Z"))).toBe(false);
     expect(sr.heureDuPassage(new Date("2026-10-26T06:00:00Z"))).toBe(false);
   });
+
+  it("keeps the maintenance the recheck read when the day's reads only see the server's error", async () => {
+    // 27/12/2026: the FFVB's page « Maintenance en cours », answered 503, was read at 06:02 as a maintenance; a read of the
+    // sport's calendar failed at 06:35 with the same 503, which says nothing of the page, and the row went back to « erreur
+    // du serveur (503) ». The sport then said « ne répond pas » instead of « en maintenance ».
+    const { db, row } = database();
+    db.prepare("DELETE FROM sans_reponse").run();
+    const depuis = Math.floor(Date.parse("2026-12-24T06:00:00Z") / 1000);
+    db.prepare("INSERT INTO sans_reponse (hote, url, statut, premier_echec, dernier_essai, constat) VALUES ('ffvbbeach.org', 'https://www.ffvbbeach.org/', 'injoignable', ?, ?, 'http_503')").run(depuis, depuis);
+    const matin = new Date("2026-12-27T02:02:00Z");
+    const page = () => new Response("<title>Maintenance en cours | FFvolley</title><h1>Serveur en maintenance</h1>", { status: 503 });
+    await sr.reverifier(matin, answers({ "ffvbbeach.org": page }));
+    expect(row("ffvbbeach.org")).toMatchObject({ statut: "injoignable", constat: "maintenance", premier_echec: depuis });
+    const lecture = new Date("2026-12-27T02:35:00Z");
+    await sr.noter("ffvb", "https://www.ffvbbeach.org/ffvbbeach/calendrier", "http_503", lecture);
+    expect(row("ffvbbeach.org")).toMatchObject({ statut: "injoignable", constat: "maintenance", dernier_essai: Math.floor(lecture.getTime() / 1000) });
+    // A read that no longer reaches the site at all says more than the page: it is written.
+    const plusTard = new Date("2026-12-27T04:00:00Z");
+    await sr.noter("ffvb", "https://www.ffvbbeach.org/ffvbbeach/calendrier", "delai", plusTard);
+    expect(row("ffvbbeach.org")).toMatchObject({ constat: "delai", dernier_essai: Math.floor(plusTard.getTime() / 1000) });
+  });
 });
 
 describe("what is shown", () => {

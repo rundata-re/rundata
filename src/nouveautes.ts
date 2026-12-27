@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-27T11:57:00+04:00", texte: "Circulation\u00a0: les annonces de la Région déjà terminées passent à part, après celles en cours." },
   { date: "2026-12-27T10:42:00+04:00", texte: "Circulation\u00a0: un communiqué plus récent sur la même route, au même endroit, remplace l’ancien\u00a0; une route rouverte ne paraît plus fermée." },
   { date: "2026-12-26T23:57:00+04:00", texte: "Météo\u00a0: le radar montre aussi la pluie en mer, sur une quinzaine de kilomètres autour de l'île, pour voir arriver les averses." },
   { date: "2026-12-26T20:57:00+04:00", texte: "Météo\u00a0: le radar de pluie passe en couleurs, du bleu pour la pluie faible au rouge pour la plus forte, plus lisible sur la carte." },

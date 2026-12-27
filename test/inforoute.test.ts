@@ -580,7 +580,7 @@ describe("the communiqués that say a closure is over, apart", () => {
     expect(outil.communiques_region!.map((x) => x.termine ?? false)).toEqual([false, false, true, true]);
   });
 
-  it("shows them open, under « Terminés », when there is nothing else", () => {
+  it("shows them open, under « Terminées », when there is nothing else", () => {
     const fins = inforoute.enCours(CILAOS_LITTORAL, MATIN_2712).filter((c) => inforoute.ditLaFin(c));
     const h = inforouteSection(fins, MATIN_2712);
     expect(h).not.toContain('<details class="pli">');

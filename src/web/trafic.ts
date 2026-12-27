@@ -47,7 +47,7 @@ export const INFOROUTE_OUVERTES = 4;
 export const INFOROUTE_PREMIERS = "En cours ou dans les 48 heures";
 
 /** The heading of the last ones (`inforoute.TERMINES`): the communiqués that say a closure is over, folded. */
-export const INFOROUTE_TERMINES = "Terminés";
+export const INFOROUTE_TERMINES = "Terminées";
 
 /**
  * The Région's communiqués and the entries of its daily bulletin in force (src/inforoute.ts), in `inforoute.ordre`,

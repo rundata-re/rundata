@@ -24,7 +24,7 @@ describe("the UV index of each day on a place's page", () => {
     expect(h).toContain('<p>UV : 10 (très élevé, <span class="nw">Météo-France)</span></p>');
     expect(h).toContain('<p>UV : 9 (très élevé, <span class="nw">Météo-France)</span></p>');
     // CAMS's says what it is, near the clear sky (27/12/2026).
-    expect(h).toContain('<p>UV : 12 (extrême, <span class="nw">Copernicus CAMS</span>, proche du ciel clair)</p>');
+    expect(h).toContain('<p>UV : 12 (extrême, <span class="uvs"><span class="nw">Copernicus CAMS</span>, proche du ciel clair)</span></p>');
   });
 
   it("says tomorrow's is to come before Météo-France's is read, with no figure of CAMS's in its card", () => {

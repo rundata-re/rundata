@@ -263,11 +263,12 @@ export function placePage(origin: string, p: PlacePage, data: Cached<PlaceData> 
   // The days' UV indexes from two forecasts (Météo-France's, then CAMS's): each day says whose, as the tool does.
   // In the value's own brackets, « 10 (très élevé, Météo-France) », never two side by side. The source with its closing
   // bracket never breaks (.day .nw): a 124 px card cut it into « Météo- / France) » or left « CAMS) » alone.
-  // CAMS's says what it is, near the clear sky (UV_CAMS_PAGE, 27/12/2026); the unbroken span keeps only its name.
+  // CAMS's says what it is, near the clear sky (UV_CAMS_PAGE, 27/12/2026); the unbroken span keeps only its name, and
+  // .uvs gives the words after it the name's smaller size while they may still wrap.
   const withSource = (v: string, src: string) => {
     const head = v.endsWith(")") ? `${v.slice(0, -1)}, ` : `${v} (`;
     return src === CAMS_COURTE
-      ? html`${head}<span class="nw">${src}</span>${UV_CAMS_PAGE.slice(src.length)})`
+      ? html`${head}<span class="uvs"><span class="nw">${src}</span>${UV_CAMS_PAGE.slice(src.length)})</span>`
       : html`${head}<span class="nw">${`${src})`}</span>`;
   };
   const uvMixed = new Set((f?.jours ?? []).filter((j) => j.indice_uv_max).map((j) => j.source_uv)).size > 1;

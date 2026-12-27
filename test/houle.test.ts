@@ -230,9 +230,13 @@ describe("the UV index in prevision_meteo", () => {
   it("gives each day's highest index on the WHO scale, labelled a forecast and credited apart", async () => {
     const r = body(await previsionMeteo(isolate(), "Saint-Leu", undefined, NOW));
     expect(r.jours.length).toBeGreaterThan(3);
-    for (const d of r.jours.slice(0, 4)) expect(d.indice_uv_max).toMatch(/^\d+ \((faible|modéré|élevé|très élevé|extrême)\)$/);
+    // Tomorrow's is to come, without Météo-France's copy: never CAMS's in its place (27/12/2026).
+    for (const d of [r.jours[0], ...r.jours.slice(2, 4)]) expect(d.indice_uv_max).toMatch(/^\d+ \((faible|modéré|élevé|très élevé|extrême)\)$/);
+    expect(r.jours[1]).toMatchObject({ indice_uv_attendu: expect.stringContaining("vers 13\u00a0h") });
+    expect(r.jours[1].indice_uv_max).toBeUndefined();
     expect(r.resume).toMatch(/UV \d+ \(/);
-    expect(r.avertissements.join(" ")).toMatch(/Indice UV : PRÉVISION du service européen Copernicus.*pas une mesure.*échelle de l'OMS/);
+    expect(r.avertissements.join(" ")).toMatch(/Indice UV, pour le plus fort de la journée.*PRÉVISION de Copernicus CAMS.*proche de l'indice par ciel clair.*pas une mesure.*échelle de l'OMS/);
+    expect(r.avertissements.join(" ")).toContain("Indice UV de demain\u00a0: pas encore de chiffre. Celui de Météo-France pour le lendemain arrive chaque jour vers 13\u00a0h, heure de La Réunion.");
     expect(r.sources.map((x: { source: string }) => x.source)).toContain(uv.SOURCE.nom);
   });
 
@@ -249,8 +253,8 @@ describe("the UV index in prevision_meteo", () => {
       const today = /aujourd'hui : de (19|22)\u00a0h à minuit[^;]*/.exec(night.resume)?.[0];
       expect(today).toBeDefined();
       expect(today).not.toMatch(/UV/);
-      // The days after keep theirs.
-      expect(night.jours[1].indice_uv_max).toMatch(/^\d+ \(/);
+      // The days after keep theirs (tomorrow's to come, without Météo-France's copy).
+      expect(night.jours[2].indice_uv_max).toMatch(/^\d+ \(/);
     }
   });
 
@@ -295,7 +299,8 @@ describe("the UV index in prevision_meteo", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const r = body(await previsionMeteo(isolate(), "Saint-Leu", undefined, NOW));
     expect(r.jours[0].indice_uv_max).toBeUndefined();
-    expect(r.avertissements.join(" ")).not.toMatch(/Indice UV/);
+    // Only that tomorrow's, Météo-France's, is to come: it does not wait for CAMS.
+    expect(r.avertissements.join(" ")).not.toMatch(/Indice UV(?! de demain)/);
     expect(r.sources.map((x: { source: string }) => x.source)).not.toContain(uv.SOURCE.nom);
   });
 

@@ -268,7 +268,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The sea: the nearest buoy that measured the water first, the satellite after (`eau_mesuree_bouee`, 26/12/2026).
   // The buoy's water temperature always to the tenth, « 29,0 °C » beside the satellite's « 28,3 °C » (26/12/2026).
   // Météo-France's UV for the next day said « vers 13\u00a0h », its real arrival, no longer « vers 12 h 30 » (prevision_meteo, 27/12/2026).
-  lieu: 53,
+  // Tomorrow's UV index to come until Météo-France's is read, no longer CAMS's; CAMS's said near the clear sky (27/12/2026).
+  lieu: 54,
   // `injoignable` of the BOAMP: answered and could not be read, said apart (01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   "marches-publics": 7,
   // The waves of the west and the south from Météo-France's MFWAM, with the main swell; WAM north and east.

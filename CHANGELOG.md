@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Dimanche 27 décembre 2026
 
+- Circulation : les annonces de la Région déjà terminées passent à part, après celles en cours.
 - Circulation : un communiqué plus récent sur la même route, au même endroit, remplace l’ancien ; une route rouverte ne paraît plus fermée.
 
 ## Samedi 26 décembre 2026

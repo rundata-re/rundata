@@ -9,7 +9,7 @@ import { actualites } from "../src/tools/actualites.js";
 import { resume } from "../src/tools/resume.js";
 import { INSEE } from "../src/places/insee.js";
 import { pageOf } from "../src/web/places.js";
-import { INFOROUTE_OUVERTES as inforouteOuvertes, inforouteSection, traficPage } from "../src/web/trafic.js";
+import { INFOROUTE_OUVERTES as inforouteOuvertes, INFOROUTE_PREMIERS, INFOROUTE_TERMINES, inforouteSection, traficPage } from "../src/web/trafic.js";
 import { donnerPropositions } from "./portes-avis.js";
 import { cles } from "./contexte.js";
 
@@ -271,14 +271,17 @@ describe("the daily bulletin", () => {
     // The accident elsewhere on the RD27: its « Fin accident » at Saint-Pierre would replace it (`remplacePar`).
     const [accident, finAccident] = [{ ...ACCIDENT, titre: "RD27 Ravine des Cabris - Accident" }, FIN_ACCIDENT].map((c) => ({ ...c, emis: c.emis.replace("12-05", "12-04") }));
     const list = inforoute.enCours([finAccident, ...BULLETIN, accident, ...SEPT], APRES);
-    const premiers = inforoute.ordre(list, APRES).filter((x) => x.groupe === undefined).map((x) => x.c);
+    const rangs = inforoute.ordre(list, APRES);
+    const premiers = rangs.filter((x) => x.groupe === undefined).map((x) => x.c);
     const recents = premiers.filter((c) => inforoute.genre(c) === "communique" && !inforoute.ditLaFin(c) && c.emis >= "2026-12-03T14:00");
     expect(premiers.slice(0, recents.length)).toEqual(recents);
     expect(recents.map((c) => c.titre)).toContain(accident.titre);
-    const suite = premiers.slice(recents.length, -1);
+    const suite = premiers.slice(recents.length);
     expect(suite.map((c) => c.fin)).toEqual(suite.map((c) => c.fin).sort());
     expect(suite.map((c) => c.titre)).toContain("RN1A Saint Paul - Travaux");
-    expect(premiers.at(-1)!.titre).toBe("RD27 Saint Pierre - Fin accident");
+    // The communiqué that says a closure is over: apart, in the last group.
+    expect(rangs.at(-1)).toMatchObject({ groupe: inforoute.TERMINES, c: { titre: "RD27 Saint Pierre - Fin accident" } });
+    expect(premiers.map((c) => c.titre)).not.toContain("RD27 Saint Pierre - Fin accident");
     expect(inforoute.ditLaFin(finAccident)).toBe(true);
     expect(inforoute.ditLaFin(accident)).toBe(false);
     expect(inforoute.ditLaFin(entree("Toute l'île"))).toBe(false);
@@ -554,5 +557,34 @@ describe("a newer communiqué of the same road and place replaces the older one"
     expect(plus({ titre: "RN5 Route de Cilaos - Réouverture", emis: fermeture.emis })).toBe(false);
     expect(plus({ titre: "RN5 Route de Cilaos - Réouverture", cle: "bulletin|0|rn5" })).toBe(false);
     expect(plus({ titre: "RECTIFICATIF" })).toBe(false);
+  });
+});
+
+describe("the communiqués that say a closure is over, apart", () => {
+  it("folds them under their own heading, last, never open under « En cours ou dans les 48 heures »", () => {
+    // 27/12/2026 08:14: four communiqués, two of them « terminé », all four open under the first heading.
+    const list = inforoute.enCours(CILAOS_LITTORAL, MATIN_2712);
+    const rangs = inforoute.ordre(list, MATIN_2712);
+    expect(rangs.map((r) => r.groupe)).toEqual([undefined, undefined, inforoute.TERMINES, inforoute.TERMINES]);
+    const h = inforouteSection(list, MATIN_2712);
+    const [ouverts, plie] = h.split('<details class="pli">');
+    expect(ouverts).toContain(INFOROUTE_PREMIERS);
+    expect(ouverts).toContain("RN5 Route de Cilaos - Réouverture");
+    expect(ouverts).not.toContain("terminé");
+    expect(ouverts).not.toContain("Réouverture par alternat");
+    expect(plie).toContain("Les 2 autres annonces de la Région");
+    expect(plie).toContain(`<p class="eyebrow inforoute-groupe">${INFOROUTE_TERMINES}</p>`);
+    expect(plie.indexOf(INFOROUTE_TERMINES)).toBeLessThan(plie.indexOf("RN2 Sainte Suzanne – Accident terminé"));
+    // The tools in the page's order: the ended ones last.
+    const outil = inforoute.pourOutils(list, MATIN_2712);
+    expect(outil.communiques_region!.map((x) => x.termine ?? false)).toEqual([false, false, true, true]);
+  });
+
+  it("shows them open, under « Terminées », when there is nothing else", () => {
+    const fins = inforoute.enCours(CILAOS_LITTORAL, MATIN_2712).filter((c) => inforoute.ditLaFin(c));
+    const h = inforouteSection(fins, MATIN_2712);
+    expect(h).not.toContain('<details class="pli">');
+    expect(h).toContain(`<p class="eyebrow inforoute-groupe">${INFOROUTE_TERMINES}</p>`);
+    expect(h).not.toContain(INFOROUTE_PREMIERS);
   });
 });

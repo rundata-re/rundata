@@ -1,0 +1,106 @@
+[
+ {
+  "cle": "2026-12-27T07:00|rn1 route du littoral reouverture sur 4 voies effective",
+  "emis": "2026-12-27T07:00",
+  "titre": "RN1 Route du Littoral - Réouverture sur 4 voies effective",
+  "routes": [
+   "RN1"
+  ],
+  "communes": [
+   "La Possession"
+  ],
+  "texte": "La RN1 route du Littoral est rouverte sur 4 voies entre la Grande Chaloupe et la Possession.\nLa circulation se fait toutefois sur voies reduites côté mer.\nLa remise à zéro de la chaine de blocs est en cours",
+  "fin": "2026-12-30T07:00"
+ },
+ {
+  "cle": "2026-12-27T05:20|rn1 route du littoral prevision de reouverture",
+  "emis": "2026-12-27T05:20",
+  "titre": "RN1 Route du Littoral - Prévision de réouverture",
+  "routes": [
+   "RN1"
+  ],
+  "communes": [
+   "La Possession"
+  ],
+  "texte": "Sur la RN1 route du Littoral, la circulation est basculée sur les voies de la chaussée côté mer entre la Grande Chaloupe et la Possession.\nLes opérations de débasculement pour une remise sur 4 voies débuteront à 5h36.",
+  "fin": "2026-12-30T05:20"
+ },
+ {
+  "cle": "2026-12-26T21:50|rn1 rte du littoral prevision de basculement",
+  "emis": "2026-12-26T21:50",
+  "titre": "RN1 Rte du Littoral - prévision de basculement",
+  "routes": [
+   "RN1"
+  ],
+  "communes": [
+   "La Possession"
+  ],
+  "texte": "Sur la RN1 route du Littoral, suite aux dernières précipitations, la circulation est basculée sur les voies côté mer entre la Grande Chaloupe et la Possession avec une voie vers l'Ouest et deux en sens inverse.\nLe basculement actuel devrait durer 12h sauf nouvelles fortes pluies ou évènement imprévu.",
+  "fin": "2026-12-29T21:50"
+ },
+ {
+  "cle": "2026-12-26T17:35|rn1 rte du littoral prevision de basculement",
+  "emis": "2026-12-26T17:35",
+  "titre": "RN1 Rte du Littoral - prévision de basculement",
+  "routes": [
+   "RN1"
+  ],
+  "communes": [
+   "La Possession"
+  ],
+  "texte": "Sur la RN1 route du Littoral, suite aux dernières précipitations, la circulation va être basculée sur les voies côté mer entre la Grande Chaloupe et la Possession.",
+  "fin": "2026-12-29T17:35"
+ },
+ {
+  "cle": "2026-12-26T07:30|rn5 route de cilaos reouverture",
+  "emis": "2026-12-26T07:30",
+  "titre": "RN5 Route de Cilaos - Réouverture",
+  "routes": [
+   "RN5"
+  ],
+  "communes": [
+   "Cilaos"
+  ],
+  "texte": "Sur la RN5 Route de Cilaos, suite à une inspection de l'itinéraire, des travaux de nettoyage sont en cours et la route sera ouverte à 8h.",
+  "fin": "2026-12-29T07:30"
+ },
+ {
+  "cle": "2026-12-25T17:35|rn5 route de cilaos fermeture par mesure de securite",
+  "emis": "2026-12-25T17:35",
+  "titre": "RN5 Route de Cilaos - Fermeture par mesure de sécurité",
+  "routes": [
+   "RN5"
+  ],
+  "communes": [
+   "Cilaos"
+  ],
+  "texte": "Sur la RN5 Route de Cilaos, suite aux mauvaises conditions météorologiques et aux nombreuses chutes de pierre constatées, la route sera fermée par mesure de sécurité à partir de 20h jusqu'à nouvel ordre.\nNous vous tiendrons informés de l’évolution de la situation.",
+  "fin": "2026-12-28T17:35"
+ },
+ {
+  "cle": "2026-12-24T21:50|rn2 sainte suzanne accident termine",
+  "emis": "2026-12-24T21:50",
+  "titre": "RN2 Sainte Suzanne – Accident terminé",
+  "routes": [
+   "RN2"
+  ],
+  "communes": [
+   "Sainte-Suzanne"
+  ],
+  "texte": "Sur la RN2 à Sainte Suzanne, l'accident et le suraccident qui s'étaient produits au niveau de la bretelle de sortie de l’échangeur de Franche Terre sens Nord/Est sont terminés.\nLa circulation est rétablie dans le secteur.",
+  "fin": "2026-12-27T21:50"
+ },
+ {
+  "cle": "2026-12-24T08:15|rd48 route de salazie reouverture par alternat",
+  "emis": "2026-12-24T08:15",
+  "titre": "RD48 Route de Salazie – Réouverture par alternat",
+  "routes": [
+   "RD48"
+  ],
+  "communes": [
+   "Salazie"
+  ],
+  "texte": "Le Conseil Départemental informe que sur la RD48 Route de Salazie, dans le secteur d’Ilet Morin, l’inspection de falaise est terminée.\nLa circulation se fait par alternat.\nDes travaux de nettoyage sont en cours.",
+  "fin": "2026-12-27T08:15"
+ }
+]

@@ -319,6 +319,8 @@ function exception(m: Pick<Lieu, "nom" | "commune">, day: string, said: string, 
   if (moved) return { horaires_aujourd_hui: `${PAS_CE_JOUR}tenu le ${jourCourt(moved.le)} à la place, aux mêmes heures`, annonce: annonceDe(moved), pas_tenu: true };
   const ferie = ferieDu(day);
   if (ferie && said !== NOT_FOUND) return { horaires_aujourd_hui: `${FERIE} (${ferie}\u00a0; habituellement ${said})`, ferie };
+  // No hour to give: still « heures non trouvées », and the holiday is kept beside it, said with the town hall's doubt.
+  if (ferie) return { horaires_aujourd_hui: said, ferie };
   return { horaires_aujourd_hui: said };
 }
 

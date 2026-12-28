@@ -744,7 +744,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
       ? {
           liste: markets.map((m) => ({ nom: m.nom, horaires_aujourd_hui: m.horaires_aujourd_hui, pas_tenu: m.pas_tenu, ferie: m.ferie, adresse: m.adresse ?? undefined, lien: m.annonce?.lien ?? m.lien, carte: m.osm, source: m.source.nom, d_apres: by(m) })),
           permanents: allWeek.length ? allWeek.map((m) => ({ nom: m.nom, horaires: m.horaires, horaires_aujourd_hui: m.horaires_aujourd_hui, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm, source: m.source.nom, d_apres: by(m) })) : undefined,
-          heures_non_trouvees: noHours.length ? noHours.map((m) => ({ nom: m.nom, manque: `heures non données ${marches.cherchesDans(m)}`, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm })) : undefined,
+          heures_non_trouvees: noHours.length ? noHours.map((m) => ({ nom: m.nom, manque: `heures non données ${marches.cherchesDans(m)}${m.ferie ? `\u00a0; ${marches.FERIE} (${m.ferie})` : ""}`, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm })) : undefined,
           jours_non_trouves: noDays.length ? noDays.map((m) => ({ nom: m.nom, manque: `jours et heures non donnés ${marches.cherchesDans(m)}`, adresse: m.adresse ?? undefined, lien: m.lien, carte: m.osm })) : undefined,
           mairie: townHall ? { texte: `Jours et horaires des marchés : site de la mairie ${de(nom)}`, site: townHall } : undefined,
           avertissement: MARKETS_NOT_ALL,

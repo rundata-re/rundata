@@ -54,6 +54,19 @@ describe("a market on a public holiday", () => {
     expect(html).not.toMatch(/Marché, jour férié : <a [^>]*>.*?<\/a> <span class="note">jour férié/);
   });
 
+  it("keeps the town hall's doubt for a market whose hours no source gives (Saint-Paul, Wednesday 14/07/2027)", () => {
+    const sp = pageOf("saint-paul")!;
+    const manque = (day: string) => resume(sp, {} as never, at(day)).marches_du_jour?.heures_non_trouvees?.find((m) => m.nom === "Marché le Mercredi")?.manque;
+    expect(manque("2027-07-14")).toMatch(/^heures non données .+\u00a0; jour férié\u00a0: la mairie n'a pas dit si ce marché se tient \(14 juillet\)$/);
+    // An ordinary Wednesday: no holiday said.
+    expect(manque("2027-07-07")).toMatch(/^heures non données /);
+    expect(manque("2027-07-07")).not.toMatch(/férié/);
+    // Never « marché aujourd'hui » in the summary, and the doubt on /aujourdhui as in the tool.
+    const r = resume(sp, {} as never, at("2027-07-14"));
+    expect(r.resume).not.toMatch(/marché aujourd'hui[^,]*Marché le Mercredi/);
+    expect(aujourdhuiPage("https://rundata.re", sp, r, null)).toContain("la mairie n&#39;a pas dit si ce marché se tient (14 juillet)");
+  });
+
   it("is said by a market open all week on /aujourdhui as in the tool (Saint-Pierre, 25/12)", () => {
     const sp = pageOf("saint-pierre")!;
     const r = resume(sp, {} as never, at("2026-12-25"));

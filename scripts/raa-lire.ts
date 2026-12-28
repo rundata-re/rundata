@@ -22,6 +22,12 @@ export const adresse = (lien: string) => lien.replace(ANCIENNE, "/Recueil-des-ac
 export const aLaNouvelleAdresse = <T>(x: T): T => (x === undefined ? x : (JSON.parse(JSON.stringify(x).replace(ANCIENNE, "/Recueil-des-actes-administratifs")) as T));
 /** The page of a year's recueils, newest first: a page a year (« Recueil-des-actes-administratifs-2026 »). */
 export const listeDe = (annee: number) => `${LISTE}/Recueil-des-actes-administratifs-${annee}`;
+/**
+ * The lists a run walks, in order: the year's, then, while the days read (since `since`) reach into the year before (the
+ * first days of January), that year's, which holds their December recueils. Until 2027 only the year's was read: from
+ * the 1st of January, the recueils of the last days of December were never read, and the copy said those days covered.
+ */
+export const listesDe = (annee: number, since: string): [string, string?] => [listeDe(annee), ...(since < `${annee}-01-01` ? [listeDe(annee - 1)] : [])];
 
 const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "");

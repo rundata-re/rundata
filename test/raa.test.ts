@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as raa from "../src/providers/raa.js";
 import { actualites, RAA_A_SAVOIR } from "../src/tools/actualites.js";
-import { aLaNouvelleAdresse, adresse, couverture, ecarte, ecrire, FILTRES, garder, ligneAlerte, listeDe, parseListe, parseRecueil, plusRecente, prenoms, secheresseDe, suite, vusAssez, vusPage1, vusSuivante } from "../scripts/raa-lire.js";
+import { aLaNouvelleAdresse, adresse, couverture, ecarte, ecrire, FILTRES, garder, ligneAlerte, listeDe, listesDe, parseListe, parseRecueil, plusRecente, prenoms, secheresseDe, suite, vusAssez, vusPage1, vusSuivante } from "../scripts/raa-lire.js";
 import { dansLeWorker, horsWorker } from "./contexte.js";
 
 // Every title and name here is made up: no act of a real recueil, no real person.
@@ -38,6 +38,10 @@ describe("the prefecture's recueil des actes administratifs", () => {
   it("reads the list at its address since 14/11/2026, and a link still written with « -RAA » at that address", () => {
     const P = "https://www.reunion.gouv.fr/Publications/Publications-administratives-et-legales";
     expect(listeDe(2026)).toBe(`${P}/Recueil-des-actes-administratifs/Recueil-des-actes-administratifs-2026`);
+    // In the first days of January the 15 days read reach into December, whose recueils are on the year before's list.
+    expect(listesDe(2027, "2026-12-18")).toEqual([listeDe(2027), listeDe(2026)]);
+    expect(listesDe(2027, "2027-01-01")).toEqual([listeDe(2027)]);
+    expect(listesDe(2026, "2026-12-13")).toEqual([listeDe(2026)]);
     expect(raa.SOURCE.url).toBe(`${P}/Recueil-des-actes-administratifs`);
     const ancien = `${P}/Recueil-des-actes-administratifs-RAA/Recueil-des-actes-administratifs-2026/Special-n-3-du-04-janvier-2026`;
     const nouveau = `${P}/Recueil-des-actes-administratifs/Recueil-des-actes-administratifs-2026/Special-n-3-du-04-janvier-2026`;

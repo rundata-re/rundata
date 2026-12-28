@@ -26,9 +26,9 @@ import "../src/bin/net.js";
 import { getPage } from "../src/providers/prefecture.js";
 import { ARRETE } from "../src/providers/arrete-secheresse.js";
 import { type ArreteSecheresse, type Copie, DAYS, KV_KEY, KV_TTL_SECONDS } from "../src/providers/raa.js";
-import { why } from "../src/types.js";
+import { UpstreamError, why } from "../src/types.js";
 import { getKv, putKv } from "./kv.js";
-import { aLaNouvelleAdresse, couverture, ecrire, garder, ligneAlerte, listeDe, parseListe, parseRecueil, plusRecente, prenoms, secheresseDe, suite, type Vus, vusAssez, vusPage1, vusSuivante } from "./raa-lire.js";
+import { aLaNouvelleAdresse, couverture, ecrire, garder, ligneAlerte, listesDe, parseListe, parseRecueil, plusRecente, prenoms, secheresseDe, suite, type Vus, vusAssez, vusPage1, vusSuivante } from "./raa-lire.js";
 import { readPage } from "./reunion-gouv.js";
 
 const STATE = join(homedir(), ".local/state/rundata-collecte/raa.json");
@@ -62,19 +62,33 @@ const before = had?.copie;
 const now = new Date();
 const today = new Date(now.getTime() + 4 * 3600_000);
 const since = new Date(today.getTime() - DAYS * 86_400_000).toISOString().slice(0, 10);
-// The year's list: on the first days of January, the recueils of December are on the list of the year before, not read.
-// Page 1 at each run; while the recueils seen do not go back to `since` (the first runs), its next pages too, within
-// the PAGES_MAX pages of a run.
+// The year's list, and in the first days of January the year before's after it, which holds the recueils of December
+// (listesDe). Page 1 at each run; while the recueils seen do not go back to `since` (the first runs, or January), the
+// next pages too, the year before's first page after the year's last, within the PAGES_MAX pages of a run.
 const PAGES_MAX = 4;
 let pages = 1;
-const page = await readPage(getPage, listeDe(today.getUTCFullYear()));
-const liste = parseListe(page);
-if (!liste.length) throw new Error(`aucun recueil dans la liste ${listeDe(today.getUTCFullYear())} : page changée ?`);
-let vus = vusPage1(had?.vus, liste, !!suite(page), since);
-for (let lien = suite(page); lien && !vusAssez(vus, since) && pages < PAGES_MAX; pages++) {
+const [annuelle, veille] = listesDe(today.getUTCFullYear(), since);
+let veilleLue = false;
+const apres = (html: string) => suite(html) ?? (veille && !veilleLue ? veille : undefined);
+// The year's page not made yet (the first days of January): the year before's alone.
+let page = await readPage(getPage, annuelle).catch((err) => {
+  if (veille && err instanceof UpstreamError && err.status === 404) return "";
+  throw err;
+});
+let liste = parseListe(page);
+if (!liste.length && veille) {
+  veilleLue = true;
+  pages++;
+  page = await readPage(getPage, veille);
+  liste = parseListe(page);
+}
+if (!liste.length) throw new Error(`aucun recueil dans la liste ${veilleLue ? veille : annuelle} : page changée ?`);
+let vus = vusPage1(had?.vus, liste, !!apres(page), since);
+for (let lien = apres(page); lien && !vusAssez(vus, since) && pages < PAGES_MAX; pages++) {
+  veilleLue ||= lien === veille;
   const html = await readPage(getPage, lien);
-  vus = vusSuivante(vus, parseListe(html), !!suite(html), since);
-  lien = suite(html);
+  vus = vusSuivante(vus, parseListe(html), !!apres(html), since);
+  lien = apres(html);
 }
 if (!vusAssez(vus, since)) console.log(`liste vue jusqu'au ${vus.vu_jusqua} : la suite au passage suivant`);
 

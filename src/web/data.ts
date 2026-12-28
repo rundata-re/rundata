@@ -1505,6 +1505,8 @@ export interface SportAnswer {
   injoignable?: { competition: string; texte: string; site: string }[];
   /** The volley championships' calendar and standings unavailable, why and the last read (tools/sport.ts `volleyIndisponible`). */
   volley_indisponible?: string;
+  /** The LSAR's calendar of the year not published yet (tools/sport.ts `calendrierAutoAttendu`). */
+  calendrier_auto?: string;
   grand_raid?: ReturnType<typeof grandRaidRow>;
   programmes_communes?: { type: string; commune?: string; titre: string; dates: string; lien: string; source: string; publie_par: string; lu_le: string }[];
   programmes_a_savoir?: string;

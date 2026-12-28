@@ -400,7 +400,7 @@ export async function gather(cache: Cache, sport: Sport | undefined, now: Date, 
     want("volley") ? attempt(src.SOURCES.lrvb_resultats, () => src.resultatsLigue(cache)) : undefined,
     want("voile") ? attempt(src.SOURCES.ffvoile, () => src.regates(cache, now)) : undefined,
     want("golf") ? attempt(src.SOURCES.ffgolf, () => src.golf(cache, now)) : undefined,
-    want("sport_auto") ? attempt(src.SOURCES.lsar, () => src.sportAuto(cache)) : undefined,
+    want("sport_auto") ? attempt(src.SOURCES.lsar, () => src.sportAuto(cache, now)) : undefined,
     want("canoe_kayak") ? attempt(ffck.SOURCE, () => ffck.epreuves(cache, now)) : undefined,
     league ? attempt(avis.SOURCE, () => avis.avisLigue(cache, now)) : undefined,
     want("volley") || want("handball") || sport === "football" ? cache.peek<Fil>("actualites:fil").catch(() => undefined) : undefined,
@@ -549,10 +549,26 @@ const BEACH_CALENDAR =
  */
 export const FFVB_RETOUR = { annonce: "début 2027 au plus tard", lu: "26/12" };
 
+/**
+ * The LSAR's calendar of the year not found yet (none by its name), when the one read is the year before's (providers/sport.ts
+ * sportAuto): said, so that « nothing to come » is not taken for no event (28/12/2026). The page /sport says the same.
+ */
+export function calendrierAutoAttendu(epreuves: src.Epreuve[] | undefined, now: Date): string | undefined {
+  if (!epreuves) return undefined;
+  const annee = Number(localDay(now).slice(0, 4));
+  const lue = src.lsarAnnee(epreuves);
+  if (lue === undefined || lue >= annee) return undefined;
+  return `Sport automobile\u00a0: rundata.re n'a pas encore trouvé le calendrier ${annee} de la Ligue du sport automobile de La Réunion (LSAR)\u00a0; il lit encore celui de ${lue}.`;
+}
+
 const FFVB_SITE = "le site de la Fédération française de volley";
 
-/** « 15/12 14:12 » → « 12/15 14:12 », to compare two times of the same season. */
-const ordre = (t: string) => `${t.slice(3, 5)}/${t.slice(0, 2)}${t.slice(5)}`;
+/**
+ * « 15/12 14:12 » → « 0 12/15 14:12 », to compare two times of the same season, which runs from September to June: its
+ * months of January to June come after those of July to December (28/12/2026: a read of the 04/01 was sorted before one
+ * of the 30/12, and the older was said the last).
+ */
+const ordre = (t: string) => `${Number(t.slice(3, 5)) >= 7 ? 0 : 1} ${t.slice(3, 5)}/${t.slice(0, 2)}${t.slice(5)}`;
 
 /**
  * The volley championships when the FFVB's pages are not read (each one silent, or none read at all): their calendar
@@ -752,6 +768,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
   const ffvbSite = ffvbMuet ? await etatHote(cache, new URL(src.SOURCES.ffvb.url).hostname).catch((err: unknown) => (console.error("sport : état du site de la FFVB illisible:", why(err)), undefined)) : undefined;
   const ligueLue = data.championnats.some((g) => g.source.id === src.SOURCES.lrvb_resultats.id && !!g.value?.value.some((c) => c.matchs.length));
   const volley = ffvbMuet ? volleyIndisponible(ffvb!.value?.value, !!ffvb!.illisible || !!ffvb!.value?.value.some((c) => c.illisible), ffvbSite, ligueLue) : undefined;
+  const auto = calendrierAutoAttendu(data.epreuves.find((g) => g.source.id === src.SOURCES.lsar.id)?.value?.value, now);
   // The sport of a federation not read (golf, voile): its answer is the mention (tools/non-repris.ts).
   const federation = sport && FEDERATION[sport] && !autorisee(`sport:${FEDERATION[sport]}`) ? mentionSports([sport], false).join(" ") : undefined;
   const resume = federation
@@ -823,6 +840,7 @@ export async function sportTool(cache: Cache, sport?: Sport, lieu?: string, q?: 
     injoignable: silent.length ? silent.map(({ competition, texte, site }) => ({ competition, texte, site })) : undefined,
     indisponible: failed.length ? failed : undefined,
     volley_indisponible: volley,
+    calendrier_auto: auto,
     non_lus: data.nonLus.length ? data.nonLus : undefined,
     a_savoir: w
       ? "Matchs retenus : ceux qui se jouent dans le lieu demandé (commune du club qui reçoit) et ceux de ses clubs à l'extérieur (champ « deplacement »). Les clubs sont reconnus par leur sigle (VBSP = Volley-Ball de Saint-Pierre, TGV = Tampon Gecko Volley)."

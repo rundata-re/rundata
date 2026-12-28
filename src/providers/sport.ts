@@ -104,7 +104,7 @@ export const SOURCES = {
     organisme: "Ligue du sport automobile de La Réunion (LSAR)",
     licence: "Information publique (calendrier officiel)",
     attribution: "LSAR",
-    url: "https://lsar.re/calendrier2026/",
+    url: "https://lsar.re/",
   },
 } satisfies Record<string, SourceInfo>;
 
@@ -405,7 +405,7 @@ export async function championnats(cache: Cache, which: "handball" | "volley"): 
 // The league's posts (WordPress), the latest first: the articles of results among them, each with its content.
 const LIGUE_POSTS = "https://lrvb.re/wp-json/wp/v2/posts?search=resultats%20seniors&per_page=5&_fields=date,link,title,content";
 // « Résultats seniors : semaine du 07 au 13 décembre 2026 », « … du 30 novembre au 6 décembre 2026 ».
-const WEEK = /^R[ée]sultats seniors\s*:\s*semaine du (\d{1,2})(?:er)?(?: (\p{L}+))? au (\d{1,2})(?:er)? (\p{L}+) (\d{4})$/u;
+const WEEK = /^R[ée]sultats seniors\s*:\s*semaine du (\d{1,2})(?:er)?(?: (\p{L}+))?(?: \d{4})? au (\d{1,2})(?:er)? (\p{L}+) (\d{4})$/u;
 // « -R1F VBC ST LEU // VBC SD : 3/2 score final : (25:16, 22:25, 20:25, 25:17, 15:12) »; « … : en attente du score ».
 const RESULT = /^-?\s*(R?\d[FM][AB]?)\s+(.+?)\s+\/\/\s+(.+?)\s*:\s*(\d)\s*\/\s*(\d)\s+score final\s*:\s*\(([\d:,\s]+)\)$/;
 
@@ -558,7 +558,10 @@ export function frenchDays(text: string): { debut: string; fin: string } | undef
     else parts[i].month = next;
   }
   if (parts.some((p) => p.month < 0)) return undefined;
-  const iso = (p: { d: number; month: number }) => `${year}-${String(p.month + 1).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`;
+  // The year is written once, at the end: a part of a later month than the last one is of the year before
+  // (« 28 décembre/3 janvier 2027 », 28/12/2026).
+  const last = parts.at(-1)!.month;
+  const iso = (p: { d: number; month: number }) => `${p.month > last ? Number(year) - 1 : year}-${String(p.month + 1).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`;
   return { debut: iso(parts[0]), fin: iso(parts.at(-1)!) };
 }
 
@@ -597,9 +600,24 @@ export function parseLsar(html: string, link: string): Epreuve[] {
   return out;
 }
 
-export async function sportAuto(cache: Cache): Promise<Cached<Epreuve[]>> {
+/** The LSAR's calendar of a year: one post a year, « calendrier2026 » (18/12/2025), « calendrier2025 » (14/01/2025)… */
+export const lsarCalendrier = (annee: number) => `https://lsar.re/wp-json/wp/v2/posts?slug=calendrier${annee}&_fields=link,content`;
+
+/**
+ * The LSAR's calendar of the year in La Réunion, else the year before's while the year's is not published (28/12/2026:
+ * the post of 2026 was read by its number, and from the 1st of January nothing would have been to come, without a
+ * word). Which year was read is in its events' days (lsarAnnee).
+ */
+export async function sportAuto(cache: Cache, now = new Date()): Promise<Cached<Epreuve[]>> {
   return cache.get("sport:auto", 24 * 3600, async () => {
-    const page = await getJson<{ link: string; content: { rendered: string } }>(SOURCES.lsar.id, "https://lsar.re/wp-json/wp/v2/posts/15268?_fields=link,content", 12_000);
-    return parseLsar(page.content.rendered, httpUrl(page.link) ?? "https://lsar.re/");
+    const annee = new Date(now.getTime() + 4 * 3600_000).getUTCFullYear();
+    for (const a of [annee, annee - 1]) {
+      const [page] = await getJson<{ link: string; content: { rendered: string } }[]>(SOURCES.lsar.id, lsarCalendrier(a), 12_000);
+      if (page) return parseLsar(page.content.rendered, httpUrl(page.link) ?? "https://lsar.re/");
+    }
+    throw new Error(`LSAR : aucun calendrier ${annee} ni ${annee - 1}`);
   });
 }
+
+/** The year of the LSAR's calendar read: its events' latest. */
+export const lsarAnnee = (epreuves: Epreuve[]) => Math.max(0, ...epreuves.map((e) => Number(e.debut.slice(0, 4)) || 0)) || undefined;

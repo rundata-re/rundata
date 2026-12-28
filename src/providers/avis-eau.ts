@@ -264,19 +264,39 @@ export function cut(text: string, max = TEXT_MAX): { texte: string; extrait_coup
 }
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const DAY = new RegExp(`\\b(\\d{1,2})(?:er)? (${MONTHS.join("|")}) (\\d{4})|\\b(\\d\\d)\\/(\\d\\d)\\/(\\d{4})`, "i");
+// A day written without its year (« le samedi 2 janvier », « ce mardi 13 octobre », the CIREST's words) takes the year
+// that puts it closest to the notice's publication: published on 30/12/2026, « 2 janvier » is 02/01/2027. Without the
+// publication, such a day is not read. Before 28/12/2026 it was not read at all, and the notice's own date written above
+// it (« Date : 30/12/2026 ») was taken for the day of the cut: the cut of 02/01 was said over on 30/12.
+const DAY = new RegExp(
+  `\\b(\\d{1,2})(?:er)? (${MONTHS.join("|")}) (\\d{4})|\\b(\\d\\d)\\/(\\d\\d)\\/(\\d{4})|\\b(\\d{1,2})(?:er)? (${MONTHS.join("|")})\\b(?! \\d)`,
+  "i",
+);
 const HOUR = /\b([01]?\d|2[0-3])(?:h(\d\d)?\b|:(\d\d)\b| heures?\b)/i;
 const pad = (n: number | string) => String(n).padStart(2, "0");
-/** « jeudi 15 octobre 2026 », « 15/10/2026 » → « 2026-10-15 ». */
-const isoDay = (m: RegExpExecArray) => (m[1] ? `${m[3]}-${pad(MONTHS.indexOf(m[2].toLowerCase()) + 1)}-${pad(m[1])}` : `${m[6]}-${m[5]}-${m[4]}`);
-function dayOf(text: string): string | undefined {
-  const m = DAY.exec(text);
-  return m ? isoDay(m) : undefined;
+/** « jeudi 15 octobre 2026 », « 15/10/2026 » → « 2026-10-15 » ; « 2 janvier » → its year nearest `publie` (ISO), if given. */
+function isoDay(m: RegExpExecArray, publie?: string): string | undefined {
+  if (m[1]) return `${m[3]}-${pad(MONTHS.indexOf(m[2].toLowerCase()) + 1)}-${pad(m[1])}`;
+  if (m[4]) return `${m[6]}-${m[5]}-${m[4]}`;
+  const t = publie ? Date.parse(publie) : NaN;
+  if (Number.isNaN(t)) return undefined;
+  const local = new Date(t + 4 * 3600_000);
+  const md = `${pad(MONTHS.indexOf(m[8].toLowerCase()) + 1)}-${pad(m[7])}`;
+  const y = local.getUTCFullYear();
+  const near = [y - 1, y, y + 1].map((a) => `${a}-${md}`).filter((d) => !Number.isNaN(Date.parse(`${d}T12:00:00Z`)));
+  return near.sort((a, b) => Math.abs(Date.parse(`${a}T12:00:00Z`) - t) - Math.abs(Date.parse(`${b}T12:00:00Z`) - t))[0];
+}
+function dayOf(text: string, publie?: string): string | undefined {
+  for (const m of text.matchAll(new RegExp(DAY.source, "gi"))) {
+    const d = isoDay(m, publie);
+    if (d) return d;
+  }
+  return undefined;
 }
 /** The last day written in a text: the one closest to what follows it. */
-function lastDayOf(text: string): string | undefined {
-  const all = [...text.matchAll(new RegExp(DAY.source, "gi"))];
-  return all.length ? isoDay(all[all.length - 1]) : undefined;
+function lastDayOf(text: string, publie?: string): string | undefined {
+  const all = [...text.matchAll(new RegExp(DAY.source, "gi"))].map((m) => isoDay(m, publie)).filter((d): d is string => !!d);
+  return all.at(-1);
 }
 const hourOf = (m: RegExpExecArray) => `${pad(m[1])}:${m[2] ?? m[3] ?? "00"}`;
 
@@ -285,22 +305,22 @@ const hourOf = (m: RegExpExecArray) => `${pad(m[1])}:${m[2] ?? m[3] ?? "00"}`;
  * end in the sentence of the return of the water (`returnSentence`, « … à partir de 18h00 », « 15:30 », « 18 heures »),
  * on its own day or else the day of the cut. Nothing when the notice writes no hour (« en fin d'après-midi »).
  */
-export function ciseTimes(text: string): Pick<Avis, "debut" | "fin"> {
+export function ciseTimes(text: string, publie?: string): Pick<Avis, "debut" | "fin"> {
   const back = returnSentence(text);
   const flat = text.replace(/\s+/g, " ");
   const head = back ? flat.slice(0, flat.indexOf(back)) : flat;
   const start = /à partir de ([01]?\d|2[0-3])(?:h(\d\d)?\b|:(\d\d)\b| heures?\b)/i.exec(head);
   // The day of the cut is the one written just before its start hour, not the notice's own date written above it
   // (« Date : 21/12/2026 » … « le mardi 29 décembre 2026 à partir de 06h00 », CISE Réunion, Saint-André, 22/12/2026).
-  const day = (start && lastDayOf(head.slice(0, start.index))) ?? dayOf(head);
+  const day = (start && lastDayOf(head.slice(0, start.index), publie)) ?? dayOf(head, publie);
   const end = back ? HOUR.exec(back) : null;
-  const endDay = (back && dayOf(back)) ?? day;
+  const endDay = (back && dayOf(back, publie)) ?? day;
   return { debut: day && start ? `${day}T${hourOf(start)}` : undefined, fin: endDay && end ? `${endDay}T${hourOf(end)}` : undefined };
 }
 /** The shared platform's words first (a runéo notice posted by the CIREST), else CISE Réunion's. */
-function times(text: string): Pick<Avis, "debut" | "fin"> {
+function times(text: string, publie?: string): Pick<Avis, "debut" | "fin"> {
   const p = parseNotice(text.replace(/\s+/g, " "));
-  const c = ciseTimes(text);
+  const c = ciseTimes(text, publie);
   return { debut: p.debut ?? c.debut, fin: p.fin ?? c.fin };
 }
 
@@ -356,7 +376,7 @@ export function parseCirest(posts: Post[]): Avis[] {
       communes: communes.length ? communes : communesIn(titre),
       // WordPress gives the local time without its offset.
       publie: new Date(`${p.date}+04:00`).toISOString(),
-      ...times(body),
+      ...times(body, `${p.date}+04:00`),
       ...sectorList(body, false),
       ne_pas_boire: DRINK.test(texte) && !lifts(texte),
       ...cut(body),
@@ -473,7 +493,7 @@ export function parseSainteMarie(posts: Omit<Post, "categories">[]): Avis[] {
       titre,
       communes: ["Sainte-Marie"],
       publie,
-      ...times(texte),
+      ...times(texte, publie),
       ...sectorList(texte, false),
       ne_pas_boire: drinkSaid(titre, texte),
       ...cut(texte),
@@ -581,12 +601,13 @@ export function surLEau(titre: string, texte: string): boolean {
  * The hours of a commune's notice: the distributors' usual words (`times`), else a day and a span « le jeudi 5 novembre
  * 2026 de 9h à 17h » (La Créole at Les Trois-Bassins, 02/11/2026), both on that day.
  */
-export function communeTimes(texte: string): Pick<Avis, "debut" | "fin"> {
-  const t = times(texte);
+export function communeTimes(texte: string, publie?: string): Pick<Avis, "debut" | "fin"> {
+  const t = times(texte, publie);
   if (t.debut || t.fin) return t;
   const flat = texte.replace(/\s+/g, " ");
   const span = /\bde ([01]?\d|2[0-3])\s?h(\d\d)? à ([01]?\d|2[0-3])\s?h(\d\d)?\b/i.exec(flat);
-  const day = span && dayOf(flat.slice(0, span.index));
+  // The day written just before the span, not the notice's own date above it (« Communiqué du 30/12/2026 »).
+  const day = span && lastDayOf(flat.slice(0, span.index), publie);
   return day && span ? { debut: `${day}T${pad(span[1])}:${span[2] ?? "00"}`, fin: `${day}T${pad(span[3])}:${span[4] ?? "00"}` } : t;
 }
 
@@ -602,7 +623,7 @@ function communePosts(posts: Omit<Post, "categories">[], distributeur: string, c
       const forme: Avis["forme"] = /\.pdf/i.test(html) ? "PDF" : "image";
       return [{ ...base, forme, secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "" }];
     }
-    return [{ ...base, ...communeTimes(texte), ...sectorList(texte, false), ne_pas_boire: drinkSaid(titre, texte), ...cut(texte) }];
+    return [{ ...base, ...communeTimes(texte, base.publie), ...sectorList(texte, false), ne_pas_boire: drinkSaid(titre, texte), ...cut(texte) }];
   });
 }
 
@@ -625,7 +646,7 @@ export function parseTroisBassins(xml: string): Avis[] {
       titre,
       communes: ["Les Trois-Bassins"],
       publie: new Date(item(it, "pubDate")).toISOString(),
-      ...communeTimes(texte),
+      ...communeTimes(texte, item(it, "pubDate")),
       ...sectorList(texte, false),
       ne_pas_boire: drinkSaid(titre, texte),
       ...cut(texte),
@@ -657,7 +678,7 @@ export function parseLeTampon(xml: string): Avis[] {
       titre,
       communes: ["Le Tampon"],
       publie: new Date(item(it, "pubDate")).toISOString(),
-      ...communeTimes(texte),
+      ...communeTimes(texte, item(it, "pubDate")),
       ...sectorList(texte, false),
       ne_pas_boire: drinkSaid(titre, texte),
       ...cut(texte),
@@ -680,7 +701,7 @@ export function parseSaintJoseph(xml: string): Avis[] {
       titre,
       communes: ["Saint-Joseph"],
       publie: publie.toISOString(),
-      ...communeTimes(texte),
+      ...communeTimes(texte, publie.toISOString()),
       ...sectorList(texte, false),
       ne_pas_boire: drinkSaid(titre, texte),
       ...cut(texte),
@@ -791,7 +812,7 @@ const PETITE_ILE_SITE: ParPage = {
   avis: (f, texte) => {
     const base = { distributeur: "SPL Sources et Eaux, sur le site de la ville de Petite-Île", titre: f.titre, communes: ["Petite-Île"], publie: f.publie, lien: f.lien };
     return texte
-      ? { ...base, ...communeTimes(texte), ...sectorList(texte, false), ne_pas_boire: drinkSaid(f.titre, texte), ...cut(texte) }
+      ? { ...base, ...communeTimes(texte, base.publie), ...sectorList(texte, false), ne_pas_boire: drinkSaid(f.titre, texte), ...cut(texte) }
       : { ...base, forme: "page", secteurs: [], secteurs_complets: false, ne_pas_boire: false, texte: "" };
   },
 };

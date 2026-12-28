@@ -3,7 +3,7 @@ import { UA_RUNDATA } from "../src/http.js";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { communesIn, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
+import { communesIn, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
 import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
@@ -1388,6 +1388,32 @@ describe("coupures d'eau", () => {
     const res = await site(new Request("https://rundata.re/coupures-eau/saint-denis", { headers: { "user-agent": "Googlebot" } }), cache(), () => {}, NOW);
     expect(res!.status).toBe(200);
     expect((await site(new Request("https://rundata.re/coupures-eau/nulle-part"), cache(), () => {}, NOW))!.status).toBe(404);
+  });
+});
+
+describe("a day written without its year (avis-eau.ts isoDay)", () => {
+  // 31/12/2026 23:30 in La Réunion. The CIREST writes « ce mardi 13 octobre », without the year (fixtures/avis-eau).
+  const T = new Date("2026-12-31T19:30:00Z");
+  const body = (jour: string) =>
+    `<p><strong>CISE Réunion vous informe</strong></p>\n<p><strong><u>Objet </u>: </strong>Lavage de réservoir</p>\n<p><strong><u>Commune</u> : </strong>Saint André</p>\n<p><strong><u>Date </u>:</strong> 30/12/2026</p>\n<p>Cette intervention nécessite l’interruption de la distribution en eau, le <strong>${jour} à partir de 06h00</strong>, sur les secteurs suivants :</p>\n<ul>\n<li>Bras Mousseline</li>\n</ul>\n<p>La remise en service se fera <strong>progressivement à partir de 17h00</strong>.</p>`;
+  const post = (jour: string, date = "2026-12-30T10:00:00") => [{ date, link: "https://www.cirest.fr/x/", title: { rendered: "Saint André : coupure" }, content: { rendered: body(jour) }, categories: [75, 43] }];
+
+  it("takes the year nearest the notice's publication, never the notice's own date above it", () => {
+    const [n] = parseCirest(post("samedi 2 janvier"));
+    expect(n).toMatchObject({ debut: "2027-01-02T06:00", fin: "2027-01-02T17:00" });
+    expect(current([n], T)).toHaveLength(1);
+    expect(parseCirest(post("samedi 2 janvier 2027"))[0]).toMatchObject({ debut: "2027-01-02T06:00" });
+    // Published after the 1st of January about the 30th of December: the year before.
+    expect(parseCirest(post("mercredi 30 décembre", "2027-01-02T09:00:00"))[0]).toMatchObject({ debut: "2026-12-30T06:00" });
+    // Within the year, as the CIREST writes it.
+    expect(parseCirest(post("mardi 13 octobre", "2026-10-12T15:00:00"))[0]).toMatchObject({ debut: "2026-10-13T06:00" });
+  });
+
+  it("does so for a commune's span of hours too", () => {
+    const txt = `<p>Sudéau informe ses abonnés. Communiqué du 30/12/2026.</p><p>Une interruption de la distribution en eau aura lieu le samedi 2 janvier de 8h à 12h sur le secteur de Basse Vallée, pour des travaux de raccordement sur le réseau d'eau potable de la commune.</p>`;
+    const [n] = parseSaintPhilippe([{ date: "2026-12-30T10:00:00", link: "https://saintphilippe.re/x", title: { rendered: "Sudéau – interruption de la distribution en eau le 2 janvier" }, content: { rendered: txt } }]);
+    expect(n).toMatchObject({ debut: "2027-01-02T08:00", fin: "2027-01-02T12:00" });
+    expect(current([n], T)).toHaveLength(1);
   });
 });
 

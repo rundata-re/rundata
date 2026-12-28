@@ -109,6 +109,27 @@ class LignesTest {
     }
 
     @Test
+    fun apresMinuitLesSortiesEtLaPrevisionDeLaVeilleNeSontPasDitesDuJour() {
+        // Lu le 31/12 à 23:30, plus rien ne passe : le 01/01 à 00:30, ni les sorties ni la prévision de la veille.
+        val veille = lue.copy(
+            lueA = "31/12 23:30",
+            prevision = "Prévision : de 24,1 °C à 29,0 °C.",
+            sorties = listOf(ligneSortie(Sortie("Feu d'artifice", "à 23 h 59", "Barachois", null, null))),
+        )
+        val (sortir) = sections(veille, 2, "01/01")
+        assertEquals(emptyList(), sortir.lignes)
+        assertEquals("Sorties du jour pas encore lues (dernière lecture le 31/12).", sortir.vide)
+        assertNull(lignes(veille, "Saint-Pierre", "01/01").prevision)
+        // Le jour même, rien ne change ; « 1/1 » et « 01/01 » sont le même jour.
+        assertEquals(1, sections(veille, 2, "31/12")[0].lignes.size)
+        assertEquals("Prévision : de 24,1 °C à 29,0 °C.", lignes(veille, "Saint-Pierre", "31/12").prevision)
+        assertEquals(1, sections(veille.copy(lueA = "1/1 00:10"), 2, "01/01")[0].lignes.size)
+        // Sans jour lu ou sans jour du téléphone : on ne sait pas, rien n'est retiré.
+        assertEquals(1, sections(veille.copy(lueA = null), 2, "01/01")[0].lignes.size)
+        assertEquals(1, sections(veille, 2)[0].lignes.size)
+    }
+
+    @Test
     fun ceQuiEstGardeSeRelitEtUnAncienFormatEstRelu() {
         val d = lue.copy(sorties = listOf(Ligne("Marché", "de 5 h à 12 h")), routes = null, mer = "27 °C")
         assertEquals(d, Donnees.decoder(Donnees.encoder(d)))

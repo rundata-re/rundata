@@ -382,14 +382,15 @@ describe("fraicheur", () => {
     // Written without indentation, each field once.
     expect(cited.content[0].text).toBe(JSON.stringify(answer));
     expect(Object.keys(answer).slice(-2)).toEqual(["citer", "lien"]);
-    // Each source named from its error (cache.ts) and its card (sources_donnees); every part a copy: no « reste ».
+    // Each source named from its error (cache.ts) and its card (sources_donnees); every part a copy: no « reste ». In the
+    // order the reads ended: the island's (uv:ile) reads the shared stores again before writing its failure.
     expect(f.copies_de_secours).toEqual([
-      { source: "Indice UV du modèle du service Copernicus de surveillance de l'atmosphère (CAMS), via Open-Meteo", lue_le: "18/10 20:20" },
       { source: "Observations aéroport (METAR)", lue_le: "18/10 20:20" },
       { source: "Balises météo de la FFVL", lue_le: "18/10 20:20" },
+      { source: "Indice UV du modèle du service Copernicus de surveillance de l'atmosphère (CAMS), via Open-Meteo", lue_le: "18/10 20:20" },
     ]);
     expect(f.avertissement).toBe(
-      "Ces sources n'ont pas répondu à la dernière lecture de rundata.re : « Indice UV du modèle du service Copernicus de surveillance de l'atmosphère (CAMS), via Open-Meteo », lue le 18/10 à 20:20\u00a0; « Observations aéroport (METAR) », lue le 18/10 à 20:20\u00a0; « Balises météo de la FFVL », lue le 18/10 à 20:20. Ce qui vient d'elles date de ces lectures.",
+      "Ces sources n'ont pas répondu à la dernière lecture de rundata.re : « Observations aéroport (METAR) », lue le 18/10 à 20:20\u00a0; « Balises météo de la FFVL », lue le 18/10 à 20:20\u00a0; « Indice UV du modèle du service Copernicus de surveillance de l'atmosphère (CAMS), via Open-Meteo », lue le 18/10 à 20:20. Ce qui vient d'elles date de ces lectures.",
     );
   });
 

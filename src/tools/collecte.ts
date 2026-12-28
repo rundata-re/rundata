@@ -78,10 +78,10 @@ export function collecteAnswer(lieu: string | undefined, now = new Date(), avis?
   }
   // Each intercommunality on the day's year: one whose calendars of that year are not out says so, never last year's days.
   const ici = col.epciIn(commune);
-  const missing = (ici ? [ici] : col.EPCIS).filter((e) => !col.published(e, today));
-  if (ici && missing.length) return said(commune, { resume: col.notYet(ici, today), page: page(commune), ...base });
+  const missing = (ici ? [ici] : col.EPCIS).filter((e) => !col.published(e, today, undefined, commune));
+  if (ici && missing.length) return said(commune, { resume: col.notYet(ici, today, col.pourDe(ici, col.yearOf(today), commune)), page: page(commune), ...base });
   const found = col.findStreets(rue, commune, today).slice(0, 5);
-  if (!found.length) return said(commune, { resume: missing.length ? col.notYet(col.duOf(missing), today) : NOT_FOUND, page: page(commune), ...base });
+  if (!found.length) return said(commune, { resume: missing.length ? col.waiting(missing, today, col.yearOf(today), col.notYet).join(" ") : NOT_FOUND, page: page(commune), ...base });
   const rows = found.map((s) => {
     const cal = col.CALENDARS[s.calendrier];
     const e = col.epciOf(s);

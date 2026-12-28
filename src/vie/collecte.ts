@@ -145,18 +145,37 @@ for (const s of STREETS) {
   if (of) of.push(s);
   else OF_YEAR.set(s.annee, [s]);
 }
-const HELD = new Set(JEUX.map((j) => `${j.epci} ${j.annee}`));
+// The year of each commune's calendars: an intercommunality may publish its next year commune by commune (the CIREST,
+// 28/12/2026: Saint-André and Salazie first).
+const HELD_IN = new Set(JEUX.flatMap((j) => j.voies.map(([, c]) => `${j.epci} ${j.annee} ${c}`)));
+const COMMUNES_OF = new Map<EpciId, string[]>();
+for (const s of STREETS) {
+  const of = COMMUNES_OF.get(s.epci) ?? [];
+  if (!of.includes(s.commune)) COMMUNES_OF.set(s.epci, [...of, s.commune]);
+}
+// Named in alphabetical order (« pour Bras-Panon, La Plaine-des-Palmistes et Saint-Benoît »).
+for (const of of COMMUNES_OF.values()) of.sort((x, y) => x.localeCompare(y, "fr"));
 
 /** The year of a day number. */
 export const yearOf = (today: number) => dateOf(today).getUTCFullYear();
-/** Whether `e`'s calendars of `year` (of the day by default) are held. */
-export const published = (e: Pick<Epci, "id">, today: number, year = yearOf(today)) => HELD.has(`${e.id} ${year}`);
+/** `e`'s communes (or `commune` alone) whose calendars of `year` are not held. */
+export const pendingIn = (e: Pick<Epci, "id">, year: number, commune?: string) =>
+  (commune ? [commune] : (COMMUNES_OF.get(e.id) ?? [])).filter((c) => !HELD_IN.has(`${e.id} ${year} ${c}`));
+/** Whether `e`'s calendars of `year` (of the day by default) are held: for all its communes, or for `commune`. */
+export const published = (e: Pick<Epci, "id">, today: number, year = yearOf(today), commune?: string) => pendingIn(e, year, commune).length === 0;
+/** Whether some of `e`'s calendars of `year` are held (for `commune`, its own). */
+export const someIn = (e: Pick<Epci, "id">, year: number, commune?: string) => pendingIn(e, year, commune).length < (commune ? 1 : (COMMUNES_OF.get(e.id) ?? []).length);
+/**
+ * The communes to name in « pas encore publiés pour … »: those still waiting when `e` published `year` for some of its
+ * communes only, none (the whole intercommunality) when it published none.
+ */
+export const pourDe = (e: Pick<Epci, "id">, year: number, commune?: string): string[] | undefined => (someIn(e, year) ? pendingIn(e, year, commune) : undefined);
 /** The streets of the calendars of the day's year: those of the intercommunalities whose calendars of that year are out. */
 export const streetsOf = (today: number): Street[] => OF_YEAR.get(yearOf(today)) ?? [];
-/** The year of the calendars said for `e` (titles, sources): the day's year once out, else its last one before. */
-export function yearShown(e: Pick<Epci, "id">, today: number): number {
+/** The year of the calendars said for `e` (titles, sources), of `commune` if given: the day's year once out, else its last one before. */
+export function yearShown(e: Pick<Epci, "id">, today: number, commune?: string): number {
   const y = yearOf(today);
-  const years = JEUX.filter((j) => j.epci === e.id).map((j) => j.annee);
+  const years = JEUX.filter((j) => j.epci === e.id && (!commune || j.voies.some(([, c]) => c === commune))).map((j) => j.annee);
   return Math.max(...years.filter((x) => x <= y), Math.min(...years));
 }
 /** The day `e`'s calendars of `year` were put online or read, YYYY-MM-DD. */
@@ -198,12 +217,24 @@ export const noCalendar = (year: number) => `les calendriers ${year} du TCO ne d
 export const noCalendarList = (year: number) => `Les calendriers ${year} du TCO ne donnent pas de jour de collecte pour ces voies, et rundata.re ne sait pas si elles sont collectées au porte-à-porte. Renseignez-vous auprès du TCO →`;
 export const TCO_CONTACT = "https://www.tco.re/contact";
 /** A year whose calendars are not out: nothing of the year before is applied to it. */
-export const notYet = (e: Pick<Epci, "du">, today: number) => `Les calendriers ${yearOf(today)} ${e.du} ne sont pas encore publiés : rundata.re ne peut pas encore donner les jours de collecte.`;
+/** « pour Bras-Panon et La\u00a0Plaine-des-Palmistes »: each commune's name kept on one line (« La » alone at a line's end on a phone). */
+const pourList = (pour?: string[]) => (pour?.length ? ` pour ${list(pour.map((c) => c.replace(/ /g, "\u00a0")))}` : "");
+export const notYet = (e: Pick<Epci, "du">, today: number, pour?: string[]) => `Les calendriers ${yearOf(today)} ${e.du} ne sont pas encore publiés${pourList(pour)} : rundata.re ne peut pas encore donner les jours de collecte.`;
 /**
  * Near the year's end, above the days still given: they hold until the 31st of December. notYet() there read as if no
  * day were given, above the days (24/11/2026). The validated words, whole in the tool's answer too.
  */
-export const untilYearEnd = (e: Pick<Epci, "du">, today: number) => `Jours de collecte valables jusqu'au 31 décembre ${yearOf(today)} : les calendriers ${yearOf(today) + 1} ${e.du} ne sont pas encore publiés.`;
+export const untilYearEnd = (e: Pick<Epci, "du">, today: number, pour?: string[]) => `Jours de collecte valables jusqu'au 31 décembre ${yearOf(today)} : les calendriers ${yearOf(today) + 1} ${e.du} ne sont pas encore publiés${pourList(pour)}.`;
+/** No day left in the year and the next year's calendars not out: untilYearEnd() without the days it holds for. */
+export const nextNotYet = (e: Pick<Epci, "du">, year: number, pour?: string[]) => `Les calendriers ${year} ${e.du} ne sont pas encore publiés${pourList(pour)}.`;
+/**
+ * notYet() or untilYearEnd() of several: those that published nothing of `year` in one sentence, each one that published
+ * some of its communes in its own, naming those still waiting (`commune` alone on its page).
+ */
+export function waiting(es: Epci[], today: number, year: number, say: typeof notYet, commune?: string): string[] {
+  const whole = es.filter((e) => !pourDe(e, year, commune));
+  return [...(whole.length ? [say(duOf(whole), today)] : []), ...es.filter((e) => pourDe(e, year, commune)).map((e) => say(e, today, pourDe(e, year, commune)))];
+}
 /** Whether the coming eight weeks, read for the rhythm, reach past the day's year. */
 export const nearYearEnd = (today: number) => today + 56 > before(yearOf(today) + 1);
 const jj = (d: string) => d.split("-").reverse().join("/");
@@ -213,8 +244,10 @@ const BY: Record<EpciId, string> = { tco: "le TCO (data.tco.re)", cirest: "la CI
 /** The year of each one's calendars said once when all five say the same, else after each. */
 export const honesty = (today: number) => {
   const years = EPCIS.map((e) => yearShown(e, today));
-  const same = years.every((y) => y === years[0]);
-  const parts = EPCIS.map((e, i) => `${BY[e.id]}${same ? "" : ` pour ${years[i]}`}, ${e.id === "tco" ? "mis à jour" : "lus"} le ${jj(readOn(e, years[i]))}`);
+  // A year out for some communes only (the CIREST's 2027 for Saint-André and Salazie): those named, the others said elsewhere.
+  const some = EPCIS.map((e, i) => (published(e, today, years[i]) ? undefined : (COMMUNES_OF.get(e.id) ?? []).filter((c) => !pendingIn(e, years[i], c).length)));
+  const same = years.every((y) => y === years[0]) && some.every((x) => !x);
+  const parts = EPCIS.map((e, i) => `${BY[e.id]}${same ? "" : ` pour ${years[i]}${some[i] ? ` (${list(some[i])})` : ""}`}, ${e.id === "tco" ? "mis à jour" : "lus"} le ${jj(readOn(e, years[i]))}`);
   return `${TOUTES} Calendriers ${same ? `${years[0]} ` : ""}publiés par ${parts.slice(0, -1).join(", par ")}, et par ${parts[parts.length - 1]}. En cas d'alerte cyclonique, la collecte peut être suspendue : suivez les annonces du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS.`;
 };
 
@@ -366,17 +399,25 @@ export function holidayLine(x: { jour: number; reportee?: number }, e: Epci = TC
     : `Jour férié : vérifiez le calendrier ${e.du} (PDF) →`;
 }
 
+/** A rhythm as a sentence's end: its full stop, none after one cut short by « … » (« …. » before). */
+export const stop = (r: string) => (r.endsWith("…") ? r : `${r}.`);
+
 /** « Rue Labourdonnais, Saint-Paul : ordures ménagères le lundi et le jeudi ; … ». */
 export function streetLine(s: Street, today: number): string {
   const cal = CALENDARS[s.calendrier];
   const head = `${streetName(s)}, ${s.commune} : `;
   const e = epciOf(s);
   // A street of another year's calendars: nothing of them.
-  if (s.annee !== yearOf(today)) return notYet(e, today);
+  if (s.annee !== yearOf(today)) return notYet(e, today, pourDe(e, yearOf(today), s.commune));
   if (!cal) return head + noCalendar(s.annee);
   const r = rhythmOf(cal, today);
   if (r === undefined) return notYet(e, today);
-  return `${head}${r}.${nearYearEnd(today) && !published(e, today, s.annee + 1) ? ` ${untilYearEnd(e, today)}` : ""}`;
+  const next = published(e, today, s.annee + 1, s.commune);
+  const pour = pourDe(e, s.annee + 1, s.commune);
+  // No day left in its year (29-31/12 for some): said, with when the next year's days come, never « : . ». Not « Jours
+  // 2027 à partir du 1er janvier »: the 1st is a holiday, and it read as the collection starting again that day.
+  if (!r) return `${head}plus de collecte d'ici le 31 décembre ${s.annee}. ${next ? `rundata.re donnera les jours ${s.annee + 1} à partir du 1er janvier.` : nextNotYet(e, s.annee + 1, pour)}`;
+  return `${head}${stop(r)}${nearYearEnd(today) && !next ? ` ${untilYearEnd(e, today, pour)}` : ""}`;
 }
 
 /**

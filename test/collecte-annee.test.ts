@@ -8,7 +8,7 @@ const LAST_MINUTE = new Date("2026-12-31T19:59:00Z");
 const NEW_YEAR = new Date("2026-12-31T20:00:00Z");
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
 
-describe("the real files: no calendar of 2027 is out yet", async () => {
+describe("the real files: the CIREST's 2027 out for Saint-André and Salazie only", async () => {
   const col = await import("../src/vie/collecte.js");
   const { collecteAnswer } = await import("../src/tools/collecte.js");
   const { collectePage } = await import("../src/web/collecte.js");
@@ -19,12 +19,53 @@ describe("the real files: no calendar of 2027 is out yet", async () => {
     expect(col.yearOf(jan)).toBe(2027);
     expect(body(collecteAnswer("rue Victoria, La Possession", NEW_YEAR)).resume).toBe(col.notYet(col.TCO, jan));
     expect(col.notYet(col.TCO, jan)).toBe("Les calendriers 2027 du TCO ne sont pas encore publiés : rundata.re ne peut pas encore donner les jours de collecte.");
-    for (const commune of [undefined, "Saint-Paul", "Saint-André"]) {
+    for (const commune of ["Saint-Paul", "Bras-Panon"]) {
       const page = collectePage("https://rundata.re", NEW_YEAR, commune);
-      expect(page).toContain(`<p class="card">${col.notYet(col.epciDe(commune), jan)}</p>`);
+      expect(page).toContain(`<p class="card">${col.notYet(col.epciDe(commune), jan, commune === "Bras-Panon" ? [commune] : undefined)}</p>`);
       expect(page).not.toContain('class="card groupe"');
       expect(collectePage("https://rundata.re", LAST_MINUTE, commune)).toContain('class="card groupe"');
     }
+    for (const commune of ["Saint-André", "Salazie"]) {
+      const page = collectePage("https://rundata.re", NEW_YEAR, commune);
+      expect(page).toContain('class="card groupe"');
+      expect(page).not.toContain("pas encore publiés");
+      expect(page).toMatch(/<title>Collecte des déchets [^<]* · 2027<\/title>/);
+    }
+  });
+
+  it("gives Saint-André's and Salazie's 2027 days from the 1st of January, the other communes of the CIREST waiting", () => {
+    const jan = col.todayOf(NEW_YEAR);
+    const sa = body(collecteAnswer("allée des Alamandas, Saint-André", NEW_YEAR));
+    expect(sa.resume).toMatch(/^Allée des Alamandas, Saint-André : ordures ménagères le mercredi\u00a0; tri le lundi, une semaine sur deux \(prochain : 4\/1\)/);
+    expect(sa.rues[0].calendrier_pdf).toMatch(/\/saintandre\/2549-CI-CIREST%20Calendrier%202027%20SA_03\.pdf$/);
+    expect(sa.mis_a_jour).toBe(col.readOn(col.CIREST, 2027).split("-").reverse().join("/"));
+    expect(body(collecteAnswer("chemin du Butor, Salazie", NEW_YEAR)).rues[0].calendrier_pdf).toMatch(/\/salazie\/2549-CI-CIREST%20Calendrier%202027%20SAL_0\d\.pdf$/);
+    expect(body(collecteAnswer("chemin Abeilles, Bras-Panon", NEW_YEAR)).resume).toBe("Les calendriers 2027 de la CIREST ne sont pas encore publiés pour Bras-Panon : rundata.re ne peut pas encore donner les jours de collecte.");
+    // Saint-André's 15 sectors and Salazie's 2, each with its 2027 PDF.
+    const cals = col.CALENDARS.filter((c) => c.epci === "cirest" && c.annee === 2027);
+    expect(cals.map((c) => c.code)).toEqual([...Array.from({ length: 15 }, (_, i) => `SA${String(i + 1).padStart(2, "0")}`), "SAL01", "SAL02"]);
+    for (const c of cals) expect(c.pdf, c.code).toMatch(/2549-CI-CIREST%20Calendrier%202027%20SAL?_\d\d\.pdf$/);
+    expect(col.honesty(jan)).toContain(`par la CIREST (cirest.fr) pour 2027 (Saint-André et Salazie), lus le ${col.readOn(col.CIREST, 2027).split("-").reverse().join("/")}, `);
+  });
+
+  it("says in December that the days hold until the 31st for the CIREST's communes still waiting only", () => {
+    const dec = new Date("2026-12-24T08:00:00Z");
+    expect(body(collecteAnswer("chemin Abeilles, Bras-Panon", dec)).resume).toContain("Jours de collecte valables jusqu'au 31 décembre 2026 : les calendriers 2027 de la CIREST ne sont pas encore publiés pour Bras-Panon.");
+    expect(body(collecteAnswer("chemin du Butor, Salazie", dec)).resume).not.toContain("valables jusqu'au");
+    // No day left of 2026 (the 31st is a Thursday, its household waste on Wednesday): said, never « : . ».
+    expect(body(collecteAnswer("allée Alamandas, Saint-André", LAST_MINUTE)).resume).toBe("Allée Alamandas, Saint-André : plus de collecte d'ici le 31 décembre 2026. rundata.re donnera les jours 2027 à partir du 1er janvier.");
+    expect(body(collecteAnswer("chemin Abeilles, Bras-Panon", LAST_MINUTE)).resume).toBe("Chemin Abeilles, Bras-Panon : plus de collecte d'ici le 31 décembre 2026. Les calendriers 2027 de la CIREST ne sont pas encore publiés pour Bras-Panon.");
+    // The other communes' names each kept on one line (« La » alone at a line's end at 390 px).
+    expect(col.notYet(col.CIREST, LAST_MINUTE, ["Bras-Panon", "La Plaine-des-Palmistes"])).toContain("pour Bras-Panon et La\u00a0Plaine-des-Palmistes :");
+  });
+
+  it("puts no full stop after a rhythm cut short by « … »", () => {
+    expect(col.stop("tri le 4/11, le 18/11, le 2/12…")).toBe("tri le 4/11, le 18/11, le 2/12…");
+    expect(col.stop("tri le mercredi")).toBe("tri le mercredi.");
+    const oct = new Date("2026-10-06T08:00:00Z");
+    const lines = col.STREETS.filter((s) => s.annee === 2026).map((s) => col.streetLine(s, col.todayOf(oct)));
+    expect(lines.some((l) => l.endsWith("…"))).toBe(true);
+    expect(lines.filter((l) => l.includes("…."))).toEqual([]);
   });
 
   it("keeps each year's days in its own year", () => {
@@ -84,7 +125,8 @@ describe("one intercommunality on 2027 while the others stay on 2026", () => {
     expect(dec.resume).not.toContain("ESSAI");
     // 2027's are out: no « valables jusqu'au 31 décembre » for the TCO, still for the CIREST.
     expect(dec.resume).not.toContain("valables jusqu'au");
-    expect(body(collecteAnswer("allée Alamandas, Saint-André", LAST_MINUTE)).resume).toContain("Jours de collecte valables jusqu'au 31 décembre 2026 : les calendriers 2027 de la CIREST ne sont pas encore publiés.");
+    // No day left of 2026 there: the CIREST's 2027 not out, without « valables jusqu'au » (no day for it to hold).
+    expect(body(collecteAnswer("chemin Abeilles, Bras-Panon", LAST_MINUTE)).resume).toContain(". Les calendriers 2027 de la CIREST ne sont pas encore publiés pour Bras-Panon.");
     const jan = body(collecteAnswer("rue Victoria, La Possession", NEW_YEAR));
     expect(jan.resume).toBe("Rue Victoria, La Possession : ordures ménagères le mercredi.");
     expect(jan.rues[0].calendrier_pdf).toBe("https://www.tco.re/essai-2027.pdf");
@@ -93,16 +135,18 @@ describe("one intercommunality on 2027 while the others stay on 2026", () => {
 
   it("says 2027 not out for the others, never their 2026 days", () => {
     const jan = col.todayOf(NEW_YEAR);
-    expect(body(collecteAnswer("allée Alamandas, Saint-André", NEW_YEAR)).resume).toBe("Les calendriers 2027 de la CIREST ne sont pas encore publiés : rundata.re ne peut pas encore donner les jours de collecte.");
-    // A street asked without its commune, not among the TCO's: those not out said, not « rue non trouvée ».
-    expect(body(collecteAnswer("allée Alamandas", NEW_YEAR)).resume).toBe(col.notYet({ du: "de la CIREST, de la CINOR, de la CASUD et de la CIVIS" }, jan));
+    const waiting = col.notYet(col.CIREST, jan, ["Bras-Panon", "La Plaine-des-Palmistes", "Saint-Benoît"]);
+    expect(body(collecteAnswer("chemin Abeilles, Bras-Panon", NEW_YEAR)).resume).toBe("Les calendriers 2027 de la CIREST ne sont pas encore publiés pour Bras-Panon : rundata.re ne peut pas encore donner les jours de collecte.");
+    // A street asked without its commune, among no 2027 calendar: those not out said, not « rue non trouvée ».
+    expect(body(collecteAnswer("rue Inexistante du Test", NEW_YEAR)).resume).toBe(`${col.notYet({ du: "de la CINOR, de la CASUD et de la CIVIS" }, jan)} ${waiting}`);
     const all = collectePage("https://rundata.re", NEW_YEAR);
-    expect(all).toContain(`<p class="card">${col.notYet({ du: "de la CIREST, de la CINOR, de la CASUD et de la CIVIS" }, jan)}</p>`);
+    expect(all).toContain(`<p class="card">${col.notYet({ du: "de la CINOR, de la CASUD et de la CIVIS" }, jan)}</p>`);
+    expect(all).toContain(`<p class="card">${waiting.replace("La\u00a0Plaine-des-Palmistes", "La\u00a0<span>Plaine-des-Palmistes</span>")}</p>`);
     expect(all).toContain("calendrier ESSAI_2027 du TCO (PDF)");
-    expect(all).not.toMatch(/calendrier (2026_|SA\d|BP\d)/);
-    const sa = collectePage("https://rundata.re", NEW_YEAR, "Saint-André");
-    expect(sa).toContain("<title>Collecte des déchets Saint-André : jours par rue · 2026</title>");
-    expect(sa).not.toContain('class="card groupe"');
+    expect(all).not.toMatch(/calendrier (2026_|BP\d)/);
+    const bp = collectePage("https://rundata.re", NEW_YEAR, "Bras-Panon");
+    expect(bp).toContain("<title>Collecte des déchets Bras-Panon : jours par rue · 2026</title>");
+    expect(bp).not.toContain('class="card groupe"');
     expect(collectePage("https://rundata.re", NEW_YEAR, "Saint-Paul")).toContain("<title>Collecte des déchets Saint-Paul (TCO) : jours par rue · 2027</title>");
   });
 
@@ -120,7 +164,7 @@ describe("one intercommunality on 2027 while the others stay on 2026", () => {
 
   it("says each one's year in the sources when they differ, once when they are the same", () => {
     const jan = col.todayOf(NEW_YEAR);
-    expect(col.honesty(jan)).toMatch(/^Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne\. Calendriers publiés par le TCO \(data\.tco\.re\) pour 2027, mis à jour le 05\/01\/2027, par la CIREST \(cirest\.fr\) pour 2026, lus le \d\d\/\d\d\/2026, /);
+    expect(col.honesty(jan)).toMatch(/^Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne\. Calendriers publiés par le TCO \(data\.tco\.re\) pour 2027, mis à jour le 05\/01\/2027, par la CIREST \(cirest\.fr\) pour 2027 \(Saint-André et Salazie\), lus le \d\d\/\d\d\/2026, par la CINOR \(cinor\.re\) pour 2026, /);
     expect(col.honesty(col.todayOf(LAST_MINUTE))).toMatch(/ Calendriers 2026 publiés par le TCO \(data\.tco\.re\), mis à jour le 06\/08\/2026, par la CIREST/);
   });
 });

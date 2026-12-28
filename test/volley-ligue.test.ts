@@ -47,6 +47,8 @@ describe("volley: the league's articles of results", () => {
       content: { rendered: "<h3>R1M</h3><ul><li>-R1M <u>TGV</u> // SDOVB : 3/0 score final : (25:15, 25:14, 25:20)</li></ul>" },
     });
     expect(parseResultatsLigue([post("Résultats seniors : semaine du 28 décembre au 3 janvier 2027")])[0].semaine).toEqual({ du: "2026-12-28", au: "2027-01-03" });
+    // Both years written.
+    expect(parseResultatsLigue([post("Résultats seniors : semaine du 28 décembre 2026 au 3 janvier 2027")])[0].semaine).toEqual({ du: "2026-12-28", au: "2027-01-03" });
   });
 
   it("says the week, or the day the league's calendar gave that match", () => {

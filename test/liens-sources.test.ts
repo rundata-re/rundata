@@ -56,7 +56,7 @@ describe("each source's links", () => {
     const raw = JSON.parse(read("sport/ffgolf.json"));
     for (const d of raw.documents) Object.assign(d, { lienResultatsFleole: "javascript:alert(1)", lienDeparts: "data:text/html,x" });
     expect(parseGolf(raw).every((e) => e.lien === undefined)).toBe(true);
-    const l = JSON.parse(read("sport/lsar.json"));
+    const [l] = JSON.parse(read("sport/lsar.json"));
     expect(parseLsar(l.content.rendered, l.link).every((e) => /^https:\/\//.test(e.lien ?? "https://"))).toBe(true);
   });
 

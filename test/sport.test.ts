@@ -5,10 +5,10 @@ import { Cache, MemoryStore, type CacheEntry } from "../src/cache.js";
 import { parseRss, type Info } from "../src/providers/actualites.js";
 import { parseSportsregions } from "../src/providers/agenda.js";
 import * as ffck from "../src/providers/ffck.js";
-import { championnats, frenchDays, parisDay, parseGolf, parseLsar, parseVolley } from "../src/providers/sport.js";
+import { championnats, frenchDays, parisDay, lsarCalendrier, parseGolf, parseLsar, parseVolley } from "../src/providers/sport.js";
 import { avisBeach, avisIn, avisOf, avisPresse, daysIn, parseLrvb } from "../src/providers/sport-avis.js";
 import { clubOf, clubsNamed, zoneOf } from "../src/sport/clubs.js";
-import { dateLigue, FFVB_RETOUR, joursDuTitre, liensCommuns, sets, sportTool, RESULTS_OUTIL, RESULTS_TOUS, UPCOMING_OUTIL, UPCOMING_TOUS, volleyIndisponible, window, type SportRow } from "../src/tools/sport.js";
+import { calendrierAutoAttendu, dateLigue, FFVB_RETOUR, joursDuTitre, liensCommuns, sets, sportTool, RESULTS_OUTIL, RESULTS_TOUS, UPCOMING_OUTIL, UPCOMING_TOUS, volleyIndisponible, window, type SportRow } from "../src/tools/sport.js";
 import type { Public } from "../src/sans-reponse.js";
 import { handle } from "../src/app.js";
 import { ouvrir } from "../src/web/associations-drapeau.js";
@@ -101,8 +101,31 @@ describe("sport", () => {
     expect(parisDay("2026-10-25T21:59:59Z", true)).toBe("2026-10-25");
     expect(frenchDays("24/25/26 juillet 2026")).toEqual({ debut: "2026-07-24", fin: "2026-07-26" });
     expect(frenchDays("28 février/1er mars 2026")).toEqual({ debut: "2026-02-28", fin: "2026-03-01" });
+    expect(frenchDays("28 décembre/3 janvier 2027")).toEqual({ debut: "2026-12-28", fin: "2027-01-03" });
     expect(window("ce_week_end", NOW)).toEqual({ du: "2026-10-24", au: "2026-10-25" });
     expect(window("ce_week_end", new Date("2026-10-21T04:00:00Z"))).toEqual({ du: "2026-10-23", au: "2026-10-25" });
+  });
+
+  it("reads the LSAR's calendar of the year in La Réunion, else the year before's, and says so on the tool and /sport", async () => {
+    // 01/01/2027 at 00:30 in La Réunion, still the 31st in UTC: the calendar of 2027, not published, then 2026's.
+    const t = new Date("2026-12-31T20:30:00Z");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (!url.includes("lsar")) return new Response("", { status: 503 });
+      asked.push(url);
+      return new Response(url.includes("slug=calendrier2026") ? fixture("lsar.json") : "[]");
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const c = new Cache(new MemoryStore(), () => t.getTime());
+    const b = body(await sportTool(c, "sport_auto", undefined, undefined, t));
+    expect(asked).toEqual([lsarCalendrier(2027), lsarCalendrier(2026)]);
+    const dit = "Sport automobile\u00a0: rundata.re n'a pas encore trouvé le calendrier 2027 de la Ligue du sport automobile de La Réunion (LSAR)\u00a0; il lit encore celui de 2026.";
+    expect(b.calendrier_auto).toBe(dit);
+    const html = sportPage("https://rundata.re", { value: { ...body(await sportTool(c, undefined, undefined, undefined, t)), classements: [] } as SportAnswer, fetchedAt: t, stale: false }, t);
+    expect(html).toContain(`<p class="card note">${dit.replace(/'/g, "&#39;")}</p>`);
+    // The year's own calendar read: nothing said.
+    expect(calendrierAutoAttendu([{ sport: "sport-auto", nom: "Rallye", debut: "2027-03-06", fin: "2027-03-07" } as never], t)).toBeUndefined();
+    vi.restoreAllMocks();
   });
 
   it("parses a volley results page, its sets, halls and standings", () => {
@@ -400,7 +423,7 @@ describe("sport", () => {
   it("parses the golf and motor sport sources", () => {
     const g = parseGolf(JSON.parse(fixture("ffgolf.json").toString()));
     expect(g[1]).toMatchObject({ nom: "TROPHEES ROSES 2026 - ODYSSEA", debut: "2026-10-25", fin: "2026-10-25", commune: "L'Étang-Salé" });
-    const l = JSON.parse(fixture("lsar.json").toString());
+    const [l] = JSON.parse(fixture("lsar.json").toString());
     const auto = parseLsar(l.content.rendered, l.link);
     expect(auto.find((e) => e.nom.startsWith("Rallye National Ronde"))).toMatchObject({ debut: "2026-09-05", fin: "2026-09-06", etat: "annulée", detail: "Rallyes" });
     expect(auto.find((e) => /1000 KM/.test(e.nom))).toMatchObject({ debut: "2026-12-05", fin: "2026-12-06" });
@@ -746,6 +769,9 @@ describe("sport", () => {
     expect(volleyIndisponible(champs, true, undefined, false)).toContain("répond, mais rundata.re n'arrive pas à le lire.");
     // One of its pages read: nothing to say.
     expect(volleyIndisponible([...champs, { ...champ, muet: undefined, lu_a: undefined }], false, undefined, false)).toBeUndefined();
+    // Reads on both sides of the 1st of January: the latest is the one of January, the season running to June.
+    const autour = [{ ...champ, lu_a: "04/01 09:00" }, { ...champ, nom: "R2 masculine, poule A", lu_a: "30/12 14:12" }];
+    expect(volleyIndisponible(autour, false, row("injoignable", "http_503"), false)).toContain("Dernière lecture réussie\u00a0: le 04/01 à 09:00.");
   });
 
   it("shows the volley's sentence on /sport, under « À venir », as the tool says it", async () => {

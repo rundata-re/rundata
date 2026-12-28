@@ -352,8 +352,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The volley results of the week from the league's articles (lrvb.re), its week or its day, with its article (23/12/2026).
   // The volley league's articles among its sources only with one of their results shown (24/12/2026).
   // The volley championships said unavailable when the FFVB's pages are not read, why and the last read (26/12/2026).
+  // The LSAR's calendar of the year, else the year before's said so, and the volley's last read across the 1st of January (28/12/2026).
   // Built again with the leagues' programmes among the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  sport: 39,
+  sport: 40,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
   station: 3,
   // Its copy keeps the bus feeds' times (`temps_reel`, data.ts `feedTimes`), now with their day.

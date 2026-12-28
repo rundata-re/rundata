@@ -46,3 +46,6 @@ val Context.sourceWidget: JourneeSource get() = (applicationContext as RundataAp
 
 /** « 24/11 09:12 », maintenant, heure de La Réunion. */
 fun heureDeLaReunion(): String = java.time.ZonedDateTime.now(java.time.ZoneId.of("Indian/Reunion")).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm"))
+
+/** « 01/01 » : le jour à La Réunion, comme le jour des heures gardées (Quand). */
+fun jourDeLaReunion(): String = java.time.ZonedDateTime.now(java.time.ZoneId.of("Indian/Reunion")).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))

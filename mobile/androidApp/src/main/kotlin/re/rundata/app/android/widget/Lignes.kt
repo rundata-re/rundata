@@ -32,8 +32,20 @@ const val OFFICIEL_VIGILANCE = "https://vigilance.meteofrance.fr/fr/la-reunion"
 const val CHOISIR = "Toucher pour choisir une commune."
 const val LECTURE = "Lecture des données…"
 
-/** Les mots du widget, d'après `d` ; `commune` : celle du widget, null quand aucune n'est choisie. */
-fun lignes(d: Donnees?, commune: String?): Lignes {
+/**
+ * Si la dernière lecture réussie est d'un autre jour qu'`aujourdhui` (« 01/01 », heure de La Réunion) : après minuit,
+ * tant qu'aucune lecture ne passe, les sorties et la prévision gardées sont celles de la veille, jamais « du jour ».
+ * Sans `aujourdhui` ou sans jour lu, on ne sait pas : rien n'est retiré.
+ */
+fun lueUnAutreJour(d: Donnees, aujourdhui: String?): Boolean {
+    fun jourMois(j: String?) = j?.split("/")?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }
+    val lu = jourMois(Quand.jour(d.lueA)) ?: return false
+    val ici = jourMois(aujourdhui) ?: return false
+    return lu != ici
+}
+
+/** Les mots du widget, d'après `d` ; `commune` : celle du widget, null quand aucune n'est choisie ; `aujourdhui` : « 01/01 ». */
+fun lignes(d: Donnees?, commune: String?, aujourdhui: String? = null): Lignes {
     if (d == null || commune == null || d.commune != commune) {
         return Lignes(commune ?: "rundata.re", null, if (commune == null) CHOISIR else LECTURE, emptyList(), null, null)
     }
@@ -48,7 +60,7 @@ fun lignes(d: Donnees?, commune: String?): Lignes {
         vigilance.isNotEmpty() -> d.zone?.let { "zone $it" }
         else -> d.etat.replaceFirstChar(Char::uppercaseChar) + (d.zone?.let { " · zone $it" } ?: "")
     }
-    return Lignes(d.commune, d.temperature, detail, vigilance, zone, horsLigne(d), d.eau, d.lueA?.let(Quand::lu), OFFICIEL.takeIf { d.etat != null }, d.prevision)
+    return Lignes(d.commune, d.temperature, detail, vigilance, zone, horsLigne(d), d.eau, d.lueA?.let(Quand::lu), OFFICIEL.takeIf { d.etat != null }, d.prevision.takeUnless { lueUnAutreJour(d, aujourdhui) })
 }
 
 /** « rundata.re injoignable le 22/11 à 20:05 : mesure de 19:30. » ; null quand la dernière lecture a réussi. */
@@ -73,9 +85,11 @@ fun vigilanceCourte(d: Donnees): Pair<String, Pastille?>? {
 /** Les sections du grand widget « Aujourd'hui » : un titre, des lignes, et ce qui se dit quand il n'y a rien. */
 data class Section(val titre: String, val lignes: List<Ligne>, val vide: String?, val enPlus: Int = 0)
 
-/** « Sortir », « Routes », « Eau », avec `n` lignes au plus chacune. */
-fun sections(d: Donnees, n: Int): List<Section> {
-    val sorties = d.sorties?.let { s ->
+/** « Sortir », « Routes », « Eau », avec `n` lignes au plus chacune ; `aujourdhui` : « 01/01 », heure de La Réunion. */
+fun sections(d: Donnees, n: Int, aujourdhui: String? = null): List<Section> {
+    // Les sorties gardées d'une lecture de la veille ne sont pas celles du jour : leur heure seule les dirait d'aujourd'hui.
+    val veille = lueUnAutreJour(d, aujourdhui)
+    val sorties = if (veille) Section("Sortir", emptyList(), "Sorties du jour pas encore lues (dernière lecture le ${Quand.jour(d.lueA)}).") else d.sorties?.let { s ->
         Section("Sortir", s.take(n), "Aucun événement trouvé aujourd'hui dans les agendas lus par rundata.re.", (s.size - n).coerceAtLeast(0))
     } ?: Section("Sortir", emptyList(), "Agendas non lus pour l'instant.")
     val toutes = d.routes.orEmpty() + d.bus

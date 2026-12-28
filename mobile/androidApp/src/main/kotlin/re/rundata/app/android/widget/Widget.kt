@@ -56,6 +56,7 @@ import re.rundata.app.Pastille
 import re.rundata.app.Quand
 import re.rundata.app.SOMBRE
 import re.rundata.app.android.PrefsReglages
+import re.rundata.app.android.jourDeLaReunion
 import re.rundata.app.communeDe
 import re.rundata.app.teinte
 
@@ -343,7 +344,7 @@ private fun ColumnScope.Bandeau(commune: Commune?, d: Donnees?) {
 private fun ColumnScope.Journee(commune: Commune?, d: Donnees?) {
     if (Attente(commune, d)) return
     commune!!; d!!
-    val l = lignes(d, commune.nom)
+    val l = lignes(d, commune.nom, jourDeLaReunion())
     val grand = LocalSize.current.height >= 180.dp
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         T(l.titre, 15.sp, gras = true, modifier = GlanceModifier.defaultWeight())
@@ -397,7 +398,7 @@ private fun ColumnScope.Aujourdhui(commune: Commune?, d: Donnees?) {
         }
     }
     val pages = listOf(commune.pageDuJour, Pages.TRAFIC, commune.pageCoupures)
-    sections(d, n).forEachIndexed { i, s ->
+    sections(d, n, jourDeLaReunion()).forEachIndexed { i, s ->
         Spacer(GlanceModifier.height(6.dp))
         Column(GlanceModifier.fillMaxWidth().clickable(ouvrir(pages[i]))) {
             T(s.titre, 11.sp, LIEN, gras = true)

@@ -57,6 +57,15 @@ describe("the month's landmarks of a place", () => {
     expect(r!.distance_km).toBeLessThan(8);
   });
 
+  it("are of the month of the day asked when one is given, not of the current month", async () => {
+    const cache = new Cache(new MemoryStore());
+    plug();
+    // Asked on 01/11 about the day before: October's, as historique_meteo's records of that day.
+    const r = await reperesMois(cache, pageOf("cilaos")!.place, new Date("2026-10-31T21:00:00Z"), "2026-10-31");
+    expect(r).toMatchObject({ mois: 9 });
+    expect((await reperesMois(cache, pageOf("cilaos")!.place, new Date("2026-10-31T21:00:00Z")))?.mois).toBe(10);
+  });
+
   it("keep the normals when the records do not answer", async () => {
     const cache = new Cache(new MemoryStore());
     plug();

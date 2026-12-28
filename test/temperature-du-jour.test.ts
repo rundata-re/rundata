@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as meteofrance from "../src/providers/meteofrance.js";
 import type { Fit } from "../src/tools/representativeness.js";
-import { hasExtremes, todayTemperatureBlock } from "../src/tools/temperature-du-jour.js";
+import { hasExtremes, PEU_DE_MESURES, pasEncoreDepuisMinuit, todayTemperatureBlock } from "../src/tools/temperature-du-jour.js";
 
 // The hourly package of 25/10/2026, read at 12:57 Réunion time: its newest hour ends at 08:00Z, 12 h in Réunion.
 const NOW = new Date("2026-10-25T08:57:00Z");
@@ -25,6 +25,8 @@ describe("the temperature since midnight", () => {
       minimum: { valeur: 22.9, quand: "entre 00:00 et 01:00" },
       avertissements: [],
     });
+    // Twelve hours of measures: no warning of a short period.
+    expect(block()!.avertissements).not.toContain(PEU_DE_MESURES);
   });
 
   it("takes the hour under way from the 6-minute measures, to the minute", () => {
@@ -41,7 +43,11 @@ describe("the temperature since midnight", () => {
     expect(hourly.end).toBe("2026-10-24T20:00:00Z");
     const slots = [{ time: "2026-10-24T20:30:00Z", rr: 0, t: 21.6 }, { time: "2026-10-24T20:24:00Z", rr: 0, t: 21.9 }];
     expect(block(slots, hourly, at)).toMatchObject({ periode: "de 00:00 à 00:30", maximum: { valeur: 21.9, quand: "à 00:24" }, minimum: { valeur: 21.6, quand: "à 00:30" } });
+    // Two measures in half an hour: said, not given as the day's extremes.
+    expect(block(slots, hourly, at)!.avertissements).toContain(PEU_DE_MESURES);
     expect(block([], hourly, at)).toBeUndefined();
+    // Nothing yet: the tool says so instead of a silence.
+    expect(pasEncoreDepuisMinuit(PIERREFONDS.nom)).toBe("Pas encore de mesure de température depuis 00:00 à Saint-Pierre Pierrefonds (aéroport) : le maximum et le minimum du jour viendront avec les premières mesures.");
   });
 
   it("says when measures are missing since midnight", () => {

@@ -426,6 +426,29 @@ describe("what is shown", () => {
   });
 });
 
+describe("a day of another year (04/01/2027)", () => {
+  beforeEach(() => database());
+
+  it("says its year on the page and in the tool, and only then", async () => {
+    // Seen on the 04/01/2027 at 10:00, Réunion time: the failure of 21/10/2026 and the one of 31/12/2026 say their year.
+    const now = new Date("2027-01-04T06:00:00Z");
+    const fin = Math.floor(new Date("2026-12-31T18:00:00Z").getTime() / 1000);
+    const rows = await sr.lignes();
+    const decembre: sr.Ligne = { ...rows[0], statut: "injoignable", revenu_le: null, premier_echec: fin, dernier_essai: Math.floor(now.getTime() / 1000) - 3600 };
+    expect(sr.statutEnMots(sr.publiques([decembre])[0], Math.floor(now.getTime() / 1000))).toBe("sans réponse depuis le 31/12/2026");
+    const page = typo(sansReponsePage("https://rundata.re", [decembre], undefined, undefined, undefined, now));
+    expect(page).toContain("sans réponse depuis le 31/12/2026");
+    expect(page).toContain(typo("dernier essai le 04/01 à 09:00"));
+    const tool = JSON.parse((await sitesSansReponse(new Cache(), undefined, now)).content[0].text);
+    expect(tool.resume).toContain("le plus ancien depuis le 21/10/2026");
+    expect(tool.sites[0].depuis).toBe("21/10/2026");
+    // The same day of the same year keeps its short form, as on the 31/12/2026 at 23:30.
+    const veille = new Date("2026-12-31T19:30:00Z");
+    expect(typo(sansReponsePage("https://rundata.re", [decembre], undefined, undefined, undefined, veille))).toContain("sans réponse depuis le 31/12<");
+    expect(JSON.parse((await sitesSansReponse(new Cache(), undefined, veille)).content[0].text).sites[0].depuis).toBe("21/10");
+  });
+});
+
 describe("a site's name in a sentence", () => {
   it("takes its article: « le site du Quotidien », « d'Imaz Press », « de l'OVPF » (21/11/2026)", () => {
     expect(["Le Quotidien", "Imaz Press", "l'OVPF", "Sudéau", "Clicanoo"].map(sr.siteDe)).toEqual(["le site du Quotidien", "le site d'Imaz Press", "le site de l'OVPF", "le site de Sudéau", "le site de Clicanoo"]);

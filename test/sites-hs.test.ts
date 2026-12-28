@@ -43,6 +43,15 @@ describe("the mobile sites out of service (Arcep, sites indisponibles)", () => {
     expect(ligneSite(kept[0])).toBe("Saint-Philippe : Free, voix, SMS et internet mobile coupés (panne), depuis le 28/10, fin prévue par Free le 04/11.");
   });
 
+  it("says the year of a day of another one (04/01/2027)", () => {
+    const decembre: sitesHs.Site = { operateur: "Free", commune: "Saint-Philippe", insee: "97417", lon: 55.8, lat: -21.33, voix: true, data: true, raison: "panne", debut: "2026-12-31", fin: "2027-01-05" };
+    // On the 04/01/2027, 10:00 in La Réunion: the start of 2026 says its year, the end of 2027 does not.
+    const html = horsService(at({ fichier_du: "2027-01-04", lu: "2027-01-04T06:00:00Z", sites: [decembre] }), new Date("2027-01-04T06:00:00Z"));
+    expect(html).toContain("Saint-Philippe : Free, voix, SMS et internet mobile coupés (panne), depuis le 31/12/2026, fin prévue par Free le 05/01.");
+    // On the 31/12/2026, 23:30: the end of 2027 says its year.
+    expect(horsService(at({ fichier_du: "2026-12-31", lu: "2026-12-31T06:00:00Z", sites: [decembre] }), new Date("2026-12-31T19:30:00Z"))).toContain("depuis le 31/12, fin prévue par Free le 05/01/2027.");
+  });
+
   it("names what is cut: in full by the two columns, else the generations, else « en partie »; no reason, no word", () => {
     const one = (i: number) => sitesHs.site({ ...features[i], properties: { ...features[i].properties, departement: "974" } })!;
     // Free at Ahun, cut in 5G only.

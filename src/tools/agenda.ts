@@ -128,7 +128,13 @@ export function periode(q: string | undefined, now: Date): Periode {
   const dm = /\b(\d{1,2})[/.](\d{1,2})(?:[/.](20\d\d))?\b/.exec(q ?? "");
   if (iso || dm) {
     let day = iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : `${dm![3] ?? today.slice(0, 4)}-${dm![2].padStart(2, "0")}-${dm![1].padStart(2, "0")}`;
-    if (!iso && !dm![3] && day < today) day = `${Number(day.slice(0, 4)) + 1}${day.slice(4)}`;
+    // A day without its year: the first one not more than 7 days past (« 31/12 » asked on the 01/01 at 00:30 is the
+    // night that goes on, not the 31/12 of next year; « 2/01 » asked on the 31/12 is the coming one).
+    if (!iso && !dm![3]) {
+      const year = (n: number) => `${Number(day.slice(0, 4)) + n}${day.slice(4)}`;
+      const since = addDays(today, -7);
+      day = year(-1) >= since ? year(-1) : day < since ? year(1) : day;
+    }
     if (!Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return span(day, day, `${dayText(day)}${soir ? " soir" : ""}`);
   }
   return { ...span(today, addDays(today, AHEAD_DAYS), "dans les deux semaines qui viennent"), incompris: true };

@@ -632,8 +632,10 @@ export function datesIn(text: string, published: Date): Seance[] {
   const year = (m: number, d: number, y?: string) => {
     if (y) return Number(y);
     const py = Number(pub.slice(0, 4));
-    // Published in late December about « 3 janvier »: next year. Two months of slack for a late post.
-    return iso(py, m, d) < addDays(pub, -60) ? py + 1 : py;
+    // Published in late December about « 3 janvier »: next year. Two months of slack for a late post. Read in January
+    // about « 31 décembre », the one just past: last year (a page that still lists it gave 31/12/2027).
+    const day = iso(py, m, d);
+    return day < addDays(pub, -60) ? py + 1 : day > addDays(pub, 300) ? py - 1 : py;
   };
   const hits = [
     { re: RANGE, kind: "range" },

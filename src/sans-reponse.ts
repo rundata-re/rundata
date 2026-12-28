@@ -478,10 +478,14 @@ export function constatEnMots(constat: string): string | undefined {
 
 const LOCAL_MS = 4 * 3600_000;
 const iso = (t: number) => new Date(t * 1000 + LOCAL_MS).toISOString();
-/** « 24/10 », La Réunion's day of a Unix time. */
-export const jour = (t: number) => `${iso(t).slice(8, 10)}/${iso(t).slice(5, 7)}`;
-/** « 25/10 à 21:46 ». */
-export const jourHeure = (t: number) => `${jour(t)} à ${iso(t).slice(11, 16)}`;
+const annee = (t: number) => iso(t).slice(0, 4);
+/**
+ * « 24/10 », La Réunion's day of a Unix time; « 21/10/2026 » when `now` (a Unix time too) falls in another year, so that a
+ * failure of October 2026 never reads as one of October 2027.
+ */
+export const jour = (t: number, now?: number) => `${iso(t).slice(8, 10)}/${iso(t).slice(5, 7)}${now !== undefined && annee(t) !== annee(now) ? `/${annee(t)}` : ""}`;
+/** « 25/10 à 21:46 », « 31/12/2026 à 21:46 » seen from another year. */
+export const jourHeure = (t: number, now?: number) => `${jour(t, now)} à ${iso(t).slice(11, 16)}`;
 
 /**
  * « le site du Quotidien », « le site d'Imaz Press », « le site de l'OVPF », « le site de Sudéau », « le site de la Ville
@@ -492,10 +496,10 @@ export const jourHeure = (t: number) => `${jour(t)} à ${iso(t).slice(11, 16)}`;
 export const siteDe = (nom: string) => `le site ${deOrganisme(nom)}`;
 
 /** The words of a row's state: « sans réponse depuis le 24/10 »… */
-export function statutEnMots(l: Public): string {
-  if (l.statut === "revenu") return `répond de nouveau depuis le ${jour(l.revenu_le ?? l.dernier_essai ?? l.premier_echec)}`;
-  if (l.statut === "bloque") return `répond, mais pas aux lectures de rundata.re, depuis le ${jour(l.premier_echec)}`;
-  return `sans réponse depuis le ${jour(l.premier_echec)}`;
+export function statutEnMots(l: Public, now?: number): string {
+  if (l.statut === "revenu") return `répond de nouveau depuis le ${jour(l.revenu_le ?? l.dernier_essai ?? l.premier_echec, now)}`;
+  if (l.statut === "bloque") return `répond, mais pas aux lectures de rundata.re, depuis le ${jour(l.premier_echec, now)}`;
+  return `sans réponse depuis le ${jour(l.premier_echec, now)}`;
 }
 
 // ---------------------------------------------------------------- Read by the page and the tool

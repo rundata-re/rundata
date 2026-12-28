@@ -92,6 +92,10 @@ const weekendAvis = (x: Avis) => [x.cause, x.info ?? x.precision].find((v): v is
 
 // The last day of a notice, as the ONF writes it: « Fermé jusqu'au 30/10/26 inclus - Sentier ouvert les samedis… ».
 const JUSQU = /jusqu['’](?:au|à) (\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/i;
+// The same in words, as the ONF writes it too (« Fermé jusqu'au 18 décembre 2026 inclus »): read so that the notice ends
+// (28/12/2026: « jusqu'au 3 janvier 2027 » still opened the trail on weekends after it).
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const JUSQU_MOIS = new RegExp(`jusqu['’](?:au|à) (\\d{1,2})(?:er)? (${MOIS.join("|")}) (\\d{4})\\b`, "i");
 
 /**
  * The last day of a weekend notice (nuance()), when it gives one: as written (« 30/10/26 »), as a day (2026-10-30), and
@@ -100,7 +104,9 @@ const JUSQU = /jusqu['’](?:au|à) (\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/i;
  */
 export function finWeekEnd(x: Avis, now = new Date()): { dit: string; jour: string; passe: boolean } | undefined {
   if (!weekendAvis(x)) return undefined;
-  const m = [x.cause, x.info ?? x.precision].map((v) => v?.match(JUSQU)).find(Boolean);
+  const textes = [x.cause, x.info ?? x.precision];
+  const mot = textes.map((v) => v?.match(JUSQU_MOIS)).find(Boolean);
+  const m = textes.map((v) => v?.match(JUSQU)).find(Boolean) ?? (mot ? [mot[0], mot[1].padStart(2, "0"), String(MOIS.indexOf(mot[2].toLowerCase()) + 1).padStart(2, "0"), mot[3]] : undefined);
   if (!m) return undefined;
   const jour = `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   const today = new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);

@@ -29,6 +29,20 @@ describe("sentiers de randonnée", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("dates the ONF's map by its day in La Réunion, in the tool and on /sentiers as on /randonnees", async () => {
+    // Edited on 01/01/2027 at 00:10 in La Réunion, still the 31st in UTC; read at 00:30.
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/5/query")) return new Response(fixture("sentiers.json"));
+      if (url.includes("/4/query")) return new Response(fixture("routes.json"));
+      return new Response(JSON.stringify({ editingInfo: { dataLastEditDate: Date.parse("2026-12-31T20:10:00Z") } }));
+    });
+    const at = new Date("2026-12-31T20:30:00Z");
+    const c = new Cache(new MemoryStore(), () => at.getTime());
+    expect(body(await sentiersRandonnee(c, undefined, at)).carte_mise_a_jour).toBe("01/01/2027 (ONF)");
+    expect((await buildSentiers(c, at)).carte_mise_a_jour).toBe("01/01/2027 (ONF)");
+    expect((await buildRandonnees(c, at)).carte_mise_a_jour).toMatch(/^2026-12-31T20:10/);
+  });
+
   it("keeps a cirque's trails, their lengths and its hikes as its page /randonnees/<secteur> does (20/11/2026)", async () => {
     const c = cache();
     const page = await buildRandonnees(c, NOW);
@@ -182,6 +196,10 @@ describe("sentiers de randonnée", () => {
     // A notice without a last day opens the trail every weekend, as before.
     expect(ouvertWeekEnd({ cause: "Fermé du lundi au vendredi, ouvert le week-end", info: "02/01/27" }, after)).toBe(true);
     expect(ouvertWeekEnd({ cause: "Travaux", info: "Fermé jusqu'au 30/10/26 inclus" }, last)).toBe(false);
+    // The last day in words, as the ONF writes it too: past the 3rd of January 2027, no more open on weekends.
+    const enMots = { cause: "Travaux", info: "Fermé jusqu'au 3 janvier 2027 inclus - Sentier ouvert les samedis et dimanches durant cette période" };
+    expect(ouvertWeekEnd(enMots, new Date("2027-01-03T12:00:00Z"))).toBe(true);
+    expect(ouvertWeekEnd(enMots, new Date("2027-01-04T06:00:00Z"))).toBe(false);
 
     const saturday = new Date("2026-10-31T04:00:00Z");
     const at_ = () => new Cache(new MemoryStore(), () => saturday.getTime());

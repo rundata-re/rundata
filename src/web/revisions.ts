@@ -338,7 +338,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The figures of a trail whose altitudes were not read: the bundle's, computed as its page does (13/12/2026).
   // The ONF's trails of 14/12/2026: the Boucle de Dioré added, the Trou de Fer's deviation by the RF Fleurs Jaunes gone.
   // The ONF's trails of 21/12/2026: the Grand Sable's Fleurs Jaunes trail to the Plaine des Merles and the Plaine des Merles' own added, the one to the Col de Fourche gone, the Bélier - Col de Fourche drawn the other way.
-  sentiers: 33,
+  // A weekend notice whose last day is written in words ends then; the map's day in La Réunion in the tool's answer (28/12/2026).
+  sentiers: 34,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.

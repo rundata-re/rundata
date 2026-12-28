@@ -679,7 +679,8 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   const fires = await seen;
   const common = {
     feux_detectes: fires ? fire.block(fires, now) : undefined,
-    carte_mise_a_jour: carte.mise_a_jour ? `${day(carte.mise_a_jour)} (ONF)` : undefined,
+    // The map's day in La Réunion, as /randonnees says it: one edited at 00:10 on the 1st of January is of that day (28/12/2026).
+    carte_mise_a_jour: carte.mise_a_jour ? `${day(new Date(Date.parse(carte.mise_a_jour) + 4 * 3600_000).toISOString())} (ONF)` : undefined,
     ...COMMON,
     consulter: onf.SOURCE.url,
     sources: credits(fires ? [onf.SOURCE, feux.SOURCE] : [onf.SOURCE]),

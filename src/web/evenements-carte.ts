@@ -20,15 +20,20 @@ import { fenetre, H, islandMap, laterMap, type Marker, project, W } from "./map.
 type Row = Pick<EventRow, "titre" | "date" | "quand" | "autres_dates" | "toutes_dates" | "commune" | "lieu" | "lien" | "genres" | "position" | "source">;
 
 const localDay = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
-const addDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+const addDay = (day: string, n = 1) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 const count = (n: number) => `${n} événement${n > 1 ? "s" : ""}`;
 
-/** Tonight: on today from 17:00, or still going at 18:00, or with no hour given; a run of days only from its first evening. */
-function tonight(r: Row, today: string): boolean {
+/**
+ * Tonight: on today from 17:00, or still going at 18:00, or with no hour given; a run of days only from its first
+ * evening; and the night of the day before still going (`heure`, « 00:30 »), as the tool's `ce_soir` says it: the New
+ * Year's Eve party until 02:00 was left out of « Ce soir » at 00:30.
+ */
+function tonight(r: Row, today: string, heure: string): boolean {
   const os = occurrences(r);
   if (!os.length) return r.date.slice(0, 10) === today && (r.date.length === 10 || r.date.slice(11, 16) >= "17:00");
-  return os.some((o) => o.du <= today && today <= o.au &&
-    (o.du === o.au ? !o.debut || o.debut >= "17:00" || (o.fin ?? "") >= "18:00" : o.du === today && !!o.debut && o.debut >= "17:00"));
+  return os.some((o) => (o.du <= today && today <= o.au &&
+    (o.du === o.au ? !o.debut || o.debut >= "17:00" || (o.fin ?? "") >= "18:00" : o.du === today && !!o.debut && o.debut >= "17:00")) ||
+    (o.au === today && o.du === addDay(today, -1) && !!o.debut && o.debut >= "17:00" && !!o.fin && o.fin > heure));
 }
 
 /** On that day, at any hour. */
@@ -135,7 +140,7 @@ const TIMES = [["soir", "Ce soir", "ce soir"], ["demain", "Demain", "demain"], [
 export function eventsMap(rows: Row[], weekend: Row[], genres: [string, string][], now: Date, ligne: string): string {
   const today = localDay(now);
   const tomorrow = addDay(today);
-  const of: Record<(typeof TIMES)[number][0], Row[]> = { soir: rows.filter((r) => tonight(r, today)), demain: rows.filter((r) => onDay(r, tomorrow)), we: weekend };
+  const of: Record<(typeof TIMES)[number][0], Row[]> = { soir: rows.filter((r) => tonight(r, today, new Date(now.getTime() + 4 * 3600_000).toISOString().slice(11, 16))), demain: rows.filter((r) => onDay(r, tomorrow)), we: weekend };
   if (!TIMES.some(([t]) => of[t].length)) return "";
   const on = TIMES.find(([t]) => of[t].length)![0];
   // The genres of the three, in the list's order; « tous » first.

@@ -103,11 +103,15 @@ export function latin1(buf: ArrayBuffer): string {
 
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const localDay = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
-/** A day given without its year: the next one from `today`, a show of the last two months included. */
+/**
+ * A day given without its year: the next one from `today`, a show of the last two months included; in January, a
+ * December day is last year's (« 31 déc » still on the bill on the 01/01 gave 31/12/2027).
+ */
 export function dayOf(day: number, month: number, today: string): string {
   const y = Number(today.slice(0, 4));
-  const before = new Date(Date.parse(`${today}T00:00:00Z`) - 60 * 86400_000).toISOString().slice(0, 10);
-  return iso(iso(y, month, day) < before ? y + 1 : y, month, day);
+  const at = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+  const d = iso(y, month, day);
+  return iso(d < at(-60) ? y + 1 : d > at(300) ? y - 1 : y, month, day);
 }
 const hm = (h: string, m?: string) => `${h.padStart(2, "0")}:${m ?? "00"}`;
 /** A link of a venue's page as an absolute http(s) address; undefined for anything else (`javascript:`, `data:`, `mailto:`). */

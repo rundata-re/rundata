@@ -1218,7 +1218,7 @@ async function pages(request: Request, cache: Cache, background: Background, now
     // Not kept by the browsers for 15 minutes when the list was not read: the next visit asks again. Kept as long as the
     // copy is good (a minute during the recheck's half hour, sans-reponse.ts `fraicheur`): a page seen at 06:01 is not
     // shown again until 06:16 (23/11/2026).
-    return new Response(sansReponsePage(origin, e?.lignes ?? [], e?.passage, a, lecture), { headers: { ...HTML, "cache-control": lecture ? "no-store" : `public, max-age=${Math.min(BANNER_MAX_AGE, sansReponseFraicheur(now))}` } });
+    return new Response(sansReponsePage(origin, e?.lignes ?? [], e?.passage, a, lecture, now), { headers: { ...HTML, "cache-control": lecture ? "no-store" : `public, max-age=${Math.min(BANNER_MAX_AGE, sansReponseFraicheur(now))}` } });
   }
   if (path === "/mcp" || path === "/mcp/") {
     return new Response(connecteurPage(origin, await alerte(cache, background, now)), { headers: { ...HTML, vary: "accept" } });

@@ -20,8 +20,10 @@ import { connectorCta, crumbBar, crumbs, describe, loading, sourcesNote, webPage
  */
 export function feriesDuJour(data: Cached<CalendrierAnswer> | null, now: Date): CalendrierAnswer["jours_feries"] {
   const f = data?.value.jours_feries;
-  const late = f ? daysApart(data!.fetchedAt, now) : 0;
-  if (!f || late <= 0) return f;
+  if (!f) return f;
+  // Never below 0: the tool keeps today's holiday among the next ones (« dans 0 jour » on the 01/01 at 00:30).
+  const late = Math.max(0, daysApart(data!.fetchedAt, now));
+  if (late === 0 && f.prochains.every((x) => x.dans_jours > 0)) return f;
   const counted = f.prochains.map((x) => ({ ...x, dans_jours: x.dans_jours - late })).filter((x) => x.dans_jours >= 0);
   return { ...f, aujourd_hui: counted.find((x) => x.dans_jours === 0)?.nom ?? null, prochains: counted.filter((x) => x.dans_jours > 0) };
 }

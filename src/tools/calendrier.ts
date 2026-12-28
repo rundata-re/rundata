@@ -141,7 +141,7 @@ export async function calendrier(cache: Cache, lieu: string | undefined, now = n
   if (feries) {
     const next = Object.entries(feries).filter(([d]) => d >= day).sort().slice(0, 4);
     if (feries[day]) parts.push(`Aujourd'hui est férié : ${feries[day]}.`);
-    else if (next[0]) parts.push(`Prochain jour férié : ${ferieDit(next[0][1], longDate(next[0][0]))} (dans ${daysBetween(day, next[0][0])} jours).`);
+    else if (next[0]) parts.push(`Prochain jour férié : ${ferieDit(next[0][1], longDate(next[0][0]))} (dans ${daysBetween(day, next[0][0])} jour${daysBetween(day, next[0][0]) > 1 ? "s" : ""}).`);
     ferie = {
       aujourd_hui: feries[day] ?? null,
       prochains: next.map(([d, nom]) => ({ date: longDate(d), nom, dans_jours: daysBetween(day, d) })),

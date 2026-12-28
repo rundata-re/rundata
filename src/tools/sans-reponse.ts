@@ -26,13 +26,13 @@ const accueil = (l: Public) => {
   }
 };
 
-function site(l: Public) {
+function site(l: Public, n: number) {
   const statut = l.statut as keyof typeof STATUTS;
   return {
     site: siteDe(l.nom),
     statut: STATUTS[statut],
-    depuis: jour(statut === "revenu" ? (l.revenu_le ?? l.premier_echec) : l.premier_echec),
-    dernier_essai: l.dernier_essai ? jourHeure(l.dernier_essai) : undefined,
+    depuis: jour(statut === "revenu" ? (l.revenu_le ?? l.premier_echec) : l.premier_echec, n),
+    dernier_essai: l.dernier_essai ? jourHeure(l.dernier_essai, n) : undefined,
     constat: statut === "injoignable" ? constatEnMots(l.constat) : undefined,
     manque_ici: statut === "revenu" ? undefined : (l.manque ?? undefined),
     lien: accueil(l),
@@ -48,13 +48,14 @@ export async function sitesSansReponse(cache: Cache, quoi?: string, now = new Da
   const all = publiques(lignes);
   const asked = quoi?.trim() ? all.filter((l) => matches(l, quoi.trim())) : all;
   const silent = asked.filter((l) => l.statut !== "revenu");
-  const today = jour(Math.floor(now.getTime() / 1000));
+  const n = Math.floor(now.getTime() / 1000);
+  const today = jour(n);
   const oldest = silent[0];
   const resume = silent.length
-    ? `${silent.length} site${silent.length > 1 ? "s" : ""} public${silent.length > 1 ? "s" : ""} sans réponse ce ${today}${quoi?.trim() ? ` pour « ${quoi.trim()} »` : ""}, revérifié${silent.length > 1 ? "s" : ""} chaque jour\u00a0; le plus ancien depuis le ${jour(oldest.premier_echec)} (${siteDe(oldest.nom)}).`
+    ? `${silent.length} site${silent.length > 1 ? "s" : ""} public${silent.length > 1 ? "s" : ""} sans réponse ce ${today}${quoi?.trim() ? ` pour « ${quoi.trim()} »` : ""}, revérifié${silent.length > 1 ? "s" : ""} chaque jour\u00a0; le plus ancien depuis le ${jour(oldest.premier_echec, n)} (${siteDe(oldest.nom)}).`
     : `Aucun site public sans réponse ce ${today}${quoi?.trim() ? ` pour « ${quoi.trim()} »` : ""}, d'après la revérification quotidienne.`;
   // The day's check, the date of what is said (tools/fraicheur.ts): not the time of this call.
   // The last copy, served for a failed read and more than an hour old: said with its time, as the page says it.
-  const avertissement = pasRelue ? `liste relue le ${jourHeure(Math.floor(lu.getTime() / 1000))}, heure de La Réunion\u00a0; pas relue depuis, elle a pu changer` : undefined;
-  return text({ ...(avertissement && { avertissement }), resume, ...(passage && { derniere_verification: jourHeure(passage) }), sites: asked.map(site), page: `${SITE_URL}${PATH}` });
+  const avertissement = pasRelue ? `liste relue le ${jourHeure(Math.floor(lu.getTime() / 1000), n)}, heure de La Réunion\u00a0; pas relue depuis, elle a pu changer` : undefined;
+  return text({ ...(avertissement && { avertissement }), resume, ...(passage && { derniere_verification: jourHeure(passage, n) }), sites: asked.map((l) => site(l, n)), page: `${SITE_URL}${PATH}` });
 }

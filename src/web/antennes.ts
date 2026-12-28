@@ -232,7 +232,8 @@ export function absents(sites: sitesHs.Site[]): string | undefined {
   return `Ce fichier de l'Arcep ne liste à La Réunion que des sites déclarés par ${et(present, "et")} : aucun site ${et(absent.map(de), "ni")} à La Réunion n'y figure. Une panne de ${absent.length > 1 ? "leurs réseaux" : "son réseau"} peut donc ne pas apparaître ici.`;
 }
 
-const jm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+/** « 28/10 », « 31/12/2026 » when `now` falls in another year (Réunion time), so that a cut of 2026 never reads as one of 2027. */
+const jm = (iso: string, now?: Date) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}${now && iso.slice(0, 4) !== new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 4) ? `/${iso.slice(0, 4)}` : ""}`;
 const gens = (g: string) => [...g].map((x) => `${x}G`).join(" et ");
 
 /** What is cut on a site: in full when the file says so, else the generations it names, else « en partie ». */
@@ -248,8 +249,8 @@ export function coupe(s: sitesHs.Site): string {
  * « Saint-Philippe : Free, voix, SMS et internet mobile coupés (panne), depuis le 28/10, fin prévue par Free le 04/11. »
  * Several sites of the same line, `n`: « Saint-Leu : 3 sites Free, … » (wording validated on 24/11/2026).
  */
-export const ligneSite = (s: sitesHs.Site, n = 1) =>
-  `${s.commune} : ${n > 1 ? `${nombre(n)} sites ` : ""}${s.operateur}, ${coupe(s)}${s.raison ? ` (${s.raison})` : ""}${s.debut ? `, depuis le ${jm(s.debut)}` : ""}${s.fin ? `, fin prévue par ${s.operateur} le ${jm(s.fin)}` : ", fin non précisée"}.`;
+export const ligneSite = (s: sitesHs.Site, n = 1, now?: Date) =>
+  `${s.commune} : ${n > 1 ? `${nombre(n)} sites ` : ""}${s.operateur}, ${coupe(s)}${s.raison ? ` (${s.raison})` : ""}${s.debut ? `, depuis le ${jm(s.debut, now)}` : ""}${s.fin ? `, fin prévue par ${s.operateur} le ${jm(s.fin, now)}` : ", fin non précisée"}.`;
 
 const sitesMot = (n: number) => (n > 1 ? `${nombre(n)} sites mobiles` : `${nombre(n)} site mobile`);
 
@@ -268,10 +269,10 @@ export function horsService(c: Cached<sitesHs.Copie> | null, now: Date): string 
     // identical lines read as a repeat (24/11/2026).
     const lignes = new Map<string, [sitesHs.Site, number]>();
     for (const s of sites) {
-      const k = ligneSite(s);
+      const k = ligneSite(s, 1, now);
       lignes.set(k, [s, (lignes.get(k)?.[1] ?? 0) + 1]);
     }
-    if (sites.length) list = html`<ul class="hs">${[...lignes.values()].map(([s, n]) => html`<li>${ligneSite(s, n)}</li>`)}</ul>`;
+    if (sites.length) list = html`<ul class="hs">${[...lignes.values()].map(([s, n]) => html`<li>${ligneSite(s, n, now)}</li>`)}</ul>`;
     note = absents(sites);
   }
   return html`<section aria-labelledby="h-hs"><h2 id="h-hs">Sites mobiles hors service</h2>

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-29T02:28:00+04:00", texte: "Les dates d'une autre année disent leur année, et le Jour de l'an n'est plus annoncé «\u00a0dans 0 jour\u00a0» sur le calendrier." },
   { date: "2026-12-29T00:02:00+04:00", texte: "Volcan\u00a0: le communiqué de la préfecture daté avec son année. Bornes et vélos\u00a0: l'heure d'un état de la veille gardée avec son jour." },
   { date: "2026-12-28T22:42:00+04:00", texte: "Bus\u00a0: horaires 2027 de Citalis, Car Jaune et CarSud. Le jour où les horaires publiés d'un réseau s'arrêtent, la page et l'outil le disent." },
   { date: "2026-12-28T17:58:00+04:00", texte: "Collecte des déchets\u00a0: le jour de passage 2027 rue par rue à Saint-André et Salazie (CIREST), dès le 1er janvier." },

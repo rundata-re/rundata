@@ -28,25 +28,26 @@ const accueil = (l: Ligne) => {
   }
 };
 
-function item(l: Public): Html {
+function item(l: Public, n?: number): Html {
   const constat = l.statut === "injoignable" ? constatEnMots(l.constat) : undefined;
-  const essai = l.statut === "revenu" ? undefined : l.dernier_essai ? `dernier essai le ${jourHeure(l.dernier_essai)}${constat ? ` : ${constat}` : ""}` : constat;
+  const essai = l.statut === "revenu" ? undefined : l.dernier_essai ? `dernier essai le ${jourHeure(l.dernier_essai, n)}${constat ? ` : ${constat}` : ""}` : constat;
   const manque = l.statut === "revenu" || !l.manque ? undefined : html`ce qui manque ici : ${l.page ? html`<a href="${lienSur(l.page)}">${l.manque}</a>` : l.manque}`;
   // lienNom writes its link escaped, by the site.
-  return html`<li>${brut(lienNom(accueil(l), siteDe(l.nom), ' rel="nofollow noopener"'))} : ${statutEnMots(l)}${essai ? html`<br>${essai}` : ""}${manque ? html`<br>${manque}` : ""}</li>`;
+  return html`<li>${brut(lienNom(accueil(l), siteDe(l.nom), ' rel="nofollow noopener"'))} : ${statutEnMots(l, n)}${essai ? html`<br>${essai}` : ""}${manque ? html`<br>${manque}` : ""}</li>`;
 }
 
 /** The rows of one part, grouped by theme, the oldest first (publiques() sorts them). */
-function parTheme(rows: Public[]): Html {
+function parTheme(rows: Public[], n?: number): Html {
   const themes = [...new Set(rows.map((l) => l.theme))];
-  return html`${themes.map((t) => html`<h3>${t}</h3><ul>${rows.filter((l) => l.theme === t).map(item)}</ul>`)}`;
+  return html`${themes.map((t) => html`<h3>${t}</h3><ul>${rows.filter((l) => l.theme === t).map((l) => item(l, n))}</ul>`)}`;
 }
 
 /**
  * The page. `relue`: the time of the last copy, when the list could not be read again since (sans-reponse.ts
- * `pasRelue`); `illisible`: no list at all could be read, never said « no site ».
+ * `pasRelue`); `illisible`: no list at all could be read, never said « no site ». `now` adds the year to a day of another one.
  */
-export function sansReponsePage(origin: string, rows: Ligne[], passage: number | undefined, alerte?: Alerte, lecture?: { relue?: Date; illisible?: true }): string {
+export function sansReponsePage(origin: string, rows: Ligne[], passage: number | undefined, alerte?: Alerte, lecture?: { relue?: Date; illisible?: true }, now?: Date): string {
+  const n = now && Math.floor(now.getTime() / 1000);
   const shown = publiques(rows);
   const muets = shown.filter((l) => l.statut === "injoignable");
   const bloques = shown.filter((l) => l.statut === "bloque");
@@ -58,19 +59,19 @@ export function sansReponsePage(origin: string, rows: Ligne[], passage: number |
   <p class="lead">${CHAPEAU}</p>
 </div></div>`;
   const parts = [
-    muets.length ? html`<h2 id="sans-reponse">Sans réponse</h2>${parTheme(muets)}` : "",
-    bloques.length ? html`<h2 id="pas-a-nos-lectures">Répondent, mais pas aux lectures de rundata.re</h2><p>${BLOQUES}</p>${parTheme(bloques)}` : "",
-    revenus.length ? html`<h2 id="repondent-de-nouveau">Répondent de nouveau</h2>${parTheme(revenus)}` : "",
+    muets.length ? html`<h2 id="sans-reponse">Sans réponse</h2>${parTheme(muets, n)}` : "",
+    bloques.length ? html`<h2 id="pas-a-nos-lectures">Répondent, mais pas aux lectures de rundata.re</h2><p>${BLOQUES}</p>${parTheme(bloques, n)}` : "",
+    revenus.length ? html`<h2 id="repondent-de-nouveau">Répondent de nouveau</h2>${parTheme(revenus, n)}` : "",
   ].filter(Boolean);
-  const relue = lecture?.relue && html`<p class="note">Liste relue le ${jourHeure(Math.floor(lecture.relue.getTime() / 1000))}\u00a0; elle n'a pas pu être relue depuis et a pu changer.</p>`;
+  const relue = lecture?.relue && html`<p class="note">Liste relue le ${jourHeure(Math.floor(lecture.relue.getTime() / 1000), n)}\u00a0; elle n'a pas pu être relue depuis et a pu changer.</p>`;
   const vide = lecture?.illisible
     ? html`<p>La liste n'a pas pu être lue pour l'instant\u00a0: réessayez plus tard.</p>`
-    : html`<p>${passage ? `Aucun site public sans réponse à la revérification du ${jour(passage)}.` : html`Aucun site public sans réponse pour l'instant.`}</p>`;
+    : html`<p>${passage ? `Aucun site public sans réponse à la revérification du ${jour(passage, n)}.` : html`Aucun site public sans réponse pour l'instant.`}</p>`;
   const body = html`<section style="max-width:44rem;display:grid;gap:1rem">
   ${relue ?? ""}
   ${parts.length ? parts.map((x, i) => html`${i ? "\n  " : ""}${x}`) : vide}
   <aside class="card"><p>${OPEN_DATA}</p></aside>
-  <p>Revérifié chaque jour${passage ? `, dernier passage le ${jourHeure(passage)}` : ""}. Un site de cette liste répond pour vous ? Écrivez à ${brut(lienNom("mailto:contact@rundata.re", "contact@rundata.re"))}. Et pour rendre ses informations faciles à reprendre\u00a0: <a href="${lienSur(GUIDE)}">le guide</a>.</p>
+  <p>Revérifié chaque jour${passage ? `, dernier passage le ${jourHeure(passage, n)}` : ""}. Un site de cette liste répond pour vous ? Écrivez à ${brut(lienNom("mailto:contact@rundata.re", "contact@rundata.re"))}. Et pour rendre ses informations faciles à reprendre\u00a0: <a href="${lienSur(GUIDE)}">le guide</a>.</p>
   <p>Voir aussi : <a href="/chiffres">rundata.re en chiffres</a>.</p>
 </section>`;
   return layout(origin, { title: TITLE, description: DESCRIPTION, path: PATH, jsonld: [crumbs(origin, H1, PATH), webPage(origin, PATH, TITLE, DESCRIPTION, null)], alerte }, band.texte, body.texte);

@@ -66,11 +66,12 @@ NETWORKS = [
 ]
 
 # The networks that publish their buses in real time (GTFS-RT, Licence Ouverte): the server reads the feed, and
-# needs the GTFS ids of their stops and lines, which the feed gives, to match it with the timetables.
+# needs the GTFS ids of their stops and lines, which the feed gives, to match it with the timetables. Each feed at the
+# address its dataset on transport.data.gouv.fr leads to, read directly, without the redirections on the way.
 REALTIME = {
-    "carjaune": "https://www.data.gouv.fr/api/1/datasets/r/c0a17be1-e89a-48a3-aca1-d8eb8e89a55e",
+    "carjaune": "https://pysae.com/api/v2/groups/car-jaune/gtfs-rt",
     "alterneo": "https://proxy.transport.data.gouv.fr/resource/alterneo-civis-gtfs-rt-trip-update",
-    "carsud": "https://www.data.gouv.fr/api/1/datasets/r/146fe36f-16c5-44bc-ac1a-06c0fedcc4dd",
+    "carsud": "https://zenbus.net/gtfs/rt/poll.proto?src=true&dataset=carsud-reunion",
 }
 
 

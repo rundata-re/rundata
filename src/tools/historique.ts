@@ -416,11 +416,12 @@ export interface ReperesMois {
 /**
  * The station of the « Repères du mois »: the same order as meteo_actuelle (relevance, then score), never a « faible »
  * one, the threshold the measure warns at (too far, too much higher or lower, the other side). Undefined when no such
- * station has the month's three normals: the page then has no block.
+ * station has the month's three normals: the page then has no block. `jour` (« 2026-12-31 »): the month of that day, the
+ * one historique_meteo was asked about, not the current one (asked on 01/01 about the day before: December's).
  */
-export async function reperesMois(cache: Cache, place: Place, now: Date): Promise<ReperesMois | undefined> {
+export async function reperesMois(cache: Cache, place: Place, now: Date, jour?: string): Promise<ReperesMois | undefined> {
   if (!climat.enabled()) return undefined;
-  const mois = +iso(now.getTime() + 4 * 3600_000).slice(5, 7) - 1;
+  const mois = +(jour ?? iso(now.getTime() + 4 * 3600_000)).slice(5, 7) - 1;
   const of = (x: Poste) => {
     const n = climat.normalesOf(x.poste);
     const [tx, tn, rr] = [n?.tx?.[mois], n?.tn?.[mois], n?.rr?.[mois]];
@@ -1166,7 +1167,8 @@ export async function historiqueMeteo(
   // The « Repères » of the place's page on /meteo (reperesMois, the same function): when its station is not the one of
   // the records above, given too, so that « le record de novembre à Saint-Pierre » reads here the page's figure as well,
   // each with its station (audit of the AI tools, 20/11/2026). Only with days measured: not hour by hour, not « nothing yet ».
-  const rep = !hh && (rain || temp) ? await reperesMois(cache, place, now).catch(() => undefined) : undefined;
+  // Of the month of the last day asked: « hier » asked on 01/01 gives December's, not January's.
+  const rep = !hh && (rain || temp) ? await reperesMois(cache, place, now, p.au).catch(() => undefined) : undefined;
   const reperes = rep && rep.poste !== temp?.poste.poste ? reperesOut(rep) : undefined;
   // Only yesterday's sum of the hourly readings to give (before the daily load of about noon): /historique does not show
   // it, the place's weather page does (« Hier, … provisoire, d'après les relevés horaires »): that page is the one cited

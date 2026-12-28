@@ -13,7 +13,7 @@ import * as uvMesure from "../providers/uv-mesure.js";
 import { radarAt } from "./radar.js";
 import { recentRainBlock } from "./pluie-recente.js";
 import { pluieCommune } from "./pluie-commune.js";
-import { hasExtremes, todayTemperatureBlock } from "./temperature-du-jour.js";
+import { hasExtremes, pasEncoreDepuisMinuit, todayTemperatureBlock } from "./temperature-du-jour.js";
 import { type Observation, type SourceInfo, type Station, why } from "../types.js";
 import { SITE_URL } from "./citer.js";
 import { fit, mieux, pluieDabord } from "./representativeness.js";
@@ -412,6 +412,8 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
   // The lowest and highest temperature since midnight, from the same hourly package, at the best-placed station that has them.
   const thermo = recentRain && ranked.find((x) => x.o.station.source === "meteofrance" && hasExtremes(recentRain, x.o.station.id));
   const jour = thermo ? todayTemperatureBlock(recentRain!, { id: thermo.o.station.id, nom: thermo.o.station.nom, fit: thermo.f }, now) : undefined;
+  // No measure of today there yet (just after midnight): said to an assistant, never a silence it would fill with yesterday's.
+  const pasEncore = recent === true && thermo && !jour ? pasEncoreDepuisMinuit(thermo.o.station.nom) : undefined;
 
   // The networks whose measures the answer says (rule 3): for the tool, the stations listed, and Météo-France's for the
   // hourly rain and temperatures; the place pages keep every network, as they always did.
@@ -429,7 +431,7 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
       (warnings.length ? `. Attention : ${warnings.join(" ")}` : "")
     : "Aucune mesure disponible pour le moment.";
   // Each piece a sentence: the stations' end with their time in brackets, and « Depuis minuit » starts a new one.
-  const resumeAll = phrases([placeWarning(lieu, r), resume, jour?.resume, rain?.resume, pluie?.resume, commune?.resume, uvMesure_ ? uvMesure_.resume : uvPrevu?.resume]);
+  const resumeAll = phrases([placeWarning(lieu, r), resume, jour?.resume ?? pasEncore, rain?.resume, pluie?.resume, commune?.resume, uvMesure_ ? uvMesure_.resume : uvPrevu?.resume]);
 
   return text({
     lieu: placeBlock(lieu, r),
@@ -448,7 +450,7 @@ export async function meteoActuelle(cache: Cache, lieu: string | undefined, now 
     }),
     ...(recent === true && chosen.length ? { natures: natures(chosen.map((x) => x.o.station.source)) } : {}),
     // For the tool, the unit once for the max and the min; the place pages read it on each.
-    temperature_depuis_minuit: jour && (({ resume: _, ...block }) => (recent === true ? uniteUneFois(block) : block))(jour),
+    temperature_depuis_minuit: jour ? (({ resume: _, ...block }) => (recent === true ? uniteUneFois(block) : block))(jour) : pasEncore && { station: thermo!.o.station.nom, nature: "mesure", note: pasEncore },
     radar: rain?.bloc,
     pluie_recente: pluie && (({ resume: _, ...block }) => block)(pluie),
     pluie_commune: commune && (({ resume: _, ...block }) => block)(commune),

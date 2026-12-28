@@ -32,6 +32,13 @@ export function hasExtremes(rain: RecentRain, id: string): boolean {
   return !!m?.tx?.some((v) => v != null) && !!m.tn?.some((v) => v != null);
 }
 
+/** Said beside a max and a min of less than an hour of measures (00:00 to 00:30, the first hours of the day). */
+export const PEU_DE_MESURES = "Moins d'une heure de mesures depuis minuit : ce maximum et ce minimum ne valent que pour le début de la journée.";
+
+/** What the tool says when the station has no measure of today yet (just after midnight), never a silence. */
+export const pasEncoreDepuisMinuit = (station: string) =>
+  `Pas encore de mesure de température depuis 00:00 ${a(station)} : le maximum et le minimum du jour viendront avec les premières mesures.`;
+
 /** The block for `station`, or undefined when nothing of today is measured there yet. */
 export function todayTemperatureBlock(rain: RecentRain, station: StationTemperature, now: Date) {
   const m = rain.hourly.mesures?.[station.id];
@@ -69,6 +76,8 @@ export function todayTemperatureBlock(rain: RecentRain, station: StationTemperat
   if (missing || gap) {
     avertissements.push("Des mesures manquent depuis minuit : la température a pu monter plus haut ou descendre plus bas.");
   }
+  // Just after midnight, a few 6-minute measures only: said, not given as the day's extremes.
+  if (newest - midnight < HOUR_MS) avertissements.push(PEU_DE_MESURES);
   return {
     station: station.nom,
     distance_km: station.fit.distance_km,

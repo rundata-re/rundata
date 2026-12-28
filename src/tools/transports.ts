@@ -650,7 +650,7 @@ const informations = (net: string) => {
 };
 
 const networksOf = (nets: string[]) =>
-  [...new Set(nets)].map((n) => ({ nom: transit.NETWORKS[n].nom, exploitant: transit.NETWORKS[n].exploitant, horaires_valables_jusqu_au: transit.NETWORKS[n].valide_jusqu_au ?? undefined, informations: informations(n) }));
+  [...new Set(nets)].map((n) => ({ nom: transit.NETWORKS[n].nom, exploitant: transit.NETWORKS[n].exploitant, horaires_valables_jusqu_au: transit.publishedUntil(n), informations: informations(n) }));
 
 /**
  * Where a family asks for school transport: each intercommunality runs its own, with its own registration and its own
@@ -920,13 +920,14 @@ const iso = (d: Day) => `${Math.floor(d.ymd / 10000)}-${String(Math.floor(d.ymd 
 
 const netOf = (pattern: number) => transit.ROUTES[transit.ENDS[pattern][0]][0];
 /**
- * For a day after the end of the published timetables of every network of these patterns (`valide_jusqu_au`, the last
- * date of their calendars): the sentence that says so, since the bundle then has no departure to give. Estival published
- * its 2026 timetables only on 27/01/2026; until the next ones, never a departure guessed from the year before.
+ * For a day after the end of the published timetables of every network of these patterns (transit.publishedUntil(): the
+ * end their GTFS gives, else the last date of their calendars): the sentence that says so, since the bundle then has no
+ * departure to give. Estival published its 2026 timetables only on 27/01/2026; until the next ones, never a departure
+ * guessed from the year before.
  */
 export function timetablesEnded(patterns: number[], d: Day): string | undefined {
   const nets = [...new Set(patterns.map(netOf))];
-  const ends = nets.map((n) => Number(transit.NETWORKS[n]?.valide_jusqu_au) || 0);
+  const ends = nets.map((n) => Number(transit.publishedUntil(n)) || 0);
   if (!nets.length || ends.some((e) => !e || e >= d.ymd)) return undefined;
   const last = Math.max(...ends);
   const y = Math.floor(last / 10000), m = Math.floor(last / 100) % 100, j = last % 100;

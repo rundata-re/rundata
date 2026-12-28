@@ -76,6 +76,13 @@ export function stopName(name: string): string {
 }
 /** [days Monday first as 7 bits, first day, last day, added days, removed days], days as YYYYMMDD. */
 const SERVICES = network.services as unknown as Record<string, [number, number, number, number[], number[]][]>;
+/**
+ * The last day of a network's published timetables, YYYYMMDD: the end its GTFS gives (feed_info.txt), else the last day
+ * of its calendars. Most networks give no end (Kar'Ouest's calendars stop on 31/12/2026): without it, the 1st of January
+ * read as a holiday with no bus, and the days after as days without a bus at the stop.
+ */
+export const publishedUntil = (net: string): string | undefined =>
+  NETWORKS[net]?.valide_jusqu_au ?? (SERVICES[net]?.length ? String(Math.max(...SERVICES[net].map(([, , last, added]) => Math.max(last, ...added)))) : undefined);
 /** [first start, last start, services…] of each pattern's trips, by pattern index: what it runs, without reading it. */
 const SPANS: number[][] = network.patterns;
 /** [route, first stop, last stop] of each pattern, by pattern index. */

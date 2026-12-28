@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Lundi 28 décembre 2026
 
+- Bus : horaires 2027 de Citalis, Car Jaune et CarSud. Le jour où les horaires publiés d'un réseau s'arrêtent, la page et l'outil le disent.
 - Collecte des déchets : le jour de passage 2027 rue par rue à Saint-André et Salazie (CIREST), dès le 1er janvier.
 
 ## Dimanche 27 décembre 2026

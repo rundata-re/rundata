@@ -17,8 +17,12 @@ with --d1, the feeds the database holds are left out of dist/transit.sql, and th
 when the import would take the account over D1's daily write quota. dist/transit-prune.sql deletes the feeds no
 longer in use; run it once the new build is deployed, on another day if the import was a large one.
 
-Usage: python3 -I scripts/build-transit.py [--cache DIR] [--d1 rundata-transports]
+Usage: python3 -I scripts/build-transit.py [--cache DIR] [--d1 rundata-transports | --sans-feeds F --sans-stops-feeds F]
+--sans-feeds and --sans-stops-feeds: the feeds of the two tables as the database's owner read them, when the run must not
+read the production database itself; the quota is then not checked here, and the run prints the rows to write.
 Then: npx wrangler d1 execute rundata-transports --remote --file dist/transit.sql, and deploy.
+Downloads at a low pace, one request a minute per host, from transport.data.gouv.fr: the links of www.data.gouv.fr's
+API (/api/1/datasets/r/…) are refused by its robots.txt.
 """
 import argparse
 import re
@@ -47,17 +51,17 @@ COMMUNES = "https://geo.api.gouv.fr/departements/974/communes?format=geojson&geo
 NETWORKS = [
     ("carjaune", "Car Jaune", "Région Réunion", "https://transport.data.gouv.fr/resources/80934/download",
      "https://transport.data.gouv.fr/datasets/horaires-theoriques-au-format-gtfs-et-horaires-temps-reel-au-format-gtfs-rt-du-reseau-car-jaune-a-la-reunion"),
-    ("citalis", "Citalis", "CINOR (Saint-Denis, Sainte-Marie, Sainte-Suzanne)", "https://www.data.gouv.fr/api/1/datasets/r/fc065c47-8644-4941-a8ca-4d8322a45749",
+    ("citalis", "Citalis", "CINOR (Saint-Denis, Sainte-Marie, Sainte-Suzanne)", "https://transport.data.gouv.fr/resources/82879/download",
      "https://transport.data.gouv.fr/datasets/horaire-du-reseau-citalis"),
-    ("papang", "Téléphérique Papang", "CINOR (Saint-Denis)", "https://www.data.gouv.fr/api/1/datasets/r/fa444b8c-c1c6-4015-ac50-f748c12764d3",
+    ("papang", "Téléphérique Papang", "CINOR (Saint-Denis)", "https://transport.data.gouv.fr/resources/82880/download",
      "https://transport.data.gouv.fr/datasets/citalis-telepherique-papang"),
-    ("karouest", "Kar'Ouest", "TCO (Le Port, La Possession, Saint-Paul, Trois-Bassins, Saint-Leu)", "https://www.data.gouv.fr/api/1/datasets/r/c9c2f609-d0cd-4233-ad1b-cf86b9bf2dc8",
+    ("karouest", "Kar'Ouest", "TCO (Le Port, La Possession, Saint-Paul, Trois-Bassins, Saint-Leu)", "https://transport.data.gouv.fr/resources/81116/download",
      "https://transport.data.gouv.fr/datasets/reseau-karouest"),
     ("alterneo", "Alternéo", "CIVIS (Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons, Cilaos)", "https://transport.data.gouv.fr/resources/80676/download",
      "https://transport.data.gouv.fr/datasets/donnees-du-reseau-alterneo"),
-    ("carsud", "CarSud", "CASUD (Le Tampon, Saint-Joseph, Entre-Deux, Saint-Philippe)", "https://www.data.gouv.fr/api/1/datasets/r/8f3642e3-9fc3-45ed-af46-8c532966ace3",
+    ("carsud", "CarSud", "CASUD (Le Tampon, Saint-Joseph, Entre-Deux, Saint-Philippe)", "https://transport.data.gouv.fr/resources/81183/download",
      "https://transport.data.gouv.fr/datasets/referentiel-topologique-reseau-carsud"),
-    ("estival", "Estival", "CIREST (Saint-André, Saint-Benoît, Bras-Panon, Salazie, Plaine-des-Palmistes, Sainte-Rose)", "https://www.data.gouv.fr/api/1/datasets/r/3b659ebb-8c17-46f4-a8ac-78c4129a4a29",
+    ("estival", "Estival", "CIREST (Saint-André, Saint-Benoît, Bras-Panon, Salazie, Plaine-des-Palmistes, Sainte-Rose)", "https://transport.data.gouv.fr/resources/83774/download",
      "https://transport.data.gouv.fr/datasets/jeu-de-donnee-spl-estival-2025"),
 ]
 
@@ -70,9 +74,18 @@ REALTIME = {
 }
 
 
+last = {}
+
+
 def fetch(url, cache, name):
+    """A file, from the cache when it is there; else downloaded, one request a minute per host at most."""
     path = Path(cache) / name
     if not path.exists():
+        host = url.split("/")[2]
+        wait = last.get(host, 0) + 62 - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        last[host] = time.time()
         req = urllib.request.Request(url, headers=UA)
         with urllib.request.urlopen(req, timeout=120) as r:
             path.write_bytes(r.read())
@@ -221,7 +234,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default=tempfile.mkdtemp(prefix="transit-"))
     ap.add_argument("--d1", help="D1 database whose feeds are left out of the SQL, as they are already there")
+    ap.add_argument("--sans-feeds", metavar="FICHIER", help="the feeds already in the database (table feeds), one per line, "
+                    "as its owner read them: left out of the SQL, without reading the database from here")
+    ap.add_argument("--sans-stops-feeds", metavar="FICHIER", help="the same for the table stops_feeds")
     args = ap.parse_args()
+    if args.d1 and (args.sans_feeds or args.sans_stops_feeds):
+        ap.error("--d1 or --sans-feeds / --sans-stops-feeds, not both")
     communes = json.loads(fetch(COMMUNES, args.cache, "communes.json"))["features"]
 
     networks, routes, stops, services = {}, [], [], {}
@@ -327,8 +345,9 @@ def main():
         networks[net]["stops_feed"] = stops_feed
         stops_by_net[net] = (stops_feed, own_calls)
 
-    present = feeds_in(args.d1) if args.d1 else set()
-    present_stops = feeds_in(args.d1, "stops_feeds") if args.d1 else set()
+    listed = lambda f: set(Path(f).read_text().split()) if f else set()
+    present = feeds_in(args.d1) if args.d1 else listed(args.sans_feeds)
+    present_stops = feeds_in(args.d1, "stops_feeds") if args.d1 else listed(args.sans_stops_feeds)
     if args.d1:
         # Before anything is written: network.json must not name feeds the database will not get.
         check_quota(sum(len(ps) + len(pt) + 1 for f, ps, pt in by_net.values() if f not in present)

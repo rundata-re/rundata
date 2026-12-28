@@ -15,11 +15,11 @@ const parse = (c: string) => [...c.matchAll(/([a-z])(\d*)(?:\+(\d+))?/g)].map((m
 
 describe("the antennas of the island (ANFR)", () => {
   it("bundles every mobile support of the island with its operators, and the FM, TNT and DAB+ supports", () => {
-    // Counted on the files of 10/12/2026 (mobile) and 30/11/2026 (over 5 W), rebuilt on 14/12 (the study of 29/10 had 1 151).
-    expect(antennes.MOBILE_DU).toBe("2026-12-10");
+    // Counted on the files of 24/12/2026 (mobile) and 30/11/2026 (over 5 W), rebuilt on 28/12 (the study of 29/10 had 1 151).
+    expect(antennes.MOBILE_DU).toBe("2026-12-24");
     expect(antennes.RADIO_DU).toBe("2026-11-30");
-    expect(antennes.SUPPORTS).toHaveLength(1159);
-    expect(Object.fromEntries(antennes.OPERATEURS.map((o) => [o, antennes.SUPPORTS.filter((s) => s.ops[o]).length]))).toEqual({ Orange: 399, "SFR Réunion": 410, Free: 301, Zeop: 279 });
+    expect(antennes.SUPPORTS).toHaveLength(1158);
+    expect(Object.fromEntries(antennes.OPERATEURS.map((o) => [o, antennes.SUPPORTS.filter((s) => s.ops[o]).length]))).toEqual({ Orange: 400, "SFR Réunion": 410, Free: 301, Zeop: 279 });
     const sum = (k: "fm" | "tnt" | "dab") => antennes.EMETTEURS.reduce((n, e) => n + (e[k] ?? 0), 0);
     expect([antennes.EMETTEURS.length, sum("fm"), sum("tnt"), sum("dab")]).toEqual([174, 277, 38, 9]);
     for (const x of [...antennes.SUPPORTS, ...antennes.EMETTEURS]) {
@@ -41,7 +41,7 @@ describe("the antennas of the island (ANFR)", () => {
     // The Barachois, Saint-Denis.
     const r = antennas(55.4481, -20.8789);
     expect(r.ligne).toBe("13 supports d'antennes mobiles à moins de 500 m, le plus proche à 170 m (ANFR)");
-    expect(r.bloc.antennes_mobiles).toMatchObject({ fichier_du: "10/12/2026", supports: 13 });
+    expect(r.bloc.antennes_mobiles).toMatchObject({ fichier_du: "24/12/2026", supports: 13 });
     expect(r.bloc.antennes_mobiles.plus_proches[0]).toEqual({
       distance_m: 170,
       hauteur_m: 30,
@@ -64,7 +64,7 @@ describe("the antennas of the island (ANFR)", () => {
         azimuts: "90\u00a0°, 185\u00a0° et 330\u00a0°",
       }],
     });
-    expect(r.bloc.antennes_mobiles).toMatchObject({ fiches_du: "10/12/2026", puissance: "non publiée par l'ANFR" });
+    expect(r.bloc.antennes_mobiles).toMatchObject({ fiches_du: "24/12/2026", puissance: "non publiée par l'ANFR" });
     expect(r.bloc.antennes_mobiles.plus_proches).toHaveLength(5);
     expect(r.bloc.radio_et_television).toEqual({ fichier_du: "30/11/2026", supports: 0, plus_proches: [] });
     expect(r.bloc.note).toContain("ce n'est ni l'état du réseau en ce moment, ni la couverture");
@@ -89,7 +89,7 @@ describe("the antennas of the island (ANFR)", () => {
     const start = page.indexOf('<section aria-labelledby="h-habiter">');
     const habiter = page.slice(start, page.indexOf("</section>", start));
     expect(habiter).toContain(
-      '<h3><a href="/antennes">Antennes</a></h3><p class="tv">7</p><p class="td all">supports d\'antennes mobiles dans la commune, déclarés à l\'ANFR au 10 décembre 2026, dont 5 avec la 5G techniquement opérationnelle · Orange sur 2, SFR Réunion sur 4, Free sur 1, Zeop sur 1 · 6 supports d\'émetteurs de radio ou de télévision de plus de 5\u00a0W (FM, TNT, DAB+) · ANFR</p>',
+      '<h3><a href="/antennes">Antennes</a></h3><p class="tv">7</p><p class="td all">supports d\'antennes mobiles dans la commune, déclarés à l\'ANFR au 24 décembre 2026, dont 5 avec la 5G techniquement opérationnelle · Orange sur 2, SFR Réunion sur 4, Free sur 1, Zeop sur 1 · 6 supports d\'émetteurs de radio ou de télévision de plus de 5\u00a0W (FM, TNT, DAB+) · ANFR</p>',
     );
     expect(habiter).not.toMatch(/couvert|couverture|exposition/);
     expect(page).toContain(antennes.SOURCE_MOBILE.nom);
@@ -99,7 +99,7 @@ describe("the antennas of the island (ANFR)", () => {
     const html = antennesPage("https://rundata.re");
     expect(html).toContain("<title>Antennes 4G, 5G, TNT et radio · La Réunion (974)</title>");
     // Counted from the files, never written: the next file changes them.
-    expect(html).toContain("<p class=\"lead\">1\u202f159 supports d&#39;antennes mobiles déclarés à l&#39;ANFR au 10 décembre 2026, et 174 supports d&#39;émetteurs de radio et de télévision au 30 novembre 2026.</p>");
+    expect(html).toContain("<p class=\"lead\">1\u202f158 supports d&#39;antennes mobiles déclarés à l&#39;ANFR au 24 décembre 2026, et 174 supports d&#39;émetteurs de radio et de télévision au 30 novembre 2026.</p>");
     // Two rows of boxes that combine, several at once, and the colours, one; their values are the page's address
     // (« #orange+free-4g+5g »).
     const row = (n: string, type: string) => [...html.matchAll(new RegExp(`<input type="${type}" name="${n}" id="${n}-[a-z0-9-]+" value="([a-z0-9-]*)"`, "g"))].map((m) => m[1]);
@@ -110,21 +110,21 @@ describe("the antennas of the island (ANFR)", () => {
     expect(html).toContain('<div class="tabs aqtabs r-ac" role="radiogroup" aria-label="Couleur">');
     // Without the script, the filters stay hidden and every mobile support is drawn, coloured by operator.
     expect(html).toContain('<div class="antf" hidden>');
-    expect([...html.matchAll(/<circle class="s k[a-z0-9]( r)?" cx/g)]).toHaveLength(1159);
+    expect([...html.matchAll(/<circle class="s k[a-z0-9]( r)?" cx/g)]).toHaveLength(1158);
     expect([...html.matchAll(/<circle class="e h" cx/g)]).toHaveLength(174);
     // One count, for what the map shows: without the script, every mobile support.
     const legends = [...html.matchAll(/<span class="lg">([^<]+)<\/span>/g)].map((m) => m[1].replace(/&#39;/g, "'"));
-    expect(legends).toEqual(["1\u202f159 supports d'antennes mobiles affichés, dont 1\u202f134 avec au moins une antenne active et 25 en projet seulement."]);
+    expect(legends).toEqual(["1\u202f158 supports d'antennes mobiles affichés, dont 1\u202f137 avec au moins une antenne active et 21 en projet seulement."]);
     // The script's count for some choices, from the same looks: one operator, one or two generations, several of each.
     const codes = antennes.SUPPORTS.map((s) => parse(code(s)));
     const count = (o: string[], g: string[]) => {
       const l = codes.map((d) => look(d, o, g, "o")).filter((x) => x !== null);
       return phrase(l.filter((x) => !x[0]).length, l.filter((x) => x[0]).length, 0, g);
     };
-    expect(count(["o"], [])).toBe("399 supports d'antennes mobiles affichés, dont 391 avec au moins une antenne active et 8 en projet seulement.");
+    expect(count(["o"], [])).toBe("400 supports d'antennes mobiles affichés, dont 391 avec au moins une antenne active et 9 en projet seulement.");
     // The 5G alone, as the ANFR says it; with another generation, « active », as the legend says.
-    expect(count([], ["5"])).toBe("792 supports d'antennes mobiles affichés, dont 683 avec au moins une antenne 5G techniquement opérationnelle et 109 en projet seulement.");
-    expect(count(["o"], ["5"])).toBe("355 supports d'antennes mobiles affichés, dont 332 avec au moins une antenne 5G techniquement opérationnelle et 23 en projet seulement.");
+    expect(count([], ["5"])).toBe("795 supports d'antennes mobiles affichés, dont 694 avec au moins une antenne 5G techniquement opérationnelle et 101 en projet seulement.");
+    expect(count(["o"], ["5"])).toBe("356 supports d'antennes mobiles affichés, dont 332 avec au moins une antenne 5G techniquement opérationnelle et 24 en projet seulement.");
     expect(count(["o", "f"], ["4", "5"])).toMatch(/^\d+ supports d'antennes mobiles affichés, dont \d+ avec au moins une antenne 4G ou 5G active( et \d+ en projet seulement)?\.$/);
     // Two operators show at least what each shows alone.
     const n = (o: string[], g: string[]) => codes.filter((d) => look(d, o, g, "o") !== null).length;

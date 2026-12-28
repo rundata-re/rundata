@@ -81,12 +81,15 @@ export function lastChange(live: irve.Live): string | undefined {
   return last;
 }
 
-/** « 04:12 » today, « 23/10 18:40 » this year, « 12/03/2024 » before (06/11/2026: the year alone, « 2024 »). */
+/**
+ * « 04:12 » today, « 23/10 18:40 » before, « 12/03/2024 » for a state of another year over a month old (06/11/2026: the
+ * year alone, « 2024 »). A state of 31/12 read just after midnight keeps its time: « 31/12 23:40 », not « 31/12/2026 ».
+ */
 export function since(iso: string, now: Date): string {
   const d = new Date(iso);
   const [day, time] = localTime(d).split(" ");
   const year = (t: Date) => new Date(t.getTime() + 4 * 3600_000).getUTCFullYear();
-  if (year(d) !== year(now)) return `${day}/${year(d)}`;
+  if (year(d) !== year(now) && now.getTime() - d.getTime() > 31 * 86_400_000) return `${day}/${year(d)}`;
   return day === localTime(now).split(" ")[0] ? time : `${day} ${time}`;
 }
 
@@ -156,7 +159,7 @@ export async function bornesRecharge(cache: Cache, lieu: string | undefined, rap
     ...COMMON,
     donnees: live
       ? `État de chaque point d'après son opérateur, dans le fichier national lu à ${localTime(lu!).split(" ")[1]} (heure de La Réunion)` +
-        (latest ? `, dont le changement d'état le plus récent est de ${since(latest, lu!)}\u00a0: ce fichier se remplit par lots et peut être en retard` : "") +
+        (latest ? `, dont le changement d'état le plus récent est ${etatDe(latest, lu!)}\u00a0: ce fichier se remplit par lots et peut être en retard` : "") +
         `. « depuis » est l'heure du dernier changement d'état de chaque point. Un point peut être pris entre-temps.`
       : "L'état en direct des bornes est indisponible pour le moment : seule la liste des stations est donnée.",
     // The operators' latest change, Réunion time as /bornes says it (« 20/11 11:24 »): the data's date (fraicheur.ts).

@@ -112,8 +112,10 @@ export function period(now: Date, jours?: number, du?: string, au?: string, toda
   const yesterday = iso(now.getTime() + 4 * 3600_000 - DAY_MS);
   const last = today ? iso(now.getTime() + 4 * 3600_000) : yesterday;
   if (du || au) {
-    const from = parseDate(du ?? au!, false, last);
-    const to = parseDate(au ?? du!, true, last);
+    // A day without its year read against today, not yesterday: « 01/01 » asked on 01/01 is today (TODAY below), not a year ago.
+    const ref = iso(now.getTime() + 4 * 3600_000);
+    const from = parseDate(du ?? au!, false, ref);
+    const to = parseDate(au ?? du!, true, ref);
     if (!from || !to) return { erreur: "Date non comprise : écrire « 2026-10-01 », « 01/10/2026 », « 2026-10 » (un mois) ou « 2006 » (une année)." };
     const p = from <= to ? { du: from, au: to } : { du: to, au: from };
     if (p.au > last) p.au = last;

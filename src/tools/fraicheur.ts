@@ -91,9 +91,14 @@ export function instantOf(du: string, now: Date): number | undefined {
   const m = /(\d\d)\/(\d\d)(?:\/(\d{4}))?(?:\D{1,4}(\d\d)[:h](\d\d))?/.exec(du);
   if (!m) return undefined;
   const at = (year: number) => Date.UTC(year, +m[2] - 1, +m[1], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0) - 4 * 3600_000;
-  const year = m[3] ? +m[3] : new Date(now.getTime() + 4 * 3600_000).getUTCFullYear();
+  if (m[3]) return at(+m[3]);
+  const year = new Date(now.getTime() + 4 * 3600_000).getUTCFullYear();
   const t = at(year);
-  return !m[3] && t > now.getTime() + 2 * 86_400_000 ? at(year - 1) : t;
+  // A date well after today is last year's (a December date read in January); a January date read on 31/12, just after
+  // midnight on a clock a little ahead, is next year's, not a year old.
+  if (t > now.getTime() + 2 * 86_400_000) return at(year - 1);
+  const next = at(year + 1);
+  return next - now.getTime() <= 2 * 86_400_000 ? next : t;
 }
 
 /**

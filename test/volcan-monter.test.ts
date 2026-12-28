@@ -57,7 +57,7 @@ describe("« Puis-je monter au volcan ? »", () => {
   it("says each place as the texts do in alert 1, never « ouverte » by deduction", () => {
     const m = acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte());
     expect(m.lignes.map(lineText)).toEqual([
-      `Enclos : interdit. ${ENCLOS} (communiqué de la préfecture du 24/10 : ${LIEN}).`,
+      `Enclos : interdit. ${ENCLOS} (communiqué de la préfecture du 24/10/2026 : ${LIEN}).`,
       `RN 2 (Grand Brûlé) : « La RN 2 reste ouverte à la circulation » (même communiqué : ${LIEN}).`,
       "Route du volcan (route forestière depuis Bourg-Murat) : le communiqué n'en dit rien, et l'ONF ne la signale pas fermée (carte lue à 20:10).",
       "Pas de Bellecombe et points de vue : le communiqué ne les nomme que comme départ du sentier de l'Enclos, qui est interdit.",
@@ -75,7 +75,7 @@ describe("« Puis-je monter au volcan ? »", () => {
     expect(closed.lignes.map(lineText).at(-1)).toBe("Sentiers hors Enclos (Plaine des Sables, Piton Chisny, Nez Coupé de Sainte-Rose…) : l'ONF ne signale pas de fermeture dans le secteur du volcan (24/10) (carte des sentiers de l'ONF : https://rundata.re/sentiers).");
     const blind = acces("Alerte 1", ALERT_1, undefined, undefined);
     expect(blind.lignes.map(lineText)).toEqual([
-      `Enclos : interdit (communiqué de la préfecture du 24/10 : ${LIEN}).`,
+      `Enclos : interdit (communiqué de la préfecture du 24/10/2026 : ${LIEN}).`,
       "Le dernier communiqué ne dit rien de la RN 2 : vérifiez sur reunion.gouv.fr.",
       "Route du volcan (route forestière depuis Bourg-Murat) : le communiqué n'en dit rien. Vérifiez sur reunion.gouv.fr.",
       "Pas de Bellecombe et points de vue : le communiqué n'en dit rien. Vérifiez sur reunion.gouv.fr.",
@@ -101,7 +101,7 @@ describe("« Puis-je monter au volcan ? »", () => {
     expect(lineText(vigilance.lignes[0])).toBe("Partie haute de l'Enclos : « l'accès du public non-accompagné est restreint aux seuls sentiers balisés et ouverts » (dispositif ORSEC Volcan, p. 23).");
     const over = phaseOf([{ titre: "Piton de la Fournaise : fin de l'éruption, passage en phase de sauvegarde", lien: LIEN, publie: "2026-11-02T08:00:00.000Z" } as unknown as Info])!;
     expect(lineText(acces("Sauvegarde", over, undefined, undefined).lignes[0])).toBe(
-      `Enclos : en phase de sauvegarde, « une réouverture partielle de l'enclos est possible » (dispositif ORSEC Volcan, p. 22). Ce qui est ouvert est dit dans le communiqué de la préfecture (communiqué de la préfecture du 02/11 : ${LIEN}).`,
+      `Enclos : en phase de sauvegarde, « une réouverture partielle de l'enclos est possible » (dispositif ORSEC Volcan, p. 22). Ce qui est ouvert est dit dans le communiqué de la préfecture (communiqué de la préfecture du 02/11/2026 : ${LIEN}).`,
     );
     // An eruption: what the plan provides for the road, after the road's line; never before alert 2.
     const eruption = acces("Alerte 2-1", ALERT_1, releaseSentences(PAGE), carte()).lignes.map(lineText);
@@ -119,7 +119,7 @@ describe("« Puis-je monter au volcan ? »", () => {
     const said = releaseSentences(page);
     const lines = acces("Alerte 2-1", juillet, said, undefined).lignes;
     expect(lines.map(lineText).slice(0, 4)).toEqual([
-      `Enclos : interdit. « L'accès du public à l’ensemble de l'enclos du piton de la Fournaise (partie haute, partie basse, grandes pentes), que ce soit depuis le sentier du Pas de Bellecombe, depuis les anciennes coulées de lave aux abords de la RN2 ou depuis tout autre sentier, reste interdit jusqu’à nouvel ordre » (communiqué de la préfecture du 25/07 : ${lien}).`,
+      `Enclos : interdit. « L'accès du public à l’ensemble de l'enclos du piton de la Fournaise (partie haute, partie basse, grandes pentes), que ce soit depuis le sentier du Pas de Bellecombe, depuis les anciennes coulées de lave aux abords de la RN2 ou depuis tout autre sentier, reste interdit jusqu’à nouvel ordre » (communiqué de la préfecture du 25/07/2023 : ${lien}).`,
       // The sentence that says whether the road is open, its list's arrow left out.
       `RN 2 (Grand Brûlé) : « A ce stade, la RN 2 reste ouverte à la circulation, mais il est interdit de s’écarter de la route et d’accéder aux coulées de la lave depuis la route » (même communiqué : ${lien}).`,
       `« S’aventurer depuis la RN2 sur les pentes du volcan exposerait à un danger mortel. » (même communiqué : ${lien}).`,

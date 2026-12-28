@@ -22,7 +22,9 @@ import { FOURNAISE, connectorCta, crumbBar, crumbs, dd, enclosShort, lienNom, lo
 // ---------------------------------------------------------------- volcan
 
 const md = (m: number | null) => (m == null ? "—" : fr(Math.round(m * 10) / 10));
-const releaseLink = (c: NonNullable<Enclos["communique"]>) => html`<a href="${href(c.lien)}">communiqué de la préfecture du ${dd(c.jour)}</a>`;
+// A release's day with its year, as volcan_seismes says it: « communiqué du 26/10/2026 », never read as a recent one.
+const ddYear = (jour: string) => `${dd(jour)}/${jour.slice(0, 4)}`;
+const releaseLink = (c: NonNullable<Enclos["communique"]>) => html`<a href="${href(c.lien)}">communiqué de la préfecture du ${ddYear(c.jour)}</a>`;
 // The release's words in bold and its day linked, « Accès à l'Enclos : <b>« fermeture »</b> selon le <a>communiqué de la
 // préfecture du 23/10</a> »; or its level, the ban the plan's: « Alerte 2-1 selon le <a>…</a> : accès à l'Enclos
 // <b>interdit</b> à ce niveau (dispositif ORSEC Volcan) ».
@@ -75,7 +77,7 @@ export function virgulesTenues(html: string): string {
 type Etat = NonNullable<VolcanAnswer["etat"]>;
 const caseLi = (titre: Html | string, valeur: Html | string, source: Html | string) =>
   html`<li><span class="vck">${titre}</span> <b>${valeur}</b> <span class="vcs">${source}</span></li>`;
-const releaseDay = (c: { jour: string; lien: string }) => html`<a href="${href(c.lien)}">communiqué du ${dd(c.jour)}</a>`;
+const releaseDay = (c: { jour: string; lien: string }) => html`<a href="${href(c.lien)}">communiqué du ${ddYear(c.jour)}</a>`;
 export function etatCases(e: Etat, lu: Date): string {
   const jusqua = leAt(lu).replace(/^le /, "");
   const eruption = e.eruption_en_cours
@@ -213,7 +215,7 @@ export function volcanPage(origin: string, data: Cached<VolcanAnswer> | null, no
   const alertes = historique.liste(d?.releve);
   // Its address in the tool; on the page, a link « communiqué du 26/10 », as in the boxes at the top.
   const dp = historique.depuisParts(e?.communique_prefecture, alertes);
-  const depuisListe = dp && html`${dp.debut}${dp.lien ? html`, <a href="${href(dp.lien)}">communiqué du ${dd(dp.jour)}</a>` : ` du ${historique.date(dp.jour)}`}.`;
+  const depuisListe = dp && html`${dp.debut}${dp.lien ? html`, <a href="${href(dp.lien)}">communiqué du ${ddYear(dp.jour)}</a>` : ` du ${historique.date(dp.jour)}`}.`;
   // Folded whole, its title and count in view (more than half the page's words): a link to #alertes-precedentes opens
   // it (UNFOLD_SCRIPT, in every page), a search in the page too.
   const before = html`<section id="alertes-precedentes" aria-labelledby="h-alertes"><details class="pli"><summary><h2 id="h-alertes">${historique.TITRE} <small>· ${alertes.length}\u00a0${alertes.length > 1 ? "alertes" : "alerte"} depuis ${alertes[alertes.length - 1]?.debut[0]?.jour.slice(0, 4) ?? ""}</small></h2></summary><p>${historique.CHAPEAU}</p>${depuisListe ? html`<p class="note">${depuisListe}</p>` : ""}

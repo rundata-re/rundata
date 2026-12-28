@@ -22,8 +22,8 @@ const OFFICIAL =
 const NIVEAU_INCONNU = "à vérifier sur reunion.gouv.fr";
 
 const day = (iso: string) => localTime(new Date(iso)).split(" ")[0];
-/** « 24/10 », of a day « 2026-10-24 ». */
-const dayOf = (jour: string) => `${jour.slice(8, 10)}/${jour.slice(5, 7)}`;
+/** « 24/10/2026 », of a day « 2026-10-24 »: with its year, a release of last year never read as a recent one. */
+const dayOf = (jour: string) => `${jour.slice(8, 10)}/${jour.slice(5, 7)}/${jour.slice(0, 4)}`;
 // Worded for the site: what the texts read say, never that the eruption has not begun.
 export const NON_ANNONCEE = "L'OVPF et la préfecture n'ont pas annoncé d'éruption dans les textes lus par rundata.re.";
 export const IMAGE_APRES = "La dernière publication de l'OVPF est une image, qui n'est pas lue\u00a0: l'état ci-dessus peut ne pas en tenir compte.";

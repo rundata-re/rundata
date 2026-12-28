@@ -69,8 +69,8 @@ const ENCLOS_TRAILS = /enclos|dolomieu|kapor|rivals|caubet|formica/i;
 // The ONF's closures, shown on /sentiers: the source a trail's line names, its link saying where it leads.
 const ONF_SENTIERS = { source: "carte des sentiers de l'ONF", lien: "/sentiers" };
 const ROAD = /Route Forestière du Volcan \(RF0?5\)/i;
-/** « 24/10 », of a day « 2026-10-24 ». */
-const dayOf = (jour: string) => `${jour.slice(8, 10)}/${jour.slice(5, 7)}`;
+/** « 24/10/2026 », of a day « 2026-10-24 »: with its year, a release of last year never read as a recent one. */
+const dayOf = (jour: string) => `${jour.slice(8, 10)}/${jour.slice(5, 7)}/${jour.slice(0, 4)}`;
 const day = (iso: string) => localTime(new Date(iso)).split(" ")[0];
 // A list's mark before a sentence (« → A ce stade, … »): not the release's words.
 const LEAD = /^[→•▪\-–]\s*/;

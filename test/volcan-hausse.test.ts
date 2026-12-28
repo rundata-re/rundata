@@ -59,8 +59,8 @@ describe("pitonlive higher than the prefecture's release: the release's level, p
     expect(v.resume.startsWith("Alerte 1 au Piton de la Fournaise")).toBe(true);
     // The accesses the release's, at its level, nothing said before them.
     expect(v.puis_je_monter?.avant).toBeUndefined();
-    expect(v.puis_je_monter?.lignes[0]).toMatchObject({ lieu: "Enclos", source: "communiqué de la préfecture du 24/10", lien: LIEN });
-    expect(v.resume).toContain("Accès à l'Enclos : « fermeture » selon le communiqué de la préfecture du 24/10.");
+    expect(v.puis_je_monter?.lignes[0]).toMatchObject({ lieu: "Enclos", source: "communiqué de la préfecture du 24/10/2026", lien: LIEN });
+    expect(v.resume).toContain("Accès à l'Enclos : « fermeture » selon le communiqué de la préfecture du 24/10/2026.");
     // Credited last, as non official.
     expect(v.sources.map((x) => x.source).at(-1)).toBe("État du volcan (pitonlive.com, site non officiel)");
   });

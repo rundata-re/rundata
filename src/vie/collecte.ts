@@ -120,6 +120,12 @@ export interface Street {
   annee: number;
 }
 
+/**
+ * A calendar's PDF, or undefined when its file points to the intercommunality's page instead: 28/12/2026, the CIREST
+ * took down the 2026 PDFs of Saint-André and Salazie when it put their 2027 ones elsewhere.
+ */
+export const pdfOf = (c: Calendar): string | undefined => (/\.pdf$/i.test(c.pdf) ? c.pdf : undefined);
+
 // Every year's calendars and streets, a later year's days moved once here to count from BASE.
 export const CALENDARS: Calendar[] = [];
 export const STREETS: Street[] = [];

@@ -90,8 +90,8 @@ export function collecteAnswer(lieu: string | undefined, now = new Date(), avis?
       commune: s.commune,
       texte: col.streetLine(s, today),
       jours_feries: cal ? col.holidays(cal, today).map((h) => col.holidayLine(h, e)) : [],
-      calendrier_pdf: cal?.pdf,
-      contact: cal ? undefined : e.contact,
+      calendrier_pdf: cal && col.pdfOf(cal),
+      contact: cal && col.pdfOf(cal) ? undefined : e.contact,
     };
   });
   // The sources of the streets answered, the TCO's, the CIREST's, the CINOR's, the CASUD's or the CIVIS's.

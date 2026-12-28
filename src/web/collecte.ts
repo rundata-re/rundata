@@ -137,9 +137,15 @@ function groups(today: number, commune?: string): Html {
   // no more by the year's last days), folded under their number.
   const pdfs = (g: { cals: number[]; commune: string }) => {
     const where = commune ? "" : html`${g.commune} · `;
-    // lienNom(): the site's link.
-    const links = g.cals.map((c, i) => html`${i ? " · " : ""}${brut(lienNom(col.CALENDARS[c].pdf, `calendrier ${col.CALENDARS[c].code} ${col.epciOf(col.CALENDARS[c]).du} (PDF)`, ' rel="noopener"'))}`);
-    return g.cals.length > 3
+    // lienNom(): the site's link. A calendar whose PDF was taken down (col.pdfOf): its page, once for all of them.
+    const avec = g.cals.filter((c) => col.pdfOf(col.CALENDARS[c]));
+    const pages = [...new Set(g.cals.filter((c) => !col.pdfOf(col.CALENDARS[c])).map((c) => col.CALENDARS[c].pdf))];
+    const links = [
+      ...avec.map((c) => brut(lienNom(col.CALENDARS[c].pdf, `calendrier ${col.CALENDARS[c].code} ${col.epciOf(col.CALENDARS[c]).du} (PDF)`, ' rel="noopener"'))),
+      ...pages.map((u) => brut(lienNom(u, `calendriers ${col.epciOf(col.CALENDARS[g.cals[0]]).du}`, ' rel="noopener"'))),
+    ].map((l, i) => html`${i ? " · " : ""}${l}`);
+    if (!avec.length) return html`<p class="note">${where}${links}</p>`;
+    return avec.length > 3
       ? html`<details class="note"><summary>${where}${g.cals.length}\u00a0calendriers ${col.epciOf(col.CALENDARS[g.cals[0]]).du} (PDF)</summary><p>${links}</p></details>`
       : html`<p class="note">${where}${links}</p>`;
   };
@@ -153,7 +159,7 @@ function groups(today: number, commune?: string): Html {
       const cal = col.CALENDARS[g.c];
       const r = x.parts.join("\u00a0; ");
       const e = col.epciOf(cal);
-      const feries = col.holidays(cal, today).map((h) => (h.reportee ? html`${col.holidayLine(h, e)}` : html`Jour férié : vérifiez <a href="${lienSur(cal.pdf)}" rel="noopener">le calendrier ${e.du} (PDF) →</a>`));
+      const feries = col.holidays(cal, today).map((h) => (h.reportee ? html`${col.holidayLine(h, e)}` : html`Jour férié : vérifiez <a href="${lienSur(cal.pdf)}" rel="noopener">le calendrier ${e.du}${col.pdfOf(cal) ? " (PDF)" : ""} →</a>`));
       // The article glued to the escaped name, its <span> written by the site (see above).
       const lieu = commune ? "" : html`${brut(`${esc(g.commune)},`.replace(/^(Le|La|Les) (.+)/, "$1\u00a0<span>$2</span>"))} `;
       // folded(): the site's fold, around HTML built here.

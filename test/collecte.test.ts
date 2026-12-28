@@ -251,7 +251,8 @@ describe("the tool and the pages", () => {
     const sa = collectePage("https://rundata.re", NOW, "Saint-André");
     expect(sa).toContain(`<p class="pill">Calendriers de la CIREST · ${Y}</p>`);
     expect(sa).toContain(`d'après les calendriers ${Y} publiés par la CIREST.`.replaceAll("'", "&#39;"));
-    expect(sa).toContain('rel="noopener">calendrier SA03 de la CIREST (PDF)</a>');
+    // Its 2026 PDFs taken down by the CIREST: one link to its page.
+    expect(sa).toContain('rel="noopener">calendriers de la CIREST</a>');
     expect(sa).toContain("<li>Allée Alamandas</li>");
     expect(sa).not.toContain("du TCO (PDF)");
     // Each of the East's five pages names the CIREST as its source; the West's old sentence is said nowhere.
@@ -265,10 +266,28 @@ describe("the tool and the pages", () => {
     expect(sp).toMatch(/<p class="pill">Calendriers du (<abbr [^>]+>)?TCO(<\/abbr>)? · 2026<\/p>/);
   });
 
+  it("links the CIREST's page, never a PDF taken down, for the calendars of Saint-André and Salazie", () => {
+    const dead = /calendriers_collecte\/(saintandre|salazie)\/[A-Z0-9]+\.pdf/;
+    const east = col.CALENDARS.filter((c) => c.epci === "cirest");
+    expect(east.filter((c) => /^SAL?\d\d$/.test(c.code)).map((c) => c.pdf)).toEqual(Array(16).fill("https://www.cirest.fr/collecte-des-dechets/"));
+    for (const commune of ["Saint-André", "Salazie"]) {
+      const p = collectePage("https://rundata.re", NOW, commune);
+      expect(p, commune).not.toMatch(dead);
+      expect(p, commune).toContain('href="https://www.cirest.fr/collecte-des-dechets/"');
+      expect(p, commune).not.toContain("de la CIREST (PDF)");
+    }
+    expect(collectePage("https://rundata.re", NOW)).not.toMatch(dead);
+    // Bras-Panon keeps its 2026 PDFs, still online.
+    expect(collectePage("https://rundata.re", NOW, "Bras-Panon")).toContain("calendriers_collecte/braspanon/BP01.pdf");
+    expect(body(collecteAnswer("chemin Abeilles, Bras-Panon", NOW)).rues[0].calendrier_pdf).toMatch(/braspanon\/BP0\d\.pdf$/);
+  });
+
   it("reads the CIREST's calendars: a street of the East, its days, its PDF and the CIREST's date", () => {
     const r = body(collecteAnswer("allée Alamandas, Saint-André", NOW));
     expect(r.resume).toBe("Allée Alamandas, Saint-André : ordures ménagères le mercredi\u00a0; tri le lundi, une semaine sur deux (prochain : 2/11)\u00a0; déchets verts les mercredis 4/11, 2/12\u00a0; encombrants le vendredi 30/10 et le mercredi 30/12.");
-    expect(r.rues[0].calendrier_pdf).toBe("https://www.cirest.fr/wp-content/themes/econature-child/calendriers_collecte/saintandre/SA03.pdf");
+    // 28/12/2026: the CIREST took its 2026 PDFs of Saint-André and Salazie down (their 2027 ones are elsewhere): no PDF, its page.
+    expect(r.rues[0].calendrier_pdf).toBeUndefined();
+    expect(r.rues[0].contact).toBe("https://www.cirest.fr/collecte-des-dechets/");
     expect(r.mis_a_jour).toBe(col.UPDATED_CIREST.split("-").reverse().join("/"));
     expect(r.sources.map((s: { attribution: string }) => s.attribution)).toEqual(["CIREST"]);
     // Every calendar of the East holds its whole year: each week's household waste, the bulky waste some days.

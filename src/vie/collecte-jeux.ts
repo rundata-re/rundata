@@ -9,6 +9,7 @@ import cirest2026 from "./collecte-cirest.json" with { type: "json" };
 import cinor2026 from "./collecte-cinor.json" with { type: "json" };
 import casud2026 from "./collecte-casud.json" with { type: "json" };
 import civis2026 from "./collecte-civis.json" with { type: "json" };
+import cirest2027 from "./collecte-cirest-2027.json" with { type: "json" };
 
 export type EpciId = "tco" | "cirest" | "cinor" | "casud" | "civis";
 
@@ -45,4 +46,6 @@ export const JEUX: Jeu[] = [
   jeu("cinor", cinor2026),
   jeu("casud", casud2026),
   jeu("civis", civis2026),
+  // Saint-André and Salazie only: the CIREST's other communes have no 2027 calendar out yet (read on 28/12/2026).
+  jeu("cirest", cirest2027),
 ];

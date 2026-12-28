@@ -11,6 +11,12 @@ import { insecables } from "../typographie.js";
 import type { Alerte } from "./data.js";
 import { connectorCta, crumbBar, crumbs, lienNom, webPage } from "./domains.js";
 import { brut, echappe as esc, href as lienSur, html, type Html } from "./html.js";
+
+/**
+ * A sentence whose commune names keep their article glued (« pour La\u00a0Plaine-des-Palmistes », notYet()): the rest of the
+ * name in a <span>, with what ends it, so that Chrome hyphenates it again and puts nothing alone after it (see below).
+ */
+const glued = (s: string) => brut(esc(s).replace(/\b(Le|La|Les)\u00a0([^\s,.:;]+[,.]?)/g, "$1\u00a0<span>$2</span>"));
 import { cityLd, folded, layout } from "./pages.js";
 import { PAGES } from "./places.js";
 import { script } from "./scripts-declares.js";
@@ -163,9 +169,9 @@ function groups(today: number, commune?: string): Html {
       // The article glued to the escaped name, its <span> written by the site (see above).
       const lieu = commune ? "" : html`${brut(`${esc(g.commune)},`.replace(/^(Le|La|Les) (.+)/, "$1\u00a0<span>$2</span>"))} `;
       // folded(): the site's fold, around HTML built here.
-      return html`<div class="card groupe" data-c="${g.commune}" data-r="${`${r}.`}">${brut(folded(true,
+      return html`<div class="card groupe" data-c="${g.commune}" data-r="${col.stop(r)}">${brut(folded(true,
         html`<${hx}>${cap(x.parts[0])}\u00a0<span class="note">· ${lieu}${count(g)}</span>${apart(x)}</${hx}>`.texte,
-        html`<p>${cap(r)}.</p>${feries.map((f) => html`<p>${f}</p>`)}
+        html`<p>${col.stop(cap(r))}</p>${feries.map((f) => html`<p>${f}</p>`)}
 ${list(g)}
 ${pdfs(g)}`.texte))}</div>`;
     });
@@ -205,12 +211,14 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
   const today = col.todayOf(now);
   // Who collects: on a commune's page its intercommunality, on /collecte all five, each on the day's year.
   const who = commune ? [col.epciIn(commune)!] : col.EPCIS;
-  const out = who.filter((e) => col.published(e, today));
-  const missing = who.filter((e) => !col.published(e, today));
-  // Near the year's end, those whose next year's calendars are not out yet.
-  const ending = col.nearYearEnd(today) ? out.filter((e) => !col.published(e, today, col.yearOf(today) + 1)) : [];
+  // Of the day's year: some of their calendars out, or not all (an intercommunality may publish commune by commune).
+  const y = col.yearOf(today);
+  const out = who.filter((e) => col.someIn(e, y, commune));
+  const missing = who.filter((e) => !col.published(e, today, y, commune));
+  // Near the year's end, those whose next year's calendars are not all out yet.
+  const ending = col.nearYearEnd(today) ? out.filter((e) => !col.published(e, today, y + 1, commune)) : [];
   // The year of the calendars read, said in the titles: the latest of those of who collects.
-  const year = Math.max(...who.map((e) => col.yearShown(e, today)));
+  const year = Math.max(...who.map((e) => col.yearShown(e, today, commune)));
   const title = commune ? titleOf(commune, year) : titleAll(year);
   const description = commune ? metaOf(commune, year) : META;
   // A commune's page is about the commune (JSON-LD), by its place in the site's list of communes.
@@ -230,7 +238,7 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
 <section aria-labelledby="h-voies">
   <div class="sec-h"><h2 id="h-voies">${commune ? html`Les rues ${de(commune)}` : html`Toutes les rues de l'île, sauf Sainte-Rose`}</h2>
   <p class="note">${honesty(today)}</p></div>
-  ${missing.length ? html`<p class="card">${col.notYet(col.duOf(missing), today)}</p>` : ""}${ending.length ? html`<p class="card">${col.untilYearEnd(col.duOf(ending), today)}</p>` : ""}${out.length ? groups(today, commune) : ""}
+  ${col.waiting(missing, today, y, col.notYet, commune).map((s) => html`<p class="card">${glued(s)}</p>`)}${col.waiting(ending, today, y + 1, col.untilYearEnd, commune).map((s) => html`<p class="card">${glued(s)}</p>`)}${out.length ? groups(today, commune) : ""}
 </section>
 <section><p>${commune ? html`Les autres communes : ${others}` : html`Par commune : ${others}`}</p>
 <p><a href="/decheteries">Les déchèteries de l'Ouest et leurs bennes en direct →</a></p></section>

@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Lundi 28 décembre 2026
+
+- Collecte des déchets : le jour de passage 2027 rue par rue à Saint-André et Salazie (CIREST), dès le 1er janvier.
+
 ## Dimanche 27 décembre 2026
 
 - Météo : l'indice UV de demain n'est donné qu'avec celui de Météo-France, vers 13 h ; celui des jours suivants est dit proche du ciel clair.

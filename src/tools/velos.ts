@@ -32,7 +32,8 @@ export function stationRow(s: velos.StationNow, m?: number, at = false) {
     ...(s.trottinettes ? { trottinettes: s.trottinettes } : {}),
     ...(s.places != null ? { places_libres: s.places } : {}),
     ...(s.location && s.retour ? {} : { etat: s.location ? "dépôt impossible en ce moment" : s.retour ? "location impossible en ce moment" : "fermée" }),
-    maj: localTime(new Date(s.maj)).split(" ")[1],
+    // With its day: a station that no longer reports keeps the time of its last report, « 31/12 23:55 », not « 23:55 ».
+    maj: localTime(new Date(s.maj)),
   };
 }
 

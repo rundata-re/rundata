@@ -212,7 +212,7 @@ describe("a release newer than the list", () => {
     expect(depuis({ ...release, jour: "2026-05-07" })).toBeUndefined();
     expect(depuis(undefined)).toBeUndefined();
     const html = volcanPage("https://rundata.re", { value: { resume: "", sources: [], avertissements: [], etat: { eruption_en_cours: false, niveau_orsec: "Vigilance", communique_prefecture: release } } as unknown as VolcanAnswer, fetchedAt: NOW, stale: false }, NOW);
-    expect(html).toContain("<p class=\"note\">Cette liste s&#39;arrête au 07/05/2026 : les communiqués publiés depuis n&#39;y sont pas encore, le dernier « Retour en phase de vigilance », <a href=\"https://www.reunion.gouv.fr/Actualites/Communiques-de-presse/Retour-en-phase-de-vigilance\">communiqué du 26/10</a>.</p>");
+    expect(html).toContain("<p class=\"note\">Cette liste s&#39;arrête au 07/05/2026 : les communiqués publiés depuis n&#39;y sont pas encore, le dernier « Retour en phase de vigilance », <a href=\"https://www.reunion.gouv.fr/Actualites/Communiques-de-presse/Retour-en-phase-de-vigilance\">communiqué du 26/10/2026</a>.</p>");
     // The address said in the tool only: on the page, the link.
     expect(html).not.toContain("(https://www.reunion.gouv.fr/Actualites");
     const sansLien = volcanPage("https://rundata.re", { value: { resume: "", sources: [], avertissements: [], etat: { eruption_en_cours: false, niveau_orsec: "Vigilance", communique_prefecture: { ...release, lien: "" } } } as unknown as VolcanAnswer, fetchedAt: NOW, stale: false }, NOW);

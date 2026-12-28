@@ -47,7 +47,7 @@ describe("volcan_seismes and /volcan: the OVPF's level above the prefecture's re
       communique_prefecture: { niveau: "Alerte 1" },
     });
     // The access lines still quote the release in force, said as at its own level.
-    expect(v.resume).toContain("Les lignes ci-dessous citent le communiqué de la préfecture du 13/02, au niveau « alerte 1 ». Enclos : interdit");
+    expect(v.resume).toContain("Les lignes ci-dessous citent le communiqué de la préfecture du 13/02/2026, au niveau « alerte 1 ». Enclos : interdit");
     expect(page).toContain(`<p class="lead">Alerte 2-1, selon l&#39;OVPF (publication du 13/02 à 10:45, <a href="${LIEN_DEBUT}">lien</a>). Le communiqué de la préfecture sur ce niveau n&#39;est pas encore dans les textes lus par rundata.re.</p>`);
     expect(page).toContain("<h1>Éruption en cours au Piton de la Fournaise");
     expect(banner).toBe("🌋 Éruption en cours au Piton de la Fournaise (alerte 2-1 selon l'OVPF, publication du 13/02 à 10:45). Accès à l'Enclos interdit.");
@@ -71,11 +71,11 @@ describe("volcan_seismes and /volcan: the end of the eruption announced by the O
   it("never « éruption en cours » once the OVPF said it stopped, the level still the release's alert 2-2", async () => {
     const now = new Date("2026-04-13T04:00:00Z");
     const { v, page, banner } = await volcano(now, release("Piton de la Fournaise : passage en alerte 2-2, éruption en cours", "2026-03-12"), [arret]);
-    expect(v.resume.startsWith(`Alerte 2-2 au Piton de la Fournaise. L'OVPF a annoncé l'arrêt de l'éruption (publication du 13/04 à 06:10, ${LIEN_ARRET}). Communiqué de la préfecture du 12/03`)).toBe(true);
+    expect(v.resume.startsWith(`Alerte 2-2 au Piton de la Fournaise. L'OVPF a annoncé l'arrêt de l'éruption (publication du 13/04 à 06:10, ${LIEN_ARRET}). Communiqué de la préfecture du 12/03/2026`)).toBe(true);
     expect(v.resume).not.toMatch(/ÉRUPTION EN COURS/);
     expect(v.etat).toMatchObject({ eruption_en_cours: false, niveau_orsec: "Alerte 2-2", eruption_ovpf: { en_cours: false, date: "13/04 06:10 heure de La Réunion", lien: LIEN_ARRET } });
     // The Enclos stays closed: the release in force says so, until the prefecture's next.
-    expect(v.resume).toContain("Enclos : interdit (communiqué de la préfecture du 12/03 : https://www.reunion.gouv.fr/x/2026-03-12)");
+    expect(v.resume).toContain("Enclos : interdit (communiqué de la préfecture du 12/03/2026 : https://www.reunion.gouv.fr/x/2026-03-12)");
     expect(page).toContain("<h1>Piton de la Fournaise : alerte 2-2");
     expect(page).not.toContain("<h1>Éruption en cours");
     expect(page).toContain("<b>L&#39;OVPF a annoncé l&#39;arrêt de l&#39;éruption (publication du 13/04 à 06:10).");

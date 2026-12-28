@@ -155,7 +155,7 @@ describe("the volcano put forward during an alert", () => {
     expect((v as unknown as { consulter: string[] }).consulter).toEqual(["https://www.reunion.gouv.fr", "https://bsky.app/profile/ovpf.bsky.social", "https://www.facebook.com/ObsVolcanoPitonFournaise"]);
     expect(page).toContain("Pas encore d'article des médias de l'île sur cette alerte.");
     expect(page).not.toContain("partiellement");
-    expect(volcanLive({ value: v, fetchedAt: NOW, stale: false })).toEqual({ valeur: "Alerte 1", detail: "éruption probable ou imminente · Enclos interdit", source: "Préfecture, communiqué du 24/10" });
+    expect(volcanLive({ value: v, fetchedAt: NOW, stale: false })).toEqual({ valeur: "Alerte 1", detail: "éruption probable ou imminente · Enclos interdit", source: "Préfecture, communiqué du 24/10/2026" });
   });
 
   it("says the level in the plan's words on the home page too, never « pas encore »", async () => {

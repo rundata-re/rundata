@@ -77,7 +77,7 @@ describe("the day of the prefecture's release, never an hour made up", () => {
     const v = await buildVolcan(new Cache(store, () => t, true, new MemoryStore()), now);
     expect(v.etat?.niveau_orsec).toBe("Alerte 1");
     expect(v.etat?.communique_prefecture).toEqual({ niveau: "Alerte 1", titre: TITRE, lien: LIEN, jour: "2026-10-24" });
-    expect(v.resume).toContain(`Communiqué de la préfecture du 24/10 : « ${TITRE} »`);
+    expect(v.resume).toContain(`Communiqué de la préfecture du 24/10/2026 : « ${TITRE} »`);
     // Newer than the list of past alerts: said after it, with its link.
     expect(v.resume).toContain(`Cette liste s'arrête au 07/05/2026 : les communiqués publiés depuis n'y sont pas encore, le dernier « ${TITRE} » du 24/10/2026 (${LIEN}).`);
     expect(JSON.stringify(v)).not.toMatch(/2026-10-24T0?8:00|12:00/);
@@ -102,7 +102,7 @@ describe("the day of the prefecture's release, never an hour made up", () => {
     expect(v.sources.map((x: { attribution: string }) => x.attribution)).toContain("Préfecture de La Réunion");
     expect(v.resume).toContain("Alerte 1 au Piton de la Fournaise : « éruption probable ou imminente » (dispositif ORSEC Volcan).");
     const enclos = v.puis_je_monter.lignes.find((l) => l.lieu === "Enclos")!;
-    expect(enclos).toMatchObject({ source: "communiqué de la préfecture du 24/10", lien: LIEN });
+    expect(enclos).toMatchObject({ source: "communiqué de la préfecture du 24/10/2026", lien: LIEN });
     expect(enclos.texte).toMatch(/^Enclos : interdit/);
     const html = volcanPage("https://rundata.re", { value: v, fetchedAt: now, stale: false }, now);
     expect(html).toContain("<title>Piton de la Fournaise au 25/10 : alerte 1, éruption probable · 974</title>");

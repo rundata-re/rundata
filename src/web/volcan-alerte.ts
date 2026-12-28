@@ -185,7 +185,7 @@ export function homeCard(a: VolcanAlerte): string {
 /** The home tile's figure and line during an alert. */
 export function tileLive(a: VolcanAlerte): { valeur: string; detail: string; source?: string } {
   // Whose the level is, on the tile's line of its own.
-  const source = a.ovpf ? `OVPF, publication du ${a.ovpf.date.slice(0, 5)}` : a.communique ? `Préfecture, communiqué du ${dm(a.communique.jour)}` : undefined;
+  const source = a.ovpf ? `OVPF, publication du ${a.ovpf.date.slice(0, 5)}` : a.communique ? `Préfecture, communiqué du ${dm(a.communique.jour)}/${a.communique.jour.slice(0, 4)}` : undefined;
   return a.eruption
     ? { valeur: "Éruption en cours", detail: [a.niveau ? echappe(level(a)) : "", "Enclos interdit"].filter(Boolean).join(" · "), source }
     // No quotes, for room.

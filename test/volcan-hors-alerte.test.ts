@@ -128,7 +128,7 @@ describe("the Enclos, as the official texts say it", () => {
 
   it("says an alert's release in its own word, never « interdit » it does not say, to the AI; /trafic in short", async () => {
     const v = await answer(release("Piton de la Fournaise : passage en alerte 1, fermeture de l’enclos", "2026-10-23T08:00:00.000Z"));
-    expect(v.resume).toContain("Accès à l'Enclos : « fermeture » selon le communiqué de la préfecture du 23/10.");
+    expect(v.resume).toContain("Accès à l'Enclos : « fermeture » selon le communiqué de la préfecture du 23/10/2026.");
     expect(v.resume).not.toContain("interdit selon le communiqué");
     // The short form: forbidden, the release's day.
     expect(trafic(v)).toContain(`<h3>Volcan : accès à l'Enclos</h3><p><b>Interdit</b> (préfecture, 23/10). <a href="/volcan#monter">Puis-je monter au volcan ? →</a></p></div>`);
@@ -139,26 +139,26 @@ describe("the Enclos, as the official texts say it", () => {
 
   it("says « interdit » of the release when its title says it", async () => {
     const v = await answer(release("Piton de la Fournaise : passage en alerte 1, accès à l'enclos interdit", "2026-10-23T08:00:00.000Z"));
-    expect(v.resume).toContain("Accès à l'Enclos : « interdit » selon le communiqué de la préfecture du 23/10.");
+    expect(v.resume).toContain("Accès à l'Enclos : « interdit » selon le communiqué de la préfecture du 23/10/2026.");
   });
 
   it("says an alert whose title says nothing of the Enclos as the level's ban, not the release's words", async () => {
     const v = await answer(release("Piton de la Fournaise : passage en alerte 2-1", "2026-10-23T08:00:00.000Z"));
-    expect(v.resume).toContain("Niveau : alerte 2-1 selon le communiqué de la préfecture du 23/10. Accès à l'Enclos interdit à ce niveau du dispositif ORSEC Volcan.");
+    expect(v.resume).toContain("Niveau : alerte 2-1 selon le communiqué de la préfecture du 23/10/2026. Accès à l'Enclos interdit à ce niveau du dispositif ORSEC Volcan.");
     expect(trafic(v)).toContain("<p><b>Interdit</b> (préfecture, 23/10).");
     expect(v.resume).not.toMatch(/interdit selon le communiqué|pitonlive\.com \(source/);
   });
 
   it("credits the release of 20/10 with its own words everywhere, and never pitonlive", async () => {
     const v = await answer(VIGILANCE);
-    const link = `<a href="https://www.reunion.gouv.fr/x">communiqué de la préfecture du 20/10</a>`;
+    const link = `<a href="https://www.reunion.gouv.fr/x">communiqué de la préfecture du 20/10/2026</a>`;
     const page = volcanPage(O, copyOf(v), NOW);
-    expect(page).toContain(`<li><span class="vck">Enclos</span> <b>«\u00a0réouverture partielle\u00a0»</b> <span class="vcs">préfecture, <a href="https://www.reunion.gouv.fr/x">communiqué du 20/10</a></span></li>`);
+    expect(page).toContain(`<li><span class="vck">Enclos</span> <b>«\u00a0réouverture partielle\u00a0»</b> <span class="vcs">préfecture, <a href="https://www.reunion.gouv.fr/x">communiqué du 20/10/2026</a></span></li>`);
     expect(page).toContain(`<h3>Accès à l&#39;Enclos</h3><p>Enclos : <b>« réouverture partielle »</b> selon le ${link}.</p></div>`);
     expect(trafic(v)).toContain("<p><b>« réouverture partielle »</b> (préfecture, 20/10).");
     // The last eruption, the OVPF's dates.
     expect(page).toContain(`Dernière éruption : <b>du 13 février au 12 avril 2026</b>, selon l'<a href="https://bsky.app/profile/ovpf.bsky.social/post/3mjdrynd4ns2g" rel="noopener">OVPF</a>.`);
-    expect(v.resume).toContain("Accès à l'Enclos : « réouverture partielle » selon le communiqué de la préfecture du 20/10.");
+    expect(v.resume).toContain("Accès à l'Enclos : « réouverture partielle » selon le communiqué de la préfecture du 20/10/2026.");
     for (const t of [page, trafic(v), v.resume, volcanLive(copyOf(v))!.detail]) expect(t.replace(/<footer[\s\S]*<\/footer>|<p class="sources">Sources : [\s\S]*?<\/p>/g, "")).not.toMatch(/pitonlive|« partiel »|partiellement ouvert/);
   });
 
@@ -192,9 +192,9 @@ describe("the three boxes at the top of /volcan, out of an alert", () => {
   const etat = { eruption_en_cours: false, niveau_orsec: "Vigilance", source: "" };
   it("never starts a box's source with a comma, a release without its level nor its words", () => {
     const out = etatCases({ ...etat, acces_enclos: { communique: { jour: "2026-10-20", lien: "https://www.reunion.gouv.fr/x" } } }, NOW);
-    expect(out).toContain(`<li><span class="vck">Enclos</span> <b>interdit</b> <span class="vcs"><a href="https://www.reunion.gouv.fr/x">communiqué du 20/10</a> (dispositif ORSEC Volcan)</span></li>`);
+    expect(out).toContain(`<li><span class="vck">Enclos</span> <b>interdit</b> <span class="vcs"><a href="https://www.reunion.gouv.fr/x">communiqué du 20/10/2026</a> (dispositif ORSEC Volcan)</span></li>`);
     expect(out).not.toMatch(/class="vcs">\s*,/);
-    expect(etatCases({ ...etat, acces_enclos: { communique: { niveau: "Alerte 1", jour: "2026-10-20", lien: "https://www.reunion.gouv.fr/x" } } }, NOW)).toContain(`<span class="vcs">Alerte 1, <a href="https://www.reunion.gouv.fr/x">communiqué du 20/10</a>`);
+    expect(etatCases({ ...etat, acces_enclos: { communique: { niveau: "Alerte 1", jour: "2026-10-20", lien: "https://www.reunion.gouv.fr/x" } } }, NOW)).toContain(`<span class="vcs">Alerte 1, <a href="https://www.reunion.gouv.fr/x">communiqué du 20/10/2026</a>`);
   });
 
   it("gives their links the cards' colour, not the dark band's (white on white in the light theme), in one column on a phone", () => {

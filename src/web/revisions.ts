@@ -89,7 +89,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The list of 07/12/2026: the stations' roaming ids renumbered by their operator, which the map joins on (07/12/2026).
   // The list of 21/12/2026: stations no longer published removed, an operator's head office address and its
   // garbled tariffs left out, a station published twice kept once (21/12/2026).
-  bornes: 7,
+  // A point's state of 31/12 read just after midnight keeps its time, « 31/12 23:40 », not « 31/12/2026 » (28/12/2026).
+  bornes: 8,
   // Stop names, directions and lines' long names written all in capitals, or with a capital on every word, by their
   // network, as people read them (« Gare Saint-André », « Rue des Amphiboles »); an article between two hyphens stays
   // small (« St Gilles-les-Hauts »), and starts a part of the name after « - » or « <> » (« Les Jacarandas - La Plaine »).
@@ -363,7 +364,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its news of the roads: what a court judged and who is at work (« 80 pompiers mobilisés ») no « mobilisation » (17/12/2026).
   trafic: 14,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
-  velos: 8,
+  // A station's last report with its day, « 31/12 23:55 », not « 23:55 » (28/12/2026).
+  velos: 9,
   // « Puis-je monter au volcan ? »: the Enclos' closed trails too, each with the ONF's reason (20/11/2026).
   // Its past alerts: the release of 13/02/2026 linked on the prefecture's site, without another assistant's tag.
   // The earthquakes' copy said « la dernière lecture de rundata.re », never « notre lecture » (23/11/2026).
@@ -375,7 +377,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // No strongest magnitude after a count of 0, of the bulletin or of the catalogue (17/12/2026).
   // The IPGP's site no longer said silent once its bulletin or its camera is read there again (18/12/2026).
   // The camera's picture announced only while one is read or kept in KV, the route serving it (20/12/2026).
-  volcan: 24,
+  // The prefecture's release dated with its year, « communiqué du 26/10/2026 » (28/12/2026).
+  volcan: 25,
 };
 
 /**

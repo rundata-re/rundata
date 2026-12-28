@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mardi 29 décembre 2026
+
+- Volcan : le communiqué de la préfecture daté avec son année. Bornes et vélos : l'heure d'un état de la veille gardée avec son jour.
+
 ## Lundi 28 décembre 2026
 
 - Bus : horaires 2027 de Citalis, Car Jaune et CarSud. Le jour où les horaires publiés d'un réseau s'arrêtent, la page et l'outil le disent.

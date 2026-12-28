@@ -389,7 +389,7 @@ export class Cache {
    */
   async island<T>(key: string, freshSeconds: number, load: () => Promise<T>, keepSeconds?: number): Promise<Cached<T>> {
     const hit = await this.wide.get(key, this.now() - freshSeconds * 1000);
-    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, load, (e) => this.wide.put(key, e, keepSeconds)));
+    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, load, (e) => this.wide.put(key, e, keepSeconds), FAILURE_BACKOFF_SECONDS, false, undefined, false, undefined, (after) => this.wide.get(key, after)));
   }
 
   /**
@@ -412,7 +412,7 @@ export class Cache {
     if (!isScheduled() && !(await this.claim(key))) {
       throw new Error(`${key} : lecture déjà en cours ailleurs, pas de copie à servir`);
     }
-    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, () => load(hit?.value as T | undefined), (e) => this.wide.put(key, e), FAILURE_BACKOFF_SECONDS, false, undefined, false, breakerSeconds));
+    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, () => load(hit?.value as T | undefined), (e) => this.wide.put(key, e), FAILURE_BACKOFF_SECONDS, false, undefined, false, breakerSeconds, (after) => this.wide.get(key, after)));
   }
 
   /**
@@ -595,6 +595,7 @@ export class Cache {
     graceSeconds?: number,
     insist = false,
     breakerSeconds?: number,
+    latest?: (after: number) => Promise<CacheEntry | undefined>,
   ): Promise<Cached<T>> {
     // A copy the code can no longer read is not one: built as if there were none, and nothing to serve if that fails.
     if (unreadable(key, hit, this.version)) hit = undefined;
@@ -613,7 +614,7 @@ export class Cache {
     }
     let pending = this.dedupe ? this.inflight.get(key) : undefined;
     if (!pending) {
-      pending = this.refresh(key, hit, freshSeconds, load, put);
+      pending = this.refresh(key, hit, freshSeconds, load, put, latest);
       if (this.dedupe) this.inflight.set(key, pending);
     }
     // A source found silent at its last try, past its breaker (`behindSilent`): the next try goes on after the answer, the
@@ -651,6 +652,7 @@ export class Cache {
     freshSeconds: number,
     load: () => Promise<T>,
     put: (e: CacheEntry) => Promise<void>,
+    latest?: (after: number) => Promise<CacheEntry | undefined>,
   ): Promise<Cached<T>> {
     try {
       const { value: read, spent } = await partOfLoad(() => withSource(load));
@@ -672,6 +674,15 @@ export class Cache {
       }
       return { value, fetchedAt: new Date(entry.fetchedAt), stale: false, ...(from && { from }) };
     } catch (error) {
+      // Another process read the source while this read was failing, and wrote its copy (`latest`, the shared stores read
+      // again): that copy is served, and kept. Writing the failure over it would put back the older copy for as long as
+      // the breaker holds (28/12/2026, NASA FIRMS's fires: read at 23:40:45, the 22:53 copy back at 23:41:00 until 23:56).
+      const newer = hit && latest ? await latest(hit.fetchedAt + 1).catch(() => undefined) : undefined;
+      if (hit && newer && newer.fetchedAt > hit.fetchedAt && !newer.echec && !unreadable(key, newer, this.version)) {
+        console.log(`lecture sans aboutir, copie plus récente lue ailleurs servie : ${key}, copie du ${iso(newer.fetchedAt)}`, why(error));
+        if (this.now() - newer.fetchedAt < freshSeconds * 1000) return { value: newer.value as T, fetchedAt: new Date(newer.fetchedAt), stale: false, ...(newer.from && { from: newer.from }) };
+        return lastCopy<T>(newer, error);
+      }
       if (!OUT_OF_BUDGET.test(String((error as Error)?.message ?? error))) {
         const now = this.now();
         this.failures.set(key, { at: now, error });

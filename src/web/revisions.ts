@@ -152,8 +152,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The day of a CISE Réunion cut read in its start sentence, not the notice's own date above it (22/12/2026).
   // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
   // A notice relayed by a commune said « X, sur le site de la ville de Y », « par » once after « publié le … par » (26/12/2026).
+  // A day written without its year (« samedi 2 janvier ») read in the year nearest the notice, not its own date (28/12/2026).
   // Built again with Saint-Joseph's water notices from its feed, kept with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  coupures: 33,
+  coupures: 34,
   // Saint-André's notices read again, with its written agreement of 16/11/2026.
   // The notices of Cilaos, Saint-Philippe and Sainte-Suzanne read as the communes' public information (20/11/2026).
   // A notice written in the bold letters of Unicode read (Saint-André's of 19/11/2026, typographie.ts `unstyled`).
@@ -192,7 +193,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A half of the island's copy kept because its source answered and could not be read said apart (`baignades_illisible`, `communes_illisible`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
   // The water notices' cut days read again (CISE Réunion, the day of the start sentence, 22/12/2026).
   // A notice relayed by a commune said « X, sur le site de la ville de Y », « par » once after « publié le … par » (26/12/2026).
-  eau: 10,
+  // The water notices' cut days without a year read again (28/12/2026).
+  eau: 11,
   // EDF's line older than an hour said first (perimee, avertissement), its day when not today's, never « en ce moment ».
   // Saint-André's notices read again, with its written agreement of 16/11/2026 (`coupures_annoncees`, from web:courant).
   // A past notice in `coupures_annoncees`: its sentence, its commune and its link only (19/11/2026).
@@ -488,7 +490,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // The day of a CISE Réunion cut read in its start sentence, not the notice's own date above it (22/12/2026).
   // Trois-Bassins named as its legal notice asks, « Commune de Trois-Bassins – trois-bassins.re » (26/12/2026).
   // A notice relayed by a commune said « X, sur le site de la ville de Y », « par » once after « publié le … par » (26/12/2026).
-  "avis-eau:flux": 12,
+  // A day written without its year (« samedi 2 janvier ») read in the year nearest the notice, not its own date (28/12/2026).
+  "avis-eau:flux": 13,
   // The date and the cause of a notice parted by « · » (avis(), Sentier Bayonne).
   "onf:sentiers": 1,
   // The index of that map for the trails' pages (tools/sentiers.ts `repere`): it keeps `horsCarte`'s sentence, so a

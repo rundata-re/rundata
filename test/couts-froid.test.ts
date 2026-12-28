@@ -46,7 +46,7 @@ const workerCache = () => new Cache(new TieredStore(new MemoryStore(), new Count
 // Each source's fixture, by the URL its build asks for.
 const ROUTES: [RegExp, string | ((body: string) => string)][] = [
   // The buses' feeds in real time (/bus, /trafic): Car Jaune's, for the three networks that have one.
-  [/c0a17be1-e89a-48a3-aca1-d8eb8e89a55e|146fe36f-16c5-44bc-ac1a-06c0fedcc4dd|alterneo-civis-gtfs-rt-trip-update/, "gtfs_rt_carjaune.pb"],
+  [/groups\/car-jaune\/gtfs-rt|dataset=carsud-reunion|alterneo-civis-gtfs-rt-trip-update/, "gtfs_rt_carjaune.pb"],
   [/vigilanceom\/flux\/dernier/, "vigilance_om.zip"],
   [/clicanoo\.re\/rss/, "actualites/clicanoo.xml"],
   [/imazpress\.com\/sitemap-news/, "actualites/imaz_news.xml"],

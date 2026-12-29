@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { astronomicalNight, breaks, darkNight, horizonDe, moon, moonLight, nextPhases, parisDate, schoolBreaks, sun } from "../src/providers/calendrier.js";
 import { resolvePlace } from "../src/places/resolve.js";
-import { calendrier, ferieDit, nomFerie, longDate, moonOf, nuitOf, ordinaux } from "../src/tools/calendrier.js";
+import { calendrier, ferieDit, nomFerie, longDate, moonOf, nuitOf, ordinaux, UNPUBLISHED } from "../src/tools/calendrier.js";
 import { buildCalendrier } from "../src/web/data.js";
 import { calendrierCourt, calendrierLive, calendrierPage, COURT_MAX, jourSeul } from "../src/web/calendrier.js";
 
@@ -229,6 +229,16 @@ describe("the calendar on a commune's « Soleil et calendrier » tile", () => {
     expect((await court("2026-10-31T23:30:00Z")).line).toBe("Férié : Toussaint · Armistice de 1918 dans 10\u00a0j");
     expect((await court("2026-11-04T23:30:00Z")).line).toBe("Armistice de 1918 dans 6\u00a0j");
     expect(calendrierCourt(null)).toBeUndefined();
+  });
+  it("says a return not yet published as such, on the home page's tile and on a commune's", async () => {
+    const now = new Date("2026-12-28T23:30:00Z");
+    const built = await buildCalendrier(cacheAt(now), now);
+    const v = built.vacances_scolaires!;
+    const value = { ...built, vacances_scolaires: { ...v, en_cours: { ...v.en_cours!, reprise_des_cours: UNPUBLISHED } } };
+    const data = { value, fetchedAt: now, stale: false };
+    expect(calendrierLive(data, now)!.detail).toBe("reprise pas encore publiée · Jour de l&#39;an dans 3\u00a0j");
+    expect(calendrierCourt(data, now)).toBe("Vacances, reprise pas encore publiée · Jour de l&#39;an dans 3\u00a0j");
+    for (const line of [calendrierLive(data, now)!.detail, calendrierCourt(data, now)!]) expect(line).not.toContain("reprise le pas encore");
   });
   it("leaves out what would make the line too long for three lines", async () => {
     const { value, line } = await court("2026-12-19T23:30:00Z");

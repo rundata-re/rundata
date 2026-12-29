@@ -6,8 +6,9 @@
  * fields are decoded, by hand: protocol buffers are simple enough for that, and a library would weigh more than this
  * file. Ids are the networks' own GTFS ids, matched with the timetables through src/transit/network.json.
  */
+import { isScheduled } from "../budget.js";
 import type { Cache, Cached } from "../cache.js";
-import { getBytes } from "../http.js";
+import { getBytes, patiently } from "../http.js";
 import type { SourceInfo } from "../types.js";
 import { NETWORKS } from "./transit.js";
 
@@ -295,11 +296,31 @@ export const withRealtime = () => Object.keys(NETWORKS).filter((n) => NETWORKS[n
 export const RT_TIMEOUT_MS = 4000;
 export const RT_BACKOFF_SECONDS = 5 * 60;
 
+/**
+ * The scheduled event's patience with a feed, which nobody waits for (the copy of /bus, web/partagees.ts). On the
+ * mornings of 28 and 29/12/2026, from 06:50 to 07:50 in La Réunion, the feeds of Car Jaune and Car Sud passed the 4 s of
+ * a view for 25 to 35 minutes, each try of the event cut (the Worker's logs, « The operation was aborted due to timeout »), while a
+ * read from La Réunion at 09:03 took 1.3 s (Car Jaune, 155 kB) and 1.9 s (Car Sud, 34 kB). Here the event waits as
+ * long as most sources get, and says how long a feed took when it went past the 4 s of a view (« lu en N ms »): a slow
+ * feed is then read, a silent one still cut. A visit or a question keeps RT_TIMEOUT_MS.
+ */
+export const RT_PATIENCE_MS = 15_000;
+
+/** One read of a feed: patiently in the scheduled event, its time said when a view would have given up on it. */
+async function read(net: string, url: string): Promise<Realtime> {
+  if (!isScheduled()) return decode(new Uint8Array(await getBytes(SOURCE.id, url, RT_TIMEOUT_MS)));
+  const t0 = Date.now();
+  const bytes = await patiently(RT_PATIENCE_MS, () => getBytes(SOURCE.id, url, RT_TIMEOUT_MS));
+  const ms = Date.now() - t0;
+  if (ms > RT_TIMEOUT_MS) console.log(`flux ${SOURCE.id} rt:${net} lu en ${ms} ms, au-delà des ${RT_TIMEOUT_MS} ms d'une visite`);
+  return decode(new Uint8Array(bytes));
+}
+
 /** The last feed of a network, at most a minute old; undefined for a network without one. */
 export async function realtime(cache: Cache, net: string): Promise<Cached<Realtime> | undefined> {
   const url = NETWORKS[net]?.temps_reel?.flux;
   if (!url) return undefined;
-  return cache.get(`rt:${net}`, FRESH_SECONDS, async () => decode(new Uint8Array(await getBytes(SOURCE.id, url, RT_TIMEOUT_MS))), RT_BACKOFF_SECONDS, true);
+  return cache.get(`rt:${net}`, FRESH_SECONDS, () => read(net, url), RT_BACKOFF_SECONDS, true);
 }
 
 /**

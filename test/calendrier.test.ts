@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { astronomicalNight, breaks, darkNight, horizonDe, moon, moonLight, nextPhases, parisDate, schoolBreaks, sun } from "../src/providers/calendrier.js";
 import { resolvePlace } from "../src/places/resolve.js";
-import { calendrier, ferieDit, nomFerie, longDate, moonOf, nuitOf, ordinaux } from "../src/tools/calendrier.js";
+import { calendrier, ferieDit, nomFerie, longDate, moonOf, nuitOf, ordinaux, UNPUBLISHED } from "../src/tools/calendrier.js";
 import { buildCalendrier } from "../src/web/data.js";
-import { calendrierLive, calendrierPage } from "../src/web/calendrier.js";
+import { calendrierCourt, calendrierLive, calendrierPage, COURT_MAX, jourSeul } from "../src/web/calendrier.js";
 
 const fixture = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8"));
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
@@ -202,7 +202,59 @@ describe("calendar", () => {
     expect([s.lever, s.coucher]).toEqual(["05:40", "18:24"]);
     expect(html).toContain(`lever du soleil à <b>${s.lever}</b>, coucher à <b>${s.coucher}</b>.</p>`);
     expect(html).toContain(`<p>Lever ${s.lever}, coucher ${s.coucher} : `);
-    expect(calendrierLive({ ...data, stale: false }, now)!.detail).toContain(`soleil ${s.lever}–${s.coucher}`);
+    // The home page's tile, three lines of about twenty characters at 390 px: the return without its weekday and year, the
+    // number of days with its unit, and the sun left to the page when the return and a holiday are both said.
+    expect(calendrierLive({ ...data, stale: false }, now)!.detail).toBe("reprise le 26 octobre · Toussaint dans 9\u00a0j");
+    // Out of the school holidays, the next holiday on the tile, the sun under it.
+    const nov = new Date("2026-11-04T23:30:00Z");
+    const later = calendrierLive({ value: await buildCalendrier(cacheAt(nov), nov), fetchedAt: nov, stale: false }, nov)!;
+    expect(later.valeur).toBe("Armistice de 1918 dans 6\u00a0j");
+    expect(later.detail).toMatch(/^soleil \d\d:\d\d–\d\d:\d\d$/);
+  });
+});
+
+describe("the calendar on a commune's « Soleil et calendrier » tile", () => {
+  // Three lines at 390 px under the sun's hours: the holiday of the day or the school holidays, then the next holiday
+  // while the line stays short enough.
+  const court = async (iso: string) => {
+    const now = new Date(iso);
+    const value = await buildCalendrier(cacheAt(now), now);
+    return { value, line: calendrierCourt({ value, fetchedAt: now, stale: false }, now)! };
+  };
+  it("says the holidays and their return, then the next holiday", async () => {
+    expect((await court("2026-10-22T23:30:00Z")).line).toBe("Vacances, reprise le 26 octobre · Toussaint dans 9\u00a0j");
+    expect((await court("2026-12-28T23:30:00Z")).line).toBe("Vacances, reprise le 1er février · Jour de l&#39;an dans 3\u00a0j");
+    expect((await court("2027-01-03T23:30:00Z")).line).toBe("Vacances, reprise le 1er février · Lundi de Pâques dans 84\u00a0j");
+    expect((await court("2027-01-01T08:00:00Z")).line).toBe("Férié : Jour de l&#39;an · vacances, reprise le 1er février");
+    expect((await court("2026-10-31T23:30:00Z")).line).toBe("Férié : Toussaint · Armistice de 1918 dans 10\u00a0j");
+    expect((await court("2026-11-04T23:30:00Z")).line).toBe("Armistice de 1918 dans 6\u00a0j");
+    expect(calendrierCourt(null)).toBeUndefined();
+  });
+  it("says a return not yet published as such, on the home page's tile and on a commune's", async () => {
+    const now = new Date("2026-12-28T23:30:00Z");
+    const built = await buildCalendrier(cacheAt(now), now);
+    const v = built.vacances_scolaires!;
+    const value = { ...built, vacances_scolaires: { ...v, en_cours: { ...v.en_cours!, reprise_des_cours: UNPUBLISHED } } };
+    const data = { value, fetchedAt: now, stale: false };
+    expect(calendrierLive(data, now)!.detail).toBe("reprise pas encore publiée · Jour de l&#39;an dans 3\u00a0j");
+    expect(calendrierCourt(data, now)).toBe("Vacances, reprise pas encore publiée · Jour de l&#39;an dans 3\u00a0j");
+    for (const line of [calendrierLive(data, now)!.detail, calendrierCourt(data, now)!]) expect(line).not.toContain("reprise le pas encore");
+  });
+  it("leaves out what would make the line too long for three lines", async () => {
+    const { value, line } = await court("2026-12-19T23:30:00Z");
+    expect(value.vacances_scolaires?.en_cours).toBeTruthy();
+    expect(line).toBe("Férié : Fête de l&#39;abolition de l&#39;esclavage");
+    for (const iso of ["2026-10-22T23:30:00Z", "2026-12-12T23:30:00Z", "2026-12-28T23:30:00Z", "2027-01-03T23:30:00Z"]) {
+      expect((await court(iso)).line.replace(/&#39;/g, "'").length).toBeLessThanOrEqual(COURT_MAX);
+    }
+  });
+});
+
+describe("the day of the return on the home page's tile", () => {
+  it("drops the weekday and the year, and keeps any other text", () => {
+    expect(jourSeul("lundi 1er février 2027")).toBe("1er février");
+    expect(jourSeul("lundi 26 octobre 2026")).toBe("26 octobre");
+    expect(jourSeul("pas encore publiée")).toBe("pas encore publiée");
   });
 });
 

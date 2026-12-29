@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mardi 29 décembre 2026
 
+- Tuiles Calendrier de l'accueil et des communes : sur téléphone, la reprise des cours et le prochain jour férié tiennent sans texte coupé.
 - Les dates d'une autre année disent leur année, et le Jour de l'an n'est plus annoncé « dans 0 jour » sur le calendrier.
 - Volcan : le communiqué de la préfecture daté avec son année. Bornes et vélos : l'heure d'un état de la veille gardée avec son jour.
 

@@ -45,7 +45,7 @@ import { communeEvents, communeHikes } from "./liens.js";
 import { alertList, bikeStock, busOutran, departureLi, STOP_PATH, electriciteCommune, HORAIRES_EN_ATTENTE, lienNom, listClock, stillToCome } from "./domains.js";
 import { volcanLive } from "./volcan.js";
 import { aq } from "./air.js";
-import { calendrierLive } from "./calendrier.js";
+import { calendrierCourt } from "./calendrier.js";
 import { communePath as enfantsPath, enfantsLive } from "./enfants.js";
 import { fenetre, islandMap, laterMap } from "./map.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
@@ -769,10 +769,10 @@ function sunTimes(p: PlacePage, calendrier: Cached<CalendrierAnswer> | null | un
   const day = new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
   const s = cal.sun(day, p.place.lon, p.place.lat, cal.horizonDe(p.place));
   const t = (d: Date) => localTime(d).split(" ")[1];
-  // The island's calendar, without its sunrise and sunset (those of Saint-Denis).
-  const c = calendrierLive(calendrier ?? null, now);
-  const rest = c && !c.vide ? [c.valeur, ...c.detail.split(" · ").filter((x) => !x.startsWith("soleil"))].join(" · ") : "";
-  return { valeur: `${t(s.lever)}–${t(s.coucher)}`, detail: `lever et coucher du soleil le ${jourDit(now)}${rest ? ` · ${rest}` : ""}` };
+  // The hours are the big figure: the detail is the island's calendar, short enough for three lines at 390 px, and the
+  // sun's day only when there is no calendar to say.
+  const c = calendrierCourt(calendrier ?? null, now);
+  return { valeur: `${t(s.lever)}–${t(s.coucher)}`, detail: c ?? `lever et coucher du soleil le ${jourDit(now)}` };
 }
 
 /** The commune's own text, when it has one (communes-textes.ts): two paragraphs, fixed, the lead of the band. */

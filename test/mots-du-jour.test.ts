@@ -43,7 +43,7 @@ describe("the words of the day in a copy made the day before", () => {
     } as unknown as CalendrierAnswer;
     const copy = { value, fetchedAt: at("2026-10-26T22:15:00"), stale: false };
     expect(feriesDuJour(copy, MIDNIGHT_PAST)?.prochains.map((x) => [x.nom, x.dans_jours])).toEqual([["Toussaint", 5], ["11 novembre", 15]]);
-    expect(calendrierLive(copy, MIDNIGHT_PAST)?.valeur).toBe("Toussaint dans 5 j");
+    expect(calendrierLive(copy, MIDNIGHT_PAST)?.valeur).toBe("Toussaint dans 5\u00a0j");
     const page = calendrierPage("https://rundata.re", copy, MIDNIGHT_PAST);
     expect(page).toContain("(dans 5 jours)");
     expect(page).toContain("(dans 15 j)");

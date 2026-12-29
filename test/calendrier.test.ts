@@ -5,7 +5,7 @@ import { astronomicalNight, breaks, darkNight, horizonDe, moon, moonLight, nextP
 import { resolvePlace } from "../src/places/resolve.js";
 import { calendrier, ferieDit, nomFerie, longDate, moonOf, nuitOf, ordinaux } from "../src/tools/calendrier.js";
 import { buildCalendrier } from "../src/web/data.js";
-import { calendrierLive, calendrierPage } from "../src/web/calendrier.js";
+import { calendrierLive, calendrierPage, jourSeul } from "../src/web/calendrier.js";
 
 const fixture = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8"));
 const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text);
@@ -202,7 +202,22 @@ describe("calendar", () => {
     expect([s.lever, s.coucher]).toEqual(["05:40", "18:24"]);
     expect(html).toContain(`lever du soleil à <b>${s.lever}</b>, coucher à <b>${s.coucher}</b>.</p>`);
     expect(html).toContain(`<p>Lever ${s.lever}, coucher ${s.coucher} : `);
-    expect(calendrierLive({ ...data, stale: false }, now)!.detail).toContain(`soleil ${s.lever}–${s.coucher}`);
+    // The home page's tile, three lines of about twenty characters at 390 px: the return without its weekday and year, the
+    // number of days with its unit, and the sun left to the page when the return and a holiday are both said.
+    expect(calendrierLive({ ...data, stale: false }, now)!.detail).toBe("reprise le 26 octobre · Toussaint dans 9\u00a0j");
+    // Out of the school holidays, the next holiday on the tile, the sun under it.
+    const nov = new Date("2026-11-04T23:30:00Z");
+    const later = calendrierLive({ value: await buildCalendrier(cacheAt(nov), nov), fetchedAt: nov, stale: false }, nov)!;
+    expect(later.valeur).toBe("Armistice de 1918 dans 6\u00a0j");
+    expect(later.detail).toMatch(/^soleil \d\d:\d\d–\d\d:\d\d$/);
+  });
+});
+
+describe("the day of the return on the home page's tile", () => {
+  it("drops the weekday and the year, and keeps any other text", () => {
+    expect(jourSeul("lundi 1er février 2027")).toBe("1er février");
+    expect(jourSeul("lundi 26 octobre 2026")).toBe("26 octobre");
+    expect(jourSeul("pas encore publiée")).toBe("pas encore publiée");
   });
 });
 

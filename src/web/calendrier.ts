@@ -126,21 +126,29 @@ ${brut(connectorCta("calendrier", "le calendrier de l'île"))}`;
   return layout(origin, { title, description, path: "/calendrier", jsonld: [crumbs(origin, "Calendrier", "/calendrier"), webPage(origin, "/calendrier", title, description, data)], alerte }, band.texte, body.texte);
 }
 
+/** « lundi 1er février 2027 » → « 1er février » ; any other text (« pas encore publiée ») as it is. */
+export const jourSeul = (long: string) => long.replace(/^\p{L}+ (\d+(?:er)? \p{L}+) \d{4}$/u, "$1");
+
 export function calendrierLive(data: Cached<CalendrierAnswer> | null, now = new Date()): Live | undefined {
   const d = data?.value;
   if (!d) return undefined;
   const v = d.vacances_scolaires?.en_cours;
   const f = feriesDuJour(data, now);
   const next = f?.prochains[0];
-  const valeur = f?.aujourd_hui ? `Férié : ${esc(f.aujourd_hui)}` : v ? "Vacances scolaires" : next ? `${esc(next.nom)} dans ${next.dans_jours} j` : undefined;
+  // The number and its unit never apart (« dans 87 » at a line's end, « j » cut by the tile's three lines, 29/12/2026).
+  const dans = next ? `${esc(next.nom)} dans ${next.dans_jours}\u00a0j` : undefined;
+  const valeur = f?.aujourd_hui ? `Férié : ${esc(f.aujourd_hui)}` : v ? "Vacances scolaires" : dans;
+  const reprise = v ? (v.reprise_des_cours === UNPUBLISHED ? "reprise pas encore publiée" : `reprise le ${esc(jourSeul(v.reprise_des_cours))}`) : undefined;
   // The date is enough here: the year's list runs out at its end, before the next one is loaded.
   if (!valeur) return empty(`Ni vacances en cours ni jour férié à venir dans le calendrier lu le ${localTime(data!.fetchedAt).split(" ")[0]}.`);
   return {
     valeur,
+    // A tile is three lines of about twenty characters at 390 px: the day of the return without its weekday and year
+    // (the page and the tool say them), and the sun left to /calendrier when the return and a holiday are both said.
     detail: [
-      v ? `reprise le ${esc(v.reprise_des_cours)}` : undefined,
-      (f?.aujourd_hui || v) && next ? `${esc(next.nom)} dans ${next.dans_jours} j` : undefined,
-      d.soleil ? `soleil ${esc(d.soleil.lever)}–${esc(d.soleil.coucher)}` : undefined,
+      reprise,
+      (f?.aujourd_hui || v) ? dans : undefined,
+      d.soleil && !(reprise && dans) ? `soleil ${esc(d.soleil.lever)}–${esc(d.soleil.coucher)}` : undefined,
     ].filter(Boolean).join(" · "),
   };
 }

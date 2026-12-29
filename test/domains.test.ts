@@ -146,7 +146,7 @@ describe("home page tiles", () => {
     expect(tile("Qualité de l&#39;air")).toContain(`<span class="aq aq2">moyen</span>`);
     expect(tile("Électricité")).toContain(`<p class="tv">${enGrand("100\u00a0% renouvelable")}</p>`);
     expect(tile("Calendrier")).toContain(`<p class="tv">${enGrand("Vacances scolaires")}</p>`);
-    expect(tile("Calendrier")).toContain("Toussaint dans 9 j");
+    expect(tile("Calendrier")).toContain("Toussaint dans 9\u00a0j");
     // The Région's official map; Waze only on /trafic, beside its own map.
     expect(tile("Circulation").replaceAll("\u00a0", " ")).toContain(`<p class="tv">${enGrand("Carte officielle")}</p><p class="td all">bouchons, accidents et travaux : infotrafic.re ; 1 route forestière fermée</p>`);
     expect(page).not.toMatch(/waze/i);

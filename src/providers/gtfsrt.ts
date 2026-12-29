@@ -299,7 +299,7 @@ export const RT_BACKOFF_SECONDS = 5 * 60;
 /**
  * The scheduled event's patience with a feed, which nobody waits for (the copy of /bus, web/partagees.ts). On the
  * mornings of 28 and 29/12/2026, from 06:50 to 07:50 in La Réunion, the feeds of Car Jaune and Car Sud passed the 4 s of
- * a view for 25 to 35 minutes, each try of the event cut (Loki, « The operation was aborted due to timeout »), while a
+ * a view for 25 to 35 minutes, each try of the event cut (the Worker's logs, « The operation was aborted due to timeout »), while a
  * read from La Réunion at 09:03 took 1.3 s (Car Jaune, 155 kB) and 1.9 s (Car Sud, 34 kB). Here the event waits as
  * long as most sources get, and says how long a feed took when it went past the 4 s of a view (« lu en N ms »): a slow
  * feed is then read, a silent one still cut. A visit or a question keeps RT_TIMEOUT_MS.

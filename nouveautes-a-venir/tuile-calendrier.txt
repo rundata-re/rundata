@@ -1,1 +1,1 @@
-Tuile Calendrier de l'accueil : un détail court qui tient en trois lignes sur téléphone, sans « j » perdu.
+Tuile Calendrier de l'accueil : sur téléphone, la reprise des cours et le prochain jour férié tiennent en entier, sans texte coupé.

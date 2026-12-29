@@ -129,6 +129,29 @@ ${brut(connectorCta("calendrier", "le calendrier de l'île"))}`;
 /** « lundi 1er février 2027 » → « 1er février » ; any other text (« pas encore publiée ») as it is. */
 export const jourSeul = (long: string) => long.replace(/^\p{L}+ (\d+(?:er)? \p{L}+) \d{4}$/u, "$1");
 
+/**
+ * The calendar in one short line, for a commune's « Soleil et calendrier » tile, whose big figure is the sun's hours: the
+ * holiday of the day or the school holidays with their return, then the next holiday while the line stays within
+ * {@link COURT_MAX} characters, the most that holds in the tile's three lines at 390 px (measured on the page, 29/12/2026:
+ * « Vacances, reprise le 1er février · Lundi de Pâques dans 84 j », 60, is three lines; 67 is four).
+ */
+export const COURT_MAX = 60;
+export function calendrierCourt(data: Cached<CalendrierAnswer> | null, now = new Date()): string | undefined {
+  const d = data?.value;
+  if (!d) return undefined;
+  const v = d.vacances_scolaires?.en_cours;
+  const f = feriesDuJour(data, now);
+  const next = f?.prochains[0];
+  const reprise = v ? (v.reprise_des_cours === UNPUBLISHED ? "reprise pas encore publiée" : `reprise le ${jourSeul(v.reprise_des_cours)}`) : undefined;
+  const parts = [
+    f?.aujourd_hui ? `Férié : ${f.aujourd_hui}` : undefined,
+    reprise ? `${f?.aujourd_hui ? "vacances" : "Vacances"}, ${reprise}` : undefined,
+    next ? `${next.nom} dans ${next.dans_jours}\u00a0j` : undefined,
+  ].filter((x): x is string => !!x);
+  const line = parts.slice(1).reduce((l, x) => (l.length + 3 + x.length <= COURT_MAX ? `${l} · ${x}` : l), parts[0] ?? "");
+  return line ? esc(line) : undefined;
+}
+
 export function calendrierLive(data: Cached<CalendrierAnswer> | null, now = new Date()): Live | undefined {
   const d = data?.value;
   if (!d) return undefined;

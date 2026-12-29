@@ -1,1 +1,1 @@
-Tuile Calendrier de l'accueil : sur téléphone, la reprise des cours et le prochain jour férié tiennent en entier, sans texte coupé.
+Tuiles Calendrier de l'accueil et des communes : sur téléphone, la reprise des cours et le prochain jour férié tiennent sans texte coupé.

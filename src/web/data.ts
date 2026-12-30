@@ -822,7 +822,7 @@ export async function buildSentiers(cache: Cache, now = new Date()): Promise<Sen
   const a = needed<Omit<SentiersAnswer, "points" | "suivis" | "randonnees" | "feux">>(await sentiersRandonnee(cache, undefined, now), "sentiers");
   // The answer's fires again (once per invocation), as points for the map.
   const fires = await feux.feuxNow(cache, now);
-  const read = await onf.carte(cache);
+  const read = await onf.carte(cache, now);
   const carte = read.value;
   const points = carte.sentiers
     .filter((t) => t.statut === "fermé" && t.points.length)
@@ -966,7 +966,7 @@ const CROSSING_KM = 40;
 
 /** Every hike with its trace and every ONF trail, with their state now and where they are; and the island's map of them. */
 export async function buildRandonnees(cache: Cache, now = new Date()): Promise<RandonneesAnswer> {
-  const [read, fires, hauts] = await Promise.all([onf.carte(cache), feux.feuxNow(cache, now), hautsNow(cache, now)]);
+  const [read, fires, hauts] = await Promise.all([onf.carte(cache, now), feux.feuxNow(cache, now), hautsNow(cache, now)]);
   const carte = read.value;
   const byName = new Map<string, onf.Sentier[]>();
   for (const s of carte.sentiers) byName.set(s.nom, [...(byName.get(s.nom) ?? []), s]);
@@ -1232,7 +1232,7 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
 
 /** A hike of OpenStreetMap, from the bundle; the state of the ONF trails it follows, live. */
 export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Date()): Promise<TraceAnswer> {
-  const read = await onf.carte(cache).catch(() => null);
+  const read = await onf.carte(cache, now).catch(() => null);
   const carte = read?.value ?? null;
   const row = carte ? routeRow(r, carte, now) : null;
   const pieces = traces.routePieces(r);
@@ -1355,7 +1355,7 @@ function entry(r: traces.Randonnee, pieces: traces.Point[][], nom: string, carte
 
 /** A hike's GPX, from the bundle: OpenStreetMap as author (ODbL), the ONF trails' state when downloaded, a waypoint where each closed one starts. */
 export async function routeGpx(cache: Cache, origin: string, r: traces.Randonnee, now = new Date()): Promise<string> {
-  const carte = await onf.carte(cache).then((c) => c.value).catch(() => null);
+  const carte = await onf.carte(cache, now).then((c) => c.value).catch(() => null);
   const row = carte ? routeRow(r, carte, now) : null;
   const etat = row ? row.etat : "état des sentiers de l'ONF indisponible au téléchargement";
   // Every piece but one lying on another (Sentier du Trou de Fer, 550 m): a variant stays, the hike's own.
@@ -2114,7 +2114,7 @@ export function withRoadNews(d: TraficAnswer, news: actuSource.Fil | undefined, 
 export async function buildTrafic(cache: Cache, now = new Date()): Promise<TraficAnswer> {
   const [bus, carte, volcan, fuel] = await Promise.all([
     cache.get("web:bus", FRESH_SECONDS, () => buildBus(now, cache)).then((c) => c.value).catch((err) => (console.error("trafic : bus indisponibles", why(err)), null)),
-    onf.carte(cache).then((c) => c.value).catch((err) => (console.error("trafic : routes forestières indisponibles", why(err)), null)),
+    onf.carte(cache, now).then((c) => c.value).catch((err) => (console.error("trafic : routes forestières indisponibles", why(err)), null)),
     cache.peek<VolcanAnswer>(VOLCAN_ETAT, now.getTime() - FRESH_SECONDS * 1000).catch(() => null),
     carburants.prix(cache, now).then((c) => c.value).catch((err) => (console.error("trafic : prix des carburants indisponibles", why(err)), null)),
   ]);

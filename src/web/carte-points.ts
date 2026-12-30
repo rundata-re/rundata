@@ -63,13 +63,16 @@ export const LINGER_MS = 400;
  */
 export const ARM_MS = 300;
 
-/** The bubble's links: the words validated for them. */
+/**
+ * The bubble's links: the words validated for them. Written by the script, never through the page's typography: the
+ * no-break space before « → » is here (typographie.ts' rule), so that the arrow never ends alone on a line.
+ */
 // A marker names another word for its link in `data-pv` (an event's point leads to its announcement), or its own words
 // in `data-pt` (a layer of /carte: « Voir la page Recharge → »).
 export const MOTS = {
-  detail: "Voir la fiche →",
-  commune: "Voir la commune →",
-  annonce: "Voir l'annonce →",
+  detail: "Voir la fiche\u00a0→",
+  commune: "Voir la commune\u00a0→",
+  annonce: "Voir l'annonce\u00a0→",
   site: "Site du lieu",
 };
 

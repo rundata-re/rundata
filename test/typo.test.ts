@@ -22,7 +22,7 @@ const UNITS = "%|‰|°C|°|km\\/h|km²|km|m²|m³|mm|cm|m|GWh|MWh|MW|kWh|kW|hPa
 const slow = (t: string) =>
   t
     .replace(/(?<![\d,./:+\p{L}]|\d[ \u202f])[1-9]\d{0,2}(?:[ \u202f]\d{3})+(?!\d)/gu, (n) => n.replace(/ /g, "\u202f"))
-    .replace(/ (?=[:;?!»])|(?<=«) |(?<=(?<!\p{L})[àÀ]) (?=\d)/gu, "\u00a0")
+    .replace(/ (?=[:;?!»→])|(?<=«) |(?<=(?<!\p{L})[àÀ]) (?=\d)/gu, "\u00a0")
     .replace(new RegExp(`(?<=\\d) (?=(?:${UNITS})(?![\\p{L}\\d]))`, "gu"), "\u00a0");
 const reference = (html: string) => html.replace(new RegExp(`${KEPT.source}|[^<]+`, "g"), (m) => (m.startsWith("<") ? m : slow(m)));
 const kept = (html: string) => html.match(KEPT) ?? [];
@@ -39,6 +39,8 @@ describe("French typography on the pages", () => {
     expect(typo("<p>Le préfet dit « ne montez pas ! » ce soir.</p>")).toBe("<p>Le préfet dit « ne montez pas ! » ce soir.</p>");
     // The colon of an hour, URLs and the spaces already written by hand stay as they are.
     expect(typo("<p>Ouvert à 6:00, voir https://rundata.re/mer?ref=wa, 25\u202fkm, Titre\u00a0: déjà.</p>")).toBe("<p>Ouvert à\u00a06:00, voir https://rundata.re/mer?ref=wa, 25\u202fkm, Titre\u00a0: déjà.</p>");
+    // The arrow at the end of a link stays with its last word, never alone on the next line at 320 px.
+    expect(typo(`<p><a href="/evenements">Tous les événements des deux semaines à venir →</a></p>`)).toBe(`<p><a href="/evenements">Tous les événements des deux semaines à venir\u00a0→</a></p>`);
   });
 
   it("holds « à » to the figure after it: an hour, a distance, an altitude, a capital « À » too", () => {
@@ -78,7 +80,7 @@ describe("French typography on the pages", () => {
       expect(kept(out)).toEqual(kept(html));
       expect(jsonld(out)).toBe(jsonld(html));
       expect(out.replace(/[\u00a0\u202f]/g, " ")).toBe(html.replace(/[\u00a0\u202f]/g, " "));
-      expect(prose(out)).not.toMatch(/ [:;?!»]|« /);
+      expect(prose(out)).not.toMatch(/ [:;?!»→]|« /);
     }
   });
 
@@ -190,7 +192,7 @@ describe("the site's name in the prose", () => {
     expect(nom('<h1><a href="/">rundata.re</a> et rundata.re</h1>')).toBe(`<h1><a href="/">${S}</a> et ${T}</h1>`);
     expect(nom('<abbr title="x">rundata.re</abbr>')).toBe(`<abbr title="x">${S}</abbr>`);
     expect(nom(nom(`<a class="sheet-app" href="/application">Mettre rundata.re sur l'écran d'accueil →</a>`))).toBe(
-      `<a class="sheet-app" href="/application">Mettre ${S} sur l'écran d'accueil →</a>`,
+      `<a class="sheet-app" href="/application">Mettre ${S} sur l'écran d'accueil\u00a0→</a>`,
     );
   });
 

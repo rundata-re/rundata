@@ -4,6 +4,7 @@ import type { AgendaAnswer, PlaceData } from "../src/web/data.js";
 import { type Entree, type Fiche, FICHES, ficheDescription, ficheGardee, ficheIssue, fichePage, fichePassee, fichePath, ficheOf, ficheTerminee, ficheUrls, registre, type Row } from "../src/web/fiche-evenement.js";
 import { eventRow, ficheDe } from "../src/tools/agenda.js";
 import type { Evenement, Seance } from "../src/providers/agenda.js";
+import { hook } from "../src/web/pages.js";
 import { site } from "../src/web/site.js";
 
 const row = (over: Partial<Row> = {}): Row => ({
@@ -312,6 +313,21 @@ describe("an event's page", () => {
           const sent = (await serve(fichePath(over), kept, []))!;
           expect([sent.status, sent.headers.get("location")]).toEqual([301, "https://rundata.re/aujourdhui/saint-pierre"]);
         }
+      });
+
+      it("puts under an event's title neither the agenda's line nor, at 320 px, an arrow alone on its line", async () => {
+        const pages = [
+          await (await serve(path, [], [a]))!.text(),
+          await (await serve(path, [gone], []))!.text(),
+          await (await serve(path, [toCome], [later], ["Mairie de Saint-Pierre : dernière lecture sans succès (le 20/11 à 09:00)"]))!.text(),
+        ];
+        for (const page of pages) {
+          expect(page).not.toContain(`<p class="hook">`);
+          expect(page).toContain(`deux semaines à venir\u00a0→</a>`);
+          expect(page).not.toContain(` →</a>`);
+        }
+        expect(hook("/evenements")).toBe("Ce week-end : concerts, fêtes et marchés, commune par commune.");
+        expect(hook(path)).toBeUndefined();
       });
 
       // 01-02/12/2026: ChatGPT-User waited 4.4 s at the 90th percentile on these pages, their copy past FRESH_SECONDS

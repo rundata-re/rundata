@@ -1,0 +1,1 @@
+La page d'un événement n'a plus sous son titre la phrase de l'agenda, et la flèche d'un lien ne passe plus seule à la ligne sur petit écran.

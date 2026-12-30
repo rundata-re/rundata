@@ -56,6 +56,7 @@ import { script } from "./scripts-declares.js";
 import { gardee } from "./sitemap-gardees.js";
 import { changeeLe, enDirect } from "./dates-pages.js";
 import { TETE_SCRIPT, THEME_SCRIPT } from "./theme.js";
+import { ficheOf } from "./fiches.js";
 
 export const SITE = "rundata.re";
 // The tagline, in Réunion Creole (« l'île en direct »); also on the og:image (scripts/build-og.py).
@@ -562,6 +563,8 @@ const TRACE_HOOK = "La trace à télécharger et l'état du sentier d'après la 
 const PASSE_HOOK = "Ce que les stations de Météo-France ont mesuré pendant son passage.";
 
 export function hook(path: string): string | undefined {
+  // One event's page: its title, date and place say what it is; the agenda's « Ce week-end : … » would read as its own.
+  if (ficheOf(path)) return undefined;
   const trace = /^\/(sentiers|randonnees)\/([a-z0-9-]+)$/.exec(path);
   if (trace && (trace[1] === "sentiers" ? traces.sentier(trace[2]) : traces.randonnee(trace[2]))) return TRACE_HOOK;
   if (PASSES.some((p) => path === `/cyclones/${p.slug}`)) return PASSE_HOOK;

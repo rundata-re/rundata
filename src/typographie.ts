@@ -1,7 +1,7 @@
 /**
  * French typography, one rule for all that is said, the pages (web/typo.ts) and the assistants' answers, instructions
  * and tool descriptions (server.ts): the ordinary space that a phone must not break becomes a no-break one (the brand
- * kit). U+00A0 before « : ; ? ! » », after « « », after the word « à » before a figure (« à 08:00 », « à 3 km ») and
+ * kit). U+00A0 before « : ; ? ! » » and before the « → » that ends a link (never alone on the next line at 320 px), after « « », after the word « à » before a figure (« à 08:00 », « à 3 km ») and
  * between a figure and its unit (« 39 % », « 16,8 mm », « 2,00 € »), after « n° » and « art. » before a figure
  * (« arrêté n° 180 », « art. 2 »); U+202F between the thousands of a quantity
  * (« 3 070 m », « 1 000 km »), as toLocaleString("fr-FR") writes them (tools/format.ts, `nombre`).
@@ -14,7 +14,7 @@ export const NNBSP = " ";
 
 const SPACE = 32;
 const OPEN = 171; // «
-const BEFORE = new Set([58, 59, 63, 33, 187]); // : ; ? ! »
+const BEFORE = new Set([58, 59, 63, 33, 187, 8594]); // : ; ? ! » →
 const A = new Set([224, 192]); // à À
 const LETTER = /\p{L}/u;
 // The units said after a figure; not followed by a letter or a figure, so not « 3 matchs », « 2 mois », « 5 hôtels ».

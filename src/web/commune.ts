@@ -701,6 +701,19 @@ function antennas(p: PlacePage, hs?: Cached<sitesHs.Copie> | null): Live | undef
 const horsService = (hs: Cached<sitesHs.Copie> | null | undefined, p: PlacePage) => ligneTuile(hs ?? null, INSEE[p.nom]);
 
 /**
+ * The collection card's words: the calendar of the day's year once read for the commune, else that it is not found yet
+ * (on 01/01/2027 the card said « d'après le calendrier 2026 » above no day of 2026).
+ */
+export function collecteDit(commune: string, now: Date): string {
+  const e = collecte.epciIn(commune)!;
+  const today = collecte.todayOf(now);
+  const y = collecte.yearOf(today);
+  return collecte.someIn(e, y, commune)
+    ? `ordures ménagères, tri et déchets verts, d'après le calendrier ${y} ${e.du}`
+    : `ordures ménagères, tri et déchets verts : rundata.re n'a pas encore trouvé le calendrier ${y} ${e.du}`;
+}
+
+/**
  * The town hall now. On a holiday, from the calendar's copy of today, said probably closed: its published hours are a
  * week's (11/11/2026 would have shown it open).
  */
@@ -852,7 +865,7 @@ export function communePage(origin: string, p: PlacePage, l: CommuneLive, now = 
       ? [{
         icon: "calendar", nom: "Collecte des déchets", href: `/collecte/${collecte.communeSlug(p.nom)}`, sr: aCommune(p.nom),
         // Its detail whole (entier): cut after three lines on a phone, it lost the calendar's year and whose it is.
-        live: { valeur: "Jour par rue", detail: echappe(`ordures ménagères, tri et déchets verts, d'après le calendrier ${collecte.yearShown(collecte.epciIn(p.nom)!, collecte.todayOf(now), p.nom)} ${collecte.epciOf(collecte.STREETS.find((s) => s.commune === p.nom)!).du}`), entier: true },
+        live: { valeur: "Jour par rue", detail: echappe(collecteDit(p.nom, now)), entier: true },
         foot: `<a href="/collecte/${collecte.communeSlug(p.nom)}">Chercher ma rue →</a>`,
       }]
       : []),

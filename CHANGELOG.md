@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 30 décembre 2026
 
+- Collecte des déchets : au 1er janvier, chaque page dit l'année des calendriers vraiment repris, jamais celle de l'an passé.
 - Pour les IA : dans la journée d'une commune, une mesure d'avant minuit a sa date, et le férié du jour n'est plus compté « dans 0 jour ».
 - Volcan, « Puis-je monter ? » : la carte de l'ONF lue un autre jour, avant minuit par exemple, est dite avec sa date, pas sa seule heure.
 - Sur petit écran, la flèche d'un lien ne passe plus seule à la ligne et la tuile Soleil et calendrier des communes n'est plus coupée.

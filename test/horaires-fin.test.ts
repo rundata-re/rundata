@@ -11,7 +11,7 @@ const body = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].tex
 const est = transit.NETWORKS.estival;
 const [l1] = linesNamed("1", "estival");
 const pats = transit.patternsOf(l1);
-const FIN = "les horaires publiés d'Estival s'arrêtent au jeudi 31 décembre 2026, et ceux d'après ne sont pas encore publiés : aucun départ n'est donné au-delà";
+const FIN = "les horaires publiés d'Estival s'arrêtent au jeudi 31 décembre 2026, et rundata.re n'a pas encore trouvé ceux d'après : aucun départ n'est donné au-delà";
 // Monday 04/01/2027 and Friday 01/01/2027 (a public holiday too), 7h30 in La Réunion.
 const MON = new Date("2027-01-04T03:30:00Z");
 const NEW_YEAR = new Date("2027-01-01T03:30:00Z");

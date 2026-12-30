@@ -47,6 +47,8 @@ describe("a page for each line of Car Jaune, Alternéo and Estival", () => {
     expect(r.headers.get("x-robots-tag")).toBe("noindex");
     expect(html).toMatch(/<meta name="robots" content="noindex/);
     expect(html).toContain("<h1>Ligne S1 Car Jaune</h1>");
+    // The weekday of the day itself, never the day before's (« Mis à jour jeudi 23 octobre » on Friday 23/10, every day).
+    expect(html).toContain("Mis à jour vendredi 23 octobre.");
     expect(html).toContain("St-Benoît / St-Pierre par le Grand Brûlé");
     expect(html).toContain("Gare de St-Benoît\u00a0→ Gare de St-Pierre");
     const first = html.slice(html.indexOf("Gare de St-Benoît\u00a0→ Gare de St-Pierre"));

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-30T16:27:00+04:00", texte: "Pour les IA\u00a0: dans la journée d'une commune, une mesure d'avant minuit a sa date, et le férié du jour n'est plus compté «\u00a0dans 0 jour\u00a0»." },
   { date: "2026-12-30T16:02:00+04:00", texte: "Volcan, «\u00a0Puis-je monter\u00a0?\u00a0»\u00a0: la carte de l'ONF lue un autre jour, avant minuit par exemple, est dite avec sa date, pas sa seule heure." },
   { date: "2026-12-30T15:37:00+04:00", texte: "Sur petit écran, la flèche d'un lien ne passe plus seule à la ligne et la tuile Soleil et calendrier des communes n'est plus coupée." },
   { date: "2026-12-30T14:57:00+04:00", texte: "La page d'un événement à venir n'est plus dite «\u00a0terminée\u00a0» quand son agenda n'a pas pu être relu." },

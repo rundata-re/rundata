@@ -103,7 +103,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Every public holiday named as people say it (« Jour de l'an », « Armistice de 1918 »), the 20 December « Fête de
   // l'abolition de l'esclavage » (24/11/2026).
   // Today's holiday no longer given as the next one (« dans 0 jour »), and « dans 1 jour » (28/12/2026).
-  calendrier: 7,
+  // Nor first in the tool's list of the holidays to come, « dans_jours: 0 » (30/12/2026).
+  calendrier: 8,
   // sensors.social among the air's sources, under ODbL (09/11/2026).
   // MétéoR Océan Indien among the weather's sources, under CC BY-NC (09/11/2026).
   // The news of Saint-Denis and Saint-Pierre, and Le Tampon's agenda, among the sources counted (20/11/2026).

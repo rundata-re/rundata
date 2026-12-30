@@ -603,7 +603,8 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     dry ? waterText : "",
     // Whose weather it is, when not the commune's: the centre's, or the place's own.
     centre ?? (far && meteoDuLieu && w ? `météo ${de(lieu!.nom)}` : ""),
-    t ? `${t} mesurés à ${meteo!.mesure!.heure_mesure.split(" ")[1] ?? meteo!.mesure!.heure_mesure} (station ${meteo!.mesure!.station}${ailleurs(meteo!.mesure!, nom)})` : "",
+    // A measure of another day (before midnight, or a station silent since) with its day, as the page says it.
+    t ? `${t} mesurés ${mesureDite(meteo!.mesure!.heure_mesure, now)} (station ${meteo!.mesure!.station}${ailleurs(meteo!.mesure!, nom)})` : "",
     f?.temperature_min && f.temperature_max
       ? `${forecastAway ? `prévision du centre ${de(nom)}${f.periode ? ` ${f.periode}` : " du jour"}\u00a0: ` : f.periode ? `prévision ${f.periode}\u00a0: ` : "prévision du jour "}${fourchette(f.temperature_min, f.temperature_max)}${f.ciel_en_journee ? `, ${f.ciel_en_journee}` : ""}`
       : "",
@@ -890,6 +891,13 @@ export function noCutSaid(publisher: string, readAt: Date, now: Date): string {
   return `pas d'avis de coupure récent ou à venir ${deNom(publisher)}, lu ${at}`;
 }
 
+
+/** « à 15:30 » for a measure of today (`heure_mesure`, « 30/12 15:30 »), « le 30/12 à 15:30 » for one of another day. */
+function mesureDite(heure: string, now: Date): string {
+  const [jour, temps] = heure.split(" ");
+  if (!temps) return `à ${jour}`;
+  return jour === localTime(now).split(" ")[0] ? `à ${temps}` : `le ${jour} à ${temps}`;
+}
 export async function readCopies(cache: Cache, commune: PlacePage, place: PlacePage, now: Date, background?: Background, vigilance?: Promise<Cached<mf.Vigilance> | null>, held: Partial<Record<Part, Cached<any> | null>> = {}) {
   const parts = Object.entries(copiesOf(commune, place)).filter((e): e is [Part, Copy] => !!e[1]);
   // One read each, as long as the invocation has subrequests left.

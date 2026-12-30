@@ -169,6 +169,15 @@ describe("calendar", () => {
       "Fête nationale", "Assomption", "Toussaint", "Armistice de 1918", "Fête de l'abolition de l'esclavage", "Jour de Noël"]));
   });
 
+  it("says a holiday today once, as today's, and lists only the holidays after it", async () => {
+    const now = new Date("2026-11-01T08:00:00Z");
+    const r = body(await calendrier(cacheAt(now), "Saint-Denis", now));
+    expect(r.resume).toContain("Aujourd'hui est férié : Toussaint.");
+    expect(r.jours_feries.aujourd_hui).toBe("Toussaint");
+    expect(r.jours_feries.prochains[0]).toMatchObject({ nom: "Armistice de 1918", dans_jours: 10 });
+    expect(r.jours_feries.prochains.every((x: { dans_jours: number }) => x.dans_jours > 0)).toBe(true);
+  });
+
   it("writes ordinals as the kit does, and a holiday named by its date once", async () => {
     expect(ordinaux("Vacances après 1ère période")).toBe("Vacances après 1re période");
     expect(ordinaux("Vacances après 3ème période")).toBe("Vacances après 3e période");

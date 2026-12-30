@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Mercredi 30 décembre 2026
 
+- Pages commune : la mairie est dite « sans doute fermée » un jour férié même juste après minuit, sans attendre le calendrier du jour.
 - Les pages des lignes de bus donnent le bon jour de la semaine, qui était celui de la veille.
 - Sentiers : une réouverture que l'ONF annonce pour une année passée est citée comme son texte, avec la date de sa carte.
 - Collecte des déchets : au 1er janvier, chaque page dit l'année des calendriers vraiment repris, jamais celle de l'an passé.

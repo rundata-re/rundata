@@ -1000,6 +1000,12 @@ describe("the summary after the audit of 04/11/2026", () => {
     expect(plain.mairie!.avertissement).toMatch(/jours fériés/);
   });
 
+  it("computes the holiday when the calendar's copy of today lost its holidays", () => {
+    const sansFeries = { value: { ...COPIES.calendrier.value, jours_feries: undefined }, fetchedAt: new Date(ARMISTICE.getTime() - 60_000), stale: false };
+    const r = resume(SAINT_PAUL, { ...COPIES, calendrier: sansFeries } as never, ARMISTICE);
+    expect(r.mairie).toMatchObject({ ouverte: null, jour_ferie: "Aujourd'hui est férié (11 novembre) : la mairie est sans doute fermée, à vérifier auprès d'elle." });
+  });
+
   it("gives a beach the weather of the commune's centre said as such, with how far it is", () => {
     const r = resume(SAINT_PAUL, COPIES as never, NOW, [], { nom: "Boucan Canot", lon: 55.2265, lat: -21.0289 });
     expect(r.meteo).toMatchObject({ lieu: "centre de Saint-Paul" });

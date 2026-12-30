@@ -26,6 +26,7 @@ import * as transit from "../providers/transit.js";
 import * as sante from "../sante/etablissements.js";
 import * as col from "../vie/collecte.js";
 import * as dech from "../vie/decheteries.js";
+import { ferieDuJour } from "../feries.js";
 import * as marches from "../vie/marches.js";
 import * as mf from "../providers/vigilance.js";
 import * as volcanSrc from "../providers/volcan.js";
@@ -530,11 +531,10 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
   const shown = [...events.filter((r) => r.statut), ...events.filter((r) => !r.statut)].slice(0, EVENTS_MAX);
   const mairie = l.commune?.value.mairie;
   const open = mairie ? openNow(mairie, now) : null;
-  // Today's holiday, from the calendar's copy of today (sameDay); without it, computed (feries.ts), as the markets do:
+  // Today's holiday, from the calendar's copy of today (sameDay); without it or its holidays, computed (feries.ts), as the markets do:
   // the copy of the day before is refused at midnight and made again only at 00:10, and the town hall was said « ouvre à
   // 07:30 » on the 01/01 in between.
-  const calcule = marches.ferieDu(today);
-  const ferie = l.calendrier ? (l.calendrier.value.jours_feries?.aujourd_hui ?? undefined) : calcule && calcule[0].toUpperCase() + calcule.slice(1);
+  const ferie = ferieDuJour(today, l.calendrier?.value);
   const volc = l.volcan && VOLCANO_COMMUNES.includes(nom) ? volcano(l.volcan.value) : undefined;
   const sun = cal.sun(today, commune.place.lon, commune.place.lat, cal.horizonDe(commune.place));
   const prod = l.electricite?.value.production;

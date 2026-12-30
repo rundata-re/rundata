@@ -377,7 +377,7 @@ describe("traces GPS", () => {
       expect(t, path).toContain("Le parcours en détail");
       for (const gone of ["La trace GPX s'ouvre", "Communes : contours", "codes compris", "RGE ALTI"]) expect(t, `${path} : ${gone}`).not.toContain(gone);
       expect(t, path).toContain(`${sources} Comment lire une fiche →`);
-      expect(page.match(/<a href="\/randonnees#lire-fiche">Comment lire une fiche →<\/a>/g), path).toHaveLength(1);
+      expect(page.match(/<a href="\/randonnees#lire-fiche">Comment lire une fiche\u00a0→<\/a>/g), path).toHaveLength(1);
       for (const rule of SECURITE) expect(t, `${path} : ${rule}`).toContain(rule);
       // A hike may cross closed trails: said on its page, in a whole sentence, before the safety rules.
       const croise = "Cet itinéraire peut emprunter des sentiers fermés : voir leur état ci-dessus.";

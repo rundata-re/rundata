@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, type Cached, MemoryStore } from "../src/cache.js";
 import type { AgendaAnswer, PlaceData } from "../src/web/data.js";
-import { type Entree, type Fiche, FICHES, ficheDescription, ficheIssue, fichePage, fichePassee, fichePath, ficheOf, ficheTerminee, ficheUrls, registre, type Row } from "../src/web/fiche-evenement.js";
+import { type Entree, type Fiche, FICHES, ficheDescription, ficheGardee, ficheIssue, fichePage, fichePassee, fichePath, ficheOf, ficheTerminee, ficheUrls, registre, type Row } from "../src/web/fiche-evenement.js";
 import { eventRow, ficheDe } from "../src/tools/agenda.js";
 import type { Evenement, Seance } from "../src/providers/agenda.js";
 import { site } from "../src/web/site.js";
@@ -136,10 +136,10 @@ describe("an event's page", () => {
     const a = row({ description: "Un texte." });
     const b = row({ titre: "Atelier d'échecs", fiche: "1ad96848", description: "Un autre texte." });
     const kept = registre(undefined, [a, b], "2026-11-20");
-    // The next reading no longer lists b: its register entry stays, to come, but its address is gone.
-    const rows = [a];
+    // The next reading, which covers b's day, no longer lists b: its register entry stays, to come, but its address is gone.
+    const rows = [a, row({ titre: "Fête du quartier", fiche: "33334444", date: "2026-11-22", quand: "dimanche 22/11" })];
     expect(ficheIssue("/evenements/atelier-d-echecs-1ad96848", "1ad96848", rows, kept, "2026-11-20")).toEqual({ statut: 410 });
-    expect(ficheUrls(kept, "2026-11-20", rows).map(([u]) => u)).toEqual(["/evenements/concert-de-maloya-au-kerveguen-0a1b2c3d"]);
+    expect(ficheUrls(kept, "2026-11-20", rows.slice(0, 1)).map(([u]) => u)).toEqual(["/evenements/concert-de-maloya-au-kerveguen-0a1b2c3d"]);
     // Without the copy (none yet), the register alone, as before.
     expect(ficheUrls(kept, "2026-11-20").length).toBe(2);
   });
@@ -198,6 +198,8 @@ describe("an event's page", () => {
     // Over, its page indexed while to come: sent to its commune.
     const indexee: Fiche = { ...over, texte: true };
     const toCome: Fiche = { ...over, date: "2026-11-28", fin: undefined };
+    // A copy that covers a day after toCome's: its silence on toCome is no longer announcing it.
+    const later = row({ titre: "Fête du quartier", fiche: "33334444", date: "2026-11-29", quand: "dimanche 29/11" });
     const gone: Entree = { f: "0a1b2c3d", fin: "2026-09-01", parti: true };
     const goneIndexee: Entree = { ...gone, commune: "Saint-Pierre" };
 
@@ -224,8 +226,32 @@ describe("an event's page", () => {
       }
       expect(ficheIssue(fichePath(over), "0a1b2c3d", [], [indexee], "2026-11-20", () => false)).toEqual({ passee: indexee });
       expect(ficheIssue(path, "0a1b2c3d", [], [goneIndexee], "2026-11-20", () => false)).toEqual({ statut: 410 });
-      // To come, no longer announced: gone, as before (it did not take place).
-      expect(ficheIssue(path, "0a1b2c3d", [], [{ ...toCome, texte: true }], "2026-11-20")).toEqual({ statut: 410 });
+      // To come, no longer announced by a copy that covers its day: gone, as before (it did not take place).
+      expect(ficheIssue(path, "0a1b2c3d", [later], [{ ...toCome, texte: true }], "2026-11-20")).toEqual({ statut: 410 });
+    });
+
+    it("keeps the page of an event to come a copy leaves out without saying it is no longer announced, never 410", () => {
+      // Seen on 30/12/2026: « Ciné vacances » (Petite-Île, 13/01) answered 410 for a few minutes, then its page again.
+      const x: Fiche = { ...toCome, f: "6b5c107d", titre: "Ciné vacances", date: "2027-01-13", quand: "mercredi 13/01", commune: "Petite-Île", publie_par: "Ville de Petite-Île", lien: "https://www.petite-ile.re/agenda/cine-vacances" };
+      const at = fichePath(x);
+      const autre = row({ titre: "Fête du quartier", fiche: "33334444", date: "2027-01-12", quand: "mardi 12/01" });
+      const later = row({ titre: "Bal", fiche: "55556666", date: "2027-01-14", quand: "jeudi 14/01" });
+      // Its agenda not read this time: the copy's silence says nothing.
+      const nonLus = ["Ville de Petite-Île : lu le 24/12 à 15:06, sans succès depuis (dernier essai le 30/12 à 08:06)"];
+      expect(ficheIssue(at, x.f, [autre, later], [x], "2026-12-30", () => true, nonLus)).toEqual({ gardee: x });
+      expect(ficheIssue("/evenements/autre-6b5c107d", x.f, [autre, later], [x], "2026-12-30", () => true, nonLus)).toEqual({ vers: at });
+      // On the copy's last day, or past it (its two weeks, its first events): left out, not over.
+      expect(ficheIssue(at, x.f, [autre], [x], "2026-12-30")).toEqual({ gardee: x });
+      expect(ficheIssue(at, x.f, [row({ ...autre, date: "2027-01-13" })], [x], "2026-12-30")).toEqual({ gardee: x });
+      expect(ficheIssue(at, x.f, [], [x], "2026-12-30")).toEqual({ gardee: x });
+      // Its agenda read, and the copy past its day: no longer announced.
+      expect(ficheIssue(at, x.f, [autre, later], [x], "2026-12-30")).toEqual({ statut: 410 });
+      expect(ficheIssue(at, x.f, [autre, later], [x], "2026-12-30", () => true, ["Ville de Saint-Denis : dernière lecture sans succès (le 30/12 à 08:30)"])).toEqual({ statut: 410 });
+      const page = ficheGardee("https://rundata.re", x);
+      expect(page).toContain("<h1>Ciné vacances</h1>");
+      expect(page).toContain("mercredi 13/01, Petite-Île");
+      expect(page).toContain('vérifiez sur <a href="https://www.petite-ile.re/agenda/cine-vacances" rel="noopener">la page de Ville de Petite-Île</a> avant de vous déplacer');
+      expect(page).toContain('content="noindex"');
     });
 
     it("sends the key taken from a link with « /index.php/ » on to the event's page (301), never the other way round", () => {
@@ -242,13 +268,13 @@ describe("an event's page", () => {
       expect(ficheIssue(fichePath(r), cle, [a, r], [old], "2026-11-20")).toEqual({ page: r });
       // No longer announced: gone, under both keys.
       const now: Fiche = { ...old, f: cle };
-      expect(ficheIssue(at, ancienne, [a], [old, now], "2026-11-20")).toEqual({ statut: 410 });
-      expect(ficheIssue(fichePath(r), cle, [a], [old, now], "2026-11-20")).toEqual({ statut: 410 });
+      expect(ficheIssue(at, ancienne, [a, later], [old, now], "2026-11-20")).toEqual({ statut: 410 });
+      expect(ficheIssue(fichePath(r), cle, [a, later], [old, now], "2026-11-20")).toEqual({ statut: 410 });
       expect(ficheIssue(at, ancienne, undefined, [old], "2026-11-20")).toEqual({ statut: 503 });
     });
 
     it("says gone (410) an event to come no agenda announces any more, never seen not found (404), and without the copy come back (503)", () => {
-      expect(ficheIssue(path, "0a1b2c3d", [], [toCome], "2026-11-20")).toEqual({ statut: 410 });
+      expect(ficheIssue(path, "0a1b2c3d", [later], [toCome], "2026-11-20")).toEqual({ statut: 410 });
       expect(ficheIssue(path, "0a1b2c3d", [], [], "2026-11-20")).toEqual({ statut: 404 });
       expect(ficheIssue(path, "0a1b2c3d", [], undefined, "2026-11-20")).toEqual({ statut: 404 });
       expect(ficheIssue(path, "0a1b2c3d", undefined, [toCome], "2026-11-20")).toEqual({ statut: 503 });
@@ -258,11 +284,11 @@ describe("an event's page", () => {
     describe("through the site", () => {
       const NOW = new Date("2026-11-20T06:00:00Z");
       afterEach(() => vi.unstubAllGlobals());
-      const serve = (p: string, kept: Entree[] | undefined, rows?: Row[]) => {
+      const serve = (p: string, kept: Entree[] | undefined, rows?: Row[], non_lus?: string[]) => {
         vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
         const store = new MemoryStore();
         const t = NOW.getTime();
-        if (rows) void store.put("web:agenda", { value: copy(rows).value, fetchedAt: t });
+        if (rows) void store.put("web:agenda", { value: { ...copy(rows).value, ...(non_lus && { non_lus }) }, fetchedAt: t });
         if (kept) void store.put(FICHES, { value: kept, fetchedAt: t });
         const pending: Promise<unknown>[] = [];
         return site(new Request(`https://rundata.re${p}`, { headers: { accept: "text/html" } }), new Cache(store, () => t), (x) => void pending.push(x), NOW);
@@ -275,7 +301,11 @@ describe("an event's page", () => {
         const ended = (await serve(path, [gone], []))!;
         expect(ended.status).toBe(410);
         expect(await ended.text()).toContain("Cet événement est terminé");
-        expect((await serve(path, [toCome], []))!.status).toBe(410);
+        expect((await serve(path, [toCome], [later]))!.status).toBe(410);
+        // Its agenda not read in that copy: its page from the register, never 410.
+        const gardee = (await serve(path, [toCome], [later], ["Mairie de Saint-Pierre : dernière lecture sans succès (le 20/11 à 09:00)"]))!;
+        expect(gardee.status).toBe(200);
+        expect(await gardee.text()).toContain(`telle que <span class="ident">rundata.re</span> l'a lue la dernière fois`);
         expect((await serve("/evenements/inconnu-99999999", [over], []))!.status).toBe(404);
         for (const kept of [[indexee], [goneIndexee]]) {
           const sent = (await serve(fichePath(over), kept, []))!;

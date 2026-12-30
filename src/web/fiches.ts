@@ -150,7 +150,20 @@ export type Issue =
   | { vers: string }
   | { commune: string }
   | { passee: Fiche }
+  | { gardee: Fiche }
   | { statut: 404 | 410 | 503 };
+
+/**
+ * Whether the copy's silence on an event to come says it is no longer announced: its agenda was read (none of
+ * `nonLus`, the copy's unread agendas, « Ville de Petite-Île : dernière lecture sans succès … », is its publisher), and
+ * the copy covers its first day (an event at or past the copy's last day may only have been left out of its two weeks,
+ * or of its first PAGE_EVENTS).
+ */
+const plusAnnonce = (x: Fiche, rows: Row[], nonLus: readonly string[]) => {
+  if (nonLus.some((s) => s === x.publie_par || s.startsWith(`${x.publie_par} :`))) return false;
+  const last = rows.reduce((m, r) => (r.date.slice(0, 10) > m ? r.date.slice(0, 10) : m), "");
+  return x.date.slice(0, 10) < last;
+};
 
 /**
  * An event's address, `fiche` its key: its page while the copy lists it; then, from the register, the page saying it
@@ -159,8 +172,10 @@ export type Issue =
  * when `connue` knows the commune. An address with another title is sent on to the page's own (301). Without the copy, an event the register
  * does not say over cannot be told: come back (503), never « over » for one that may be on. A key never seen: 404.
  * An event to come listed under the key that replaced this one (cleActuelle): sent on to it (301).
+ * An event to come the copy leaves out without that saying it is no longer announced (plusAnnonce: its agenda not read,
+ * or past the copy's last day): its page from the register (`gardee`), never 410 for an event that may be on.
  */
-export function ficheIssue(path: string, fiche: string, rows: Row[] | undefined, kept: Entree[] | undefined, today: string, connue: (commune: string) => boolean = () => true): Issue {
+export function ficheIssue(path: string, fiche: string, rows: Row[] | undefined, kept: Entree[] | undefined, today: string, connue: (commune: string) => boolean = () => true, nonLus: readonly string[] = []): Issue {
   const bare = path.replace(/\/$/, "");
   const r = rows?.find((x) => x.fiche === fiche);
   if (r) return bare === fichePath(r) ? { page: r } : { vers: fichePath(r) };
@@ -173,6 +188,7 @@ export function ficheIssue(path: string, fiche: string, rows: Row[] | undefined,
   const cle = x && cleActuelle(x);
   const suite = cle && rows.find((y) => y.fiche === cle);
   if (suite) return { vers: fichePath(suite) };
+  if (x && !plusAnnonce(x, rows, nonLus)) return bare === fichePath(x) ? { gardee: x } : { vers: fichePath(x) };
   return { statut: x ? 410 : 404 };
 }
 

@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-30T15:37:00+04:00", texte: "Sur petit écran, la flèche d'un lien ne passe plus seule à la ligne et la tuile Soleil et calendrier des communes n'est plus coupée." },
   { date: "2026-12-30T14:57:00+04:00", texte: "La page d'un événement à venir n'est plus dite «\u00a0terminée\u00a0» quand son agenda n'a pas pu être relu." },
   { date: "2026-12-29T13:22:00+04:00", texte: "Tuiles Calendrier de l'accueil et des communes\u00a0: sur téléphone, la reprise des cours et le prochain jour férié tiennent sans texte coupé." },
   { date: "2026-12-29T02:28:00+04:00", texte: "Les dates d'une autre année disent leur année, et le Jour de l'an n'est plus annoncé «\u00a0dans 0 jour\u00a0» sur le calendrier." },

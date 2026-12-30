@@ -770,9 +770,10 @@ function sunTimes(p: PlacePage, calendrier: Cached<CalendrierAnswer> | null | un
   const s = cal.sun(day, p.place.lon, p.place.lat, cal.horizonDe(p.place));
   const t = (d: Date) => localTime(d).split(" ")[1];
   // The hours are the big figure: the detail is the island's calendar, short enough for three lines at 390 px, and the
-  // sun's day only when there is no calendar to say.
+  // sun's day only when there is no calendar to say. Whole (`entier`): at 320 px the same line takes four, and three cut
+  // it (« …reprise le 1er février · Jour … », 30/12/2026).
   const c = calendrierCourt(calendrier ?? null, now);
-  return { valeur: `${t(s.lever)}–${t(s.coucher)}`, detail: c ?? `lever et coucher du soleil le ${jourDit(now)}` };
+  return { valeur: `${t(s.lever)}–${t(s.coucher)}`, detail: c ?? `lever et coucher du soleil le ${jourDit(now)}`, entier: true };
 }
 
 /** The commune's own text, when it has one (communes-textes.ts): two paragraphs, fixed, the lead of the band. */

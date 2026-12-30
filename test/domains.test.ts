@@ -203,9 +203,9 @@ describe("commune page", () => {
     expect(tile(page, "Bus")).toContain("à 18:50");
     // The sun's hours in big, the island's calendar under them in three lines at 390 px; the sun's day named, never
     // « aujourd'hui », only when there is no calendar to say.
-    expect(tile(page, "Soleil et calendrier")).toContain(`<p class="td">Vacances, reprise le 26 octobre · Toussaint dans 9\u00a0j</p>`);
+    expect(tile(page, "Soleil et calendrier")).toContain(`<p class="td all">Vacances, reprise le 26 octobre · Toussaint dans 9\u00a0j</p>`);
     const sansCalendrier = communePage(ORIGIN, p, { ...live({ mairie, bus: { gare: true, arrets: [], departs }, velos, sources: [] }), calendrier: null }, NOW);
-    expect(tile(sansCalendrier, "Soleil et calendrier")).toContain(`<p class="td">lever et coucher du soleil le vendredi 23/10</p>`);
+    expect(tile(sansCalendrier, "Soleil et calendrier")).toContain(`<p class="td all">lever et coucher du soleil le vendredi 23/10</p>`);
     expect(tile(page, "Bus")).not.toContain("dans 10 min");
     expect(tile(page, "Bus")).not.toContain("S1");
     expect(tile(page, "Vélos")).toContain(`<p class="tv">6 vélos</p>`);

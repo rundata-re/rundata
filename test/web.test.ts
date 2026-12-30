@@ -562,7 +562,7 @@ describe("commune pages", () => {
     const warm = await serve(isolate(edge), "/aujourdhui/saint-leu");
     expect(warm.used).toBeLessThanOrEqual(20);
     expect((await serve(isolate(), "/aujourdhui/maido")).r.status).toBe(404);
-    expect((await serve(isolate(edge), "/communes/saint-leu")).text).toContain('<a class="btn glass" href="/aujourdhui/saint-leu">La journée à Saint-Leu\u00a0: eau, vigilance, météo, sorties →</a>');
+    expect((await serve(isolate(edge), "/communes/saint-leu")).text).toContain('<a class="btn glass" href="/aujourdhui/saint-leu">La journée à Saint-Leu\u00a0: eau, vigilance, météo, sorties\u00a0→</a>');
     // Without a commune: the list of the communes, to the address it had always.
     const bare = await serve(isolate(), "/aujourdhui");
     expect(bare.r.status).toBe(301);

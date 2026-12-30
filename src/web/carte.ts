@@ -69,7 +69,7 @@ export const MOTS = {
     commune: "Position : la commune seulement, pas l'adresse.",
   } satisfies Record<Precision, string>,
   telecharger: (licence: string) => `Télécharger cette couche (JSON, ${licence})`,
-  voir: (rubrique: string) => `Voir la page ${rubrique} →`,
+  voir: (rubrique: string) => `Voir la page ${rubrique}\u00a0→`,
   // The script's words: {o} the source's organisation, {h} a time.
   ancienne: "Dernière lecture de {o} : {h}. La carte montre celle-là.",
   echec: "La lecture de {o} a échoué : la couche n'est pas affichée.",

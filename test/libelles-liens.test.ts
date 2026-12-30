@@ -34,7 +34,7 @@ describe("links of the same words for two pages", () => {
   it("send « Randonnée » to /randonnees only: the map's closed trails and canyons under « Sentiers fermés », the commune's tile its sector", () => {
     const carte = cartePage(O);
     expect(carte).not.toContain("Voir la page Randonnée");
-    expect(carte.match(/<a href="\/sentiers">Voir la page Sentiers fermés →<\/a>/g)).toHaveLength(2);
+    expect(carte.match(/<a href="\/sentiers">Voir la page Sentiers fermés\u00a0→<\/a>/g)).toHaveLength(2);
     expect(communeHikes(pageOf("le-tampon")!, null)).toEqual({ nom: "Randonnée dans le Sud", href: "/randonnees/sud" });
     expect(communeHikes(pageOf("cilaos")!, null)).toEqual({ nom: "Randonnée à Cilaos", href: "/randonnees/cilaos" });
     const hikes = { value: { randonnees: [], secteurs: [{ secteur: "Nord", communes: ["Saint-Denis"], sentiers: [{ k: "s1", nom: "Sentier A", commune: "Saint-Denis", communes: ["Saint-Denis"], km: 3, etat: "fermé", boucle: false, randonnees: [] }] }], lignes: [], fermes: 1, suivis: 1, sources: [] } as unknown as RandonneesAnswer, fetchedAt: NOW, stale: false };

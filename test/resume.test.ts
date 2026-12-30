@@ -522,7 +522,7 @@ describe("reading the copies", () => {
     // A beach without a weather page of its own: its own weather, as meteo_actuelle and prevision_meteo give it.
     expect(r.meteo).toMatchObject({ lieu: "Boucan-Canot", mesure: { station: "Pointe des Trois-Bassins" } });
     expect(r.meteo.avertissement).toBeUndefined();
-    expect(r.resume).toMatch(/^Saint-Paul, samedi 24 octobre\u00a0; météo de Boucan-Canot\u00a0; 26,9 °C mesurés à 09:18 \(station Pointe des Trois-Bassins\)/);
+    expect(r.resume).toMatch(/^Saint-Paul, samedi 24 octobre\u00a0; météo de Boucan-Canot\u00a0; 26,9 °C mesurés le 22\/10 à 09:18 \(station Pointe des Trois-Bassins\)/);
     expect((await run.settled()).used).toBeLessThanOrEqual(PAGE_BUDGET);
     expect((await run.settled()).refused).toBe(0);
   });
@@ -580,7 +580,7 @@ describe("reading the copies", () => {
       expect(r.meteo.avertissement).toBeUndefined();
       // The forecast at the place (the fixtures' model), not the centre's copy (21 to 29 °C).
       expect(r.meteo.prevision.aujourd_hui).toMatchObject({ periode: "de 14\u00a0h à minuit", temperature_min: "12,7 °C", temperature_max: "20,7 °C" });
-      expect(r.resume).toMatch(/^Saint-Joseph, samedi 24 octobre\u00a0; météo de Grand Coude\u00a0; 21,7 °C mesurés à 09:18 \(station Grand-Coude\)\u00a0; prévision de 14\u00a0h à minuit\u00a0: 12,7 °C à 20,7 °C/);
+      expect(r.resume).toMatch(/^Saint-Joseph, samedi 24 octobre\u00a0; météo de Grand Coude\u00a0; 21,7 °C mesurés le 22\/10 à 09:18 \(station Grand-Coude\)\u00a0; prévision de 14\u00a0h à minuit\u00a0: 12,7 °C à 20,7 °C/);
       expect(r.resume).not.toMatch(/centre/);
       expect(used).toBeLessThanOrEqual(PAGE_BUDGET);
       expect(refused).toBe(0);
@@ -1210,5 +1210,14 @@ describe("a medium linked to its home page (Freedom, as its terms ask)", () => {
     expect(rows.every((x) => x.includes(` · Freedom · ${note}</span>`))).toBe(true);
     const market = html.split("<li>").find((x) => x.includes("Le marché forain déplacé"))!;
     expect(market).not.toContain("accueil de Freedom");
+  });
+});
+
+describe("the measure in the summary", () => {
+  it("gives its day when it was taken another day, before midnight or by a station silent since", () => {
+    // 13:54 on Saturday 24/10, read at 00:05 on Sunday 25/10 in La Réunion.
+    const r = resume(SAINT_PAUL, COPIES as never, new Date("2026-10-24T20:05:00Z"));
+    expect(r.resume).toContain("27,4 °C mesurés le 24/10 à 13:54 (station Saint-Paul)");
+    expect(resume(SAINT_PAUL, COPIES as never, NOW).resume).toContain("27,4 °C mesurés à 13:54 (station Saint-Paul)");
   });
 });

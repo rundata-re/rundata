@@ -20,3 +20,14 @@ export function holidays(year: number): Map<string, string> {
     [`${year}-11-01`, "Toussaint"], [`${year}-11-11`, "11 novembre"], [`${year}-12-20`, "Fèt Kaf"], [`${year}-12-25`, "Noël"],
   ]);
 }
+
+/**
+ * Today's holiday, capitalised: from the calendar's copy of today when it has its holidays, else computed. Without that
+ * copy (refused at midnight, made again a few minutes later, or with its source down), the town hall's week hours were
+ * shown on the 01/01: « ouverte », the hours of a Friday.
+ */
+export function ferieDuJour(day: string, copie?: { jours_feries?: { aujourd_hui?: string | null } } | null): string | undefined {
+  if (copie?.jours_feries) return copie.jours_feries.aujourd_hui ?? undefined;
+  const calcule = holidays(Number(day.slice(0, 4))).get(day);
+  return calcule && calcule[0].toUpperCase() + calcule.slice(1);
+}

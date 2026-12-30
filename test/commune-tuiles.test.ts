@@ -159,8 +159,24 @@ describe("the town hall's tile", () => {
     expect(tile(page(cal("Armistice 1918")), "Mairie")).toContain(`<p class="tv">Sans doute fermée</p>`);
     expect(tile(page(cal("Armistice 1918")), "Mairie")).toContain("jour férié (Armistice 1918)");
     expect(tile(page(cal(null)), "Mairie")).toContain(`<p class="tv">Ouverte à 10:00</p>`);
-    // A calendar of another day says nothing of today.
-    expect(tile(page(cal("Armistice 1918", new Date("2026-11-10T06:00:00Z"))), "Mairie")).toContain(`<p class="tv">Ouverte à 10:00</p>`);
+  });
+
+  it("knows the holiday without the calendar's copy of today, computed, never the weekday's hours", () => {
+    const open = { ...hall, horaires: [{ de: "lundi", a: "vendredi", plages: [["08:00", "16:00"]] as [string, string][] }] };
+    const cal = (jours_feries: unknown, fetchedAt: Date) => ({ value: { jours_feries }, fetchedAt, stale: false }) as never;
+    const page = (at: Date, c?: never) => communePage(ORIGIN, p, { ...commune(at, { mairie: open }), calendrier: c }, at);
+    // Friday 01/01/2027 at 00:20, before the copy of the day is made again: its hours on weekdays, but a holiday.
+    const nouvelAn = new Date("2026-12-31T20:20:00Z");
+    expect(tile(page(nouvelAn), "Mairie")).toContain(`<p class="tv">Sans doute fermée</p>`);
+    expect(tile(page(nouvelAn), "Mairie")).toContain("jour férié (Jour de l&#39;an)");
+    // The copy of the day before says nothing of today: the holiday is computed.
+    expect(tile(page(nouvelAn, cal({ aujourd_hui: null, prochains: [], note: "" }, new Date("2026-12-31T10:00:00Z"))), "Mairie")).toContain("jour férié (Jour de l&#39;an)");
+    // The copy of today, its holidays' source down: computed too.
+    const midi = new Date("2027-01-01T06:00:00Z");
+    expect(tile(page(midi, cal(undefined, midi)), "Mairie")).toContain(`<p class="tv">Sans doute fermée</p>`);
+    // An ordinary day with an old copy that named a holiday: open by its hours.
+    const lendemain = new Date("2026-11-12T06:00:00Z");
+    expect(tile(page(lendemain, cal({ aujourd_hui: "Armistice 1918", prochains: [], note: "" }, new Date("2026-11-11T06:00:00Z"))), "Mairie")).toContain(`<p class="tv">Ouverte à 10:00</p>`);
   });
 });
 

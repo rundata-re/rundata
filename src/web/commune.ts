@@ -11,6 +11,7 @@ import type { Cached } from "../cache.js";
 import { ageMinutes, localTime } from "../geo.js";
 import { normalize } from "../places/resolve.js";
 import * as cal from "../providers/calendrier.js";
+import { ferieDuJour } from "../feries.js";
 import * as mf from "../providers/vigilance.js";
 import * as sante from "../sante/etablissements.js";
 import * as ecoles from "../vie/ecoles.js";
@@ -714,14 +715,14 @@ export function collecteDit(commune: string, now: Date): string {
 }
 
 /**
- * The town hall now. On a holiday, from the calendar's copy of today, said probably closed: its published hours are a
- * week's (11/11/2026 would have shown it open).
+ * The town hall now. On a holiday, from the calendar's copy of today or computed without it, said probably closed: its
+ * published hours are a week's (11/11/2026 would have shown it open).
  */
 function townHall(data: Cached<CommuneData> | null | undefined, now: Date, calendrier?: Cached<CalendrierAnswer> | null): (Live & { etat?: string }) | undefined {
   const o = data?.value.mairie;
   if (!o) return undefined;
   const day = (d: Date) => new Date(d.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
-  const ferie = calendrier && day(calendrier.fetchedAt) === day(now) ? calendrier.value.jours_feries?.aujourd_hui : undefined;
+  const ferie = ferieDuJour(day(now), calendrier && day(calendrier.fetchedAt) === day(now) ? calendrier.value : undefined);
   if (ferie) return { valeur: "Sans doute fermée", etat: "sans doute fermée", detail: html`jour férié (${ferie}) · ${o.adresse}${o.telephone ? html` · ${o.telephone}` : ""}`.texte };
   const open = openNow(o, now);
   const today = hoursOn(o, now);

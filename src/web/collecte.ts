@@ -22,26 +22,31 @@ import { PAGES } from "./places.js";
 import { script } from "./scripts-declares.js";
 
 // The texts of the pages, worded for the site.
-// The titles and a commune's description say the year of the calendars read (vie/collecte.ts yearShown), never the year of
-// the day: people search « collecte des déchets saint-paul 2026 » and « calendrier tco » (wording validated on 24/11/2026).
+// The titles and a commune's description say the year of the calendars read, never a year whose days are not given: people
+// search « collecte des déchets saint-paul 2026 » and « calendrier tco » (wording validated on 24/11/2026). From the 1st
+// of January until the new calendars are read, no year at all (at 00:05 on 01/01/2027 the pages said « 2026 » above
+// no day of 2026, and /collecte « 2027 » of five intercommunalities when one had published).
 const TITLE_MAX = 60;
-const titleAll = (y: number) => `Collecte des déchets ${y} à La Réunion : jours par rue`;
+const yr = (y?: number, before = " ") => (y ? `${before}${y}` : "");
+const titleAll = (y?: number) => `Collecte des déchets${yr(y)} à La Réunion : jours par rue`;
 const H1 = "Quel jour passent les poubelles ?";
 const META = `Ordures ménagères, tri, déchets verts : le jour de collecte rue par rue dans toute l'île sauf Sainte-Rose (TCO, CIREST, CINOR, CASUD, CIVIS).`;
 /** Who collects in a commune whose calendars are read, as the sentences say it; all five on /collecte. */
 const qui = (c?: string) => (c ? col.epciOf(col.STREETS.find((s) => s.commune === c)!).nom : "le TCO, la CIREST, la CINOR, la CASUD et la CIVIS");
-const des = (c?: string) => (c ? col.epciOf(col.STREETS.find((s) => s.commune === c)!).du : "du TCO, de la CIREST, de la CINOR, de la CASUD et de la CIVIS");
+/** The intercommunalities named in the band and the lead: « le TCO », « la CIREST », in their order. */
+const quiDe = (es: col.Epci[]) => col.list(es.map((e) => e.nom));
+const desDe = (es: col.Epci[]) => col.duOf(es).du;
 // Who collects named (« calendrier tco », search audit of 26/12/2026); a long name (La Plaine-des-Palmistes) without it.
-const titleOf = (c: string, y: number) => {
+const titleOf = (c: string, y?: number) => {
   const e = col.epciOf(col.STREETS.find((s) => s.commune === c)!).id.toUpperCase();
-  return [`Collecte des déchets ${c} (${e}) : jours par rue · ${y}`, `Collecte des déchets ${c} : jours par rue · ${y}`].find((t) => t.length <= TITLE_MAX) ?? `Collecte des déchets ${c} ${y} · 974`;
+  return [`Collecte des déchets ${c} (${e}) : jours par rue${yr(y, " · ")}`, `Collecte des déchets ${c} : jours par rue${yr(y, " · ")}`].find((t) => t.length <= TITLE_MAX) ?? `Collecte des déchets ${c}${yr(y)} · 974`;
 };
 const h1Of = (c: string) => `Quel jour passent les poubelles ${a(c)} ?`;
 const COLLECTE = { name: "Collecte des déchets", path: "/collecte" };
 // Past 160 signs (La Plaine-des-Palmistes, 166), without « (974) »: the commune's name says the island.
-const metaFull = (c: string, y: number) => `Calendrier ${y} de collecte des déchets ${a(c)} (974) : ordures ménagères, tri et déchets verts, le jour de passage de votre rue, d'après ${qui(c)}.`;
-const metaOf = (c: string, y: number) => (metaFull(c, y).length <= 160 ? metaFull(c, y) : metaFull(c, y).replace(" (974)", ""));
-const leadOf = (y: number, c?: string) => `Tapez le nom de votre rue : le jour de passage pour les ordures ménagères, le tri et les déchets verts, d'après les calendriers ${y} publiés par ${qui(c)}.`;
+const metaFull = (c: string, y?: number) => `Calendrier${yr(y)} de collecte des déchets ${a(c)} (974) : ordures ménagères, tri et déchets verts, le jour de passage de votre rue, d'après ${qui(c)}.`;
+const metaOf = (c: string, y?: number) => (metaFull(c, y).length <= 160 ? metaFull(c, y) : metaFull(c, y).replace(" (974)", ""));
+const leadOf = (y: number | undefined, by: col.Epci[]) => `Tapez le nom de votre rue : le jour de passage pour les ordures ménagères, le tri et les déchets verts, d'après les calendriers${yr(y)} publiés par ${quiDe(by)}.`;
 const { honesty, communeSlug } = col;
 // With the list just below, and the tool's first words of `a_savoir` (honesty): every commune but Sainte-Rose is read.
 /** « Toutes les communes sauf Sainte-Rose, dont les calendriers ne sont pas publiés en ligne. », the tool's words: under the field, and after a street not found. */
@@ -217,8 +222,10 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
   const missing = who.filter((e) => !col.published(e, today, y, commune));
   // Near the year's end, those whose next year's calendars are not all out yet.
   const ending = col.nearYearEnd(today) ? out.filter((e) => !col.published(e, today, y + 1, commune)) : [];
-  // The year of the calendars read, said in the titles: the latest of those of who collects.
-  const year = Math.max(...who.map((e) => col.yearShown(e, today, commune)));
+  // The year said in the titles, the band and the lead: the day's year once some of its calendars are read, with only those
+  // who published it named; before that no year, and who collects named.
+  const year = out.length ? y : undefined;
+  const by = out.length ? out : who;
   const title = commune ? titleOf(commune, year) : titleAll(year);
   const description = commune ? metaOf(commune, year) : META;
   // A commune's page is about the commune (JSON-LD), by its place in the site's list of communes.
@@ -227,9 +234,9 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
   // crumbBar(), connectorCta(), script(): HTML the site writes itself.
   const band = html`${brut(crumbBar(commune ? `Collecte ${a(commune)}` : "Collecte des déchets", commune ? COLLECTE : undefined))}
 <div class="wrap intro"><div class="pitch">
-  <p class="pill">Calendriers ${des(commune)} · ${year}</p>
+  <p class="pill">Calendriers ${desDe(by)}${yr(year, " · ")}</p>
   <h1>${commune ? h1Of(commune) : H1}</h1>
-  <p class="lead">${leadOf(year, commune)}</p>
+  <p class="lead">${leadOf(year, by)}</p>
   ${tcoNotices(avis, now, commune)}
   <label class="search">Votre rue <input id="rue" type="search" placeholder="Rue, chemin, impasse…" autocomplete="off" aria-describedby="ouest"></label>
   <p class="note" id="ouest">${OUEST}</p>

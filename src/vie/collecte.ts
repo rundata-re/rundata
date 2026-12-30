@@ -10,7 +10,7 @@
  *
  * One file per intercommunality and per year (vie/collecte-jeux.ts). Each one's calendars are those of the year of the
  * day at La Réunion: up to the 31st of December the year's own, from the 1st of January the next year's once
- * published, else « pas encore publiés ». Each intercommunality on its own: one may be on its new year while the
+ * published, else « pas encore trouvés ». Each intercommunality on its own: one may be on its new year while the
  * others are still waiting. Day numbers count from the 1st of January of the first year held (BASE).
  */
 import { normalize } from "../places/resolve.js";
@@ -166,7 +166,7 @@ export const published = (e: Pick<Epci, "id">, today: number, year = yearOf(toda
 /** Whether some of `e`'s calendars of `year` are held (for `commune`, its own). */
 export const someIn = (e: Pick<Epci, "id">, year: number, commune?: string) => pendingIn(e, year, commune).length < (commune ? 1 : (COMMUNES_OF.get(e.id) ?? []).length);
 /**
- * The communes to name in « pas encore publiés pour … »: those still waiting when `e` published `year` for some of its
+ * The communes to name in « pas encore trouvé les calendriers … pour … »: those still waiting when `e` published `year` for some of its
  * communes only, none (the whole intercommunality) when it published none.
  */
 export const pourDe = (e: Pick<Epci, "id">, year: number, commune?: string): string[] | undefined => (someIn(e, year) ? pendingIn(e, year, commune) : undefined);
@@ -219,14 +219,15 @@ export const TCO_CONTACT = "https://www.tco.re/contact";
 /** A year whose calendars are not out: nothing of the year before is applied to it. */
 /** « pour Bras-Panon et La\u00a0Plaine-des-Palmistes »: each commune's name kept on one line (« La » alone at a line's end on a phone). */
 const pourList = (pour?: string[]) => (pour?.length ? ` pour ${list(pour.map((c) => c.replace(/ /g, "\u00a0")))}` : "");
-export const notYet = (e: Pick<Epci, "du">, today: number, pour?: string[]) => `Les calendriers ${yearOf(today)} ${e.du} ne sont pas encore publiés${pourList(pour)} : rundata.re ne peut pas encore donner les jours de collecte.`;
+// « n'a pas encore trouvé », never « pas encore publiés »: rundata.re says what it holds, not what the intercommunality did.
+export const notYet = (e: Pick<Epci, "du">, today: number, pour?: string[]) => `rundata.re n'a pas encore trouvé les calendriers ${yearOf(today)} ${e.du}${pourList(pour)} : il ne peut pas encore donner les jours de collecte.`;
 /**
  * Near the year's end, above the days still given: they hold until the 31st of December. notYet() there read as if no
  * day were given, above the days (24/11/2026). The validated words, whole in the tool's answer too.
  */
-export const untilYearEnd = (e: Pick<Epci, "du">, today: number, pour?: string[]) => `Jours de collecte valables jusqu'au 31 décembre ${yearOf(today)} : les calendriers ${yearOf(today) + 1} ${e.du} ne sont pas encore publiés${pourList(pour)}.`;
+export const untilYearEnd = (e: Pick<Epci, "du">, today: number, pour?: string[]) => `Jours de collecte valables jusqu'au 31 décembre ${yearOf(today)} : rundata.re n'a pas encore trouvé les calendriers ${yearOf(today) + 1} ${e.du}${pourList(pour)}.`;
 /** No day left in the year and the next year's calendars not out: untilYearEnd() without the days it holds for. */
-export const nextNotYet = (e: Pick<Epci, "du">, year: number, pour?: string[]) => `Les calendriers ${year} ${e.du} ne sont pas encore publiés${pourList(pour)}.`;
+export const nextNotYet = (e: Pick<Epci, "du">, year: number, pour?: string[]) => `rundata.re n'a pas encore trouvé les calendriers ${year} ${e.du}${pourList(pour)}.`;
 /**
  * notYet() or untilYearEnd() of several: those that published nothing of `year` in one sentence, each one that published
  * some of its communes in its own, naming those still waiting (`commune` alone on its page).
@@ -268,7 +269,7 @@ const wd = (n: number) => dateOf(n).getUTCDay();
 const dm = (n: number) => `${dateOf(n).getUTCDate()}/${dateOf(n).getUTCMonth() + 1}`;
 /** « jeudi 12/11 ». */
 const dayFr = (n: number) => `${WEEKDAYS[wd(n)]} ${dm(n)}`;
-const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}` : xs[0] ?? "");
+export const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}` : xs[0] ?? "");
 
 /** The weekdays a collection keeps week after week in the coming eight weeks (a holiday's shift aside). */
 function weekly(days: number[], today: number): number[] | undefined {

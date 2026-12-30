@@ -32,6 +32,12 @@ const page = (commune?: string) => `https://rundata.re/collecte${commune ? `/${c
 // The validated line for a commune, without a street.
 const communeLine = (commune: string) => `Collecte des déchets : le jour de votre rue sur rundata.re/collecte/${communeSlug(commune)}.`;
 
+/** After a commune's line, as its page says it: its calendars of the day's year not found yet (from the 1st of January). */
+const notYetIn = (commune: string, today: number) => {
+  const e = col.epciIn(commune);
+  return e && !col.published(e, today, undefined, commune) ? ` ${col.notYet(e, today, col.pourDe(e, col.yearOf(today), commune))}` : "";
+};
+
 /** The commune of the West or the East `lieu` names, and the street it gives besides (number and commune left out). */
 export function parseLieu(lieu: string): { commune?: string; rue: string } {
   const flat = normalize(lieu);
@@ -71,7 +77,7 @@ export function collecteAnswer(lieu: string | undefined, now = new Date(), avis?
   }
   if (rue.length < 3) {
     return said(commune, {
-      resume: commune ? communeLine(commune) : `Le jour de collecte se donne rue par rue : précisez la rue et la commune (Saint-Paul, La Possession, Saint-Leu, Le Port, Trois-Bassins, Saint-André, Bras-Panon, Saint-Benoît, Salazie, La Plaine-des-Palmistes, Saint-Denis, Sainte-Marie, Sainte-Suzanne, Le Tampon, Saint-Joseph, Saint-Philippe, L'Entre-Deux, Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons ou Cilaos). ${honesty(today)}`,
+      resume: commune ? communeLine(commune) + notYetIn(commune, today) : `Le jour de collecte se donne rue par rue : précisez la rue et la commune (Saint-Paul, La Possession, Saint-Leu, Le Port, Trois-Bassins, Saint-André, Bras-Panon, Saint-Benoît, Salazie, La Plaine-des-Palmistes, Saint-Denis, Sainte-Marie, Sainte-Suzanne, Le Tampon, Saint-Joseph, Saint-Philippe, L'Entre-Deux, Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons ou Cilaos). ${honesty(today)}`,
       page: page(commune),
       ...base,
     });

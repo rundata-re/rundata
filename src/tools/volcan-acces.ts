@@ -78,6 +78,7 @@ const LEAD = /^[→•▪\-–]\s*/;
 // lava flows from the road, the stops on the RN2.
 const BANS = [/reste interdit jusqu.à nouvel ordre/i, /danger mortel/i, /interdit de s.écarter de la route/i, /arrêts intempestifs sur la RN ?2/i];
 const hour = (d: Date) => localTime(d).split(" ")[1];
+const jourDe = (d: Date) => localTime(d).split(" ")[0];
 const SAID: Record<string, string> = { ferme: "interdit", fermé: "interdit", ouvert: "ouvert" };
 
 /** A sentence as quoted: its linking words left out (« En conséquence, … »), no full stop inside the quotes. */
@@ -88,9 +89,10 @@ function quote(s: string): string {
 
 /**
  * The lines for `niveau`, the level in force; `p`: the prefecture's release it comes from, `phrases` its sentences;
- * `carte`: the ONF's map as last read (never built here). Undefined `niveau`: the level could not be read.
+ * `carte`: the ONF's map as last read (never built here). Undefined `niveau`: the level could not be read. `now`: the
+ * time of the answer, for the day of the map's reading.
  */
-export function acces(niveau: string | undefined, p: volcan.Phase | undefined, phrases: string[] | undefined, carte: Cached<onf.Carte> | undefined): Acces {
+export function acces(niveau: string | undefined, p: volcan.Phase | undefined, phrases: string[] | undefined, carte: Cached<onf.Carte> | undefined, now = new Date()): Acces {
   const lignes: Ligne[] = [];
   const said = phrases ?? [];
   const release = p && { source: `communiqué de la préfecture du ${dayOf(p.jour)}`, lien: p.lien };
@@ -135,7 +137,8 @@ export function acces(niveau: string | undefined, p: volcan.Phase | undefined, p
   const road = said.find((x) => /route (forestière )?du volcan|\bRF ?0?5\b|route forestière n° ?5/i.test(x));
   const base = `Route du volcan (route forestière depuis Bourg-Murat) : ${road ? quote(road) : "le communiqué n'en dit rien"}`;
   const roads = carte?.value.routes.filter((r) => ROAD.test(r.nom)) ?? [];
-  const read = carte && `carte lue à ${hour(carte.fetchedAt)}`;
+  // Its hour alone when read today; read another day (a reading before midnight, an ONF silent since), its day too.
+  const read = carte && `carte lue ${jourDe(carte.fetchedAt) === jourDe(now) ? "" : `le ${jourDe(carte.fetchedAt)} `}à ${hour(carte.fetchedAt)}`;
   lignes.push(
     !roads.length
       ? { lieu: "Route du volcan", texte: `${base}. ${cap(VERIFIER)}.` }

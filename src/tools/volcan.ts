@@ -433,7 +433,7 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
   const atRelease = !!o.niveauOvpf && !!given && /^Alerte/.test(given.niveau);
   const release = o.niveauOvpf && !atRelease ? undefined : given;
   const phrases = release ? await volcan.releaseText(cache, release, now.getTime()) : undefined;
-  const lines = acces(atRelease ? given!.niveau : niveau, release, phrases, carte);
+  const lines = acces(atRelease ? given!.niveau : niveau, release, phrases, carte, now);
   const monter = atRelease ? { ...lines, avant: `Les lignes ci-dessous citent le communiqué de la préfecture du ${dayOf(given!.jour)}, au niveau « ${asWritten(given!)} ».` } : lines;
   const defini = niveau ? definition(niveau) : undefined;
   const enclos = enclosOf(o);

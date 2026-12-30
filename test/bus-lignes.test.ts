@@ -48,8 +48,8 @@ describe("a page for each line of Car Jaune, Alternéo and Estival", () => {
     expect(html).toMatch(/<meta name="robots" content="noindex/);
     expect(html).toContain("<h1>Ligne S1 Car Jaune</h1>");
     expect(html).toContain("St-Benoît / St-Pierre par le Grand Brûlé");
-    expect(html).toContain("Gare de St-Benoît → Gare de St-Pierre");
-    const first = html.slice(html.indexOf("Gare de St-Benoît → Gare de St-Pierre"));
+    expect(html).toContain("Gare de St-Benoît\u00a0→ Gare de St-Pierre");
+    const first = html.slice(html.indexOf("Gare de St-Benoît\u00a0→ Gare de St-Pierre"));
     const stops = [...first.slice(0, first.indexOf("</ol>")).matchAll(/<a href="\/bus\/arret\/([^"]+)">/g)].map((m) => m[1]);
     expect(stops).toHaveLength(31);
     for (const s of stops) expect(transit.stopPages().has(s), s).toBe(true);

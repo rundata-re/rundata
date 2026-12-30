@@ -35,7 +35,7 @@ describe("who makes rundata.re, the connector's page, the legal notice, the 404 
     const tab = mcp.slice(mcp.indexOf('<div class="tab t-gemini">'), mcp.indexOf('<div class="tab t-meta">'));
     expect(tab).toContain("<b>Aux États-Unis seulement, pour l'instant.</b> Google ouvre les applications personnalisées de Gemini aux personnes de 18 ans et plus");
     expect(tab).toContain("compte Google personnel (pas un compte professionnel ou scolaire), avec l'historique de Gemini activé et Gemini en anglais.");
-    expect(tab).toContain("<b>Settings → Connected Apps</b>, cliquez sur <b>Add a custom app</b>, collez l'adresse, puis <b>Next</b>.");
+    expect(tab).toContain("<b>Settings\u00a0→ Connected Apps</b>, cliquez sur <b>Add a custom app</b>, collez l'adresse, puis <b>Next</b>.");
     expect(tab).toContain("tapez <b>@</b> et choisissez");
     // Not tried: the option was not offered outside the United States (26/12/2026); said, nothing claimed.
     expect(tab).toContain("Nous n'avons pas pu l'essayer nous-mêmes.</p></div>");
@@ -45,11 +45,11 @@ describe("who makes rundata.re, the connector's page, the legal notice, the 404 
 
   it("sends Claude's users to its directory's card first, the custom connector as the other way, on /mcp", async () => {
     const FICHE = "https://claude.ai/directory/rundata-re";
-    const AUTRE = "<p><b>Autre façon\u00a0:</b> <b>Personnaliser → Connecteurs → + → Ajouter un connecteur personnalisé</b>, avec l'adresse ci-dessus (sur l'offre gratuite, un seul connecteur personnalisé).</p>";
+    const AUTRE = "<p><b>Autre façon\u00a0:</b> <b>Personnaliser\u00a0→ Connecteurs\u00a0→ +\u00a0→ Ajouter un connecteur personnalisé</b>, avec l'adresse ci-dessus (sur l'offre gratuite, un seul connecteur personnalisé).</p>";
     // The steps are on /mcp only: the home page leads there (its short card).
     const home = await (await handle(get("/", BROWSER), new Cache())).text();
     expect(home).not.toContain('class="tab t-claude"');
-    expect(home).toContain('<a href="/mcp">Brancher mon IA →</a>');
+    expect(home).toContain('<a href="/mcp">Brancher mon IA\u00a0→</a>');
     const mcp = await (await handle(get("/mcp", BROWSER), new Cache())).text();
     expect(mcp).toContain(`<div class="card"><h3>Claude</h3><p><b>Offre\u00a0:</b> toutes, y compris la gratuite.</p><p><b>Où\u00a0:</b> <span class="ident">rundata.re</span> est disponible dans l'annuaire des connecteurs de Claude\u00a0: <a href="${FICHE}">ouvrez sa fiche</a>, puis <b>Connecter</b>.</p>${AUTRE}</div>`);
     // The steps: the card first, then the address.
@@ -90,7 +90,7 @@ describe("who makes rundata.re, the connector's page, the legal notice, the 404 
     for (const a of ["<h3>Claude</h3>", "<h3>ChatGPT</h3>", "<h3>Le Chat</h3>", 'datetime="2026-11-02"', 'href="/confidentialite"', 'href="/conditions"']) expect(page).toContain(a);
     expect(page.match(/<meta name="description" content="([^"]*)"/)![1].length).toBeLessThanOrEqual(DESCRIPTION_MAX);
     // ChatGPT answers with its own weather unless rundata.re is named: the card says to name it, no-break spaces as sent.
-    expect(page).toContain("<b>Plugins → Ajouter → Ajouter un serveur MCP personnalisé</b>.</p>");
+    expect(page).toContain("<b>Plugins\u00a0→ Ajouter\u00a0→ Ajouter un serveur MCP personnalisé</b>.</p>");
     expect(page).toContain("<p><b>Ensuite\u00a0:</b> nommez <span class=\"ident\">rundata.re</span> dans la question («\u00a0Avec <span class=\"ident\">rundata.re</span>\u00a0: …\u00a0») ou tapez <b>@</b> et choisissez-le.</p></div>");
     expect(hits).toMatchObject([{ kind: "page", name: "/mcp", status: 200 }]);
     // HEAD from a link preview: the page too.

@@ -217,6 +217,29 @@ export async function lire(): Promise<Carte> {
   };
 }
 
-export async function carte(cache: Cache): Promise<Cached<Carte>> {
-  return cache.get(KEY, FRESH_SECONDS, lire);
+/** The year of a day at La Réunion (UTC+4). */
+const yearAt = (t: Date) => new Date(t.getTime() + 4 * 3600_000).getUTCFullYear();
+/** « 30/12/2026 »: the day of the map at La Réunion. */
+const dayOfMap = (iso: string) => new Date(Date.parse(iso) + 4 * 3600_000).toISOString().slice(0, 10).split("-").reverse().join("/");
+/**
+ * A reopening the ONF announces for a year gone (« Réouverture 2026 » read on 01/01/2027): its words kept as they are,
+ * said as the ONF's with the day of its map, never corrected nor taken for this year's.
+ */
+export function dite(info: string | undefined, now: Date, miseAJour?: string): string | undefined {
+  if (!info || !/r[ée]ouverture/i.test(info)) return info;
+  const years = [...info.matchAll(/\b(20\d\d)\b/g)].map((m) => Number(m[1]));
+  if (!years.length || Math.max(...years) >= yearAt(now)) return info;
+  return `${info} (d'après la carte de l'ONF${miseAJour ? ` du ${dayOfMap(miseAJour)}` : ""})`;
+}
+/** The map with dite() on each notice, for the day `now`. */
+export const ditePour = (c: Carte, now: Date): Carte => ({
+  ...c,
+  sentiers: c.sentiers.map((s) => (dite(s.info, now, c.mise_a_jour) === s.info ? s : { ...s, info: dite(s.info, now, c.mise_a_jour) })),
+  routes: c.routes.map((r) => (dite(r.info, now, c.mise_a_jour) === r.info ? r : { ...r, info: dite(r.info, now, c.mise_a_jour) })),
+});
+
+/** The ONF's map, its reopenings of a year gone said as its own (dite()) on the day `now`. */
+export async function carte(cache: Cache, now = new Date()): Promise<Cached<Carte>> {
+  const c = await cache.get(KEY, FRESH_SECONDS, lire);
+  return { ...c, value: ditePour(c.value, now) };
 }

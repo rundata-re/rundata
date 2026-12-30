@@ -669,7 +669,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   // The fires seen by satellite, beside the trails: nothing without FIRMS's key (providers/feux.ts).
   const seen = feux.feuxNow(cache, now);
   try {
-    carte = (await onf.carte(cache)).value;
+    carte = (await onf.carte(cache, now)).value;
   } catch (err) {
     console.error(`source ${onf.SOURCE.id} indisponible:`, why(err));
     return { ...text({ erreur: "La carte des sentiers de l'ONF ne répond pas pour le moment.", consulter: onf.SOURCE.url }), isError: true };

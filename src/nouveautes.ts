@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-30T16:52:00+04:00", texte: "Sentiers\u00a0: une réouverture que l'ONF annonce pour une année passée est citée comme son texte, avec la date de sa carte." },
   { date: "2026-12-30T16:32:00+04:00", texte: "Collecte des déchets\u00a0: au 1er janvier, chaque page dit l'année des calendriers vraiment repris, jamais celle de l'an passé." },
   { date: "2026-12-30T16:27:00+04:00", texte: "Pour les IA\u00a0: dans la journée d'une commune, une mesure d'avant minuit a sa date, et le férié du jour n'est plus compté «\u00a0dans 0 jour\u00a0»." },
   { date: "2026-12-30T16:02:00+04:00", texte: "Volcan, «\u00a0Puis-je monter\u00a0?\u00a0»\u00a0: la carte de l'ONF lue un autre jour, avant minuit par exemple, est dite avec sa date, pas sa seule heure." },

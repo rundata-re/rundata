@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { motifs, nuance, ouvertWeekEnd, parseRoads, parseTrails, raison, SOURCE } from "../src/providers/sentiers.js";
+import { dite, motifs, nuance, ouvertWeekEnd, parseRoads, parseTrails, raison, SOURCE } from "../src/providers/sentiers.js";
 import { sentiersRandonnee, trailKm, trailsNamed, warning } from "../src/tools/sentiers.js";
 import { buildRandonnees, buildSentiers, OUVERT_ONF, type SentiersAnswer, type TraceAnswer } from "../src/web/data.js";
 import { communeHikes } from "../src/web/liens.js";
@@ -41,6 +41,34 @@ describe("sentiers de randonnée", () => {
     expect(body(await sentiersRandonnee(c, undefined, at)).carte_mise_a_jour).toBe("01/01/2027 (ONF)");
     expect((await buildSentiers(c, at)).carte_mise_a_jour).toBe("01/01/2027 (ONF)");
     expect((await buildRandonnees(c, at)).carte_mise_a_jour).toMatch(/^2026-12-31T20:10/);
+  });
+
+  it("says a reopening announced for a year gone as the ONF's, with its map's day, in the tool and on /sentiers as on /randonnees", async () => {
+    // The map edited on 30/12/2026 in La Réunion, read on 01/01/2027 at 00:05: « Réouverture 2026 » is the ONF's, never corrected.
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/5/query")) return new Response(fixture("sentiers.json"));
+      if (url.includes("/4/query")) return new Response(fixture("routes.json"));
+      return new Response(JSON.stringify({ editingInfo: { dataLastEditDate: Date.parse("2026-12-30T07:00:00Z") } }));
+    });
+    const said = "Réouverture 2026 (d'après la carte de l'ONF du 30/12/2026)";
+    const jan = new Date("2026-12-31T20:05:00Z");
+    const c = new Cache(new MemoryStore(), () => jan.getTime());
+    const tool = JSON.stringify(body(await sentiersRandonnee(c, undefined, jan)));
+    expect(tool).toContain(said);
+    expect(tool).not.toMatch(/Réouverture 2026"/);
+    expect(JSON.stringify(await buildSentiers(c, jan))).toContain(said);
+    expect(JSON.stringify(await buildRandonnees(c, jan))).toContain(said);
+    // The 31st at 23:59 the year is this one: the map's words alone, as before.
+    const dec = new Date("2026-12-31T19:59:00Z");
+    const d = new Cache(new MemoryStore(), () => dec.getTime());
+    const before = JSON.stringify(body(await sentiersRandonnee(d, undefined, dec)));
+    expect(before).toContain('"Réouverture 2026"');
+    expect(before).not.toContain("d'après la carte de l'ONF du");
+    // Only a reopening, only a year gone; without the map's day, the ONF named alone.
+    expect(dite("Réouverture 2027", jan, "2026-12-30T07:00:00Z")).toBe("Réouverture 2027");
+    expect(dite("Fermé le 02/06/2025", jan, "2026-12-30T07:00:00Z")).toBe("Fermé le 02/06/2025");
+    expect(dite("Réouverture prévisionnelle", jan)).toBe("Réouverture prévisionnelle");
+    expect(dite("Réouverture 2026", jan)).toBe("Réouverture 2026 (d'après la carte de l'ONF)");
   });
 
   it("keeps a cirque's trails, their lengths and its hikes as its page /randonnees/<secteur> does (20/11/2026)", async () => {

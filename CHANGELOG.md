@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Mercredi 30 décembre 2026
+
+- La page d'un événement à venir n'est plus dite « terminée » quand son agenda n'a pas pu être relu.
+
 ## Mardi 29 décembre 2026
 
 - Tuiles Calendrier de l'accueil et des communes : sur téléphone, la reprise des cours et le prochain jour férié tiennent sans texte coupé.

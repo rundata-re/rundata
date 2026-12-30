@@ -74,7 +74,7 @@ import {
 import { dessinsAccueil } from "./accueil-dessins.js";
 import { OLD_MINUTES } from "../tools/meteo.js";
 import { COMMUNES, communePage, communesPage, electionsPage, electionsPath } from "./commune.js";
-import { type Entree, FICHES, ficheAttente, ficheIssue, fichePage, fichePassee, ficheOf, ficheTerminee } from "./fiche-evenement.js";
+import { type Entree, FICHES, ficheAttente, ficheGardee, ficheIssue, fichePage, fichePassee, ficheOf, ficheTerminee } from "./fiche-evenement.js";
 import { buildEmploi, EMPLOI_TUILE, emploiPage } from "./emploi.js";
 import { buildMarches, marchesPage } from "./marches-publics.js";
 import { actualitesPage, bornesPage, busOutran, busPage, coupuresPage, daePage, eauPage, electricitePage, randonneesPage, secheressePage, tracePage, velosPage } from "./domains.js";
@@ -1082,7 +1082,9 @@ async function pages(request: Request, cache: Cache, background: Background, now
     const rows = (data?.value as AgendaAnswer | undefined)?.evenements;
     // The register is read only for an event the copy does not list (over, or an address never known).
     const kept = rows?.some((x) => x.fiche === fiche) ? undefined : await cache.kept<Entree[]>(FICHES).catch(() => undefined);
-    const issue = ficheIssue(path, fiche, data ? (rows ?? []) : undefined, kept?.value, localDay(now), (nom) => COMMUNES.some((p) => p.nom === nom));
+    const copie = data?.value as AgendaAnswer | undefined;
+    const nonLus = [...(copie?.non_lus ?? []), ...(copie?.indisponible ?? []), ...(copie?.illisibles ?? [])];
+    const issue = ficheIssue(path, fiche, data ? (rows ?? []) : undefined, kept?.value, localDay(now), (nom) => COMMUNES.some((p) => p.nom === nom), nonLus);
     if ("vers" in issue) return Response.redirect(`${origin}${issue.vers}`, 301);
     // Over, its page once indexed: its commune's day, with its next outings (23/11/2026: a page that only said « a eu
     // lieu » lost the visitors a search engine still sent to it).
@@ -1094,6 +1096,7 @@ async function pages(request: Request, cache: Cache, background: Background, now
       return page(path, () => fichePage(origin, r, data!, meteo?.value, a), data, background, [rebuild(cache, d.key, () => d.build(cache, now))]);
     }
     if ("passee" in issue) return new Response(fichePassee(origin, issue.passee, a), { headers: { ...HTML } });
+    if ("gardee" in issue) return new Response(ficheGardee(origin, issue.gardee, a), { headers: { ...HTML } });
     if (issue.statut === 503) return new Response(ficheAttente(origin, path, a), { status: 503, headers: { ...HTML, "cache-control": "no-store", "retry-after": "30" } });
     if (issue.statut === 404) return (await missing());
     return new Response(ficheTerminee(origin, path, a), { status: 410, headers: { ...HTML } });

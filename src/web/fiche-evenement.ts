@@ -149,6 +149,29 @@ export function fichePassee(origin: string, x: Fiche, alerte?: Alerte): string {
   return layout(origin, { title, description, path, noindex: true, jsonld: [jsonld], alerte }, band.texte, body.texte);
 }
 
+/**
+ * An event to come the copy leaves out, its agenda not read this time or the event past the copy's two weeks
+ * (fiches.ts, ficheIssue): what the register kept of it, in noindex, with the link to its announcement.
+ */
+export function ficheGardee(origin: string, x: Fiche, alerte?: Alerte): string {
+  const path = fichePath(x);
+  const c = communeOf(x.commune);
+  const title = `${x.titre}${x.commune ? `, ${x.commune}` : ""} (${jj(x.date)})`;
+  const description = `${x.titre} : ${x.quand}${x.commune ? ` ${a(x.commune)}` : ""}, d'après ${x.publie_par}.`;
+  const { bar, jsonld } = crumbs(origin, x.titre, path);
+  const band = html`${bar}
+<div class="wrap intro solo"><div class="pitch">
+  <h1>${x.titre}</h1>
+  <p class="lead" data-sortie>${x.quand}${x.lieu ? html`<br>${x.lieu}` : ""}${x.commune && !x.lieu?.includes(x.commune) ? html`, ${x.commune}` : ""}${x.lien ? html` · <a href="${href(x.lien)}" rel="noopener">${x.publie_par}</a>` : ""}</p>
+</div></div>`;
+  const body = html`<section style="max-width:44rem;display:grid;gap:1rem" data-sortie>
+  <p class="note">L'annonce telle que rundata.re l'a lue la dernière fois. Avant de vous déplacer, ${x.lien ? html`vérifiez sur sa source : <a href="${href(x.lien)}" rel="noopener">${x.publie_par}</a>` : html`vérifiez auprès de sa source : ${x.publie_par}`}.</p>
+  ${c ? html`<p><a href="/aujourdhui/${c.slug}">Les prochaines sorties ${a(c.nom)} →</a></p>` : ""}
+  <p><a href="/evenements">Tous les événements des deux semaines à venir →</a></p>
+</section>`;
+  return layout(origin, { title, description, path, noindex: true, jsonld: [jsonld], alerte }, band.texte, body.texte);
+}
+
 /** Gone (410): over for more than 30 days, or no longer announced by any agenda read. */
 export function ficheTerminee(origin: string, path: string, alerte?: Alerte): string {
   const title = "Événement terminé";

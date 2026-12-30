@@ -250,7 +250,8 @@ describe("an event's page", () => {
       const page = ficheGardee("https://rundata.re", x);
       expect(page).toContain("<h1>Ciné vacances</h1>");
       expect(page).toContain("mercredi 13/01, Petite-Île");
-      expect(page).toContain('vérifiez sur <a href="https://www.petite-ile.re/agenda/cine-vacances" rel="noopener">la page de Ville de Petite-Île</a> avant de vous déplacer');
+      expect(page).toContain(`L'annonce telle que rundata.re l'a lue la dernière fois. Avant de vous déplacer, vérifiez sur sa source : <a href="https://www.petite-ile.re/agenda/cine-vacances" rel="noopener">Ville de Petite-Île</a>.`);
+      expect(ficheGardee("https://rundata.re", { ...x, lien: undefined })).toContain("Avant de vous déplacer, vérifiez auprès de sa source : Ville de Petite-Île.");
       expect(page).toContain('content="noindex"');
     });
 
@@ -305,7 +306,7 @@ describe("an event's page", () => {
         // Its agenda not read in that copy: its page from the register, never 410.
         const gardee = (await serve(path, [toCome], [later], ["Mairie de Saint-Pierre : dernière lecture sans succès (le 20/11 à 09:00)"]))!;
         expect(gardee.status).toBe(200);
-        expect(await gardee.text()).toContain(`telle que <span class="ident">rundata.re</span> l'a lue la dernière fois`);
+        expect(await gardee.text()).toContain(`telle que <span class="ident">rundata.re</span> l'a lue la dernière fois. Avant de vous déplacer, vérifiez auprès de sa source\u00a0: Mairie de Saint-Pierre.`);
         expect((await serve("/evenements/inconnu-99999999", [over], []))!.status).toBe(404);
         for (const kept of [[indexee], [goneIndexee]]) {
           const sent = (await serve(fichePath(over), kept, []))!;

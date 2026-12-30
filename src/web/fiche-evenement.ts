@@ -165,7 +165,7 @@ export function ficheGardee(origin: string, x: Fiche, alerte?: Alerte): string {
   <p class="lead" data-sortie>${x.quand}${x.lieu ? html`<br>${x.lieu}` : ""}${x.commune && !x.lieu?.includes(x.commune) ? html`, ${x.commune}` : ""}${x.lien ? html` · <a href="${href(x.lien)}" rel="noopener">${x.publie_par}</a>` : ""}</p>
 </div></div>`;
   const body = html`<section style="max-width:44rem;display:grid;gap:1rem" data-sortie>
-  <p class="note">L'annonce telle que rundata.re l'a lue la dernière fois : ${x.lien ? html`vérifiez sur <a href="${href(x.lien)}" rel="noopener">la page de ${x.publie_par}</a>` : html`vérifiez auprès de ${x.publie_par}`} avant de vous déplacer.</p>
+  <p class="note">L'annonce telle que rundata.re l'a lue la dernière fois. Avant de vous déplacer, ${x.lien ? html`vérifiez sur sa source : <a href="${href(x.lien)}" rel="noopener">${x.publie_par}</a>` : html`vérifiez auprès de sa source : ${x.publie_par}`}.</p>
   ${c ? html`<p><a href="/aujourdhui/${c.slug}">Les prochaines sorties ${a(c.nom)} →</a></p>` : ""}
   <p><a href="/evenements">Tous les événements des deux semaines à venir →</a></p>
 </section>`;

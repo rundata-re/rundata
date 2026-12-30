@@ -1,1 +1,0 @@
-La page d'un événement à venir n'est plus dite « terminée » quand son agenda n'a pas pu être relu.

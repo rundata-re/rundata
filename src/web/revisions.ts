@@ -382,7 +382,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The IPGP's site no longer said silent once its bulletin or its camera is read there again (18/12/2026).
   // The camera's picture announced only while one is read or kept in KV, the route serving it (20/12/2026).
   // The prefecture's release dated with its year, « communiqué du 26/10/2026 » (28/12/2026).
-  volcan: 25,
+  // The ONF's map read another day said with its day, « carte lue le 30/12 à 14:45 » (30/12/2026).
+  volcan: 26,
 };
 
 /**

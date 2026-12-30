@@ -55,7 +55,7 @@ describe("« Puis-je monter au volcan ? »", () => {
   });
 
   it("says each place as the texts do in alert 1, never « ouverte » by deduction", () => {
-    const m = acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte());
+    const m = acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte(), NOW);
     expect(m.lignes.map(lineText)).toEqual([
       `Enclos : interdit. ${ENCLOS} (communiqué de la préfecture du 24/10/2026 : ${LIEN}).`,
       `RN 2 (Grand Brûlé) : « La RN 2 reste ouverte à la circulation » (même communiqué : ${LIEN}).`,
@@ -69,8 +69,14 @@ describe("« Puis-je monter au volcan ? »", () => {
     expect(all).not.toMatch(/\bouverte?\b(?! à la circulation)/);
   });
 
+  it("says the day of the map's reading when it was read another day, after midnight too", () => {
+    const road = (now: Date) => acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte(), now).lignes.map(lineText).find((x) => x.startsWith("Route du volcan"));
+    expect(road(new Date("2026-10-24T20:05:00Z"))).toBe("Route du volcan (route forestière depuis Bourg-Murat) : le communiqué n'en dit rien, et l'ONF ne la signale pas fermée (carte lue le 24/10 à 20:10).");
+    expect(road(new Date("2026-10-24T19:55:00Z"))).toContain("(carte lue à 20:10).");
+  });
+
   it("says the road closed when the ONF does, the trails when none is closed, and what to check without the map", () => {
-    const closed = acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte([], "Circulation interdite"));
+    const closed = acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte([], "Circulation interdite"), NOW);
     expect(closed.lignes.map(lineText)).toContain("Route du volcan (route forestière depuis Bourg-Murat) : le communiqué n'en dit rien. Fermée selon l'ONF (carte lue à 20:10).");
     expect(closed.lignes.map(lineText).at(-1)).toBe("Sentiers hors Enclos (Plaine des Sables, Piton Chisny, Nez Coupé de Sainte-Rose…) : l'ONF ne signale pas de fermeture dans le secteur du volcan (24/10) (carte des sentiers de l'ONF : https://rundata.re/sentiers).");
     const blind = acces("Alerte 1", ALERT_1, undefined, undefined);
@@ -89,7 +95,7 @@ describe("« Puis-je monter au volcan ? »", () => {
       { nom: "Sentier Kapor", statut: "fermé", cause: "Sentier instable pour cause d'éruption récente", longueur_km: 1, points: [] },
       { nom: "Sentier Rivals", statut: "ouvert", longueur_km: 1, points: [] },
     );
-    const lines = acces("Vigilance", undefined, undefined, c).lignes.map(lineText);
+    const lines = acces("Vigilance", undefined, undefined, c, NOW).lignes.map(lineText);
     expect(lines).toContain("Sentiers de l'Enclos ouverts selon l'ONF (24/10) : Sentier Rivals.");
     expect(lines.find((l) => l.startsWith("Sentiers de l'Enclos fermés"))).toMatch(
       /^Sentiers de l'Enclos fermés selon l'ONF \(24\/10\) : Sentier du Cratère Dolomieu\u00a0; Sentier Kapor \(Sentier instable pour cause d'éruption récente\) \(carte des sentiers de l'ONF : https:\/\/rundata\.re\/sentiers\)\.$/,
@@ -97,17 +103,17 @@ describe("« Puis-je monter au volcan ? »", () => {
   });
 
   it("follows the level: the plan's words in vigilance and sauvegarde, nothing but « check » when the level is not read", () => {
-    const vigilance = acces("Vigilance", undefined, undefined, carte());
+    const vigilance = acces("Vigilance", undefined, undefined, carte(), NOW);
     expect(lineText(vigilance.lignes[0])).toBe("Partie haute de l'Enclos : « l'accès du public non-accompagné est restreint aux seuls sentiers balisés et ouverts » (dispositif ORSEC Volcan, p. 23).");
     const over = phaseOf([{ titre: "Piton de la Fournaise : fin de l'éruption, passage en phase de sauvegarde", lien: LIEN, publie: "2026-11-02T08:00:00.000Z" } as unknown as Info])!;
     expect(lineText(acces("Sauvegarde", over, undefined, undefined).lignes[0])).toBe(
       `Enclos : en phase de sauvegarde, « une réouverture partielle de l'enclos est possible » (dispositif ORSEC Volcan, p. 22). Ce qui est ouvert est dit dans le communiqué de la préfecture (communiqué de la préfecture du 02/11/2026 : ${LIEN}).`,
     );
     // An eruption: what the plan provides for the road, after the road's line; never before alert 2.
-    const eruption = acces("Alerte 2-1", ALERT_1, releaseSentences(PAGE), carte()).lignes.map(lineText);
+    const eruption = acces("Alerte 2-1", ALERT_1, releaseSentences(PAGE), carte(), NOW).lignes.map(lineText);
     expect(eruption[3]).toBe("Pendant une éruption, en cas d'affluence, le plan de la préfecture prévoit que la route du volcan puisse être fermée depuis Bourg-Murat, ou son accès filtré (dispositif ORSEC Volcan, p. 34).");
     expect(eruption[2]).toMatch(/^Route du volcan \(route forestière/);
-    expect(acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte()).lignes.map(lineText).join(" ")).not.toContain("p. 34");
+    expect(acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte(), NOW).lignes.map(lineText).join(" ")).not.toContain("p. 34");
     expect(lineText(acces(undefined, undefined, undefined, undefined).lignes[0])).toBe("rundata.re n'a pas pu lire le dernier communiqué de la préfecture : vérifiez sur reunion.gouv.fr avant de monter au volcan.");
   });
 
@@ -194,10 +200,10 @@ describe("« Puis-je monter au volcan ? » in the answer and on /volcan", () => 
     const c = carte();
     c.value.sentiers.push({ nom: "Sentier Kapor", statut: "fermé", longueur_km: 1, points: [] });
     const all = [
-      acces("Vigilance", undefined, undefined, c),
-      acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte()),
-      acces("Alerte 2-1", ALERT_1, releaseSentences(PAGE), carte([], "Circulation interdite")),
-      acces("Sauvegarde", over, undefined, c),
+      acces("Vigilance", undefined, undefined, c, NOW),
+      acces("Alerte 1", ALERT_1, releaseSentences(PAGE), carte(), NOW),
+      acces("Alerte 2-1", ALERT_1, releaseSentences(PAGE), carte([], "Circulation interdite"), NOW),
+      acces("Sauvegarde", over, undefined, c, NOW),
     ].flatMap((m) => m.lignes);
     expect(all.filter((l) => l.lien).length).toBeGreaterThan(3);
     expect(all.filter((l) => l.lien && !l.source)).toEqual([]);

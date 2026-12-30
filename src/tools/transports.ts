@@ -934,7 +934,7 @@ export function timetablesEnded(patterns: number[], d: Day): string | undefined 
   const end: Day = { ymd: last, weekday: (new Date(Date.UTC(y, m - 1, j)).getUTCDay() + 6) % 7 };
   const names = nets.map((n) => transit.NETWORKS[n].nom);
   const of = names.length > 1 ? `des réseaux ${names.join(", ").replace(/, ([^,]+)$/, " et $1")}` : /^[AEIOUÉ]/i.test(names[0]) ? `d'${names[0]}` : `de ${names[0]}`;
-  return `les horaires publiés ${of} s'arrêtent au ${dayName(end)} ${y}, et ceux d'après ne sont pas encore publiés${NBSP}: aucun départ n'est donné au-delà`;
+  return `les horaires publiés ${of} s'arrêtent au ${dayName(end)} ${y}, et rundata.re n'a pas encore trouvé ceux d'après${NBSP}: aucun départ n'est donné au-delà`;
 }
 
 /** Whether a trip of this pattern runs on that day, by the services in the bundle. */

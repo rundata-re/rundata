@@ -5,7 +5,8 @@
  * as a stop's page; out of the sitemap, which keeps the validated list (web/sitemap-gardees.ts).
  */
 import * as transit from "../providers/transit.js";
-import { lineDay } from "../tools/transports.js";
+// The day's name as the tool says it: its weekday counts from Monday (lineDay), never from Sunday.
+import { dayName, lineDay } from "../tools/transports.js";
 import { type Alerte, credit } from "./data.js";
 import { crumbBar, crumbs, STOP_PATH } from "./domains.js";
 import { LINE_PATH, type LinePage } from "./ligne.js";
@@ -20,9 +21,6 @@ const hhmm = (s: number) => {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
 
-const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const dayName = (d: { ymd: number; weekday: number }) => `${WEEKDAYS[d.weekday]} ${d.ymd % 100 === 1 ? "1er" : d.ymd % 100} ${MONTHS[(Math.floor(d.ymd / 100) % 100) - 1]}`;
 
 /** Noindex temporaire pendant la mesure de reprise Google (24/11 → 08/12/2026), à revoir à son bilan. */
 export const LINE_NOINDEX = true;

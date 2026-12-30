@@ -35,6 +35,9 @@ describe("links of the same words for two pages", () => {
     const carte = cartePage(O);
     expect(carte).not.toContain("Voir la page Randonnée");
     expect(carte.match(/<a href="\/sentiers">Voir la page Sentiers fermés\u00a0→<\/a>/g)).toHaveLength(2);
+    // The script that draws the points writes the same words: the arrow with its last word there too.
+    expect(carte).toContain(`"data-pt":"Voir la page "+c.rubrique+"\u00a0→"`);
+    expect(carte).not.toContain(`+c.rubrique+" →"`);
     expect(communeHikes(pageOf("le-tampon")!, null)).toEqual({ nom: "Randonnée dans le Sud", href: "/randonnees/sud" });
     expect(communeHikes(pageOf("cilaos")!, null)).toEqual({ nom: "Randonnée à Cilaos", href: "/randonnees/cilaos" });
     const hikes = { value: { randonnees: [], secteurs: [{ secteur: "Nord", communes: ["Saint-Denis"], sentiers: [{ k: "s1", nom: "Sentier A", commune: "Saint-Denis", communes: ["Saint-Denis"], km: 3, etat: "fermé", boucle: false, randonnees: [] }] }], lignes: [], fermes: 1, suivis: 1, sources: [] } as unknown as RandonneesAnswer, fetchedAt: NOW, stale: false };

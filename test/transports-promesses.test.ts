@@ -133,7 +133,7 @@ describe("a stop's page on a day none of its lines runs, the feed in force", () 
     const p = transit.pageOfStop(92)!;
     const d = await stopPageDepartures(p.groups, aout, withFeed({ at: t - 60, trips: {}, cancelled: [], alerts: [a] }, aout));
     expect(d.departs).toEqual([]);
-    expect(d.aucun).toBe(`Aucun départ aujourd'hui, mardi 3 août\u00a0: les horaires publiés de Car Jaune s'arrêtent au lundi 2 août 2027, et ceux d'après ne sont pas encore publiés\u00a0: aucun départ n'est donné au-delà.`);
+    expect(d.aucun).toBe(`Aucun départ aujourd'hui, mardi 3 août\u00a0: les horaires publiés de Car Jaune s'arrêtent au lundi 2 août 2027, et rundata.re n'a pas encore trouvé ceux d'après\u00a0: aucun départ n'est donné au-delà.`);
     // The alert of the stop's line: given once.
     expect(d.alertes).toEqual([{ reseau: "Car Jaune", lignes: ["S1"], titre: a.titre, detail: a.texte }]);
     expect(d.direct).toEqual([]);

@@ -153,25 +153,33 @@ describe("actualités", () => {
       expect(sujetsOf(t, t), t).toContain("mobilisation");
   });
 
-  it("says no « mobilisation » for a riot insurers, a law or a look back speak of, nor for a gathering bet on (31/12/2026)", () => {
+  it("says no « mobilisation » for a riot only named (an insurance, a law, a year past), nor for a gathering bet on (31/12/2026)", () => {
     for (const t of [
       // Imaz Press, 30/12/2026, and Le Quotidien, 29/12/2026: both under « manifestations et blocages ».
       "Une nouvelle garantie émeute obligatoire dans les contrats d'assurance dès le 1er janvier",
       "[INTERVIEW] Fédération tamoule : Emmanuel Ranganayaguy mise sur le rassemblement",
       "Risque émeutes : ce que couvre votre contrat d'assurance",
-      "Émeutes : les assureurs augmentent leurs tarifs en 2027",
-      "Émeutes : une surprime pour les commerçants dès janvier",
       "Une proposition de loi contre les émeutes déposée au Sénat",
       "Loi anti-émeutes : ce qui change au 1er janvier",
-      "Émeutes : le projet de loi d'indemnisation adopté",
       "Émeutes de 1991 au Chaudron : les témoins racontent",
+      "Les émeutes du Chaudron de février 1991 racontées aux lycéens",
       "Le Chaudron, 35 ans après les émeutes",
       "Bilan des émeutes de 2023 : 730 millions d'euros de dégâts",
       "Vœux : le maire place 2027 sous le signe du rassemblement",
       "Municipales : elle joue la carte du rassemblement",
     ]) expect(sujetsOf(t, t), t).not.toContain("mobilisation");
-    // A riot or a gathering that happens keeps it, whoever speaks of insurance or of a law beside it.
+    // A riot or a gathering that happens keeps it, whoever speaks of insurance or of a law beside it; so does a doubt.
     for (const t of [
+      "Émeutes ce matin au Chaudron : les assureurs débordés",
+      "Émeutes aujourd'hui à Saint-Denis : que couvre l'assurance ?",
+      "Émeutes à Saint-Louis : les commerçants veulent être indemnisés",
+      "Émeutes : les pillages continuent, les assureurs appelés à l'aide",
+      "Émeutes après le vote du projet de loi vie chère",
+      "Émeutes : une surprime pour les commerçants dès janvier",
+      "Émeutes au Chaudron : pire qu'en 1991",
+      "35 ans après les émeutes, des violences éclatent au Chaudron",
+      "Loi anti-émeutes : des émeutes à Saint-Denis après le vote",
+      "Risque d'émeutes au Chaudron",
       "Émeutes au Chaudron",
       "Émeutes au Chaudron : douze interpellations",
       "Émeutes au Chaudron : un bilan de huit blessés",
@@ -188,6 +196,17 @@ describe("actualités", () => {
       "Les syndicats misent sur le rassemblement de samedi",
       "Vie chère : le collectif mise sur le rassemblement devant la préfecture",
     ]) expect(sujetsOf(t, t), t).toContain("mobilisation");
+    const titre = "Le Chaudron sous le choc";
+    expect(sujetsOf(`${titre} Des émeutes ont éclaté au Chaudron, les assureurs sont inquiets.`, titre)).toContain("mobilisation");
+    // The year going on is never past, whenever it is read; the one before is.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const [lu, annee, garde] of [["2026-12-31T08:00:00Z", 2026, true], ["2026-12-31T21:00:00Z", 2027, true], ["2027-01-01T08:00:00Z", 2027, true], ["2027-06-01T08:00:00Z", 2026, false]] as const) {
+        vi.setSystemTime(new Date(lu));
+        const t = `Premières émeutes de ${annee} au Chaudron`;
+        expect(sujetsOf(t, t).includes("mobilisation"), `${t}, lu le ${lu}`).toBe(garde);
+      }
+    } finally { vi.useRealTimers(); }
   });
 
   it("says no « mobilisation » for who rallies to a cause, but for a protest's cause, a figure or a word of the streets (27/11/2026)", () => {

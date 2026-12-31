@@ -37,7 +37,7 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its subjects narrowed: « mobilisation face à » a trouble (cyberattacks, an epidemic) no « mobilisation » (31/12/2026).
   // Its subjects widened: « mobilisation contre » the lack of teachers, water cuts, a quarry (31/12/2026). The news of the
   // last reading kept, with its time, when no medium answers (`medias_lus`).
-  // Its subjects narrowed: a riot insurers or a law speak of, a gathering « bet on », no « mobilisation » (31/12/2026).
+  // Its subjects narrowed: a riot only named (« garantie émeute »), a gathering « bet on », no « mobilisation » (31/12/2026).
   actualites: 36,
   // La veille demandée aux agendas WordPress : un spectacle de ce soir revient (#795).
   // L'agenda de L'Étang-Salé repris avec l'accord écrit de la mairie du 06/11/2026.

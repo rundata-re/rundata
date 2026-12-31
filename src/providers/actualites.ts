@@ -413,12 +413,18 @@ const BARRAGE = String.raw`(?<!(?:menace\w* par les|menaces? de|matchs? de|match
 const FIGURE = String.raw`(?:mis(?:e|es|ent|er|ait|ant|ons)|pari(?:e|es|ent|er|ait|ant)) sur (?:le|un)|(?:cartes?|signe|esprit|message) du`;
 const RENDEZ_VOUS = String.raw`devant|prevue?s?|demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|du \d+`;
 const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )(?:(?<!\b(?:${FIGURE}) )|(?=rassemblement (?:\w+ ){0,3}?(?:${RENDEZ_VOUS})\b))rassemblement\w*(?! (?:national|reunionnais|pour la republique|intergeneration\w*|festi\w*|familia\w*|convivia\w*|sporti\w*|culturel\w*)\b)`;
-// A riot, not what insurers cover, a law provides for or a look back tells: « une nouvelle garantie émeute obligatoire dans
-// les contrats d'assurance » (Imaz Press, 30/12/2026), « une loi contre les émeutes », « les émeutes de 1991 ». A word of
-// the hour (« la nuit », « hier ») keeps it; « émeutes contre le projet de loi », « assurance chômage » are a protest's.
-const ASSURANCE = String.raw`assurances?(?! (?:chomage|maladie|vieillesse|retraites?)\b)|assureurs?|indemnis\w*|surprimes?`;
-const HEURE = String.raw`nuit|hier|soir|a nouveau|en cours`;
-const EMEUTE = String.raw`emeute\w*(?:(?<!\b(?:(?:${ASSURANCE})\b.*|garanties? (?:\w+ ){0,3}?|lois?(?: \w+){0,2}? (?:anti|contre les|sur les) |\d+ ans apres (?:les |l )?)emeute\w*)(?!.*\b(?:${ASSURANCE}|\d+ ans apres)\b)(?!.*(?<!\bcontre (?:le |la |une? )?)\b(?:projet|proposition) de loi\b)(?! (?:\w+ ){0,3}?(?:de|en) (?:19|20)\d\d\b)|(?=.*\b(?:${HEURE})\b)|(?<=\b(?:${HEURE})\b.*))`;
+// A riot only named, not one that happens: « une nouvelle garantie émeute obligatoire dans les contrats d'assurance » (Imaz
+// Press, 30/12/2026), « loi anti-émeutes », « 35 ans après les émeutes », « les émeutes de 1991 ». These words only: in
+// doubt a riot is told (« Émeutes à Saint-Louis : les commerçants veulent être indemnisés »), as with a word of the hour.
+const EMEUTE_NOMMEE = /\b(?:(?:garanties?|assurances?|risques?)(?: anti| contre les)?|loi(?: \w+)? (?:anti|contre les|sur les)|ans apres(?: les| l)?) emeutes?\b/g;
+const EMEUTE_DATEE = /\bemeutes? (?:du \w+ )?(?:de|en) (?:(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) )?((?:19|20)\d\d)\b/g;
+const HEURE = /\b(?:nuit|hier|matin|soir|aujourd hui|a nouveau|en cours|embras\w*|eclat\w*)\b/;
+/** A normalised text without the riots it only names. The year is read at each call: a Worker has no clock when it loads. */
+function sansEmeuteNommee(t: string): string {
+  if (!t.includes("emeute") || HEURE.test(t)) return t;
+  const annee = new Date().getUTCFullYear();
+  return t.replace(EMEUTE_NOMMEE, ",").replace(EMEUTE_DATEE, (m, a) => (Number(a) < annee ? "," : m));
+}
 // The words that say people in the streets or roads blocked wherever they are in the lead; « mobilisation » alone says
 // it in the headline only: « Cette mobilisation s'inscrivait dans le cadre du 37e anniversaire de la Convention
 // internationale des droits de l'enfant » (Freedom, 22/11/2026, 700 children at a day on their rights in Bras-Panon).
@@ -426,7 +432,7 @@ const EMEUTE = String.raw`emeute\w*(?:(?<!\b(?:(?:${ASSURANCE})\b.*|garanties? (
 // la municipalité », Freedom, 29/11/2026) and a hall's name (« la Halle des manifestations du Port »): the noun says it
 // in the headline only, as « mobilisation »; its marchers (« manifestants ») and « manifester » wherever they are.
 const MANIFESTATION = String.raw`(?<!halle des )manifestations?`;
-const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|(?<!halle des )manifest(?!(?:ations?|ante?)\b)\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|${EMEUTE}|affrontement\w*`;
+const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|(?<!halle des )manifest(?!(?:ations?|ante?)\b)\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|emeute\w*|affrontement\w*`;
 const MOBILISES_RE = new RegExp(String.raw`\b(?:${MOBILISES})\b`);
 // One marcher in a lead is a person (« une vidéo montrant l'interpellation d'une manifestante », Parallèle Sud,
 // 15/12/2026): the singular says it in the headline only.
@@ -442,9 +448,9 @@ const phrases = (s: string) => s.split(/(?<=[.!?…])\s+/);
 /** Whether a headline and its lead say people in the streets or roads blocked, now or that day: a headline alone, else a sentence of the lead. */
 function dansLaRue(text: string, titre = text): boolean {
   if (JUSTICE.test(titre.toLowerCase())) return EN_COURS.test(normalize(text));
-  const t = normalize(titre);
+  const t = sansEmeuteNommee(normalize(titre));
   if (MOBILISES_RE.test(t) || MOBILISATION_RE.test(t)) return true;
-  return phrases(text.startsWith(titre) ? text.slice(titre.length) : text).some((p) => (JUSTICE.test(p.toLowerCase()) ? EN_COURS : MOBILISES_RE).test(normalize(p)));
+  return phrases(text.startsWith(titre) ? text.slice(titre.length) : text).some((p) => (JUSTICE.test(p.toLowerCase()) ? EN_COURS : MOBILISES_RE).test(sansEmeuteNommee(normalize(p))));
 }
 
 /** The subjects, for the questions people ask on a day like this. */

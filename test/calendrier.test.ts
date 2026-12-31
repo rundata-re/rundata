@@ -249,6 +249,31 @@ describe("the calendar on a commune's « Soleil et calendrier » tile", () => {
     expect(calendrierCourt(data, now)).toBe("Vacances, reprise pas encore publiée · Jour de l&#39;an dans 3\u00a0j");
     for (const line of [calendrierLive(data, now)!.detail, calendrierCourt(data, now)!]) expect(line).not.toContain("reprise le pas encore");
   });
+  it("names the school holidays on the home page's tile on a public holiday, whose name takes the figure's place", async () => {
+    const tuile = async (iso: string, change?: (d: Awaited<ReturnType<typeof buildCalendrier>>) => typeof d) => {
+      const now = new Date(iso);
+      const built = await buildCalendrier(cacheAt(now), now);
+      return calendrierLive({ value: change ? change(built) : built, fetchedAt: now, stale: false }, now)!;
+    };
+    // 01/01/2027 at 12:00, in the austral summer holidays: « reprise » alone did not say of what.
+    const an = await tuile("2027-01-01T08:00:00Z");
+    expect(an.valeur).toBe("Férié : Jour de l&#39;an");
+    expect(an.detail).toBe("vacances, reprise le 1er février · Lundi de Pâques dans 87\u00a0j");
+    const inconnue = await tuile("2027-01-01T08:00:00Z", (d) => ({
+      ...d, vacances_scolaires: { ...d.vacances_scolaires!, en_cours: { ...d.vacances_scolaires!.en_cours!, reprise_des_cours: UNPUBLISHED } },
+    }));
+    expect(inconnue.detail).toBe("vacances, reprise pas encore publiée · Lundi de Pâques dans 87\u00a0j");
+    // The day after, « Vacances scolaires » is the figure: not said twice.
+    const lendemain = await tuile("2027-01-02T08:00:00Z");
+    expect(lendemain.valeur).toBe("Vacances scolaires");
+    expect(lendemain.detail).toBe("reprise le 1er février · Lundi de Pâques dans 86\u00a0j");
+    // A public holiday out of the school holidays: no return to say.
+    const toussaint = await tuile("2026-10-31T23:30:00Z");
+    expect(toussaint.valeur).toBe("Férié : Toussaint");
+    expect(toussaint.detail).toMatch(/^Armistice de 1918 dans 10\u00a0j · soleil /);
+    // Said in full at 320 px, where three lines cut its end.
+    for (const t of [an, inconnue, lendemain, toussaint]) expect(t.entier).toBe(true);
+  });
   it("leaves out what would make the line too long for three lines", async () => {
     const { value, line } = await court("2026-12-19T23:30:00Z");
     expect(value.vacances_scolaires?.en_cours).toBeTruthy();

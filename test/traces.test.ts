@@ -55,6 +55,9 @@ describe("traces GPS", () => {
     return JSON.stringify(m);
   };
   beforeEach(() => {
+    // The pages read the clock themselves: the day of the fixtures, or a reopening « le 15/11/2026 » is of a past year
+    // from 01/01/2027 and said with the day of the ONF's map.
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
     asked = [];
     down = undefined;
     shut = undefined;
@@ -99,7 +102,10 @@ describe("traces GPS", () => {
       return new Response("", { status: 404 });
     });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("bundles the hikes of OpenStreetMap with their altitudes and the ONF trails they follow", () => {
     const pdn = RANDONNEES.find((r) => r.slug === "sentier-du-piton-des-neiges")!;
@@ -678,6 +684,26 @@ describe("traces GPS", () => {
     expect((await handle(new Request("https://rundata.re/randonnees/nulle-part", BOT), cache())).status).toBe(404);
     const hub = await (await handle(new Request("https://rundata.re/randonnees", BOT), cache())).text();
     expect(hub).toContain(`<a href="/randonnees/sud-sauvage" aria-label="Randonnée dans le Sud sauvage">Sud sauvage</a>`);
+  });
+
+  it("says a reopening of a past year as the ONF's, with the day of its map, from the first of January", async () => {
+    shut = /^(Le Bloc - Piton des Neiges|Aurère - Îlet à Malheur)$/;
+    const lire = async (iso: string) => {
+      vi.setSystemTime(new Date(iso));
+      const c = new Cache(new MemoryStore(), () => Date.now());
+      const read = async (path: string) => (await handle(new Request(`https://rundata.re${path}`, BOT), c)).text();
+      return { gpx: await read("/randonnees/gr-r2.gpx"), secteur: await read("/randonnees/mafate") };
+    };
+    const reouverture = "Réouverture prévue le 15/11/2026";
+    const carte = `${reouverture} (d'après la carte de l'ONF du 20/10/2026)`;
+    const dansLaPage = (x: string) => `Aurère - Îlet à Malheur</a>\u00a0: Éboulement · ${x.replace(/'/g, "&#39;")}</li>`;
+    // 31/12/2026 at 23:59 in La Réunion, then two minutes later.
+    const avant = await lire("2026-12-31T19:59:00Z");
+    expect(avant.gpx).toContain(`Éboulement (${reouverture}). S'y engager est interdit.`);
+    expect(avant.secteur).toContain(dansLaPage(reouverture));
+    const apres = await lire("2026-12-31T20:01:00Z");
+    expect(apres.gpx).toContain(`Éboulement (${carte}). S'y engager est interdit.`);
+    expect(apres.secteur).toContain(dansLaPage(carte));
   });
 
   it("gives each trail's page its own title and description, from its figures and the ONF's map", async () => {

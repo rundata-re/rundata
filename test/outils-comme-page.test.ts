@@ -88,4 +88,18 @@ describe("the AI tools say what their pages say", () => {
     expect(fraiche.electricite).not.toHaveProperty("perimee");
     expect(aujourdhuiPage("https://rundata.re", p, fraiche, null)).toContain("<b>82,2 % renouvelable</b>");
   });
+
+  it("says that measure's hour alone when it is today's, with its day when it is of the day before, on /aujourdhui", () => {
+    const p = pageOf("saint-paul")!;
+    const ligne = (heure_mesure: string, age_min: number, vue: string) => {
+      const now = new Date(t(vue));
+      const production = { heure_mesure, age_min, total_mw: 300, parts: [], renouvelable_pct: 100, statut: "" };
+      const r = resume(p, { electricite: { value: { resume: "", avertissements: [], sources: credits([feux.SOURCE]), production }, fetchedAt: now, stale: false } } as never, now);
+      // The tool keeps EDF's hour as it is, its day and « heure de La Réunion » with it.
+      expect(r.electricite!.heure).toBe(heure_mesure);
+      return /<li>Électricité : .*?<\/li>/.exec(aujourdhuiPage("https://rundata.re", p, r, null, undefined, undefined, now))?.[0];
+    };
+    expect(ligne("01/01 00:15 heure de La Réunion", 25, "2027-01-01T00:40:00")).toContain('<b>100 % renouvelable</b> <span class="note">à 00:15</span>');
+    expect(ligne("31/12 23:55 heure de La Réunion", 15, "2027-01-01T00:10:00")).toContain('<b>100 % renouvelable</b> <span class="note">le 31/12 à 23:55</span>');
+  });
 });

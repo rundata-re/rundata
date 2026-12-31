@@ -1729,6 +1729,8 @@ export interface ActualitesAnswer {
   indisponible: string[];
   /** Those of `indisponible` whose site answered but whose read failed (providers/actualites.ts `illisibles`). */
   illisibles?: string[];
+  /** When the news were read (ISO, UTC), while no medium answers since (providers/actualites.ts `mediasLus`). */
+  medias_lus?: string;
   couverture: string;
   a_savoir: string;
   sources: Credit[];
@@ -1761,6 +1763,7 @@ export async function buildActualites(cache: Cache, now = new Date()): Promise<A
     mobilisation: ((m) => (m ? infoRow(m, now) : undefined))(day.find((i) => i.publie >= recent && i.sujets.includes("mobilisation"))),
     indisponible: f.indisponible,
     ...(f.illisibles?.length ? { illisibles: f.illisibles } : {}),
+    ...(f.mediasLus && { medias_lus: f.mediasLus }),
     couverture: ACTU_COUVERTURE,
     a_savoir: ACTU_A_SAVOIR,
     sources: credits([actuSource.SOURCES.medias, actuSource.SOURCES.prefecture]),

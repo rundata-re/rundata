@@ -117,6 +117,11 @@ export interface Fil {
    * the list is then the one read at that time, kept `PREFECTURE_KEPT_MS` at most.
    */
   prefectureReussie?: string;
+  /**
+   * When `infos` were read (ISO, UTC), set only while no medium answers since: they are then those of that reading, kept
+   * rather than an empty list, each until it is KEEP_HOURS old.
+   */
+  mediasLus?: string;
 }
 
 // ---------------------------------------------------------------- text
@@ -359,17 +364,33 @@ const CAUSE = String.raw`(?= (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour 
 // protest's cause follows (« mobilisation des sapeurs-pompiers contre la réforme des retraites ») or, for the
 // firefighters, a day (« Mobilisation des pompiers lundi »).
 const SOCIAL = String.raw`${LUTTES}|suppressions? (?:de |d )?(?:postes?|emplois?)|plans? (?:social|sociaux)|effectifs?`;
+// The cause right after « face à », « contre » or « pour », its article and one word of more or less between them (« face à la
+// baisse des prix », « contre la menace de fermetures »), never read further on in the headline: « Mobilisation face au
+// cyclone : fermetures d'écoles », « face à la dengue : manque de moyens dénoncé ».
+const ARTICLE = String.raw`(?:(?:la|le|les|l|des|du|de|une?|ce|cette|ces|leurs?) )?(?:(?:nouvelles?|nouveaux?|prochaines?|futures?|futurs?) )?`;
+const NOMME = String.raw`${ARTICLE}(?:(?:hausses?|baisses?|augmentations?|flambee|gel|recul|risques?|menaces?|vagues?|annonces?|manque|penurie) (?:de la |de l |des |du |de |d ))?`;
+// A day of a cyclone, of heavy rain or of an epidemic, named anywhere in the text: who rallies then repairs or helps.
+const CRISE = String.raw`cyclon\w*|tempetes?|depression tropicale|(?:fortes|grosses) pluies|pluies (?:diluviennes|torrentielles)|intemperies|inondations?|epidemi\w*|dengue|chikungunya|covid\w*|grippe|leptospirose`;
+const HORS_CRISE = String.raw`(?<!\b(?:${CRISE})\b.*)(?!.*\b(?:${CRISE})\b)`;
+// Who runs the water and the power, as the site names them (eau/distributeurs.ts).
+const EXPLOITANTS = String.raw`runeo|cise|sudeau|veolia|saur|edf`;
+// What a protest is also about, after the noun only (« mobilisation contre le manque d'enseignants », « face aux coupures
+// d'eau »): « les équipes mobilisées face aux coupures d'eau » are at work. Never an illness, an attack, a cyclone, a
+// shark nor a cause of charity (« contre la précarité », « face au manque de sang »). `COLERES` after « pour » too;
+// `REFUS` what people stand against, « pour » being the wish for it (« pour le projet de route », « pour la fusion des clubs »).
+const COLERES = String.raw`(?:(?:manque|penurie) (?:de |d )(?:moyens|enseignants?|professeurs?|profs?|aesh|personnels?|soignants?|infirmier\w*|medecins?|agents?|postes?|effectifs?|places?|bus|logements?)|conditions de travail)\b${HORS_CRISE}`;
+const REFUS = String.raw`(?:coupures? d eau\b(?<!^(?:${EXPLOITANTS})\b.*)|(?:concurrence|projets? (?:de |d )(?:la |l |une? )?(?:carriere|incinerat\w*|decharge|usine|centrale|centre d enfouissement|construction|lotissement|route|antennes?|eoliennes?|fusion|privatisation)|privatisations?|fusion|expulsions?|demolitions?|austerite|coupes budgetaires|tarifs?|taxes?|impots?|loyers?|tereos|gouvernement)\b)${HORS_CRISE}`;
 const GROUPE = String.raw`(?:(?:agriculteurs?|eleveurs?|planteurs?|rhumiers?|pecheurs?|transporteurs?|routiers?|taxis?|chauffeurs?|ambulanciers?|dockers?|eboueurs?|postiers?|salarie\w*|employe\w*|ouvrier\w*|personnels?|soignant\w*|infirmier\w*|medecins?|enseignant\w*|professeurs?|profs?|aesh|etudiant\w*|lyceen\w*|eleves?|parents?|retraites|avocat\w*|commercants?|artisans?|forains?|intermittents?|syndicats?|syndicalistes?|collectifs?|militant\w*|opposant\w*|habitants?|riverains?|usagers?)|(?<!\d )agents?(?! de l etat\b))(?: (?:de|du|des|d)(?: \w+){1,6}?)?(?: (?:reunionnais\w*|routiers|hospitaliers|municipaux|territoriaux|independants|en colere))?`;
 const ETAT_VERBE = String.raw`(?: (?:est|sont|reste|restent|se|s est|se sont|toujours|encore|deja|fortement))*`;
-const POUR_QUOI = String.raw`(?:(?: \w+){0,2}? (?:contre|pour|en faveur d\w*|autour d\w*) (?:(?:la|le|les|l|des|du|de) )?(?:${SOCIAL})| face (?:a|aux?) (?:\w+ ){0,3}?(?:${SOCIAL})| devant)\b`;
+const POUR_QUOI = String.raw`(?:(?: \w+){0,2}? (?:contre|pour|en faveur d\w*|autour d\w*) (?:(?:la|le|les|l|des|du|de) )?(?:${SOCIAL})| face (?:a|aux?) ${NOMME}(?:${SOCIAL})| devant)\b`;
 const MOBILISE = String.raw`mobilis(?!ations?\b)\w*(?:(?<=\b${GROUPE}${ETAT_VERBE} mobilis\w*)|(?=${POUR_QUOI})|(?<=\b(?:vie chere|pouvoir d achat|salaires?|retraites?|licenciements?|suppressions? (?:de |d )?(?:postes?|emplois?))\b.* mobilis\w*)|(?<=\b(?:policiers?|gendarmes?)${ETAT_VERBE} mobilis\w*)(?= (?:\w+ ){0,2}?nuit\b))`;
-const AU_TRAVAIL = String.raw`(?:services|acteurs|partenaires|forces|secours|equipes|moyens|benevoles|civis|cinor|tco|casud|cirest|territoire de l ouest|intercommunalites?|collectivites?|region|departement|conseil (?:regional|departemental|municipal|communautaire)|mairies?|villes?|communes?|municipalites?|prefecture|sous prefecture|etat|rectorat|academie|ars|agence regionale de sante|chu|sdis|caf|(?:sapeurs )?pompiers(?! (?:\w+ ){0,2}?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b))`;
+const AU_TRAVAIL = String.raw`(?:services|acteurs|partenaires|forces|secours|equipes|moyens|benevoles|civis|cinor|tco|casud|cirest|territoire de l ouest|intercommunalites?|collectivites?|region|departement|conseil (?:regional|departemental|municipal|communautaire)|mairies?|villes?|communes?|municipalites?|prefecture|sous prefecture|etat|rectorat|academie|ars|agence regionale de sante|chu|sdis|caf|${EXPLOITANTS}|croix rouge|protection civile|(?:sapeurs )?pompiers(?! (?:\w+ ){0,2}?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b))`;
 // Nor a trouble it faces: « l'OCOI appelle à une mobilisation face à la recrudescence des cyberattaques » (Freedom,
 // 31/12/2026), « des médecins face à la dengue », whoever faces it, as after « contre » and « pour ». A protest's cause
 // (« face à la baisse des prix »), an authority or a place to stand before (« face à la préfecture ») keeps it.
 const EN_FACE = String.raw`(?:sous )?prefectures?|mairies?|hotel de ville|conseil|region|departement|rectorat|academie|tribunal|cour d appel|palais|assemblee|gouvernement|etat(?! d)|ministeres?|ministres?|prefet|president|maires?|direction|patronat|siege|locaux|depot|usine|commissariat|gendarmerie|chambre d agriculture`;
-const MOBILISATION_NOM = String.raw`mobilisations?\b(?! (?:de la|de l|des|du|de) ${AU_TRAVAIL}\b(?! (?:\w+ ){0,4}?(?:${SOCIAL})\b))(?! (?:\w+ ){0,6}?face (?:a|aux?) (?!(?:(?:la|le|les|l) )?(?:${EN_FACE})\b|(?:\w+ ){0,3}?(?:${SOCIAL})\b))`;
-const MOBILISATION = String.raw`(?:${MOBILISE}|${MOBILISATION_NOM})(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?(?:contre|pour|en faveur d\w*|autour d\w*) (?!(?:(?:la|le|les|l|des|du|de) )?(?:${LUTTE}|${SOCIAL})\b))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
+const MOBILISATION_NOM = String.raw`mobilisations?\b(?! (?:(?:generale|exceptionnelle|totale|forte|importante) )?(?:de la|de l|des|du|de|d) ${AU_TRAVAIL}\b(?! (?:\w+ ){0,4}?(?:${SOCIAL})\b${HORS_CRISE}))(?! (?:\w+ ){0,6}?face (?:a|aux?) (?!(?:(?:la|le|les|l) )?(?:${EN_FACE})\b|${NOMME}(?:(?:${SOCIAL})\b|${COLERES}|${REFUS})))`;
+const MOBILISATION = String.raw`(?:${MOBILISE}|${MOBILISATION_NOM})(?:(?<!\b(?:${ARGENT})\b.*\bmobilis\w*)|${CAUSE})(?! (?:\w+ ){0,2}?(?:financ\w*|entreprises?|moyens|fonds|credits?|euros?|millions?|milliards?|ressources|budget\w*)\b)(?! \d)(?! (?:\w+ ){0,2}?contre (?!${NOMME}(?:(?:${LUTTE}|${SOCIAL})\b|${COLERES}|${REFUS})))(?! (?:\w+ ){0,2}?(?:pour|en faveur d\w*|autour d\w*) (?!${NOMME}(?:(?:${LUTTE}|${SOCIAL})\b|${COLERES})))(?! (?:reunissant|rassemblant|regroupant)\b(?! (?:\w+ ){0,6}?(?:${LUTTE})\b))`;
 
 // An accident of the road, not « un accident vasculaire cérébral » nor a day « sans accident » at work (Freedom, 29/10/2026:
 // two articles on health and safety at work under « routes et circulation »). On normalised text.
@@ -752,7 +773,7 @@ export const KEY = "actualites:fil";
 
 export async function fil(cache: Cache, now = new Date()): Promise<Cached<Fil>> {
   const have = await cache.peek<Fil>(KEY).catch(() => undefined);
-  return cache.getFrom(KEY, have, FRESH_SECONDS, () => lire(now, have?.value));
+  return cache.getFrom(KEY, have, FRESH_SECONDS, () => lire(now, have));
 }
 
 /**
@@ -797,8 +818,9 @@ async function prefectureList(read: (url: string) => Promise<string>, now: Date)
   }
 }
 
-/** Every medium read now, and the prefecture when its list is due (`avant`: the copy this one replaces). */
-export async function lire(now = new Date(), avant?: Fil): Promise<Fil> {
+/** Every medium read now, and the prefecture when its list is due (`remplacee`: the copy this one replaces, with its time). */
+export async function lire(now = new Date(), remplacee?: Pick<Cached<Fil>, "value" | "fetchedAt">): Promise<Fil> {
+  const avant = remplacee?.value;
   const read = (url: string) => getText(SOURCES.medias.id, url, 12_000, HEADERS);
   const feedsRead = FEEDS.filter((f) => !SUSPENDUS.has(f.media));
   const lue = avant?.prefectureLue ? Date.parse(avant.prefectureLue) : NaN;
@@ -825,17 +847,22 @@ export async function lire(now = new Date(), avant?: Fil): Promise<Fil> {
   const down = [...new Set(feedsRead.filter((_, k) => feeds[k].status === "rejected").map((f) => f.media))];
   if (!all.length && !pref && feeds.every((r) => r.status === "rejected")) throw new Error("aucun média ne répond");
   const since = new Date(now.getTime() - KEEP_HOURS * 3600_000).toISOString();
+  // No medium read at all (their sites, or our way out to them): the news of the last reading, said with its time, never
+  // an empty list. One medium silent among others leaves its place, as said in `indisponible`.
+  const gardees = !all.length && feeds.every((r) => r.status === "rejected") ? (avant?.infos ?? []).filter((i) => i.publie >= since) : [];
+  const mediasLus = gardees.length ? avant?.mediasLus ?? remplacee?.fetchedAt.toISOString() : undefined;
   const indisponible = [...down, ...(pref ? [] : ["Préfecture"])].filter((m) => !all.some((i) => i.media === m));
   // A medium whose every feed that failed answered, and was not read (the prefecture's list is not said so: in the
   // Worker it is the collector's copy, whose absence is our machine's).
   const unread = (m: string) => feeds.every((r, k) => feedsRead[k].media !== m || r.status === "fulfilled" || (illisible(r.reason) && !outOfBudget(r.reason)));
   const illisibles = indisponible.filter((m) => down.includes(m) && unread(m));
   return {
-    infos: merge(oncePerLink(all).filter((i) => i.publie >= since && i.publie <= new Date(now.getTime() + 10 * 60_000).toISOString())),
+    infos: gardees.length ? gardees : merge(oncePerLink(all).filter((i) => i.publie >= since && i.publie <= new Date(now.getTime() + 10 * 60_000).toISOString())),
     prefecture: (pref ?? []).slice(0, 6),
     indisponible,
     ...(illisibles.length ? { illisibles } : {}),
     prefectureLue: kept?.prefectureLue ?? now.toISOString(),
     prefectureReussie: reussie,
+    ...(mediasLus && { mediasLus }),
   };
 }

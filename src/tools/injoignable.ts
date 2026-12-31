@@ -57,10 +57,11 @@ export function injoignable(site: string, keptAt: string | undefined, readAt: st
 /**
  * Media not read this time, in one sentence (the page of the news, the tool's summary). `readAt`: the read that failed.
  * `illisibles`: those of `names` whose site answered and whose read failed (cache.ts `illisible`): never said as a site
- * that did not answer (01/12/2026). With a date, « n'a pas pu le lire à la dernière lecture », as in #1622.
+ * that did not answer (01/12/2026). `lues`: when the news shown were read, when none of the media was since. With a date, « n'a pas pu le lire à la dernière lecture », as in #1622.
  */
-export function mediasNonLus(names: string[], readAt: string, now: Date, illisibles: string[] = []): string {
+export function mediasNonLus(names: string[], readAt: string, now: Date, illisibles: string[] = [], lues?: string): string {
   const at = when(readAt, now);
+  const gardees = lues ? ` Les titres des médias datent de la dernière lecture réussie, ${when(lues, now)}.` : "";
   const unread = names.filter((n) => illisibles.includes(n));
   const silent = names.filter((n) => !illisibles.includes(n));
   const head = `Non lus cette fois\u00a0: ${names.join(", ")}.`;
@@ -69,10 +70,10 @@ export function mediasNonLus(names: string[], readAt: string, now: Date, illisib
     const what = !unread.length
       ? `${many ? "Leurs sites n'ont pas répondu" : "Son site n'a pas répondu"}`
       : `${many ? "Leurs sites répondent, mais rundata.re n'a pas pu les lire" : "Son site répond, mais rundata.re n'a pas pu le lire"}`;
-    return `${head} ${what} à la dernière lecture (${at})\u00a0: rundata.re ne sait pas ce qu'${many ? "ils annoncent" : "il annonce"} en ce moment.`;
+    return `${head} ${what} à la dernière lecture (${at})\u00a0: rundata.re ne sait pas ce qu'${many ? "ils annoncent" : "il annonce"} en ce moment.${gardees}`;
   }
   const read = unread.length > 1 ? "répondent, mais rundata.re n'a pas pu les lire" : "répond, mais rundata.re n'a pas pu le lire";
-  return `${head} À la dernière lecture (${at}), sans réponse\u00a0: ${silent.join(", ")}\u00a0; ${read}\u00a0: ${unread.join(", ")}. rundata.re ne sait pas ce qu'ils annoncent en ce moment.`;
+  return `${head} À la dernière lecture (${at}), sans réponse\u00a0: ${silent.join(", ")}\u00a0; ${read}\u00a0: ${unread.join(", ")}. rundata.re ne sait pas ce qu'ils annoncent en ce moment.${gardees}`;
 }
 
 /**

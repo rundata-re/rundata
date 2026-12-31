@@ -408,7 +408,23 @@ const BARRAGE = String.raw`(?<!(?:menace\w* par les|menaces? de|matchs? de|match
 // (Freedom, 06/12/2026, the civil protection's volunteers), « un espace de rassemblement », « un point de rassemblement ».
 // One that happens has its article or its number: « un rassemblement devant la préfecture », « de nouveaux
 // rassemblements », « plusieurs rassemblements prévus ».
-const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )rassemblement\w*(?! (?:national|reunionnais|pour la republique|intergeneration\w*|festi\w*|familia\w*|convivia\w*|sporti\w*|culturel\w*)\b)`;
+// Nor the wish to bring people together: « Emmanuel Ranganayaguy mise sur le rassemblement » (Le Quotidien, 29/12/2026),
+// « sous le signe du rassemblement »; a day or a place after it makes it one that happens.
+const FIGURE = String.raw`(?:mis(?:e|es|ent|er|ait|ant|ons)|pari(?:e|es|ent|er|ait|ant)) sur (?:le|un)|(?:cartes?|signe|esprit|message) du`;
+const RENDEZ_VOUS = String.raw`devant|prevue?s?|demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|du \d+`;
+const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )(?:(?<!\b(?:${FIGURE}) )|(?=rassemblement (?:\w+ ){0,3}?(?:${RENDEZ_VOUS})\b))rassemblement\w*(?! (?:national|reunionnais|pour la republique|intergeneration\w*|festi\w*|familia\w*|convivia\w*|sporti\w*|culturel\w*)\b)`;
+// A riot only named, not one that happens: « une nouvelle garantie émeute obligatoire dans les contrats d'assurance » (Imaz
+// Press, 30/12/2026), « loi anti-émeutes », « 35 ans après les émeutes », « les émeutes de 1991 ». These words only: in
+// doubt a riot is told (« Émeutes à Saint-Louis : les commerçants veulent être indemnisés »), as with a word of the hour.
+const EMEUTE_NOMMEE = /\b(?:(?:garanties?|assurances?|risques?)(?: anti| contre les)?|loi(?: \w+)? (?:anti|contre les|sur les)|ans apres(?: les| l)?) emeutes?\b/g;
+const EMEUTE_DATEE = /\bemeutes? (?:du \w+ )?(?:de|en) (?:(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) )?((?:19|20)\d\d)\b/g;
+const HEURE = /\b(?:nuit|hier|matin|soir|aujourd hui|a nouveau|en cours|embras\w*|eclat\w*)\b/;
+/** A normalised text without the riots it only names. The year is read at each call: a Worker has no clock when it loads. */
+function sansEmeuteNommee(t: string): string {
+  if (!t.includes("emeute") || HEURE.test(t)) return t;
+  const annee = new Date().getUTCFullYear();
+  return t.replace(EMEUTE_NOMMEE, ",").replace(EMEUTE_DATEE, (m, a) => (Number(a) < annee ? "," : m));
+}
 // The words that say people in the streets or roads blocked wherever they are in the lead; « mobilisation » alone says
 // it in the headline only: « Cette mobilisation s'inscrivait dans le cadre du 37e anniversaire de la Convention
 // internationale des droits de l'enfant » (Freedom, 22/11/2026, 700 children at a day on their rights in Bras-Panon).
@@ -432,9 +448,9 @@ const phrases = (s: string) => s.split(/(?<=[.!?…])\s+/);
 /** Whether a headline and its lead say people in the streets or roads blocked, now or that day: a headline alone, else a sentence of the lead. */
 function dansLaRue(text: string, titre = text): boolean {
   if (JUSTICE.test(titre.toLowerCase())) return EN_COURS.test(normalize(text));
-  const t = normalize(titre);
+  const t = sansEmeuteNommee(normalize(titre));
   if (MOBILISES_RE.test(t) || MOBILISATION_RE.test(t)) return true;
-  return phrases(text.startsWith(titre) ? text.slice(titre.length) : text).some((p) => (JUSTICE.test(p.toLowerCase()) ? EN_COURS : MOBILISES_RE).test(normalize(p)));
+  return phrases(text.startsWith(titre) ? text.slice(titre.length) : text).some((p) => (JUSTICE.test(p.toLowerCase()) ? EN_COURS : MOBILISES_RE).test(sansEmeuteNommee(normalize(p))));
 }
 
 /** The subjects, for the questions people ask on a day like this. */

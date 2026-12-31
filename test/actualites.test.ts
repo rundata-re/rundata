@@ -153,6 +153,62 @@ describe("actualités", () => {
       expect(sujetsOf(t, t), t).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » for a riot only named (an insurance, a law, a year past), nor for a gathering bet on (31/12/2026)", () => {
+    for (const t of [
+      // Imaz Press, 30/12/2026, and Le Quotidien, 29/12/2026: both under « manifestations et blocages ».
+      "Une nouvelle garantie émeute obligatoire dans les contrats d'assurance dès le 1er janvier",
+      "[INTERVIEW] Fédération tamoule : Emmanuel Ranganayaguy mise sur le rassemblement",
+      "Risque émeutes : ce que couvre votre contrat d'assurance",
+      "Une proposition de loi contre les émeutes déposée au Sénat",
+      "Loi anti-émeutes : ce qui change au 1er janvier",
+      "Émeutes de 1991 au Chaudron : les témoins racontent",
+      "Les émeutes du Chaudron de février 1991 racontées aux lycéens",
+      "Le Chaudron, 35 ans après les émeutes",
+      "Bilan des émeutes de 2023 : 730 millions d'euros de dégâts",
+      "Vœux : le maire place 2027 sous le signe du rassemblement",
+      "Municipales : elle joue la carte du rassemblement",
+    ]) expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    // A riot or a gathering that happens keeps it, whoever speaks of insurance or of a law beside it; so does a doubt.
+    for (const t of [
+      "Émeutes ce matin au Chaudron : les assureurs débordés",
+      "Émeutes aujourd'hui à Saint-Denis : que couvre l'assurance ?",
+      "Émeutes à Saint-Louis : les commerçants veulent être indemnisés",
+      "Émeutes : les pillages continuent, les assureurs appelés à l'aide",
+      "Émeutes après le vote du projet de loi vie chère",
+      "Émeutes : une surprime pour les commerçants dès janvier",
+      "Émeutes au Chaudron : pire qu'en 1991",
+      "35 ans après les émeutes, des violences éclatent au Chaudron",
+      "Loi anti-émeutes : des émeutes à Saint-Denis après le vote",
+      "Risque d'émeutes au Chaudron",
+      "Émeutes au Chaudron",
+      "Émeutes au Chaudron : douze interpellations",
+      "Émeutes au Chaudron : un bilan de huit blessés",
+      "Bilan des émeutes de la nuit : huit voitures brûlées",
+      "Nuit d'émeutes au Port, les assureurs attendus sur place",
+      "Émeutes hier soir à Saint-Denis : les commerçants tournés vers leur assurance",
+      "Émeutes contre le projet de loi sur les retraites",
+      "Loi sur les retraites : émeutes à Saint-Denis",
+      "Réforme de l'assurance chômage : émeutes à Saint-Pierre",
+      "Émeutes : le préfet assure que le calme revient",
+      "Émeutes : quinze ans après, le Chaudron s'embrase à nouveau",
+      "Rassemblement devant la préfecture",
+      "Appel au rassemblement samedi",
+      "Les syndicats misent sur le rassemblement de samedi",
+      "Vie chère : le collectif mise sur le rassemblement devant la préfecture",
+    ]) expect(sujetsOf(t, t), t).toContain("mobilisation");
+    const titre = "Le Chaudron sous le choc";
+    expect(sujetsOf(`${titre} Des émeutes ont éclaté au Chaudron, les assureurs sont inquiets.`, titre)).toContain("mobilisation");
+    // The year going on is never past, whenever it is read; the one before is.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const [lu, annee, garde] of [["2026-12-31T08:00:00Z", 2026, true], ["2026-12-31T21:00:00Z", 2027, true], ["2027-01-01T08:00:00Z", 2027, true], ["2027-06-01T08:00:00Z", 2026, false]] as const) {
+        vi.setSystemTime(new Date(lu));
+        const t = `Premières émeutes de ${annee} au Chaudron`;
+        expect(sujetsOf(t, t).includes("mobilisation"), `${t}, lu le ${lu}`).toBe(garde);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
   it("says no « mobilisation » for who rallies to a cause, but for a protest's cause, a figure or a word of the streets (27/11/2026)", () => {
     // A text BUILT for this test, after a college's lead seen in the tool on 26/11/2026 under « manifestations » (« une
     // importante mobilisation réunissant… »), whose headline and media are no longer known: not a real article.
@@ -938,7 +994,7 @@ describe("actualités", () => {
   // A change that keeps something else (a link, a field, a medium, a filter) changes it: add its fingerprint here and
   // raise SOURCE_REVISION["actualites:fil"] (and RENDU_REVISION.actualites), so that the entry read by the old code is
   // read again after the deploy. A fixture changed alone: add its fingerprint and raise the number all the same.
-  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8", "0bef043421536b8b", "b214138caa423eb5"];
+  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8", "0bef043421536b8b", "b214138caa423eb5", "6c7779c340d2cb0c"];
 
   it("keeps, from the same pages, what its revision says: one fingerprint per revision of actualites:fil", async () => {
     const { value } = await fil(cache(), NOW);
@@ -953,7 +1009,9 @@ describe("actualités", () => {
     const cyber = "À l’aube de 2027, l’OCOI appelle à une mobilisation face à la recrudescence des cyberattaques dans l’océan Indien";
     // Since revision 18, with a protest's cause its lists did not have.
     const enseignants = "Mobilisation des parents contre le manque d'enseignants";
-    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers), sujetsOf(cyber, cyber), sujetsOf(enseignants, enseignants)])).digest("hex").slice(0, 16);
+    // Since revision 19, with an insurance against riots (Imaz Press, 30/12/2026).
+    const garantie = "Une nouvelle garantie émeute obligatoire dans les contrats d'assurance dès le 1er janvier";
+    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers), sujetsOf(cyber, cyber), sujetsOf(enseignants, enseignants), sujetsOf(garantie, garantie)])).digest("hex").slice(0, 16);
     expect(FIL).toHaveLength(SOURCE_REVISION["actualites:fil"]);
     expect(new Set(FIL).size).toBe(FIL.length);
     expect(now, "ce que garde actualites:fil a changé : ajoute son empreinte à FIL et monte SOURCE_REVISION").toBe(FIL.at(-1));

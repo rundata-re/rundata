@@ -9,7 +9,7 @@
 import { isScheduled, later } from "../budget.js";
 import type { Cache, Cached } from "../cache.js";
 import { getFile, getText } from "../http.js";
-import type { SourceInfo } from "../types.js";
+import { type SourceInfo, UpstreamError } from "../types.js";
 
 export const BULLETIN_URL = "https://www.ipgp.fr/volcanoweb/reunion/Bulletin_quotidien/bulletin.html";
 export const CAMERAS_URL = "https://www.ipgp.fr/volcanoweb/reunion/html_static_webcam/cameras-ovpf.html";
@@ -98,6 +98,8 @@ export const CAMERA_EDGE_SECONDS = CAMERA_FRESH_SECONDS;
  */
 export const CAMERA_TIMEOUT_MS = 30_000;
 export const CAMERA_TIMEOUT_VIEW_MS = 12_000;
+/** How long a view waits for the camera when the observatory's site is already known not to answer (`camera`). */
+export const CAMERA_MUETTE_MS = 1_000;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 /** The page's text, its tags as spaces: « &eacute; » and the like are Latin-1 letters, decoded by their code. */
@@ -152,16 +154,34 @@ export function parseBulletin(html: string): Bulletin {
   };
 }
 
-/** The last bulletin, read every 30 minutes at most: the observatory makes one a day, around 05:00 UTC. */
+/**
+ * The last bulletin, read every 30 minutes at most: the observatory makes one a day, around 05:00 UTC. Once its site is
+ * found silent, a view gets the copy at once, the next try going on after the answer; the scheduled event waits for it
+ * (31/12/2026: the site silent for 13 days, /volcan built in 12 to 13 s each time a try fell on a view).
+ */
 export async function bulletin(cache: Cache): Promise<Cached<Bulletin>> {
-  return cache.island("volcan:ovpf:bulletin", FRESH_SECONDS, async () => parseBulletin(await getText(SOURCE.id, BULLETIN_URL, 12_000)));
+  return cache.island("volcan:ovpf:bulletin", FRESH_SECONDS, async () => parseBulletin(await getText(SOURCE.id, BULLETIN_URL, 12_000)), undefined, true);
 }
 
 /**
  * When the camera's last picture was taken, its Last-Modified, ISO; read every 5 minutes at most, kept by the data
- * center alone (no write to KV for a time that changes every 5 minutes).
+ * center alone (no write to KV for a time that changes every 5 minutes). As the bulletin, not waited for by a view once
+ * found silent. `muet`: whether the observatory's site is already known not to answer (the bulletin's copy, in KV for
+ * every data center): a data center that has not found it out itself, with no copy of its own to serve, then waits for
+ * the camera CAMERA_MUETTE_MS only, its read going on after the answer.
  */
-export async function camera(cache: Cache): Promise<Cached<{ prise: string }>> {
+export async function camera(cache: Cache, muet?: Promise<boolean>): Promise<Cached<{ prise: string }>> {
+  const lue = readPrise(cache);
+  if (!muet || isScheduled()) return lue;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const assez = muet.then((m) => (m ? new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), CAMERA_MUETTE_MS))) : lue));
+  const got = await Promise.race([lue, assez]).finally(() => clearTimeout(timer));
+  if (got) return got;
+  later(lue.catch(() => undefined));
+  throw new UpstreamError(SOURCE_CAMERAS.id, "site de l'observatoire déjà sans réponse, lecture poursuivie après la réponse");
+}
+
+function readPrise(cache: Cache): Promise<Cached<{ prise: string }>> {
   return cache.get("volcan:ovpf:camera", CAMERA_FRESH_SECONDS, async () => {
     const debut = Date.now();
     const f = await getFile(SOURCE_CAMERAS.id, CAMERA.url, isScheduled() ? CAMERA_TIMEOUT_MS : CAMERA_TIMEOUT_VIEW_MS, CAMERA_EDGE_SECONDS);
@@ -172,7 +192,7 @@ export async function camera(cache: Cache): Promise<Cached<{ prise: string }>> {
     const prise = new Date(t).toISOString();
     if (isScheduled()) await keepPicture(cache, prise, f.bytes);
     return { prise };
-  });
+  }, undefined, true);
 }
 
 /**

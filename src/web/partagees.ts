@@ -108,7 +108,7 @@ export const SHARED: Shared[] = [
   // pages, as the event's logs count them (medias_locaux 9), and the copy before it (the prefecture's list is read one
   // event in three, providers/actualites.ts, and kept from that copy in between), plus one. Its CPU: parsing them, 132
   // ms the first time in Node and 25 to 37 ms after, rounded up. Before /actualites's copy, which embeds it.
-  { key: actu.KEY, build: async (cache, now) => actu.lire(now, (await cache.peek<actu.Fil>(actu.KEY).catch(() => undefined))?.value), every: 5, cold: 11, cpu: 140, offset: 0, before: ["web:actualites"] },
+  { key: actu.KEY, build: async (cache, now) => actu.lire(now, await cache.peek<actu.Fil>(actu.KEY).catch(() => undefined)), every: 5, cold: 11, cpu: 140, offset: 0, before: ["web:actualites"] },
   // /bus, every 5 minutes, in every event: its view rebuilt it whenever its data center had no copy of the last 5 minutes,
   // the real-time feeds and the stations' timetables read before the answer. From 21 to 22/11/2026, 46 of its 52 views
   // did, 1.7 s in the middle and 3.3 s at the 90th percentile (Loki, « réponse : »). Read here, every data center serves

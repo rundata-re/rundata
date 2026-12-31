@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { aUnMot, communesEnTete, fil, firstSentence, lire, sansRubrique, local, LUS, merge, prefectureNonRelue, sujetsOf, parseImazLive, parseNewsSitemap, parsePrefecture, parseQuotidien, parseRss, placesIn, SOURCES, SUSPENDUS, type Info } from "../src/providers/actualites.js";
 import { actualites, COUVERTURE, infoRow, instant, NOM_SEUL, quand } from "../src/tools/actualites.js";
-import { actualitesPage } from "../src/web/domains.js";
+import { actualitesLive, actualitesPage } from "../src/web/domains.js";
+import { SHARED } from "../src/web/partagees.js";
 import { buildActualites } from "../src/web/data.js";
 import { withVide } from "../src/vide.js";
 import { SOURCE_REVISION } from "../src/web/revisions.js";
@@ -263,6 +264,67 @@ describe("actualités", () => {
       "Les agriculteurs mobilisés face à la crise",
       "Mobilisation face aux cyberattaques : un rassemblement devant la préfecture",
     ]) expect(sujetsOf(t, t), t).toContain("mobilisation");
+  });
+
+  it("says « mobilisation » against, for or facing what people protest about, never an illness, an attack, a cyclone nor a shark", () => {
+    for (const t of [
+      "Mobilisation des parents contre le manque d'enseignants",
+      "Mobilisation contre les coupures d'eau à Saint-Paul",
+      "Mobilisation des soignants contre le manque de moyens",
+      "Mobilisation des taxis contre la concurrence des VTC",
+      "Mobilisation des riverains contre le projet de carrière",
+      "Mobilisation des riverains contre un projet d'incinérateur",
+      "Mobilisation des planteurs contre Tereos",
+      "Mobilisation contre la hausse des prix",
+      "Mobilisation contre cette réforme",
+      "Mobilisation pour les conditions de travail",
+      "Mobilisation pour la hausse des salaires",
+      "Mobilisation contre la menace de fermetures de classes",
+      "Mobilisation face à la nouvelle réforme",
+      "Mobilisation d'EDF contre la réforme des retraites",
+      "Le CHU mobilisé face aux suppressions de postes",
+      "Mobilisation des parents face au manque d'enseignants",
+      "Mobilisation face aux coupures d'eau",
+      "Mobilisation face au manque de moyens",
+      "Mobilisation des taxis face à la concurrence des VTC",
+      "Mobilisation des riverains face au projet de carrière",
+      "Mobilisation des planteurs face à Tereos",
+    ]) expect(sujetsOf(t, t), t).toContain("mobilisation");
+    for (const cause of ["la dengue", "le chikungunya", "les cyberattaques", "le cyclone", "le risque requin", "la précarité", "le cancer", "le manque de sang", "les violences faites aux femmes"])
+      for (const t of [`Mobilisation contre ${cause}`, `Mobilisation des habitants contre ${cause}`, `Mobilisation face à ${cause}`.replace("à le ", "au ").replace("à les ", "aux ")])
+        expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    for (const t of [
+      // The cause is the one right after « face à », not a word further on in the headline.
+      "Mobilisation générale face au cyclone : coupures d'eau dans l'Est",
+      "Mobilisation face au cyclone, coupures d'eau et d'électricité à Saint-Benoît",
+      "Mobilisation face à la dengue : manque de moyens dénoncé",
+      "Mobilisation face au chikungunya, les tarifs des répulsifs flambent",
+      "Mobilisation face au cyclone : fermetures d'écoles et de routes",
+      "Mobilisation face à la dengue, des fermetures de classes",
+      "Mobilisation face aux cyberattaques : les prix des antivirus",
+      "Les équipes mobilisées face au cyclone : fermeture des écoles",
+      "La Croix-Rouge mobilisée face au cyclone, prix en hausse",
+      // Who repairs and who helps.
+      "Mobilisation générale face aux coupures d'eau après le cyclone",
+      "Cyclone : mobilisation contre les coupures d'eau",
+      "Fortes pluies : mobilisation face aux coupures d'eau à Salazie",
+      "Mobilisation de Runéo face aux coupures d'eau",
+      "Mobilisation de la Cise face aux coupures d'eau",
+      "Mobilisation de Sudéau contre les coupures d'eau",
+      "Mobilisation générale d'EDF face aux coupures d'eau",
+      "Runéo : mobilisation face aux coupures d'eau",
+      "Mobilisation de la Croix-Rouge face aux coupures d'eau",
+      "Mobilisation d'EDF après le cyclone",
+      "Mobilisation des pompiers face au cyclone : fermetures d'écoles",
+      "Mobilisation des secours après le cyclone : fermetures de routes",
+      // « Pour » a project or a merger is the wish for it.
+      "Mobilisation pour un projet de construction d'école",
+      "Mobilisation pour le projet de route des Hauts",
+      "Mobilisation pour la fusion des clubs de football",
+    ]) expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    // At work, not in the streets.
+    for (const t of ["Les équipes mobilisées face aux coupures d'eau", "La Cinor mobilisée face au manque de moyens", "Mobilisation des services de la commune contre les coupures d'eau"])
+      expect(sujetsOf(t, t), t).not.toContain("mobilisation");
   });
 
   it("files a headline under its subjects by whole words, not « panneaux » for a power cut nor « les fêtes » for culture (23/12/2026)", () => {
@@ -536,21 +598,21 @@ describe("actualités", () => {
     const first = await lire(at(0));
     expect([prefecture(), first.prefecture[0].titre, first.prefectureLue]).toEqual([1, "Violences urbaines : bilan de la nuit", at(0).toISOString()]);
     // 5 and 10 minutes later: the media again, not the prefecture; its list and the time it was read, kept.
-    const five = await lire(at(5), first);
-    const ten = await lire(new Date(at(10).getTime() - 3_000), five);
+    const five = await lire(at(5), { value: first, fetchedAt: at(0) });
+    const ten = await lire(new Date(at(10).getTime() - 3_000), { value: five, fetchedAt: at(5) });
     expect([prefecture(), ten.prefecture, ten.prefectureLue]).toEqual([1, first.prefecture, first.prefectureLue]);
     expect(asked.filter((a) => a.includes("clicanoo"))).toHaveLength(3);
     // 15 minutes later, an event a few seconds earlier than the first's: asked again.
     down = /reunion\.gouv\.fr/;
-    const fifteen = await lire(new Date(at(15).getTime() - 3_000), ten);
+    const fifteen = await lire(new Date(at(15).getTime() - 3_000), { value: ten, fetchedAt: at(10) });
     // Silent: the list read at the first event kept with its time, not emptied (a silent site is neither gone nor empty).
     expect([prefecture(), fifteen.prefecture, fifteen.indisponible, prefectureNonRelue(fifteen)]).toEqual([2, first.prefecture, [], at(0).toISOString()]);
     // And not asked again before its next turn.
-    const twenty = await lire(at(20), fifteen);
+    const twenty = await lire(at(20), { value: fifteen, fetchedAt: at(15) });
     expect([prefecture(), twenty.prefecture, prefectureNonRelue(twenty)]).toEqual([2, first.prefecture, at(0).toISOString()]);
     // A copy that does not say when (written before): asked.
     down = undefined;
-    await lire(at(25), { ...twenty, prefectureLue: undefined });
+    await lire(at(25), { value: { ...twenty, prefectureLue: undefined }, fetchedAt: at(20) });
     expect(prefecture()).toBe(3);
   });
 
@@ -558,17 +620,17 @@ describe("actualités", () => {
     const later = (h: number) => new Date(NOW.getTime() + h * 3600_000);
     const first = await lire(NOW);
     down = /reunion\.gouv\.fr/;
-    const day = await lire(later(47), first);
+    const day = await lire(later(47), { value: first, fetchedAt: NOW });
     expect([day.prefecture, day.indisponible, prefectureNonRelue(day)]).toEqual([first.prefecture, [], NOW.toISOString()]);
-    const gone = await lire(later(48), day);
+    const gone = await lire(later(48), { value: day, fetchedAt: later(47) });
     expect([gone.prefecture, gone.indisponible, gone.prefectureReussie]).toEqual([[], ["Préfecture"], undefined]);
     // A copy written before prefectureReussie: the time it was asked, unless the prefecture was said silent then.
-    expect((await lire(later(1), { ...first, prefectureReussie: undefined })).prefectureReussie).toBe(NOW.toISOString());
-    expect((await lire(later(1), { ...gone, prefectureLue: NOW.toISOString() })).prefectureReussie).toBeUndefined();
+    expect((await lire(later(1), { value: { ...first, prefectureReussie: undefined }, fetchedAt: NOW })).prefectureReussie).toBe(NOW.toISOString());
+    expect((await lire(later(1), { value: { ...gone, prefectureLue: NOW.toISOString() }, fetchedAt: NOW })).prefectureReussie).toBeUndefined();
     // A page served as 200 without its list is not an empty list: the last one kept.
     down = undefined;
     vi.stubGlobal("fetch", async (url: string) => new Response(url.includes("reunion.gouv.fr") ? "<html>maintenance</html>" : fixture(file(url) ?? "clicanoo.xml")));
-    expect((await lire(later(1), first)).prefecture).toEqual(first.prefecture);
+    expect((await lire(later(1), { value: first, fetchedAt: NOW })).prefecture).toEqual(first.prefecture);
   });
 
   it("reads, in the Worker, the collector's copy of the prefecture's list, never its site", async () => {
@@ -580,12 +642,12 @@ describe("actualités", () => {
       expect([first.prefecture, first.prefectureReussie, prefectureNonRelue(first)]).toEqual([list.slice(0, 6), stored.lu_le, undefined]);
       // The collector silent: its copy not renewed, said with its time once it is 40 minutes older than the last ask.
       const later = new Date(NOW.getTime() + 35 * 60_000);
-      const late = await lire(later, first);
+      const late = await lire(later, { value: first, fetchedAt: NOW });
       expect([late.prefecture, prefectureNonRelue(late)]).toEqual([first.prefecture, stored.lu_le]);
       // No copy in the store: the last list kept, as for a silent site.
       const at = stored.lu_le;
       stored = null;
-      const none = await lire(new Date(later.getTime() + 15 * 60_000), late);
+      const none = await lire(new Date(later.getTime() + 15 * 60_000), { value: late, fetchedAt: later });
       expect([none.prefecture, none.indisponible, prefectureNonRelue(none)]).toEqual([first.prefecture, [], at]);
       expect(asked.filter((a) => a.includes("reunion.gouv.fr"))).toEqual([]);
     } finally {
@@ -751,6 +813,64 @@ describe("actualités", () => {
     }
   });
 
+  it("keeps the news of the last reading, with its time, when no medium answers and the prefecture does", async () => {
+    let t = NOW.getTime();
+    const c = new Cache(new MemoryStore(), () => t);
+    const avant = (await fil(c, NOW)).value;
+    expect(avant.infos.length).toBeGreaterThan(0);
+    expect(avant.mediasLus).toBeUndefined();
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // Two readings without them, 6 and 20 minutes later: still those of 12:05, and the prefecture's list read again.
+      down = /^(?!.*reunion\.gouv\.fr)/;
+      for (const min of [6, 20]) {
+        t = NOW.getTime() + min * 60_000;
+        const now = new Date(t);
+        // Read by the scheduled event as by a question.
+        const planifiee = (await SHARED.find((x) => x.key === "actualites:fil")!.build(c, now)) as Awaited<ReturnType<typeof lire>>;
+        expect([planifiee.infos, planifiee.mediasLus]).toEqual([avant.infos, NOW.toISOString()]);
+        const f = (await fil(c, now)).value;
+        expect(f.infos).toEqual(avant.infos);
+        expect(f.mediasLus).toBe(NOW.toISOString());
+        expect(f.prefecture.length).toBeGreaterThan(0);
+        const at = `à la dernière lecture (le 24/10 à 12:${min === 6 ? "11" : "25"})`;
+        const lues = "Les titres des médias datent de la dernière lecture réussie, le 24/10 à 12:05.";
+        const b = body(await actualites(c, undefined, undefined, undefined, now));
+        expect(b.infos.length).toBeGreaterThan(0);
+        expect(b.resume).toContain(at);
+        expect(b.resume).toContain(lues);
+        expect(b.informations_lues).toBe("24/10 12:05");
+        const html = actualitesPage("https://rundata.re", { value: await buildActualites(c, now), fetchedAt: now, stale: false }, now);
+        expect(html).toContain('id="news"');
+        expect(html.replace(/&#39;/g, "'").replace(/\u00a0/g, " ")).toContain(lues);
+      }
+      // The home's tile says « mobilisation en cours » by the article's own time, not the copy's: over six hours after
+      // the newest of them, the kept headlines are counted, none said to be going on.
+      const newest = Math.max(...avant.infos.filter((i) => i.sujets.includes("mobilisation")).map((i) => Date.parse(i.publie)));
+      for (const [after, said] of [[6 * 3600_000 - 60_000, true], [6 * 3600_000 + 60_000, false]] as const) {
+        t = newest + after;
+        const d = await buildActualites(c, new Date(t));
+        expect(d.medias_lus).toBe(NOW.toISOString());
+        expect(d.infos.length).toBeGreaterThan(0);
+        expect(!!d.mobilisation).toBe(said);
+        expect(actualitesLive({ value: d, fetchedAt: new Date(t), stale: false })!.valeur === "mobilisation en cours").toBe(said);
+      }
+      // They answer again: read, no time said any more.
+      down = undefined;
+      t += 6 * 60_000;
+      const back = (await fil(c, new Date(t))).value;
+      expect(back.infos.length).toBeGreaterThan(0);
+      expect([back.mediasLus, back.indisponible]).toEqual([undefined, []]);
+      down = /^(?!.*reunion\.gouv\.fr)/;
+      // Three days later, none is recent enough: said as media that do not answer, as before.
+      t += 73 * 3600_000;
+      const late = (await fil(c, new Date(t))).value;
+      expect([late.infos, late.mediasLus]).toEqual([[], undefined]);
+    } finally {
+      err.mockRestore();
+    }
+  });
+
   it("says the media that did not answer, and never « aucune information » when none of them answered", async () => {
     down = /^(?!.*reunion\.gouv\.fr)/;
     const b = body(await actualites(cache(), "Saint-Pierre", undefined, undefined, NOW));
@@ -818,7 +938,7 @@ describe("actualités", () => {
   // A change that keeps something else (a link, a field, a medium, a filter) changes it: add its fingerprint here and
   // raise SOURCE_REVISION["actualites:fil"] (and RENDU_REVISION.actualites), so that the entry read by the old code is
   // read again after the deploy. A fixture changed alone: add its fingerprint and raise the number all the same.
-  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8", "0bef043421536b8b"];
+  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8", "0bef043421536b8b", "b214138caa423eb5"];
 
   it("keeps, from the same pages, what its revision says: one fingerprint per revision of actualites:fil", async () => {
     const { value } = await fil(cache(), NOW);
@@ -831,7 +951,9 @@ describe("actualités", () => {
     const pompiers = "Noël : le SDIS 974 salue la mobilisation des sapeurs-pompiers du secteur Nord-Est";
     // Since revision 17, with a call to face cyberattacks (Freedom, 31/12/2026).
     const cyber = "À l’aube de 2027, l’OCOI appelle à une mobilisation face à la recrudescence des cyberattaques dans l’océan Indien";
-    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers), sujetsOf(cyber, cyber)])).digest("hex").slice(0, 16);
+    // Since revision 18, with a protest's cause its lists did not have.
+    const enseignants = "Mobilisation des parents contre le manque d'enseignants";
+    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers), sujetsOf(cyber, cyber), sujetsOf(enseignants, enseignants)])).digest("hex").slice(0, 16);
     expect(FIL).toHaveLength(SOURCE_REVISION["actualites:fil"]);
     expect(new Set(FIL).size).toBe(FIL.length);
     expect(now, "ce que garde actualites:fil a changé : ajoute son empreinte à FIL et monte SOURCE_REVISION").toBe(FIL.at(-1));

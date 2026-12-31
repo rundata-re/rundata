@@ -37,7 +37,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its subjects narrowed: « mobilisation face à » a trouble (cyberattacks, an epidemic) no « mobilisation » (31/12/2026).
   // Its subjects widened: « mobilisation contre » the lack of teachers, water cuts, a quarry (31/12/2026). The news of the
   // last reading kept, with its time, when no medium answers (`medias_lus`).
-  actualites: 35,
+  // Its subjects narrowed: a riot insurers or a law speak of, a gathering « bet on », no « mobilisation » (31/12/2026).
+  actualites: 36,
   // La veille demandée aux agendas WordPress : un spectacle de ce soir revient (#795).
   // L'agenda de L'Étang-Salé repris avec l'accord écrit de la mairie du 06/11/2026.
   // Le week-end du connecteur compté comme sa page (vendredi dès 17:00, lundi férié), ce qui y commence d'abord.
@@ -437,7 +438,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // « La mobilisation des sapeurs-pompiers » at work no « mobilisation » (sujetsOf, 27/12/2026).
   // « Mobilisation face à » a trouble (cyberattacks, an epidemic) no « mobilisation » (sujetsOf, 31/12/2026).
   // « Mobilisation contre », « pour » or « face à » the lack of teachers, water cuts, a quarry kept (sujetsOf, 31/12/2026).
-  "actualites:fil": 18,
+  // « Garantie émeute », « mise sur le rassemblement » no « mobilisation » (sujetsOf, 31/12/2026).
+  "actualites:fil": 19,
   // Every agenda's first sentence whole or none, never cut with « … » (lead()): the agendas without a key of their own
   // (CIREST, the halls' agenda:<hall> included), and the seven below raised with it.
   // An event's start time alone (« à partir de 8h », datesIn), the whole text's hour for a cut excerpt (parseRss) and

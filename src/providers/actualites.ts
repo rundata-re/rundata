@@ -408,7 +408,17 @@ const BARRAGE = String.raw`(?<!(?:menace\w* par les|menaces? de|matchs? de|match
 // (Freedom, 06/12/2026, the civil protection's volunteers), « un espace de rassemblement », « un point de rassemblement ».
 // One that happens has its article or its number: « un rassemblement devant la préfecture », « de nouveaux
 // rassemblements », « plusieurs rassemblements prévus ».
-const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )rassemblement\w*(?! (?:national|reunionnais|pour la republique|intergeneration\w*|festi\w*|familia\w*|convivia\w*|sporti\w*|culturel\w*)\b)`;
+// Nor the wish to bring people together: « Emmanuel Ranganayaguy mise sur le rassemblement » (Le Quotidien, 29/12/2026),
+// « sous le signe du rassemblement »; a day or a place after it makes it one that happens.
+const FIGURE = String.raw`(?:mis(?:e|es|ent|er|ait|ant|ons)|pari(?:e|es|ent|er|ait|ant)) sur (?:le|un)|(?:cartes?|signe|esprit|message) du`;
+const RENDEZ_VOUS = String.raw`devant|prevue?s?|demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|du \d+`;
+const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )(?:(?<!\b(?:${FIGURE}) )|(?=rassemblement (?:\w+ ){0,3}?(?:${RENDEZ_VOUS})\b))rassemblement\w*(?! (?:national|reunionnais|pour la republique|intergeneration\w*|festi\w*|familia\w*|convivia\w*|sporti\w*|culturel\w*)\b)`;
+// A riot, not what insurers cover, a law provides for or a look back tells: « une nouvelle garantie émeute obligatoire dans
+// les contrats d'assurance » (Imaz Press, 30/12/2026), « une loi contre les émeutes », « les émeutes de 1991 ». A word of
+// the hour (« la nuit », « hier ») keeps it; « émeutes contre le projet de loi », « assurance chômage » are a protest's.
+const ASSURANCE = String.raw`assurances?(?! (?:chomage|maladie|vieillesse|retraites?)\b)|assureurs?|indemnis\w*|surprimes?`;
+const HEURE = String.raw`nuit|hier|soir|a nouveau|en cours`;
+const EMEUTE = String.raw`emeute\w*(?:(?<!\b(?:(?:${ASSURANCE})\b.*|garanties? (?:\w+ ){0,3}?|lois?(?: \w+){0,2}? (?:anti|contre les|sur les) |\d+ ans apres (?:les |l )?)emeute\w*)(?!.*\b(?:${ASSURANCE}|\d+ ans apres)\b)(?!.*(?<!\bcontre (?:le |la |une? )?)\b(?:projet|proposition) de loi\b)(?! (?:\w+ ){0,3}?(?:de|en) (?:19|20)\d\d\b)|(?=.*\b(?:${HEURE})\b)|(?<=\b(?:${HEURE})\b.*))`;
 // The words that say people in the streets or roads blocked wherever they are in the lead; « mobilisation » alone says
 // it in the headline only: « Cette mobilisation s'inscrivait dans le cadre du 37e anniversaire de la Convention
 // internationale des droits de l'enfant » (Freedom, 22/11/2026, 700 children at a day on their rights in Bras-Panon).
@@ -416,7 +426,7 @@ const RASSEMBLEMENT = String.raw`(?<!\bd(?:e)? )rassemblement\w*(?! (?:national|
 // la municipalité », Freedom, 29/11/2026) and a hall's name (« la Halle des manifestations du Port »): the noun says it
 // in the headline only, as « mobilisation »; its marchers (« manifestants ») and « manifester » wherever they are.
 const MANIFESTATION = String.raw`(?<!halle des )manifestations?`;
-const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|(?<!halle des )manifest(?!(?:ations?|ante?)\b)\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|emeute\w*|affrontement\w*`;
+const MOBILISES = String.raw`${BARRAGE}|blocages?|bloqu\w*|(?<!halle des )manifest(?!(?:ations?|ante?)\b)\w*|gilets? jaunes?|${RASSEMBLEMENT}|greve\w*|grevistes?|cortege|violences urbaines|couvre feu|${EMEUTE}|affrontement\w*`;
 const MOBILISES_RE = new RegExp(String.raw`\b(?:${MOBILISES})\b`);
 // One marcher in a lead is a person (« une vidéo montrant l'interpellation d'une manifestante », Parallèle Sud,
 // 15/12/2026): the singular says it in the headline only.

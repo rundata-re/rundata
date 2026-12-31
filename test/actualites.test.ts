@@ -234,6 +234,37 @@ describe("actualités", () => {
       expect(sujetsOf(t, t), t).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » facing a trouble, but facing a protest's cause, an authority or a place (31/12/2026)", () => {
+    // Freedom, 31/12/2026 at 11:10, with the lead the copy keeps: « mobilisation en cours » on the home's tile above it.
+    const titre = "À l’aube de 2027, l’OCOI appelle à une mobilisation face à la recrudescence des cyberattaques dans l’océan Indien";
+    const chapeau = " À l’approche de la nouvelle année, la situation cyber appelle à une vigilance accrue dans l’océan Indien.";
+    expect(sujetsOf(titre + chapeau, titre)).not.toContain("mobilisation");
+    for (const t of [
+      "Mobilisation face à la recrudescence des cas de dengue",
+      "Mobilisation face aux cyberattaques",
+      "Mobilisation face au chikungunya",
+      "Mobilisation des médecins face à la dengue",
+      "Mobilisation des médecins hospitaliers de l'île face à la dengue",
+      "Mobilisation des communes face au chikungunya",
+      "Forte mobilisation face à l'état de sécheresse",
+    ]) expect(sujetsOf(t, t), t).not.toContain("mobilisation");
+    for (const t of [
+      "Les syndicats appellent à la mobilisation face à la réforme des retraites",
+      "Mobilisation face à la vie chère à Saint-Denis",
+      "Mobilisation face aux licenciements",
+      "Mobilisation face au plan social",
+      "Mobilisation des agriculteurs face à la baisse des prix",
+      "Mobilisation face à la préfecture ce mardi",
+      "Mobilisation des agriculteurs face à la préfecture",
+      "Mobilisation face à la sous-préfecture de Saint-Pierre",
+      "Mobilisation face au rectorat",
+      "Mobilisation face à l'État",
+      "Mobilisation des enseignants face au gouvernement",
+      "Les agriculteurs mobilisés face à la crise",
+      "Mobilisation face aux cyberattaques : un rassemblement devant la préfecture",
+    ]) expect(sujetsOf(t, t), t).toContain("mobilisation");
+  });
+
   it("files a headline under its subjects by whole words, not « panneaux » for a power cut nor « les fêtes » for culture (23/12/2026)", () => {
     // On the site on 23/12/2026 at 15:00, their headline and lead as the feed keeps them.
     const alcool = "De l’alcool à foison sur les affiches publicitaires à l’approche des fêtes : qu’en pensent les réunionnais ?";
@@ -787,7 +818,7 @@ describe("actualités", () => {
   // A change that keeps something else (a link, a field, a medium, a filter) changes it: add its fingerprint here and
   // raise SOURCE_REVISION["actualites:fil"] (and RENDU_REVISION.actualites), so that the entry read by the old code is
   // read again after the deploy. A fixture changed alone: add its fingerprint and raise the number all the same.
-  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8"];
+  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8", "0bef043421536b8b"];
 
   it("keeps, from the same pages, what its revision says: one fingerprint per revision of actualites:fil", async () => {
     const { value } = await fil(cache(), NOW);
@@ -798,9 +829,42 @@ describe("actualités", () => {
     const edf = "Météo de l’électricité : EDF Réunion annonce un réseau au vert jusqu’à samedi Bonne nouvelle à l’approche des fêtes de Noël.";
     // Since revision 16, with firefighters thanked for their night at work (Freedom, 27/12/2026).
     const pompiers = "Noël : le SDIS 974 salue la mobilisation des sapeurs-pompiers du secteur Nord-Est";
-    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers)])).digest("hex").slice(0, 16);
+    // Since revision 17, with a call to face cyberattacks (Freedom, 31/12/2026).
+    const cyber = "À l’aube de 2027, l’OCOI appelle à une mobilisation face à la recrudescence des cyberattaques dans l’océan Indien";
+    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers), sujetsOf(cyber, cyber)])).digest("hex").slice(0, 16);
     expect(FIL).toHaveLength(SOURCE_REVISION["actualites:fil"]);
     expect(new Set(FIL).size).toBe(FIL.length);
     expect(now, "ce que garde actualites:fil a changé : ajoute son empreinte à FIL et monte SOURCE_REVISION").toBe(FIL.at(-1));
+  });
+
+  it("after a deploy that raises its revision, reads the media once, then as usual", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(String(url));
+      return new Response(fixture(file(String(url)) ?? "clicanoo.xml"));
+    });
+    try {
+      const store = new MemoryStore();
+      const at = (ms: number, version: string) => new Cache(store, () => NOW.getTime() + ms, true, undefined, version);
+      const avant = (await fil(at(0, "1.0.0"), NOW)).value;
+      const normal = asked.length;
+      const { version, ...entry } = (await store.get("actualites:fil"))!;
+      expect(version).toBe(`source-${SOURCE_REVISION["actualites:fil"]}`);
+      // A minute later, the copy is of the revision before: one reading, no more, then the copy as usual.
+      await store.put("actualites:fil", { ...entry, version: "source-0" });
+      asked.length = 0;
+      const now = new Date(NOW.getTime() + 60_000);
+      const next = at(60_000, "2.0.0");
+      expect((await fil(next, now)).value.infos.length).toBe(avant.infos.length);
+      const once = asked.length;
+      expect(once).toBeLessThanOrEqual(normal);
+      // The prefecture's list is not due: not asked for the revision's sake.
+      expect(asked.filter((u) => u.includes("reunion.gouv.fr"))).toEqual([]);
+      await fil(next, now);
+      await fil(at(60_000, "2.0.0"), now);
+      expect(asked).toHaveLength(once);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

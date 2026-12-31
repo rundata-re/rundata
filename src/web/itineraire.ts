@@ -4,7 +4,7 @@
  * from their timetables (tools/itineraire.ts). A form that needs no script; built at each search, never kept.
  */
 import * as transit from "../providers/transit.js";
-import { type Answer, type Asked, at, capital, type End, ITINERAIRE_PATH, type Journey, lasting, type Leg, none, nowAsked, prose, said, stopName, walkMin } from "../tools/itineraire.js";
+import { type Answer, type Asked, at, capital, type End, ITINERAIRE_PATH, type Journey, lasting, type Leg, missingTrips, noneSaid, nowAsked, prose, said, stopName, walkMin } from "../tools/itineraire.js";
 import { a as aCommune, de as deCommune, fr } from "../tools/format.js";
 import { crumbBar, crumbs } from "./domains.js";
 import { brut, href as lienSur, html, type Html } from "./html.js";
@@ -93,8 +93,8 @@ export function itinerairePage(origin: string, r: Answer | undefined, alerte?: A
       const found = search.trop_large
         ? html`<p>Trop d'arrêts et de lignes à parcourir : précisez le départ ou l'arrivée, avec un arrêt ou un quartier.</p>`
         : search.trajets.length
-          ? html`<ul class="plain trajets">${search.trajets.map(journeyCard)}</ul>`
-          : html`<p>${none(r.asked.arrivee, search.fenetre, r.heure ?? "")}</p>`;
+          ? html`${r.fin ? html`<p class="note">${missingTrips(r.fin)}</p>` : ""}<ul class="plain trajets">${search.trajets.map(journeyCard)}</ul>`
+          : html`<p>${noneSaid(r)}</p>`;
       result = html`<p>${capital(said(de, false))} ${said(a, true)}, ${r.quand}.</p>${zones}${found}`;
     }
   }

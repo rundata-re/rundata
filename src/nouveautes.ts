@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2026-12-31T08:37:00+04:00", texte: "Trajet en bus\u00a0: la recherche dit quand les horaires publiés d'un réseau s'arrêtent, au lieu de «\u00a0plus aucun trajet\u00a0»." },
   { date: "2026-12-30T17:17:00+04:00", texte: "Pages commune\u00a0: la mairie est dite «\u00a0sans doute fermée\u00a0» un jour férié même juste après minuit, sans attendre le calendrier du jour." },
   { date: "2026-12-30T16:57:00+04:00", texte: "Les pages des lignes de bus donnent le bon jour de la semaine, qui était celui de la veille." },
   { date: "2026-12-30T16:52:00+04:00", texte: "Sentiers\u00a0: une réouverture que l'ONF annonce pour une année passée est citée comme son texte, avec la date de sa carte." },

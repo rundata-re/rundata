@@ -15,7 +15,7 @@ import { LINE_PATH, lineOfRoutes } from "../web/ligne.js";
 import { asksCrossing, T as FERRY } from "./ferries.js";
 import { a as aLieu, credits, de as deLieu, delai, fr, heure, text } from "./format.js";
 import { rienTrouve } from "../vide.js";
-import { answer as tripSearch, ITINERAIRE_PATH, journeyRow, none, said as endSaid } from "./itineraire.js";
+import { answer as tripSearch, ITINERAIRE_PATH, journeyRow, missingTrips, noneSaid, said as endSaid } from "./itineraire.js";
 
 // Words of a question that say nothing about which stop: « prochain bus à l'arrêt X pour Y ». « Routière » too:
 // each network names the same bus station « Gare de St-Pierre », « Gare De Saint Pierre » or « Gare Routière… ».
@@ -755,11 +755,12 @@ async function tripAnswer(trip: { de: string; a: string }, now: Date): Promise<{
   if (r.search.trop_large) return { why: `Trop d'arrêts et de lignes au départ ou à l'arrivée pour chercher le trajet${NBSP}: préciser l'arrêt ou le quartier. ${link}` };
   const head = `Trajets en bus ${endSaid(r.de!, false)} ${endSaid(r.a!, true)}, ${r.quand}`;
   // None direct or with one change: maybe with two, which the search does not look for; the departures at the start then.
-  if (!r.search.trajets.length) return { why: `${head}. ${none(false, r.search.fenetre, r.heure ?? "")} ${link}` };
+  if (!r.search.trajets.length) return { why: `${head}. ${noneSaid(r)} ${link}` };
   const trajets = r.search.trajets.map(journeyRow);
   const resume = `${head}, d'après les horaires prévus par les réseaux${NBSP}: ${trajets.length} trouvé${trajets.length > 1 ? "s" : ""}, le premier part à ${trajets[0].depart} et arrive à ${trajets[0].arrivee}.`;
   return {
     answer: text({
+      ...(r.fin ? { avertissement: missingTrips(r.fin) } : {}),
       resume,
       trajets,
       page,
@@ -927,14 +928,38 @@ const netOf = (pattern: number) => transit.ROUTES[transit.ENDS[pattern][0]][0];
  */
 export function timetablesEnded(patterns: number[], d: Day): string | undefined {
   const nets = [...new Set(patterns.map(netOf))];
-  const ends = nets.map((n) => Number(transit.publishedUntil(n)) || 0);
-  if (!nets.length || ends.some((e) => !e || e >= d.ymd)) return undefined;
-  const last = Math.max(...ends);
-  const y = Math.floor(last / 10000), m = Math.floor(last / 100) % 100, j = last % 100;
-  const end: Day = { ymd: last, weekday: (new Date(Date.UTC(y, m - 1, j)).getUTCDay() + 6) % 7 };
-  const names = nets.map((n) => transit.NETWORKS[n].nom);
-  const of = names.length > 1 ? `des réseaux ${names.join(", ").replace(/, ([^,]+)$/, " et $1")}` : /^[AEIOUÉ]/i.test(names[0]) ? `d'${names[0]}` : `de ${names[0]}`;
-  return `les horaires publiés ${of} s'arrêtent au ${dayName(end)} ${y}, et rundata.re n'a pas encore trouvé ceux d'après${NBSP}: aucun départ n'est donné au-delà`;
+  const said = nets.every((n) => endedBefore(n, d.ymd)) ? endedSaid(nets) : undefined;
+  return said && `${said}${NBSP}: aucun départ n'est donné au-delà`;
+}
+
+/** The last day of a network's published timetables when it is before this day, YYYYMMDD. */
+function endedBefore(net: string, ymd: number): number | undefined {
+  const end = Number(transit.publishedUntil(net)) || 0;
+  return end && end < ymd ? end : undefined;
+}
+
+/**
+ * Of these networks, those whose published timetables end before the day, in the words of timetablesEnded(): a trip
+ * searched that day (tools/itineraire.ts) has none of their buses, while the other networks' are still there. A network
+ * whose calendars only leave that day out (CarSud on the 1st of January) is not one of them.
+ */
+export const networksEnded = (nets: string[], ymd: number): string | undefined => endedSaid(nets.filter((n) => endedBefore(n, ymd)));
+
+/** The sentence, each network with its own last day. */
+function endedSaid(nets: string[]): string | undefined {
+  if (!nets.length) return undefined;
+  const byEnd = new Map<number, string[]>();
+  for (const n of nets) {
+    const end = Number(transit.publishedUntil(n));
+    byEnd.set(end, [...(byEnd.get(end) ?? []), transit.NETWORKS[n].nom]);
+  }
+  const said = [...byEnd].sort(([a], [b]) => a - b).map(([last, names], i) => {
+    const y = Math.floor(last / 10000), m = Math.floor(last / 100) % 100, j = last % 100;
+    const end: Day = { ymd: last, weekday: (new Date(Date.UTC(y, m - 1, j)).getUTCDay() + 6) % 7 };
+    const of = names.map((n) => (/^[AEIOUÉ]/i.test(n) ? `d'${n}` : `de ${n}`)).join(", ").replace(/, ([^,]+)$/, " et $1");
+    return `${i ? `ceux ${of}` : `les horaires publiés ${of} s'arrêtent`} au ${dayName(end)} ${y}`;
+  });
+  return `${said.join(", ")}, et rundata.re n'a pas encore trouvé ceux d'après`;
 }
 
 /** Whether a trip of this pattern runs on that day, by the services in the bundle. */

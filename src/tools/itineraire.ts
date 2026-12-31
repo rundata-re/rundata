@@ -9,7 +9,7 @@ import { resolvePlace } from "../places/resolve.js";
 import * as transit from "../providers/transit.js";
 import { why } from "../types.js";
 import { a as aCommune, de as deCommune, fr } from "./format.js";
-import { dayName, findStops, parseQuery, type Departure, tripPath } from "./transports.js";
+import { dayName, findStops, networksEnded, parseQuery, type Departure, tripPath } from "./transports.js";
 
 /** The longest walk to change bus, as the crow flies, and the detour a street adds to it. */
 export const WALK_MAX_M = 400;
@@ -134,6 +134,8 @@ export interface Search {
   trop_large?: boolean;
   /** The hours looked through, in seconds after midnight of the day asked. */
   fenetre: { de: number; a: number };
+  /** The networks with a bus at the start or at the end, whatever the day: every bus of a journey found is one of theirs. */
+  reseaux?: string[];
 }
 
 type Day = { ymd: number; weekday: number; shift: number };
@@ -216,14 +218,15 @@ export async function journeys(from: End, to: End, ymd: number, time: number, ar
   // nowhere, so the passes do not have it: those ending at the end are found by their last stop.
   const all = await transit.passes([...new Set([...from.stops.keys(), ...to.stops.keys()])]);
   const read = { requetes: 1, lignes: new Set(all.map((p) => p.stop)).size };
+  const reseaux = [...new Set([...all.map((p) => p.pattern), ...transit.ENDS.flatMap(([, , last], pattern) => (to.stops.has(last) ? [pattern] : []))].map(netOf))];
   // The 3 hours after the time asked (before it, to arrive), then the rest of the day, from 03:00 to 03:00 the next
   // morning, when they have nothing: « no more bus that day » is then said of the whole day.
   const whole: [number, number] = arriveBy ? [DAY_START_S, time] : [time, DAY_START_S + 86400];
   const near: [number, number] = arriveBy ? [Math.max(whole[0], time - NEAR_S), time] : [time, Math.min(whole[1], time + NEAR_S)];
   const first = await within(from, to, days, all, near, arriveBy, read);
-  if (first.trajets.length || first.trop_large || (near[0] === whole[0] && near[1] === whole[1])) return first;
+  if (first.trajets.length || first.trop_large || (near[0] === whole[0] && near[1] === whole[1])) return { ...first, reseaux };
   const day = await within(from, to, days, all, whole, arriveBy, read);
-  return day.trop_large ? { ...first, lectures: day.lectures } : day;
+  return { ...(day.trop_large ? { ...first, lectures: day.lectures } : day), reseaux };
 }
 
 /**
@@ -453,10 +456,27 @@ export function said(e: End, to: boolean): string {
 }
 export const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
+/** Whether the hours looked through are the whole day, from the time asked. */
+const wholeDay = (arriveBy: boolean, w: Search["fenetre"]) => (arriveBy ? w.de <= DAY_START_S : w.a >= DAY_START_S + 86400);
+
+/** Said beside the journeys found: those of a network whose published timetables end before that day are not there. */
+export const missingTrips = (fin: string) => `Il peut manquer des trajets\u00a0: ${fin}.`;
+
+/**
+ * No journey, in words. Past the published timetables of a network at the start or at the end, never « plus aucun
+ * trajet »: its buses may run, and rundata.re has not their times.
+ */
+export function noneSaid(r: Answer): string {
+  const w = r.search!.fenetre;
+  const said = none(r.asked.arrivee, w, r.heure ?? "");
+  if (!r.fin) return said;
+  return wholeDay(r.asked.arrivee, w) ? `Aucun trajet trouvé. ${capital(r.fin)}\u00a0: des bus peuvent rouler ce jour-là sans être affichés ici.` : `${said} ${missingTrips(r.fin)}`;
+}
+
 /** No journey: « ce jour-là » when the whole day was looked through, else the hours that were, with what to try. */
-export function none(arriveBy: boolean, w: Search["fenetre"], when: string): string {
+function none(arriveBy: boolean, w: Search["fenetre"], when: string): string {
   const what = "aucun trajet direct ni avec une seule correspondance";
-  if (arriveBy ? w.de <= DAY_START_S : w.a >= DAY_START_S + 86400) {
+  if (wholeDay(arriveBy, w)) {
     return `${arriveBy ? `${capital(what)} ce jour-là pour arriver avant ${when}` : `Plus ${what} ce jour-là après ${when}`}, d'après les horaires prévus. Essayez une autre heure, un autre jour ou un arrêt proche.`;
   }
   return `${capital(what)} entre ${heureOf(w.de)} et ${heureOf(w.a)}. Essayez une heure plus ${arriveBy ? "tôt" : "tard"}, ou précisez le départ ou l'arrivée.`;
@@ -473,6 +493,8 @@ export interface Answer {
   de?: End;
   a?: End;
   search?: Search;
+  /** The networks at the start or at the end whose published timetables end before the day asked, said (networksEnded()). */
+  fin?: string;
   /** The timetables did not answer. */
   indisponible?: boolean;
 }
@@ -496,7 +518,9 @@ export async function answer(asked: Asked, now: Date): Promise<Answer> {
   const a = endOf(asked.a);
   if (!de || !a) return { asked, quand, heure: spoken, de, a };
   try {
-    return { asked, quand, heure: spoken, de, a, search: await journeys(de, a, ymd, h * 3600 + m * 60, asked.arrivee) };
+    const search = await journeys(de, a, ymd, h * 3600 + m * 60, asked.arrivee);
+    const fin = networksEnded(search.reseaux ?? [], ymd);
+    return { asked, quand, heure: spoken, de, a, search, ...(fin ? { fin } : {}) };
   } catch (err) {
     console.error(`trajet ${asked.de} → ${asked.a} : horaires indisponibles`, why(err));
     return { asked, quand, heure: spoken, de, a, indisponible: true };

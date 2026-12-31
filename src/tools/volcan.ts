@@ -386,6 +386,7 @@ const COURT_SEISMES = 3;
 
 /** `detail` false (the tool's default): the short answer, COURT; the page /volcan reads the whole. */
 export async function volcanSeismes(cache: Cache, now = new Date(), detail = true) {
+  const lectureBulletin = settle(bulletinOvpf.SOURCE.id, bulletinOvpf.bulletin(cache));
   const [piton, read, seen, given0, silent, bulletinLu, cameraLue] = await Promise.all([
     // With its time: pitonlive's line says when we read it.
     volcan.state(cache).catch((err: unknown) => (console.error(`source ${volcan.PITONLIVE.id} indisponible:`, why(err)), null)),
@@ -394,8 +395,9 @@ export async function volcanSeismes(cache: Cache, now = new Date(), detail = tru
     settle(volcan.PREFECTURE.id, volcan.phase(cache)),
     // The IPGP's site as /sites-sans-reponse shows it, from the same copy (15 minutes): never read here.
     etatHote(cache, "ipgp.fr").catch((err: unknown) => (console.error("volcan : état du site de l'IPGP illisible:", why(err)), undefined)),
-    settle(bulletinOvpf.SOURCE.id, bulletinOvpf.bulletin(cache)),
-    settle(bulletinOvpf.SOURCE_CAMERAS.id, bulletinOvpf.camera(cache)),
+    lectureBulletin,
+    // The same site as the bulletin's: its last read failed, the camera is not waited for either.
+    settle(bulletinOvpf.SOURCE_CAMERAS.id, bulletinOvpf.camera(cache, lectureBulletin.then((b) => !!b?.stale))),
   ]);
   const bulletin = bulletinLu?.value;
   // The picture's time while the route serves it: read now, or kept in KV; a time kept by the data center alone, while

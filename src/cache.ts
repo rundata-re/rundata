@@ -386,10 +386,11 @@ export class Cache {
    * FIRMS's fires read 8 times for 30 minutes of freshness, CAMS's UV 8 times for an hour, the prefecture's list 3
    * times in one minute).
    * `keepSeconds`: how long KV keeps it, when longer than its default (kv.ts): what does not change, kept for its freshness.
+   * `behindSilent`: as `get`'s, for a source found silent.
    */
-  async island<T>(key: string, freshSeconds: number, load: () => Promise<T>, keepSeconds?: number): Promise<Cached<T>> {
+  async island<T>(key: string, freshSeconds: number, load: () => Promise<T>, keepSeconds?: number, behindSilent = false): Promise<Cached<T>> {
     const hit = await this.wide.get(key, this.now() - freshSeconds * 1000);
-    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, load, (e) => this.wide.put(key, e, keepSeconds), FAILURE_BACKOFF_SECONDS, false, undefined, false, undefined, (after) => this.wide.get(key, after)));
+    return this.noted(key, freshSeconds, await this.serve(key, hit, freshSeconds, load, (e) => this.wide.put(key, e, keepSeconds), FAILURE_BACKOFF_SECONDS, behindSilent, undefined, false, undefined, (after) => this.wide.get(key, after)));
   }
 
   /**

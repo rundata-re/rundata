@@ -162,6 +162,8 @@ export function calendrierLive(data: Cached<CalendrierAnswer> | null, now = new 
   const dans = next ? `${esc(next.nom)} dans ${next.dans_jours}\u00a0j` : undefined;
   const valeur = f?.aujourd_hui ? `Férié : ${esc(f.aujourd_hui)}` : v ? "Vacances scolaires" : dans;
   const reprise = v ? (v.reprise_des_cours === UNPUBLISHED ? "reprise pas encore publiée" : `reprise le ${esc(jourSeul(v.reprise_des_cours))}`) : undefined;
+  // On a public holiday its name takes the figure's place, so the detail names the school holidays (01/01/2027).
+  const retour = reprise && f?.aujourd_hui ? `vacances, ${reprise}` : reprise;
   // The date is enough here: the year's list runs out at its end, before the next one is loaded.
   if (!valeur) return empty(`Ni vacances en cours ni jour férié à venir dans le calendrier lu le ${localTime(data!.fetchedAt).split(" ")[0]}.`);
   return {
@@ -169,9 +171,11 @@ export function calendrierLive(data: Cached<CalendrierAnswer> | null, now = new 
     // A tile is three lines of about twenty characters at 390 px: the day of the return without its weekday and year
     // (the page and the tool say them), and the sun left to /calendrier when the return and a holiday are both said.
     detail: [
-      reprise,
+      retour,
       (f?.aujourd_hui || v) ? dans : undefined,
       d.soleil && !(reprise && dans) ? `soleil ${esc(d.soleil.lever)}–${esc(d.soleil.coucher)}` : undefined,
     ].filter(Boolean).join(" · "),
+    // Three lines cut its end at 320 px.
+    entier: true,
   };
 }

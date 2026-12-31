@@ -99,6 +99,12 @@ export const duAt = (at: string | Date) => dit("du", localTime(new Date(at)));
 /** The same from the tools' « 05/11 05:02 » (`heure_mesure`). */
 export const leJour = (dayTime: string) => dit("le", dayTime);
 export const duJour = (dayTime: string) => dit("du", dayTime);
+/** The tools' hour of a measure (« 05/11 05:02 heure de La Réunion ») on a page of the day: « à 05:02 », its day only when not today's. */
+export const heureOuJour = (dayTime: string, now: Date) => {
+  const at = dayTime.replace(" heure de La Réunion", "");
+  const today = `${jourDe(now)} `;
+  return at.startsWith(today) ? `à ${at.slice(today.length)}` : leJour(at);
+};
 /** The day of a time, « 05/11 ». */
 export const jourDe = (at: string | Date) => localTime(new Date(at)).split(" ")[0];
 /** Two times of measures, with their day: « le 05/11 à 14:00 », « le 05/11 de 13:48 à 14:00 », « du 04/11 à 23:58 au 05/11 à 00:04 ». */

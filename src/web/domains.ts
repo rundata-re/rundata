@@ -49,7 +49,7 @@ import { T as FERRY } from "../tools/ferries.js";
 import { BUILT as DAE_BUILT, DAES } from "../providers/dae.js";
 import { SANS_FORMATION as DAE_SANS_FORMATION, SE_FORMER as DAE_SE_FORMER } from "../tools/dae.js";
 import DAE_LIST from "../dae/liste.json" with { type: "json" };
-import { adressesCoupables, anchorId, ask, auDernierMot, credits, dayMonth, DESCRIPTION_MAX, empty, FOLD_ROWS, folded, icon, layout, type Live, leAt, duAt, leJour, readAt, regionOf, REGIONS, SITE, webPageLd } from "./pages.js";
+import { adressesCoupables, anchorId, ask, auDernierMot, credits, dayMonth, DESCRIPTION_MAX, empty, FOLD_ROWS, folded, icon, layout, type Live, leAt, duAt, leJour, heureOuJour, readAt, regionOf, REGIONS, SITE, webPageLd } from "./pages.js";
 import { pageOf, slugify } from "./places.js";
 import { cycloneWater, distributeursLus } from "./eau-cyclone.js";
 import { lues } from "../eau/distributeurs.js";
@@ -439,10 +439,8 @@ export function electriciteCommune(data: Cached<ElectriciteAnswer> | null, commu
   const when = next && cut.nature !== "en cours" ? `${next.quand}, d'après la mairie${cut.pdf ? ", heures et secteurs dans l'avis" : others}` : `d'après la mairie${published}`;
   // « 82,2 % renouvelable sur l'île, le 20/11 à 17:10 »: the hour of EDF's figure, its day when not today's.
   const p = data!.value.production;
-  const at = p?.heure_mesure.replace(" heure de La Réunion", "");
-  const today = localTime(now).split(" ")[0];
-  const share = p && at
-    ? html`<p class="td all note">${`${fr(p.renouvelable_pct)}\u202f% renouvelable sur l'île, ${at.startsWith(`${today} `) ? `à ${at.slice(today.length + 1)}` : leJour(at)}`}</p>`
+  const share = p
+    ? html`<p class="td all note">${`${fr(p.renouvelable_pct)}\u202f% renouvelable sur l'île, ${heureOuJour(p.heure_mesure, now)}`}</p>`
     : "";
   // The notices not read again for a while: said under the cut in the short form of the tile, the mairie's site linked
   // above the tile's own link (.dessus), so that a touch opens it (wording validated on 23/11/2026).

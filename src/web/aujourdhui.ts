@@ -21,7 +21,7 @@ import { fenetre, islandMap } from "./map.js";
 import { brut, href as lienSur, html, type Html } from "./html.js";
 import { a, communeDite, de, fourchette } from "../tools/format.js";
 import { compteAvis, NE_PAS_BOIRE, periodeCoupure } from "../tools/coupures.js";
-import { ask, credits, icon, layout, officielHtml, SITE, thin, leJour } from "./pages.js";
+import { ask, credits, icon, layout, officielHtml, SITE, thin, leJour, heureOuJour } from "./pages.js";
 import type { PlacePage } from "./places.js";
 
 type SiteLu = { site: string; lu_le: string; a_jour: boolean };
@@ -224,7 +224,7 @@ const mairieEtat = (etat: string) => {
   return html`<b>${verbe}</b>${suite ? html` <span class="note">${suite}</span>` : ""}`;
 };
 
-export function aujourdhuiPage(origin: string, p: PlacePage, r: Resume, at: Cached<unknown> | null, alerte?: Alerte, mairie?: annuaire.Office | null): string {
+export function aujourdhuiPage(origin: string, p: PlacePage, r: Resume, at: Cached<unknown> | null, alerte?: Alerte, mairie?: annuaire.Office | null, now = new Date()): string {
   const g = porte(alerte);
   const path = `/aujourdhui/${p.slug}`;
   const url = `${origin}${path}`;
@@ -249,7 +249,7 @@ export function aujourdhuiPage(origin: string, p: PlacePage, r: Resume, at: Cach
     r.air ? html`<li>Air : <b>${r.air.qualite}</b> <span class="note">indice ATMO prévu ${r.air.indice_atmo}${r.air.polluants ? html`, ${r.air.polluants.join(", ")}` : ""}</span> · <a href="/air">l'air →</a></li>` : "",
     // A line past its hour: in electricite's words, never its value as the day's (audit of the AI tools, 23/11/2026).
     r.electricite?.avertissement ? html`<li>Électricité : <span class="note">${r.electricite.avertissement}</span> · <a href="/electricite">l'électricité →</a></li>`
-    : r.electricite ? html`<li>Électricité : <b>${String(r.electricite.renouvelable_pct).replace(".", ",")} % renouvelable</b> <span class="note">à ${r.electricite.heure}</span> · <a href="/electricite">l'électricité →</a></li>` : "",
+    : r.electricite ? html`<li>Électricité : <b>${String(r.electricite.renouvelable_pct).replace(".", ",")} % renouvelable</b> <span class="note">${heureOuJour(r.electricite.heure, now)}</span> · <a href="/electricite">l'électricité →</a></li>` : "",
     r.calendrier?.jour_ferie ? html`<li>Jour férié : <b>${r.calendrier.jour_ferie}</b></li>` : "",
     r.calendrier?.vacances_scolaires ? html`<li>${r.calendrier.vacances_scolaires} en cours · <a href="/calendrier">le calendrier →</a></li>` : "",
     html`<li>Soleil : lever ${r.soleil.lever}, coucher ${r.soleil.coucher}</li>`,

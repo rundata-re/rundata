@@ -27,7 +27,7 @@ API (/api/1/datasets/r/…) are refused by its robots.txt.
 import argparse
 import re
 import unicodedata
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import csv
 import hashlib
 import io
@@ -38,8 +38,9 @@ import tempfile
 import time
 import urllib.request
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 # Rows D1 lets an account write per day (UTC) on the free plan.
@@ -212,6 +213,123 @@ def holiday_as_sunday(calendars):
     return sorted(changed)
 
 
+# School holidays of the académie de La Réunion, the source of the site's calendar (src/providers/calendrier.ts).
+SCHOOL = ("https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records"
+          "?where=location%3D%22R%C3%A9union%22&order_by=start_date%20desc&limit=100&select=start_date,end_date")
+# The networks whose timetable of the school holidays takes the place of the ordinary one (holidays_apart).
+HOLIDAY_TIMETABLES = {"citalis"}
+# Two sets of services are two versions of one timetable when they share this part of the smaller one's departures.
+SAME_TIMETABLE = 0.8
+# A day is refused when more than this part of its departures are given twice. On the files of 01/01/2027: 40 and 50 %
+# on Citalis's faulty days, none at all on any day of any other network.
+MOST_TWICE = 0.1
+# A network's file built as it is, departures given twice included, so that it does not hold up the other networks:
+# {network: (why, last day YYYYMMDD)}. Past that day, the build stops again.
+TWICE_ALLOWED = {}
+
+
+def days_of(c):
+    """The dates a calendar covers: its period, and the dates it adds."""
+    first, last = (date(d // 10000, d // 100 % 100, d % 100) for d in (c[1], c[2])) if c[1] else (date.max, date.min)
+    for i in range((last - first).days + 1 if first <= last else 0):
+        yield int((first + timedelta(days=i)).strftime("%Y%m%d"))
+    yield from (d for d in c[3] if not c[1] <= d <= c[2])
+
+
+def bit_of(d):
+    """The bit of a date's weekday in a calendar's days."""
+    return 1 << (6 - date(d // 10000, d // 100 % 100, d % 100).weekday())
+
+
+def runs_on(c, d):
+    return d not in c[4] and (d in c[3] or (c[1] <= d <= c[2] and c[0] & bit_of(d) != 0))
+
+
+def school_holidays(rows):
+    """Whether a date YYYYMMDD is in the school holidays, from the ministry's rows. They begin after class on their first
+    day, which is a school day when it is a weekday (16/03/2027), and end the day before classes resume."""
+    paris = lambda s: int(datetime.fromisoformat(s).astimezone(ZoneInfo("Europe/Paris")).strftime("%Y%m%d"))
+    spans = [(paris(r["start_date"]), paris(r["end_date"])) for r in rows]
+    return lambda d: any(a < d < b for a, b in spans)
+
+
+def holidays_apart(cal, departures, school):
+    """One timetable a day where a file runs both its ordinary one and that of the school holidays (Citalis, 17/03 to
+    18/05/2027: 6 308 departures on a weekday for 3 145). Changes `cal` in place, returns (days of holidays, other days).
+
+    The two are known by their departures and their dates, never by their names: two sets of weekday services, each with
+    one period, nearly the same departures, and days in common; that of the holidays is the one whose period lies within
+    the other's. Its days are those on which every one of its services runs, as the file cuts some of them rightly and
+    not the others. They must be the school holidays (`school()`, asked for only then), or ValueError: nothing is guessed.
+    `cal`: {service: [days as 7 bits, start, end, added, removed]}; `departures`: {service: Counter of its departures}."""
+    sets = defaultdict(list)
+    for sid, c in cal.items():
+        if c[0] and not c[0] & 0b11 and departures.get(sid):
+            sets[(c[1], c[2])].append(sid)
+    total = {k: sum((departures[sid] for sid in sids), Counter()) for k, sids in sets.items()}
+    holidays, others = [], []
+    for a in sorted(sets):
+        for b in sorted(sets):
+            if a >= b or sum((total[a] & total[b]).values()) < SAME_TIMETABLE * min(sum(total[a].values()), sum(total[b].values())):
+                continue
+            both = [d for d in days_of([0, max(a[0], b[0]), min(a[1], b[1]), [], []])
+                    if all(any(runs_on(cal[sid], d) for sid in sets[k]) for k in (a, b))]
+            if not both:
+                continue
+            within = [(x, y) for x, y in ((a, b), (b, a)) if y[0] <= x[0] and x[1] <= y[1]]
+            if len(within) != 1:
+                raise ValueError(f"deux horaires de semaine presque identiques, du {a[0]} au {a[1]} et du {b[0]} au {b[1]} : "
+                                 "impossible de dire lequel est celui des vacances")
+            inner, outer = within[0]
+            off = [d for d in both if all(runs_on(cal[sid], d) for sid in sets[inner] if cal[sid][0] & bit_of(d))]
+            is_holiday = school()
+            if wrong := [d for d in both if (d in off) != is_holiday(d)]:
+                raise ValueError(f"les jours de vacances du fichier ne sont pas ceux du calendrier scolaire : {len(wrong)} jours, "
+                                 f"du {wrong[0]} au {wrong[-1]}")
+            for d in both:
+                for sid in sets[outer if d in off else inner]:
+                    if runs_on(cal[sid], d):
+                        cal[sid][4].append(d)
+            holidays += off
+            others += [d for d in both if d not in off]
+    return holidays, others
+
+
+def given_twice(cal, departures, today):
+    """The days from `today` on which more than MOST_TWICE of a network's departures are given twice (line, direction,
+    first stop and time), whatever the reason: [[date, departures, those given again]]. A day gone does not matter: the
+    file of Kar'Ouest of 31/12/2026 had its timetables before and after the change together until that day."""
+    out, seen = [], {}
+    for d in sorted({d for c in cal.values() for d in days_of(c) if d >= today}):
+        on = frozenset(sid for sid, c in cal.items() if runs_on(c, d))
+        if on not in seen:
+            day = sum((departures.get(sid, Counter()) for sid in on), Counter())
+            seen[on] = (sum(day.values()), sum(day.values()) - len(day))
+        n, again = seen[on]
+        if again > MOST_TWICE * n:
+            out.append([d, n, again])
+    return out
+
+
+def once_a_day(net, cal, departures, school, allowed, today):
+    """Each departure of a network once a day: its holidays' timetable apart (HOLIDAY_TIMETABLES), then no day left with
+    its departures given twice, in any network. Else the build stops, unless `allowed` (TWICE_ALLOWED) says why not."""
+    try:
+        if net in HOLIDAY_TIMETABLES:
+            holidays, others = holidays_apart(cal, departures, school)
+            if holidays or others:
+                print(f"{net}: un seul horaire par jour, celui des vacances scolaires {len(holidays)} jours, l'ordinaire {len(others)} jours")
+        if twice := given_twice(cal, departures, today):
+            raise ValueError(f"départs donnés deux fois {len(twice)} jours, du {twice[0][0]} au {twice[-1][0]} "
+                             f"({twice[0][2]} sur {twice[0][1]} le premier)")
+    except ValueError as err:
+        why, until = allowed.get(net, ("", 0))
+        if today > until:
+            raise SystemExit(f"{net}: {err}. Rien n'a été écrit. Corriger la règle, ou admettre ce fichier pour un temps, "
+                             "avec la raison et le dernier jour, dans TWICE_ALLOWED.")
+        print(f"{net}: {err} ; admis jusqu'au {until} : {why}")
+
+
 # The stop pages (/bus/arret/…) that search engines may index: those with at least 2 lines and 60 buses on an ordinary
 # Tuesday, about 730 of some 4 900, under the 1 000 the sitemap may hold (test/arret.test.ts). The others have their page
 # too, not indexed: thousands of pages with a few buses a day would read as thin content.
@@ -313,6 +431,7 @@ def main():
         every = defaultdict(list)
         for f in table(z, "frequencies.txt"):
             every[f["trip_id"]] += range(seconds(f["start_time"]), seconds(f["end_time"]) + 1, int(f["headway_secs"]))
+        departures = defaultdict(Counter)  # service -> its departures: line, direction, first stop, time
         times = defaultdict(list)
         for st in table(z, "stop_times.txt"):
             t = st.get("departure_time") or st.get("arrival_time")
@@ -339,7 +458,11 @@ def main():
                 for i, (s, offset) in enumerate(key[2][:-1]):  # no departure from the terminus
                     passes[s].append([pattern_id[key], offset])
             for begin in every.get(trip) or [start]:
+                departures[info["service_id"]][(info["route_id"], info.get("direction_id"), calls[0][1], begin)] += 1
                 patterns[pattern_id[key]][2].append([service_index[info["service_id"]], begin, trip if begin == start else f"{trip}@{begin}"])
+
+        once_a_day(net, cal, departures, lambda: school_holidays(json.loads(fetch(SCHOOL, args.cache, "vacances.json"))["results"]),
+                   TWICE_ALLOWED, int(date.today().strftime("%Y%m%d")))
 
         networks[net] = {"nom": name, "exploitant": operator, "donnees": page, "valide_jusqu_au": max(ends) if ends else None, **first}
         if net in REALTIME:

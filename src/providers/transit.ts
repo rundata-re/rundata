@@ -258,7 +258,29 @@ export function pageOfStop(id: number): StopPage | undefined {
   return communePages(s.commune).get(`${slugCommune(s.commune)}/${slug(s.nom)}`);
 }
 
+/** A network closed for some days its timetables still give departures on, as it announces it on its site. */
+export interface Fermeture {
+  /** First and last day closed, YYYYMMDD. */
+  du: number;
+  au: number;
+  /** The announcement. */
+  lien: string;
+}
+/**
+ * The cable car closed for its yearly maintenance (citalis.re, 27/12/2026, read on 01/01/2027), while its GTFS runs every
+ * day to 2028. It opens again on 30/01 from 06:00 if the works end in time.
+ */
+export const FERMETURES: Readonly<Record<string, Fermeture>> = {
+  papang: { du: 20270111, au: 20270129, lien: "https://www.citalis.re/fr/actualites/3/fermeture-papang-du-11-au-29-janvier-2027-inclus/100/158" },
+};
+/** Whether a network is closed that day, YYYYMMDD. */
+export const closedOn = (net: string, day: number): boolean => {
+  const f = FERMETURES[net];
+  return f !== undefined && day >= f.du && day <= f.au;
+};
+
 export function serviceRuns(net: string, service: number, day: number, weekday: number): boolean {
+  if (closedOn(net, day)) return false;
   const s = SERVICES[net]?.[service];
   if (!s) return false;
   const [days, first, last, added, removed] = s;

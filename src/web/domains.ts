@@ -6,7 +6,7 @@
  */
 // First: lienNom() below uses it while the modules that import this one call it as they load (eau-cyclone.ts).
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
-import { CONTACTS_RELEVES_LE, type ContactReseau, SCOLAIRE, SCOLAIRE_DIT, SCOLAIRE_RELEVE_LE, siteDit } from "../tools/transports.js";
+import { closures, CONTACTS_RELEVES_LE, type ContactReseau, SCOLAIRE, SCOLAIRE_DIT, SCOLAIRE_RELEVE_LE, siteDit } from "../tools/transports.js";
 import * as transit from "../providers/transit.js";
 import { LINE_NETWORKS, LINE_PATH, linePages } from "./ligne.js";
 import { enLigne } from "./associations-drapeau.js";
@@ -596,6 +596,9 @@ export function linesList(): string {
 </details></section>`.texte;
 }
 
+/** A network's closure (tools/transports.ts `closures`), with its announcement, which has the shuttles' timetable, on a line of its own. */
+export const fermetureDite = (f: { phrase: string; lien: string }) => html`${f.phrase}<br>${brut(lienNom(f.lien, "Horaires des navettes sur citalis.re"))}`;
+
 /** A network's information line and site under its name on /bus, as the tool gives them (CONTACTS). */
 const contactLine = (c: ContactReseau) =>
   html`<br><span class="note">${c.telephone
@@ -621,7 +624,7 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
     : html`<div class="now"><span class="big">${bus}</span><p>réseaux de bus et le téléphérique de Saint-Denis : <b>${fr(lines)} lignes</b>, de Car Jaune qui fait le tour de l'île aux bus de chaque commune.</p></div>`;
 
   const networks = d
-    ? html`<ul class="plain">${d.reseaux.map((r) => html`<li><b>${r.nom}</b> : ${fr(r.lignes)} ligne${r.lignes > 1 ? "s" : ""} <span class="note">· ${r.exploitant}</span>${r.contact ? brut(contactLine(r.contact)) : ""}</li>`)}</ul>${d.reseaux.some((r) => r.contact) ? html`<p class="note">Numéros et sites relevés sur le site de chaque réseau le ${CONTACTS_RELEVES_LE}.</p>` : ""}`
+    ? html`<ul class="plain">${d.reseaux.map((r) => html`<li><b>${r.nom}</b> : ${fr(r.lignes)} ligne${r.lignes > 1 ? "s" : ""} <span class="note">· ${r.exploitant}</span>${r.contact ? brut(contactLine(r.contact)) : ""}${closures(Object.keys(transit.NETWORKS).filter((n) => transit.NETWORKS[n].nom === r.nom), now).map((f) => html`<br><span class="note">${fermetureDite(f)}</span>`)}</li>`)}</ul>${d.reseaux.some((r) => r.contact) ? html`<p class="note">Numéros et sites relevés sur le site de chaque réseau le ${CONTACTS_RELEVES_LE}.</p>` : ""}`
     : "";
 
   const gares = d?.gares.length

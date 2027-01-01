@@ -45,7 +45,7 @@ describe("les deux bouts d'un sentier", () => {
     // Closed in part: a section closed, another open.
     const c = carte();
     c.sentiers.push({ ...c.sentiers.find((x) => x.nom === "Sentier Tifane")!, statut: "fermé" });
-    expect(dit(c)).toContain("passe par un sentier que l'ONF donne fermé en partie : ne pas le prendre.");
+    expect(dit(c)).toContain("passe par un sentier que l'ONF donne en partie fermé : ne pas le prendre.");
     // Out of the ONF's management: its state is not known, never « fermé ».
     const inconnu = dit(carte({ "Sentier Tifane": "hors gestion ONF" }));
     expect(inconnu).toContain("passe par un sentier ou une route dont rundata.re ne peut pas dire s'il est ouvert à pied : il n'est pas proposé ici.");

@@ -77,7 +77,7 @@ export function secteurPage(origin: string, s: Secteur, data: Cached<RandonneesA
   ${closed.length ? html`<ul class="plain">${closed.map((t) => brut(closedLi({ sentier: t.nom, partiel: t.partiel, slug: t.slug, cause: t.cause, precision: t.precision }, now)))}</ul>` : ""}
   ${cut.length ? html`<p>Itinéraires coupés : ${cut.map((h, i) => html`${i ? ", " : ""}<a href="/randonnees/${h.slug}">${h.nom}</a>`)}.</p>` : ""}
   <p class="note">Un sentier fermé est interdit, même avec la trace : prendre une variante ouverte ou choisir une autre randonnée.</p></div></section>`
-      : html`<p class="card okay">Aucun sentier de l'ONF fermé ${s.dans} en ce moment.</p>`;
+      : html`<p class="card okay">D'après ${brut(onfCarte(d.carte_mise_a_jour))}, aucun sentier fermé ${s.dans}.</p>`;
 
   const routeList = routes.length
     ? html`<section aria-labelledby="h-itineraires"><div class="sec-h"><p class="eyebrow">GPX à télécharger</p><h2 id="h-itineraires">Les itinéraires avec trace GPS</h2>
@@ -103,9 +103,9 @@ export function secteurPage(origin: string, s: Secteur, data: Cached<RandonneesA
 
   const title = [`Randonnée ${s.nom} : traces GPS · La Réunion (974)`, `Randonnée ${s.nom} · La Réunion (974)`, `Randonnée ${s.nom} : traces GPS · 974`]
     .find((t) => t.length <= TITLE_MAX) ?? `Randonnée ${s.nom} · 974`;
-  const short = `Randonnée ${s.dans} (La Réunion, 974) : sentiers de l'ONF et itinéraires avec trace GPS (GPX), leur état du jour et la météo.`;
+  const short = `Randonnée ${s.dans} (La Réunion, 974) : sentiers de l'ONF et itinéraires avec trace GPS (GPX), leur état d'après l'ONF et la météo.`;
   const description = d
-    ? describe(`${s.nom} (La Réunion, 974) : ${trails.length} sentiers de l'ONF et ${plural(routes.length, "itinéraire")} avec trace GPS (GPX), leur état du jour (${closed.length} fermé${closed.length > 1 ? "s" : ""} en ce moment) et la météo.`, short)
+    ? describe(`${s.nom} (La Réunion, 974) : ${trails.length} sentiers de l'ONF et ${plural(routes.length, "itinéraire")} avec trace GPS (GPX), leur état d'après l'ONF (${closed.length} fermé${closed.length > 1 ? "s" : ""}) et la météo.`, short)
     : short;
   const { bar, jsonld } = sectorTrail(origin, s);
   const list = routes.length

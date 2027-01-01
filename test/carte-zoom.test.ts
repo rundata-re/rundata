@@ -264,6 +264,10 @@ describe("the one formula of the trails' state", () => {
     const compte = (carte_mise_a_jour?: string) => secteurPage(O, mafate, { ...data, value: { ...answer, carte_mise_a_jour } }, null, NOW).match(/avec trace GPS à Mafate\. (.*?)<b>/)?.[1].replaceAll("&#39;", "'");
     expect(compte(edited)).toBe("D'après la carte de l'ONF du 27/10, ");
     expect(compte()).toBe("D'après la carte de l'ONF, ");
+    // None closed: by the map too, never « en ce moment ».
+    const aucun = (carte_mise_a_jour?: string) => secteurPage(O, mafate, { ...data, value: { ...answer, secteurs: [], carte_mise_a_jour } }, null, NOW).match(/<p class="card okay">(.*?)<\/p>/)?.[1].replaceAll("&#39;", "'");
+    expect(aucun(edited)).toBe("D'après la carte de l'ONF du 27/10, aucun sentier fermé à Mafate.");
+    expect(aucun()).toBe("D'après la carte de l'ONF, aucun sentier fermé à Mafate.");
     expect(randonneesPage(O, dated, NOW)).toContain("D'après la carte de l'ONF du 27/10, <b>");
   });
 

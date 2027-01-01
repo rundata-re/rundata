@@ -97,6 +97,9 @@ describe("a commune's RSS feed", () => {
   it("has the commune's closed trails, undated", () => {
     const items = rssItems(CILAOS, { randonnees }, NOW);
     expect(items).toEqual([{ title: "Sentier fermé : Bord Salazie", description: "Cause : Dangers majeurs, sentier dégradé. Précision de l'ONF : Réouverture 2026. D'après la carte des sentiers de l'ONF La Réunion.", path: "/sentiers/bord-salazie", guid: "sentier/Bord Salazie/Dangers majeurs, sentier dégradé" }]);
+    // Closed in part: its title says so, its guid stays, so that no reader shows an old closure again as new.
+    const partiel = { ...randonnees, value: { ...randonnees.value, secteurs: randonnees.value.secteurs.map((z) => ({ ...z, sentiers: z.sentiers.map((t) => ({ ...t, partiel: true })) })) } };
+    expect(rssItems(CILAOS, { randonnees: partiel }, NOW)).toEqual([{ ...items[0], title: "Sentier en partie fermé : Bord Salazie" }]);
     expect(rssItems(SAINT_PAUL, { randonnees }, NOW)).toEqual([]);
   });
 

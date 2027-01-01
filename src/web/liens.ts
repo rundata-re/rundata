@@ -139,7 +139,7 @@ export function communeTrails(trails: TrailItem[]): TrailItem[] {
 
 const trailRow = (t: TrailItem) =>
   html`<li><span><a href="/sentiers/${t.slug!}">${t.nom}</a> <small>${kmFr(t.km)} km${t.dplus != null ? ` · +${nombre(t.dplus)}\u00a0m` : ""}</small></span>${
-  t.etat === "fermé" ? html` <span class="q-mauvaise">${t.partiel ? "fermé en partie" : "fermé"}</span>` : t.etat === "ouvert" ? html` <span class="q-bonne">ouvert</span>` : ""}</li>`.texte;
+  t.etat === "fermé" ? html` <span class="q-mauvaise">${t.partiel ? "en\u00a0partie fermé" : "fermé"}</span>` : t.etat === "ouvert" ? html` <span class="q-bonne">ouvert</span>` : ""}</li>`.texte;
 
 /**
  * The commune's page's hiking tile: its ONF trails, those closed, a few of them by name, and its sector's page, which

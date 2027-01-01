@@ -44,11 +44,11 @@ describe("the commune's hiking tile", () => {
       named += list.length;
       const states = list.map((m) => m[5]);
       // The closed first: no open one before a closed one.
-      expect(states.join(","), c.nom).toMatch(/^(fermé( en partie)?,)*(fermé( en partie)?|ouvert)?(,ouvert)*$/);
+      expect(states.join(","), c.nom).toMatch(/^((en\u00a0partie )?fermé,)*((en\u00a0partie )?fermé|ouvert)?(,ouvert)*$/);
       // One closed at least where the commune has one: the tile says how many are.
       if (kept.some((t) => t.etat === "fermé")) {
         withClosed++;
-        expect(states[0], c.nom).toMatch(/^fermé/);
+        expect(states[0], c.nom).toMatch(/fermé$/);
       }
       // One off the sitemap only where those of the sitemap do not fill the tile, or for its closed trail.
       expect(list.filter((m) => gardee(`/sentiers/${m[1]}`)).length, c.nom).toBeGreaterThanOrEqual(Math.min(SENTIERS_TUILE - 1, listed.length));
@@ -58,7 +58,7 @@ describe("the commune's hiking tile", () => {
         expect(t, `${c.nom} ${slug}`).toBeDefined();
         expect(nom.replaceAll("&#39;", "'")).toBe(t.nom);
         // Its state the copy's, as /randonnees and the trail's page say it: never « ouvert » made up.
-        expect(state).toBe(t.etat === "fermé" ? (t.partiel ? "fermé en partie" : "fermé") : "ouvert");
+        expect(state).toBe(t.etat === "fermé" ? (t.partiel ? "en\u00a0partie fermé" : "fermé") : "ouvert");
         expect(cls).toBe(t.etat === "fermé" ? "q-mauvaise" : "q-bonne");
         expect(small).toMatch(/^\d+(,\d)? km( · \+\d[\d ]* m)?$/);
       }

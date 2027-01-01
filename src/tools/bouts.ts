@@ -132,7 +132,7 @@ export function retourPhrases(b: Bouts, nommer: (v: VoieDite) => string = (v) =>
     const d = b.retour.dplus ? ` et environ ${nombre(b.retour.dplus)}\u00a0m de montée` : ", presque sans montée";
     return [seul, `Un retour à pied relie ses deux bouts sur la carte de l'ONF, par ${enumeration(b.retour.par.map(nommer))}\u00a0: ${km1(b.retour.km)} en tout${d}, sentier compris. rundata.re n'en connaît pas la difficulté.`];
   }
-  if (b.sans_retour === "ferme" || b.sans_retour === "partie") return [seul, `Le retour par d'autres sentiers passe par un sentier que l'ONF donne ${b.sans_retour === "partie" ? "fermé en partie" : "fermé"}\u00a0: ne pas le prendre.`];
+  if (b.sans_retour === "ferme" || b.sans_retour === "partie") return [seul, `Le retour par d'autres sentiers passe par un sentier que l'ONF donne ${b.sans_retour === "partie" ? "en partie fermé" : "fermé"}\u00a0: ne pas le prendre.`];
   if (b.sans_retour === "inconnu") return [seul, `Le retour par d'autres sentiers passe par un sentier ou une route dont rundata.re ne peut pas dire s'il est ouvert à pied\u00a0: il n'est pas proposé ici.`];
   if (b.sans_retour === "montee") return [seul, `Un retour existe sur la carte de l'ONF, mais sa montée n'est pas connue\u00a0: il n'est pas proposé ici.`];
   if (b.sans_retour === "aucun") return [seul, `rundata.re ne trouve pas de boucle de ${RETOUR_KM}\u00a0km ou moins par les autres sentiers et routes de l'ONF.`];

@@ -10,9 +10,12 @@ import { boutsOf } from "../src/tools/bouts.js";
 import { repereOf, routeRow, sentiersRandonnee } from "../src/tools/sentiers.js";
 import { boutsSentier } from "../src/traces/bouts.js";
 import { portions, recouvrements } from "../src/traces/recouvrements.js";
+import { SECTEURS } from "../src/traces/secteurs.js";
 import { etat as etatMarmaille } from "../src/vie/marmailles.js";
-import { buildRandonnees, buildTrail, trailGpx } from "../src/web/data.js";
-import { tracePage } from "../src/web/domains.js";
+import { buildRandonnees, buildSentiers, buildTrail, trailGpx } from "../src/web/data.js";
+import { closedTrails, tracePage } from "../src/web/domains.js";
+import { secteurPage } from "../src/web/randonnees.js";
+import { closedMarkers, sentiersPage } from "../src/web/sentiers.js";
 
 const NOW = new Date("2027-01-01T08:00:00Z");
 const plat = (s: string) => s.replace(/[\u00a0\u202f]/g, " ").replaceAll("&#39;", "'");
@@ -113,6 +116,44 @@ describe("la fiche, le GPX, les listes et l'outil", () => {
   };
   const outil = async (q: string) => JSON.parse((await sentiersRandonnee(cache, q, NOW)).content[0].text);
   beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 }))); });
+
+  it("la liste de /sentiers dit le même état, les mêmes randonnées coupées et le même nombre que les fiches et l'outil", async () => {
+    const DFCI = "Piste DFCI de la Glacière";
+    const ECOLE = "Sentier de l'École Normale";
+    const sections = [...laclos(), t(DFCI, "fermé", 1800, { cause: "Travaux." }), t(DFCI, "ouvert", 2400), t(ECOLE, "fermé", 4200), t(ECOLE, "ouvert", 600)];
+    await poser("la-nouvelle-maison-laclos", sections, ["inconnu", "ouvert"]);
+    const d = await buildSentiers(cache, NOW);
+    const rows = new Map(d.fermes_par_commune.flatMap((c) => c.sentiers_fermes).map((x) => [x.sentier, x]));
+    // The hikes the list says cut are those whose own page says a section closed, and no other.
+    const c = avecRecouvrements(carte(...sections));
+    const coupe = (slug: string) => [...rows.values()].some((x) => x.randonnees!.some((r) => r.slug === slug));
+    for (const slug of ["gr-r1", "gr-r2", "pr25"]) expect(coupe(slug), slug).toBe(/tronçons? fermé/.test(routeRow(RANDONNEES.find((r) => r.slug === slug)!, c, NOW).etat));
+    expect(rows.get(LACLOS)).toMatchObject({ ferme_en_partie: true, longueur_fermee_km: 0.9, randonnees: [{ slug: "pr25" }] });
+    expect(rows.get(DFCI)).toMatchObject({ ferme_en_partie: true, longueur_km: sentier("piste-dfci-de-la-glaciere")!.km, longueur_fermee_km: 1.8 });
+    expect(rows.get(PAR_PR)).not.toHaveProperty("ferme_en_partie");
+
+    const h = plat(sentiersPage("https://rundata.re", { value: d, fetchedAt: NOW, stale: false }, NOW));
+    const ligne = (id: string) => h.slice(h.indexOf(`id="t-${id}"`), h.indexOf("</li>", h.indexOf(`id="t-${id}"`)));
+    expect(ligne("la-nouvelle-maison-laclos")).toContain('<span class="q-mauvaise">en partie fermé</span>');
+    expect(ligne("la-nouvelle-maison-laclos")).not.toContain("gr-r1");
+    expect(ligne("piste-dfci-de-la-glaciere")).toContain('<span class="q-mauvaise">en partie fermé</span>');
+    // Without a cause, never « fermé » beside « en partie fermé ».
+    expect(ligne("sentier-de-l-ecole-normale")).toContain('<span class="q-mauvaise">en partie fermé</span>');
+    expect(ligne("sentier-de-l-ecole-normale")).not.toMatch(/<small>[^<]*fermé/);
+    expect(ligne("la-nouvelle-maison-laclos-par-pr")).toContain('<span class="q-mauvaise">fermé</span>');
+    expect(closedMarkers(d).map((m) => m.say)).toEqual(["sentier fermé", "sentier en partie fermé", "sentier en partie fermé"]);
+
+    // The sector's page too, in its list of closed trails.
+    const mafate = plat(secteurPage("https://rundata.re", SECTEURS.find((s) => s.slug === "mafate")!, { value: await buildRandonnees(cache, NOW), fetchedAt: NOW, stale: false }, null, NOW));
+    expect(mafate).toContain(">La Nouvelle - Maison Laclos</a> (en partie) : ");
+    expect(mafate).not.toContain("par PR</a> (en partie)");
+
+    // Counted once each, the one closed under another's name too.
+    expect(closedTrails(d)).toBe(rows.size);
+    expect(h).toContain('<span class="big">4</span><p>sentiers fermés, dont 3 en partie, sur');
+    expect((await buildRandonnees(cache, NOW)).fermes).toBe(4);
+    expect(d.resume).toMatch(/^4 sentiers fermés \(dont 3 en partie\) sur/);
+  });
 
   it("La Nouvelle - Maison Laclos : en partie fermé partout, la fermeture dite, aucun retour à pied", async () => {
     const slug = "la-nouvelle-maison-laclos";

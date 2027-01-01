@@ -175,7 +175,7 @@ describe("sentiers de randonnée", () => {
 
   it("lists the closed trails of the island by commune", async () => {
     const b = body(await sentiersRandonnee(cache(), undefined, NOW));
-    expect(b.resume).toBe("58 sentiers fermés sur 324 suivis par l'ONF à La Réunion, et 4 routes forestières interdites à la circulation.");
+    expect(b.resume).toBe("58 sentiers fermés (dont 4 en partie) sur 324 suivis par l'ONF à La Réunion, et 4 routes forestières interdites à la circulation.");
     expect(b.carte_mise_a_jour).toBe("20/10/2026 (ONF)");
     expect(b.fermes_par_commune[0]).toMatchObject({ commune: "Sainte-Rose" });
     // 58 trails (56 by their own name, La Nouvelle - Maison Laclos and the Sentier du Grand Bord in part), three closed in each of their two communes (the Piste DFCI de la Glacière, the Point de vue sur
@@ -198,7 +198,7 @@ describe("sentiers de randonnée", () => {
     const monday = new Date("2026-10-25T20:01:00Z");
     for (const at of [NOW, sunday, monday]) {
       const at_ = () => new Cache(new MemoryStore(), () => at.getTime());
-      expect(body(await sentiersRandonnee(at_(), undefined, at)).resume).toMatch(/^58 sentiers fermés sur 324 /);
+      expect(body(await sentiersRandonnee(at_(), undefined, at)).resume).toMatch(/^58 sentiers fermés \(dont 4 en partie\) sur 324 /);
       expect(body(await sentiersRandonnee(at_(), "Sentier de Montplaisir est ouvert ?", at)).resume).toContain(`Sentier de Montplaisir : ${montplaisir} · Travaux d'exploitation forestière.`);
       const ici = body(await sentiersRandonnee(at_(), undefined, at)).fermes_par_commune.flatMap((c: { sentiers_fermes: { sentier: string }[] }) => c.sentiers_fermes);
       expect(ici.find((t: { sentier: string }) => t.sentier === "Sentier de la Onzième Ligne")).toMatchObject({ etat: "fermé", nuance: montplaisir });

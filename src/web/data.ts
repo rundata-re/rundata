@@ -799,7 +799,7 @@ export async function buildEau(cache: Cache, now = new Date()): Promise<EauAnswe
 
 export interface SentiersAnswer {
   resume: string;
-  fermes_par_commune: { commune: string; sentiers_fermes: { sentier: string; cause?: string; precision?: string; longueur_km?: number; page?: string; randonnees?: { nom: string; slug: string }[] }[] }[];
+  fermes_par_commune: { commune: string; sentiers_fermes: { sentier: string; cause?: string; precision?: string; longueur_km?: number; ferme_en_partie?: boolean; longueur_fermee_km?: number; page?: string; randonnees?: { nom: string; slug: string }[] }[] }[];
   routes_forestieres_fermees: { route: string; circulation: string; cause?: string; precision?: string }[];
   carte_mise_a_jour?: string;
   /** When rundata.re read the ONF's map (ISO), said beside the map's own date: « relue le 04/11 à 14:05 ». */
@@ -842,13 +842,22 @@ export async function buildSentiers(cache: Cache, now = new Date()): Promise<Sen
   const randonnees = [...traces.RANDONNEES]
     .sort((x, y) => x.nom.localeCompare(y.nom, "fr"))
     .map((r) => ({ nom: r.nom, slug: r.slug, km: kmRandonnee(r), dplus: chiffresRandonnee(r).dplus ?? r.dplus, boucle: r.boucle }));
-  // Each closed trail with the hikes it cuts.
-  const fermes_par_commune = a.fermes_par_commune.map((c) => ({ ...c, sentiers_fermes: c.sentiers_fermes.map((t) => ({ ...t, randonnees: hikesThrough(t.sentier) })) }));
+  // Each closed trail with the hikes it cuts, as the hikes' own pages say it.
+  const fermes_par_commune = a.fermes_par_commune.map((c) => ({ ...c, sentiers_fermes: c.sentiers_fermes.map((t) => ({ ...t, randonnees: hikesCut(t.sentier, carte.sentiers) })) }));
   return { ...a, carte_lue: read.fetchedAt.toISOString(), fermes_par_commune, points, routes_points, suivis: onf.geres(carte.sentiers).size, sans_etat: onf.sansEtat(carte.sentiers), randonnees, ...(fires ? { feux: { detections: fires.detections, satellites: fires.satellites, lu: fires.fetchedAt.toISOString() } } : {}) };
 }
 
 /** The hikes that follow an ONF trail, by its name. */
 export const hikesThrough = (nom: string) => traces.RANDONNEES.filter((r) => r.sentiers_onf.includes(nom)).map((r) => ({ nom: r.nom, slug: r.slug }));
+
+/**
+ * The hikes a closed trail cuts: all those through it when one of its own sections is closed, else (closed only where another
+ * trail's closed section lies on it) those that follow that stretch: PR25, not GR R1 nor GR R2, at La Nouvelle - Maison Laclos.
+ */
+function hikesCut(nom: string, sentiers: onf.Sentier[]) {
+  const shut = sentiers.filter((s) => s.nom === nom && s.statut === "fermé");
+  return hikesThrough(nom).filter((h) => shut.some((s) => !s.par || s.par.suivi.includes(h.slug)));
+}
 
 // ---------------------------------------------------------------- the hikers' page: every hike and trail, filterable
 

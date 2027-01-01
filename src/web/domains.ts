@@ -77,7 +77,7 @@ export const velosDescription = (total: number) =>
 export const eauDescription = (good: number, total: number) =>
   `Qualité de l'eau à La Réunion (974) : ${good} plages et bassins sur ${total} en bonne qualité au dernier prélèvement de l'ARS, et l'eau du robinet des 24 communes.`;
 export const randonneesDescription = (routes: number, suivis: number, fermes: number) =>
-  `Randonnée à La Réunion (974) : ${routes} itinéraires (GR R1, R2, R3, Piton des Neiges…), ${suivis} sentiers ONF avec trace GPX, dénivelé et état du jour : ${fermes} fermés.`;
+  `Randonnée à La Réunion (974) : ${routes} itinéraires (GR R1, R2, R3, Piton des Neiges…), ${suivis} sentiers ONF avec trace GPX et dénivelé, ${fermes} fermés d'après l'ONF.`;
 /** `at`: « le 24/11 à 05:07 ». */
 export const electriciteDescription = (at: string, mw: number, pct: number) =>
   `Électricité à La Réunion (974) ${at} : ${fr(Math.round(mw))} MW produits, dont ${fr(Math.round(pct))} % renouvelable. Filière par filière, et les heures où le réseau est chargé.`;
@@ -1131,9 +1131,12 @@ export function traceSource(miseAJour: string | undefined, osm: boolean, lue?: s
 
 /**
  * The trails closed, by name, as sentiers_randonnee counts them: the ONF's map cuts some in several pieces, each a point
- * on the map (26/10/2026: 62 points, 56 trails).
+ * on the map (26/10/2026: 62 points, 56 trails). A trail closed only under another's name has no point of its own: counted
+ * from the list (01/01/2027: 56 said above 58 rows).
  */
-export const closedTrails = (d: SentiersAnswer) => new Set(d.points.map((p) => p.nom)).size;
+export const closedTrails = (d: SentiersAnswer) => new Set([...d.points.map((p) => p.nom), ...d.fermes_par_commune.flatMap((c) => c.sentiers_fermes.map((t) => t.sentier))]).size;
+/** Of them, those closed in part only. */
+export const closedInPart = (d: SentiersAnswer) => new Set(d.fermes_par_commune.flatMap((c) => c.sentiers_fermes.filter((t) => t.ferme_en_partie).map((t) => t.sentier)));
 
 const INFOTRAFIC = "https://www.infotrafic.re/";
 // ---------------------------------------------------------------- randonnée: the hikers' page
@@ -1166,9 +1169,9 @@ export function etatOnf(body: string): string {
 }
 
 /** A closed ONF trail, linked to its page, with why and until when. */
-const closedLi = (x: { sentier: string; slug?: string; page?: string; cause?: string; precision?: string }, now: Date) => {
+const closedLi = (x: { sentier: string; partiel?: boolean; slug?: string; page?: string; cause?: string; precision?: string }, now: Date) => {
   const href = x.page ?? (x.slug ? `/sentiers/${x.slug}` : undefined);
-  return html`<li>${href ? html`<a href="${lienSur(href)}">${x.sentier}</a>` : x.sentier}${why_(x, now) ? html` : ${why_(x, now)}` : ""}</li>`.texte;
+  return html`<li>${href ? html`<a href="${lienSur(href)}">${x.sentier}</a>` : x.sentier}${x.partiel ? " (en partie)" : ""}${why_(x, now) ? html` : ${why_(x, now)}` : ""}</li>`.texte;
 };
 
 /** What the filter reads on a hike or a trail. */
@@ -1220,7 +1223,7 @@ function hikeCard(h: HikeCard, now: Date): string {
 function trailLi(t: TrailItem, now: Date): string {
   const e = t.etat === "fermé" ? "f" : t.etat === "ouvert" ? "o" : "i";
   const cls = e === "f" ? "q-mauvaise" : e === "o" && !t.partiel ? "q-bonne" : "q-none";
-  const label = e === "f" ? (t.partiel ? "fermé en partie" : "fermé") : e === "o" ? (t.partiel ? "ouvert en partie" : "ouvert") : "état non connu";
+  const label = e === "f" ? (t.partiel ? "en\u00a0partie fermé" : "fermé") : e === "o" ? (t.partiel ? "ouvert en partie" : "ouvert") : "état non connu";
   const small = [`${t.commune ? `${t.commune} · ` : ""}${kmFr(t.km)} km${t.dplus != null ? ` · ${upDown({ dplus: t.dplus, dmoins: t.dmoins })}` : ""}${t.boucle ? " · boucle" : ""}`, why_(t, now)].filter(Boolean).join(" · ");
   const on = t.randonnees.length ? html`<small>Sur : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : "";
   return html`<li ${dataOf(t, e)}><span>${t.slug ? html`<a href="/sentiers/${t.slug}">${t.nom}</a>` : t.nom} <small>${small}</small>${on}</span> <span class="${cls}">${label}</span></li>`.texte;
@@ -1323,7 +1326,7 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
 </section>`;
 
   const title = "Randonnée : traces GPS, sentiers ouverts · La Réunion (974)";
-  const short = "Randonnée à La Réunion (974) : itinéraires et sentiers de l'ONF avec trace GPS (GPX), distance, dénivelé et état du jour.";
+  const short = "Randonnée à La Réunion (974) : itinéraires et sentiers de l'ONF avec trace GPS (GPX), distance, dénivelé et état d'après l'ONF.";
   const description = d
     ? describe(randonneesDescription(nRoutes, d.suivis, d.fermes), short)
     : short;

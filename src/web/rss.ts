@@ -134,7 +134,7 @@ function trailItems(p: PlacePage, r: RandonneesAnswer): Item[] {
     .flatMap((z) => z.sentiers)
     .filter((t) => (t.communes ?? [t.commune]).includes(p.nom) && t.etat === "fermé")
     .map((t) => ({
-      title: `Sentier ${t.partiel ? "fermé en partie" : "fermé"} : ${t.nom}`,
+      title: `Sentier ${t.partiel ? "en partie fermé" : "fermé"} : ${t.nom}`,
       description: [t.cause ? `Cause : ${sentence(t.cause)}` : "", t.precision ? `Précision de l'ONF : ${sentence(t.precision)}` : "", "D'après la carte des sentiers de l'ONF La Réunion."].filter(Boolean).join(" "),
       path: t.slug ? `/sentiers/${t.slug}` : "/sentiers",
       guid: `sentier/${t.nom}/${t.cause ?? ""}`,

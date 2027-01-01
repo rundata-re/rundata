@@ -324,6 +324,13 @@ export function trailRow(s: onf.Sentier, from?: { lon: number; lat: number }, no
   };
 }
 
+/** A closed trail in a list, the island's or a zone's: its length, and when it is closed in part only, so said with the closed length. */
+function closedRow(nom: string, sections: onf.Sentier[], from: { lon: number; lat: number } | undefined, now: Date) {
+  const shut = sections.filter((x) => x.statut === "fermé");
+  const closedKm = Math.round(shut.reduce((t, x) => t + x.longueur_km, 0) * 10) / 10;
+  return { ...trailRow(shut[0], from, now), longueur_km: trailKm(nom, sections) || undefined, ...(onf.enPartieFerme(sections) ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}) };
+}
+
 /** The hikes of OpenStreetMap whose name holds every word asked (« Piton des Neiges », « GR R2 »). */
 export function routesNamed(asked: string): traces.Randonnee[] {
   const q = keys(asked);
@@ -505,15 +512,14 @@ function roadsAnswer(asked: RoadsAsked, routes: onf.Route[], common: Record<stri
 
 /** The closed trails by commune (communesOf: in each of a trail's communes, once), the communes with the most first. */
 export function closedByCommune(sentiers: onf.Sentier[], now = new Date()) {
-  const by = new Map<string, onf.Sentier[]>();
+  const by = new Map<string, ReturnType<typeof closedRow>[]>();
   for (const nom of unique(sentiers.filter((x) => x.statut === "fermé").map((x) => x.nom))) {
     const sections = sentiers.filter((x) => x.nom === nom);
-    const shut = sections.find((x) => x.statut === "fermé")!;
-    for (const c of communesOf(sections)) by.set(c, [...(by.get(c) ?? []), shut]);
+    for (const c of communesOf(sections)) by.set(c, [...(by.get(c) ?? []), closedRow(nom, sections, undefined, now)]);
   }
   return [...by.entries()]
     .sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], "fr"))
-    .map(([commune, list]) => ({ commune, sentiers_fermes: list.sort((x, y) => x.nom.localeCompare(y.nom, "fr")).map((s) => trailRow(s, undefined, now)) }));
+    .map(([commune, list]) => ({ commune, sentiers_fermes: list.sort((x, y) => x.sentier.localeCompare(y.sentier, "fr")) }));
 }
 
 const COMMON = {
@@ -761,9 +767,11 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
   }
 
   if (!lieu?.trim()) {
+    const shutNames = unique(closed.map((s) => s.nom));
+    const partly = shutNames.filter((n) => onf.enPartieFerme(carte.sentiers.filter((s) => s.nom === n))).length;
     return text({
       // By name, as the pages count them: the ONF's map cuts some trails in several pieces.
-      resume: `${unique(closed.map((s) => s.nom)).length} sentiers fermés sur ${onf.geres(carte.sentiers).size} suivis par l'ONF à La Réunion` +
+      resume: `${shutNames.length} sentiers fermés${partly ? ` (dont ${partly} en partie)` : ""} sur ${onf.geres(carte.sentiers).size} suivis par l'ONF à La Réunion` +
         (roadsClosed.length ? `, et ${roadsClosed.length} route${roadsClosed.length > 1 ? "s" : ""} forestière${roadsClosed.length > 1 ? "s" : ""} interdite${roadsClosed.length > 1 ? "s" : ""} à la circulation` : "") + "." + fireSentence,
       fermes_par_commune: closedByCommune(carte.sentiers, now),
       routes_forestieres_fermees: roadsClosed.map(roadRow),
@@ -945,11 +953,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
       randonnees_avec_trace: around.length ? around.map((r) => routeBrief(r, carte, now)) : undefined,
       // One row per trail, as on the pages, with its length there (trailKm), not the closed section's.
       sentiers_fermes: shut.map((nom) => {
-        const s = zClosed.find((x) => x.nom === nom)!;
-        const all = zone!.sentiers.filter((x) => x.nom === nom);
-        // Closed in part: the closed length too, beside the trail's.
-        const closedKm = Math.round(all.filter((x) => x.statut === "fermé").reduce((t, x) => t + x.longueur_km, 0) * 10) / 10;
-        return { ...trailRow(s, zone!.from, now), longueur_km: trailKm(nom, all), ...precision(nom), ...resteRow(carte, nom), ...(partly.includes(nom) ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}) };
+        return { ...closedRow(nom, zone!.sentiers.filter((x) => x.nom === nom), zone!.from, now), ...precision(nom), ...resteRow(carte, nom) };
       }),
       sentiers_ouverts: await Promise.all(ordered.slice(0, OPEN_MAX).map(async (nom) => {
         const t = traces.SENTIERS[nom];

@@ -6,6 +6,7 @@ import { historiqueMeteo, stationHistory } from "../src/tools/historique.js";
 import type { HistoriqueAnswer } from "../src/web/data.js";
 import { graphes } from "../src/web/historique-graphes.js";
 import { historiqueLive, historiquePage } from "../src/web/historique.js";
+import { type StationData, stationPage } from "../src/web/station.js";
 import { bases } from "./contexte.js";
 
 // Real rows of the archive up to 23 October 2026, Cilaos's (97424410) cut where a test says so.
@@ -68,6 +69,15 @@ describe("the normal of a period with days not measured", () => {
     expect(jan.pluie_normale_mm! / plein.pluie_normale_mm!).toBeCloseTo(10 / 31, 1);
   });
 
+  it("writes the normal and the days of a month on two lines of the station's page, never joined by a comma", async () => {
+    sans(CILAOS, 11, 31, ["RR"]);
+    const historique = await stationHistory(new Cache(), CILAOS, NOW);
+    const d = { id: CILAOS, nom: "Cilaos", altitude_m: 1197, heures: [], historique } as unknown as StationData;
+    const html = stationPage("https://rundata.re", { value: d, fetchedAt: NOW, stale: false }, CILAOS, NOW);
+    const jan = html.match(/<tr><td>Janvier.*?<\/tr>/)![0];
+    expect(jan).toMatch(/<small>normale [\d\u202f\u00a0]+<\/small> <small>10 jours sur\u00a031<\/small>/);
+  });
+
   it("gives no percentage below 60 % of the days, the rain and its days still said", async () => {
     sans(CILAOS, OCT - 6, OCT + 10, ["RR"]);
     const r = (await stationHistory(new Cache(), CILAOS, NOW))!.trente.resume as { pluie: Record<string, unknown> };
@@ -86,7 +96,7 @@ describe("/historique with days not measured", () => {
     const d = await island();
     expect(d.resume).toMatch(/Cilaos : [\d,]+ mm \(25 jours mesurés sur 30, normale \d+ pour ces 25 jours\)/);
     const ligne = (nom: string) => page(d).match(new RegExp(`<tr><th[^>]*>${nom}.*?</tr>`))![0];
-    expect(ligne("Cilaos")).toContain("25 jours mesurés sur 30");
+    expect(ligne("Cilaos")).toContain("25 jours mesurés sur\u00a030");
     expect(ligne("Saint-Denis")).not.toContain("mesurés sur");
     const seule = { ...d, stations: d.stations.filter((s) => s.station === "Cilaos") };
     expect(historiqueLive({ value: seule, fetchedAt: NOW, stale: false }, NOW)!.detail).toContain("25 jours mesurés sur 30");

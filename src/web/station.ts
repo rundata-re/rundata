@@ -225,8 +225,9 @@ function archive(h: StationHistory, now: Date): string {
   const since = y.pluie?.jours_mesures ? thin(` Depuis janvier : ${fr(Math.round(y.pluie.total_mm))} mm de pluie${surAn ? ` (${surAn})` : ""}${y.pluie.rapport_a_la_normale ? `, ${echappe(String(y.pluie.rapport_a_la_normale))} de la normale${surAn ? " de ces jours" : ""}` : ""}.`) : "";
   // `got` of `of` days measured, when some are missing: the figure and its normal stand on those days alone.
   const cell = (v: number | undefined, unit: string, normal?: number, round = num, got?: number, of?: number) => {
-    const small = [normal != null ? `normale ${round(normal)}` : "", got != null ? `${got} jour${got > 1 ? "s" : ""} sur ${of}` : ""].filter(Boolean).join(", ");
-    return v == null ? html`<td>—</td>` : html`<td><b>${thin(`${round(v)} ${unit}`)}</b>${small ? html` <small>${small}</small>` : ""}</td>`;
+    // Each on its own line: after a comma, « normale 22,4, 17 jours » would read as decimals.
+    const small = [normal != null ? `normale ${round(normal)}` : "", got != null ? `${got} jour${got > 1 ? "s" : ""} sur\u00a0${of}` : ""].filter(Boolean);
+    return v == null ? html`<td>—</td>` : html`<td><b>${thin(`${round(v)} ${unit}`)}</b>${small.map((s) => html` <small>${s}</small>`)}</td>`;
   };
   const whole = (n: number) => fr(Math.round(n));
   const rows = h.annee.mois.map((m) => {

@@ -30,8 +30,11 @@ const RAIN_CLASSES = [
   { couleur: "#4dabf7", texte: "160\u00a0%", dit: `plus de ${RAIN_HIGH}\u00a0%\u00a0: nettement plus que la normale` },
 ];
 const rainClass = (x: number) => RAIN_CLASSES[x < RAIN_LOW ? 0 : x > RAIN_HIGH ? 2 : 1];
-/** « 25 jours mesurés sur 30 » under a figure and its normal, which stand on those days alone; nothing when all are. */
-const manque = (sur: string) => (sur ? ` <small class="note">${sur}</small>` : "");
+/**
+ * « 25 jours mesurés sur 30 » under a figure and its normal, which stand on those days alone; nothing when all are.
+ * Its last space does not break: in a narrow column « 30 » would stand alone on its line.
+ */
+const manque = (sur: string) => (sur ? ` <small class="note">${sur.replace(/ (?=\d+$)/, "\u00a0")}</small>` : "");
 /** A bar of the rain against the normal: 100 % is the normal; its colour is the class of the station's ratio. */
 function rainBar(total: number, normal?: number, ratio?: number, sur = ""): string {
   if (normal == null || normal <= 0) return `<b>${fr(total)}\u00a0mm</b>${manque(sur)}`;

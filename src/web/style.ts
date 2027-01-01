@@ -1298,6 +1298,10 @@ footer.foot .pied-plus>summary::-webkit-details-marker{display:none}footer.foot 
 footer.foot .pied-plus>p,footer.foot .pied-plus>h3{margin-top:.6rem}
 .ia-pli>summary+*{margin-top:.6rem}
 .lien-entier{white-space:nowrap}
+/* On a 320 px phone at the text's own size, « Ce week-end → » (121 px on the home page, 130 on a commune's) is wider than its
+   tile of two columns (106 px): smaller there, so that it keeps the tile's side. The width in px and the page in rem: a 390 px
+   phone with larger text, whose page is as narrow in rem, stays as it is. */
+@media (max-width:340px){@container page (min-width:19.5rem){.lien-entier{font-size:min(.85em,.85rem)}}}
 `.replace(/\n/g, "") + AVIS_CSS + AIDE_CSS + FORMS_CSS + PWA_CSS + FOND_CSS + MOTIF_CSS + POINTS_CSS + LEGENDE_CSS + ELECTRICITE_CSS + CARTE_CSS + PLEIN_ECRAN_CSS + ZOOM_PAGE_CSS + ZOOM_320_CSS);
 /**
  * The stylesheet, a file of its own (web/site.ts) rather than copied into every page: its address changes with its

@@ -58,4 +58,11 @@ describe("a 320 px phone with its text at 200 %", () => {
     expect(CSS).toContain(".lien-entier{white-space:nowrap}");
     expect(CSS).toMatch(/@media \(max-width:12\.5rem\)\{[^@]*\.lien-entier\{font-size:\.85em\}/);
   });
+
+  it("makes « Ce week-end → » smaller on a 320 px phone at the text's own size too, and only there", () => {
+    const regle = "@media (max-width:340px){@container page (min-width:19.5rem){.lien-entier{font-size:min(.85em,.85rem)}}}";
+    expect(CSS.split(regle)).toHaveLength(2);
+    // No twin in rem: it would reach a 390 px phone with larger text.
+    expect(CSS.split(".lien-entier{font-size:min(")).toHaveLength(2);
+  });
 });

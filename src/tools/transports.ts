@@ -886,7 +886,9 @@ async function stopAnswer(asked: string, ligne: string | undefined, now: Date, c
     ? `${mort.length > 1 ? "Les arrêts" : "L'arrêt"} ${mort.map(stopWhere).join(", ")} n'${mort.length > 1 ? "ont" : "a"} aucun passage dans les horaires publiés${NBSP}: voici les arrêts desservis les plus proches, ${near.map((x) => `${x.g.nom} à ${Math.round(x.m / 10) * 10}${NBSP}m`).join(", ")}.`
     : undefined;
   const news = busNews(await newsCopy(cache), groups.map((g) => g.reseau), [...new Set(shown.map((d) => lineName(d.route).ligne))], groups.map((g) => g.commune), now);
-  const resume = [dead, off?.text, next].filter(Boolean).join(" ") + newsText(news);
+  // Beside the other networks' departures; a stop with none left to give has just said it (quiet()).
+  const fin = off?.fin ? undefined : endedHere(groups, now);
+  const resume = [dead, off?.text, next, fin].filter(Boolean).join(" ") + newsText(news);
   const used = live.length > 0 || alertes.length > 0 || !!off?.alertes;
   return text({
     ...first,
@@ -944,6 +946,39 @@ function endedBefore(net: string, ymd: number): number | undefined {
  * whose calendars only leave that day out (CarSud on the 1st of January) is not one of them.
  */
 export const networksEnded = (nets: string[], ymd: number): string | undefined => endedSaid(nets.filter((n) => endedBefore(n, ymd)));
+
+/** The stops within this many metres of each other are one place: one « Y aller » (web/arret.ts), one stop several networks share. */
+export const SAME_STOP_M = 50;
+
+/**
+ * How far a stop of a network past its timetables is still said beside another's departures (endedHere()): wider than
+ * one place, as the station of Saint-Benoît has Car Jaune's and Estival's stops 70 m apart, that of Saint-Paul Car
+ * Jaune's and Kar'Ouest's 81 m. At 100 m, five more pages than at SAME_STOP_M say it; the next stops are at 134 m and
+ * 145 m (counted on 01/01/2027). Under the 111 m of placesOf()'s comparison by latitude.
+ */
+export const ENDED_NEAR_M = 100;
+
+/** Where each network's stops are, kept: /bus looks beside each of its stations. Compared by latitude first (0.001° is 111 m). */
+const places = new Map<string, [number, number][]>();
+function placesOf(net: string): [number, number][] {
+  let v = places.get(net);
+  if (!v) places.set(net, (v = transit.GROUPS.filter((g) => g.reseau === net).map((g) => [g.lon, g.lat])));
+  return v;
+}
+
+/**
+ * At these stops, the networks whose published timetables have ended, as a sentence of its own: another network's
+ * departures, given alone, would read as all there is (the station of Saint-André on 01/01/2027: Car Jaune's, and
+ * nothing of Estival's). A network counts when one of its stops is there or near it (ENDED_NEAR_M).
+ */
+export function endedHere(groups: transit.StopGroup[], now: Date): string | undefined {
+  const { ymd } = day(now);
+  const ended = Object.keys(transit.NETWORKS).filter((n) => endedBefore(n, ymd));
+  if (!ended.length) return undefined;
+  const beside = (n: string) => placesOf(n).some(([lon, lat]) => groups.some((g) => Math.abs(g.lat - lat) < 0.001 && distanceKm(g.lon, g.lat, lon, lat) * 1000 <= ENDED_NEAR_M));
+  const said = endedSaid(ended.filter((n) => groups.some((g) => g.reseau === n) || beside(n)));
+  return said && `${said[0].toUpperCase()}${said.slice(1)}.`;
+}
 
 /** The sentence, each network with its own last day. */
 function endedSaid(nets: string[]): string | undefined {
@@ -1037,7 +1072,7 @@ function addDays(ymd: number, n: number): number {
  * For a stop with nothing of it running today: the fact, then what the timetables say beside it for all its lines, else
  * the live alerts about them. Undefined when some of it runs today.
  */
-async function quiet(groups: transit.StopGroup[], where: string | undefined, feeds: Map<string, rt.Realtime>, now: Date, cache?: Cache, read?: Pass[]) {
+async function quiet(groups: transit.StopGroup[], where: string | undefined, feeds: Map<string, rt.Realtime>, now: Date, cache?: Cache, read?: Pass[]): Promise<{ text: string; fin?: true; alertes?: ReturnType<typeof linesAlerts>["alertes"] } | undefined> {
   const ids = groups.flatMap((g) => g.ids);
   const pats = [...new Set((read ?? (await transit.passes(ids))).map((p) => p.pattern))];
   const today = day(now);
@@ -1045,7 +1080,7 @@ async function quiet(groups: transit.StopGroup[], where: string | undefined, fee
   // A stop's page names the stop in its title: its sentence starts with the fact.
   const head = where ? `Arrêt${groups.length > 1 ? "s" : ""} ${where}${NBSP}: aucun départ aujourd'hui, ${dayName(today)}` : `Aucun départ aujourd'hui, ${dayName(today)}`;
   const off = await offDay(pats, today, cache);
-  if (off && "fin" in off) return { text: `${head}${NBSP}: ${off.fin}.` };
+  if (off && "fin" in off) return { text: `${head}${NBSP}: ${off.fin}.`, fin: true };
   if (off && "ferie" in off) return { text: `${head}, ${off.ferie}, d'après les horaires publiés.` };
   if (off) return { text: `${head}. D'après les horaires publiés, aucune des lignes qui le desservent ne circule le ${WEEKDAYS[today.weekday]}.` };
   const { alertes, text: told } = linesAlerts([...new Set(pats.map((p) => transit.ENDS[p][0]))], feeds, now);
@@ -1567,6 +1602,8 @@ export async function stopPageDepartures(groups: transit.StopGroup[], now: Date,
     desserte: desserte(groups, all),
     departs: shown.map(pageRow(now)),
     ...(off ? { aucun: off.text } : {}),
+    /** The networks there whose timetables have ended, unless `aucun` says it. */
+    fin: off?.fin ? undefined : endedHere(groups, now),
     alertes,
     lignes: [...new Set(lines)].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })),
     /** The networks whose departures shown come from their feed, and the feed's time (seconds since 1970). */

@@ -7,7 +7,7 @@ import { deNom } from "../articles.js";
 import * as transit from "../providers/transit.js";
 import { distanceKm } from "../geo.js";
 import { porte, type Porte } from "./aller.js";
-import type { stopPageDepartures } from "../tools/transports.js";
+import { SAME_STOP_M, type stopPageDepartures } from "../tools/transports.js";
 import { alertList, crumbBar, crumbs, departureLi, listClock, STOP_PATH, stopSearch, waitText } from "./domains.js";
 import { brut, html } from "./html.js";
 import { arretsAutour } from "./arrets-autour.js";
@@ -97,9 +97,6 @@ ${day ? html`<p><a href="/aujourdhui/${day.slug}">La journée ${a(p.commune)}\u0
 </div></section>`.texte;
 }
 
-/** The stops of a page within this many metres of the first are one place: one « Y aller ». */
-export const SAME_STOP_M = 50;
-
 /**
  * « Y aller » on foot to the stop: one button when its stops stand together, else one for each network's, named by it
  * (a stop of the Car Jaune on the main road, the town's own bus round the corner).
@@ -153,7 +150,7 @@ export function stopPage(origin: string, p: transit.StopPage, d: Departures, now
   const note = html`<p class="note">${d.direct.length && flux ? `${d.direct.join(", ")} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${flux}). ` : ""}Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${leAt(now)}.</p>`;
 
   const body = html`<section>
-  <div class="card">${d.aucun ? html`<p>${d.aucun}</p>` : ""}${rows}</div>
+  <div class="card">${d.aucun ? html`<p>${d.aucun}</p>` : ""}${d.fin ? html`<p>${d.fin}</p>` : ""}${rows}</div>
   ${note}
   <p class="sources">Sources : ${brut(credits(d.sources.map(credit)))}.</p>
 </section>

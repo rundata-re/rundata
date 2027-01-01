@@ -286,12 +286,14 @@ function buses(p: PlacePage, data: Cached<CommuneData> | null | undefined, now: 
   const where = b.gare ? html`à ${link(html`la gare ${de(p.nom)}`)}` : html`près du centre, arrêt ${link(html`${b.arrets[0].nom}`)}`;
   // A copy past what it knows: not « pas de départ », its refresh is on its way (web/data.ts `snapshot`).
   if (!left.length && busOutran(b, now.getTime() - data.fetchedAt.getTime())) return { live: { valeur: "", detail: HORAIRES_EN_ATTENTE, vide: true } };
-  if (!left.length) return { live: { valeur: "Pas de départ", detail: html`${where} dans les prochaines heures, d'après les horaires publiés`.texte } };
+  // The networks whose published timetables have ended, as on /bus: without it, no departure reads as no bus.
+  const fin = b.fin ? html`<p class="note">${b.fin}</p>` : "";
+  if (!left.length) return { live: { valeur: "Pas de départ", detail: html`${where} dans les prochaines heures, d'après les horaires publiés`.texte }, ...(fin ? { more: fin.texte } : {}) };
   const first = left.find(({ x }) => !x.temps_reel) ?? left[0];
   return {
     live: { valeur: echappe(first.heure), detail: html`prochain départ ${where} : ligne ${first.x.ligne} vers ${casse(first.x.direction)} (${first.x.reseau})`.texte },
     // The hour, never « dans 1 min », which a copy of the page would keep; /bus and the stops count the wait.
-    more: html`<ul class="rows departs cols">${left.map(({ x, heure }) => brut(departureLi(x, heure.startsWith("demain") ? listClock(heure) : `à ${listClock(heure)}`, listClock(heure))))}</ul>${
+    more: html`<ul class="rows departs cols">${left.map(({ x, heure }) => brut(departureLi(x, heure.startsWith("demain") ? listClock(heure) : `à ${listClock(heure)}`, listClock(heure))))}</ul>${fin}${
       b.alertes?.length ? html`<div class="note">Info trafic : ${brut(alertList(b.alertes))}</div>` : ""}`.texte,
   };
 }

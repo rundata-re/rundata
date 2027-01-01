@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-02T00:07:00+04:00", texte: "Confidentialité\u00a0: la page dit ce que Waze et Google reçoivent quand vous affichez la carte Waze de la page Circulation." },
   { date: "2027-01-01T21:27:00+04:00", texte: "Accueil\u00a0: sur la carte, une autre station prend le relais quand celle du littoral, du cirque ou de la plaine ne mesure plus." },
   { date: "2027-01-01T21:22:00+04:00", texte: "Assistants IA\u00a0: l'info trafic des bus donne la date et l'heure annoncées par le réseau, pas seulement l'arrêt non desservi." },
   { date: "2027-01-01T21:02:00+04:00", texte: "Bus\u00a0: un arrêt donné par son nom exact et sa commune («\u00a0Station Chaudron, Saint-Denis\u00a0») passe avant les noms voisins." },

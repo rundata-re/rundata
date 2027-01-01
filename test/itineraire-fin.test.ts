@@ -5,7 +5,7 @@ import { networksEnded, transports } from "../src/tools/transports.js";
 import { answer, itinerairePage } from "../src/web/itineraire.js";
 import { bases } from "./contexte.js";
 
-// Estival's and Kar'Ouest's published timetables end on 31/12/2026, the other networks' run on. Past that day, a trip
+// Estival's published timetables end on 31/12/2026, Kar'Ouest's on 15/02/2027, the other networks' run on. Past that day, a trip
 // one of the two may serve is never said to have « plus aucun » bus: rundata.re has not the next timetables.
 // Rows of the D1 database read by the searches below, from the networks' GTFS (scripts/build-transit.py).
 const rows = JSON.parse(readFileSync(new URL("./fixtures/transit/horaires-fin.json", import.meta.url), "utf8")) as Record<string, Record<string, { id: number }[]>>;
@@ -22,24 +22,30 @@ afterEach(() => bases({ transit: undefined }));
 const NOW = new Date("2026-12-31T04:00:00Z");
 const DAYS = ["2027-01-01", "2027-01-04"];
 const plain = (x: string) => x.replaceAll("&#39;", "'").replaceAll("\u00a0", " ");
-const page = async (de: string, a: string, jour: string) => plain(itinerairePage("https://rundata.re", await answer({ de, a, jour, heure: "09:00", arrivee: false }, NOW), undefined, NOW));
+const page = async (de: string, a: string, jour: string, now = NOW) => plain(itinerairePage("https://rundata.re", await answer({ de, a, jour, heure: "09:00", arrivee: false }, now), undefined, now));
 const tool = async (de: string, a: string, jour: string) => JSON.parse(plain((await transports(`${de} vers ${a}`, undefined, new Date(`${jour}T05:00:00Z`))).content[0].text));
-const fin = (of: string) => `es horaires publiés ${of} s'arrêtent au jeudi 31 décembre 2026, et rundata.re n'a pas encore trouvé ceux d'après`;
+const fin = (of: string, le = "jeudi 31 décembre 2026") => `es horaires publiés ${of} s'arrêtent au ${le}, et rundata.re n'a pas encore trouvé ceux d'après`;
 const MAYBE = " : des bus peuvent rouler ce jour-là sans être affichés ici.";
 
+/** A trip of a network past its timetables, on its page (asked at `now`) and in the tool: they end, never « plus aucun ». */
+async function saysTheyEnd(de: string, a: string, jour: string, now: Date, said: string) {
+  const p = await page(de, a, jour, now);
+  expect(p).toContain(`<p>Aucun trajet trouvé. L${said}${MAYBE}</p>`);
+  expect(p).not.toContain("Plus aucun trajet");
+  const t = await tool(de, a, jour);
+  expect(t.trajet_en_bus).toContain(`Aucun trajet trouvé. L${said}${MAYBE}`);
+  expect(t.trajet_en_bus).not.toContain("Plus aucun trajet");
+  expect(t).not.toHaveProperty("trajets");
+}
+
 describe("a trip searched past a network's published timetables", () => {
+  for (const jour of ["2027-02-16", "2027-02-19"]) {
+    it(`says they end, not that no bus is left: Saint-Gilles-les-Bains → Le Guillaume, ${jour}`, () =>
+      saysTheyEnd("Saint-Gilles-les-Bains", "Le Guillaume", jour, new Date("2027-02-15T04:00:00Z"), fin("de Kar'Ouest", "lundi 15 février 2027")));
+  }
+
   for (const jour of DAYS) {
-    for (const [de, a, of] of [["Salazie", "Saint-André", "d'Estival"], ["Saint-Gilles-les-Bains", "Le Guillaume", "de Kar'Ouest"]]) {
-      it(`says they end, not that no bus is left: ${de} → ${a}, ${jour}`, async () => {
-        const p = await page(de, a, jour);
-        expect(p).toContain(`<p>Aucun trajet trouvé. L${fin(of)}${MAYBE}</p>`);
-        expect(p).not.toContain("Plus aucun trajet");
-        const t = await tool(de, a, jour);
-        expect(t.trajet_en_bus).toContain(`Aucun trajet trouvé. L${fin(of)}${MAYBE}`);
-        expect(t.trajet_en_bus).not.toContain("Plus aucun trajet");
-        expect(t).not.toHaveProperty("trajets");
-      });
-    }
+    it(`says they end, not that no bus is left: Salazie → Saint-André, ${jour}`, () => saysTheyEnd("Salazie", "Saint-André", jour, NOW, fin("d'Estival")));
 
     it(`keeps Car Jaune's journeys and says some may be missing: Saint-André → airport, ${jour}`, async () => {
       const p = await page("Gare routière, Saint-André", "aéroport Roland-Garros", jour);
@@ -67,9 +73,9 @@ describe("a trip searched past a network's published timetables", () => {
     expect(networksEnded(["estival", "karouest", "carjaune"], 20261231)).toBeUndefined();
     // CarSud's own calendars leave the 1st of January out: a day without a bus, not the end of its timetables.
     expect(networksEnded(["carsud", "alterneo", "carjaune"], 20270101)).toBeUndefined();
-    expect(plain(networksEnded(["estival", "karouest", "carjaune"], 20270101)!)).toBe(`l${fin("d'Estival et de Kar'Ouest")}`);
+    expect(plain(networksEnded(["estival", "karouest", "carjaune"], 20270101)!)).toBe(`l${fin("d'Estival")}`);
     expect(plain(networksEnded(["alterneo", "karouest"], 20270301)!)).toBe(
-      "les horaires publiés de Kar'Ouest s'arrêtent au jeudi 31 décembre 2026, ceux d'Alternéo au dimanche 28 février 2027, et rundata.re n'a pas encore trouvé ceux d'après",
+      "les horaires publiés de Kar'Ouest s'arrêtent au lundi 15 février 2027, ceux d'Alternéo au dimanche 28 février 2027, et rundata.re n'a pas encore trouvé ceux d'après",
     );
   });
 });

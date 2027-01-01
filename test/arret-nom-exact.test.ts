@@ -9,7 +9,8 @@ const first = (q: string) => {
 describe("a stop asked by its exact name comes first, whatever its network (live check of 24/11/2026)", () => {
   it("gives first the stop of that exact name, among stops of other networks that match as well", () => {
     // Kar'Ouest's « Pôle d'Echanges » came after Car Jaune's « Pôle d'Échanges Le Port », and the tool's page was Car Jaune's.
-    expect(first("Pôle d'Echanges")).toBe("Pôle d'Echanges (karouest)");
+    // Kar'Ouest names it « Pôle d'Echanges du Port » since its timetables of 31/12/2026.
+    expect(first("Pôle d'Echanges du Port")).toBe("Pôle d'Echanges du Port (karouest)");
     expect(first("Gare Saint Louis")).toBe("Gare Saint-Louis (alterneo)");
   });
 

@@ -187,7 +187,7 @@ import { enTetes, SECURITY_TEXT, SECURITY_TXT } from "./securite.js";
 import { typo, typoPage } from "./typo.js";
 import { tripGonePage, tripPage } from "./trajet.js";
 import { lineDay, searchStops, stopPageDepartures, TRIP_PATH, tripRun } from "../tools/transports.js";
-import { searchPage, stopPage } from "./arret.js";
+import { ARRETS_RENOMMES, searchPage, stopPage } from "./arret.js";
 import { LINE_PATH, linePages } from "./ligne.js";
 import { LINE_NOINDEX, linePage } from "./ligne-page.js";
 import { answer, askedOf, ITINERAIRE_PATH, itinerairePage } from "./itineraire.js";
@@ -1365,7 +1365,10 @@ async function pages(request: Request, cache: Cache, background: Background, now
     return new Response(searchPage(origin, q, found, await alerte(cache, background, now)), { headers: { ...HTML } });
   }
   if (path.startsWith(`${STOP_PATH}/`)) {
-    const p = transit.stopPages().get(path.slice(STOP_PATH.length + 1).replace(/\/$/, ""));
+    const slug = path.slice(STOP_PATH.length + 1).replace(/\/$/, "");
+    const p = transit.stopPages().get(slug);
+    // A stop its network renamed: its page of today.
+    if (!p && Object.hasOwn(ARRETS_RENOMMES, slug)) return new Response(null, { status: 301, headers: { location: `${STOP_PATH}/${ARRETS_RENOMMES[slug]}${url.search}`, "cache-control": STATIC } });
     if (!p) return (await missing());
     let d: Awaited<ReturnType<typeof stopPageDepartures>>;
     try {

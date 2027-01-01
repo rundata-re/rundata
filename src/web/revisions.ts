@@ -104,7 +104,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each network with its information line and site, as its own site gives them (15/12/2026).
   // Citalis's departures of a public holiday: those of its Sundays alone, no longer the week's besides (01/01/2027).
   // The networks at a station whose published timetables have ended, said beside the others' departures (01/01/2027).
-  bus: 19,
+  // Kar'Ouest's departures again, by its timetables to 15/02/2027 (01/01/2027).
+  bus: 20,
   // The Moon between its main phases said once in the summary: « Lune décroissante », not « Lune : Lune décroissante ».
   // Every public holiday named as people say it (« Jour de l'an », « Armistice de 1918 »), the 20 December « Fête de
   // l'abolition de l'esclavage » (24/11/2026).
@@ -140,7 +141,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A notice relayed by a commune said « X, sur le site de la ville de Y », « par » once after « publié le … par » (26/12/2026).
   // Citalis's departures of a public holiday: those of its Sundays alone, as on /bus (01/01/2027).
   // The networks at its stops whose published timetables have ended, as on /bus (01/01/2027).
-  commune: 40,
+  // Kar'Ouest's departures again, by its timetables to 15/02/2027 (01/01/2027).
+  commune: 41,
   // A La Créole notice with the hours and the streets it writes (« de 8h à 15h », « secteur suivant : »).
   // A commune whose water the ARS shares between distributors read when one of them is (L'Étang-Salé, runéo's notices).
   // What to know after a cut in the words of the ARS La Réunion's leaflet, with its link (14/11/2026).

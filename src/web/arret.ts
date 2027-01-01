@@ -21,6 +21,18 @@ const TITLE_MAX = 60;
 
 type Departures = Awaited<ReturnType<typeof stopPageDepartures>>;
 
+/** The pages of the stops their network renamed, by their old address: the same place in its next timetables (Kar'Ouest, 31/12/2026). */
+export const ARRETS_RENOMMES: Readonly<Record<string, string>> = {
+  "le-port/pole-d-echanges": "le-port/pole-d-echanges-du-port",
+  "les-trois-bassins/la-grande-ravine": "les-trois-bassins/grande-ravine",
+  "les-trois-bassins/la-souris-chaude": "les-trois-bassins/souris-chaude",
+  "saint-leu/ferme-corail": "saint-leu/kelonia",
+  "saint-leu/stella-1": "saint-leu/stella",
+  "saint-paul/cambaie-z-a": "saint-paul/cambaie",
+  "saint-paul/piton-defaud-bis": "saint-paul/piton-defaud",
+  "saint-paul/tonton-marde": "saint-paul/marde-vaiti",
+};
+
 /** At most this many stops in a search's list. */
 export const SEARCH_MAX = 20;
 

@@ -28,13 +28,19 @@ const data = (kind: string, days: Day[], series: (number | null | undefined)[][]
 /** The last day measured, for what a chart says. */
 const lastOf = (days: Day[], has: (j: Day) => boolean) => [...days].reverse().find(has)?.date;
 
+/** The mean of the normals of the days measured (`got`), as the table's (tools/historique.ts, `normalOn`). */
+const moyenne = (norm: number[], got: (number | null)[]) => {
+  const xs = norm.filter((_, i) => got[i] != null);
+  return xs.reduce((a, b) => a + b, 0) / xs.length;
+};
+
 /** The unit after « · » when the name ends with its own parenthesis (« Saint-Denis Gillot (aéroport) · mm »), as apresNom. */
 function card(r: Row, unit: string, svg: string, note = ""): string {
   // svg, note: HTML the site writes itself, from our figures.
   return html`<figure class="card"><h3>${r.station} <small>${r.station.endsWith(")") ? `· ${unit}` : `(${unit})`}</small></h3>${brut(svg)}<p class="ch-v" aria-hidden="true"></p>${note ? html`<p class="note nn">${brut(note)}</p>` : ""}</figure>`.texte;
 }
 
-/** The rain summed since the first day, and the normal summed the same way. */
+/** The rain summed since the first day, and the normal of the days measured summed the same way. */
 function rain(r: Row): string {
   const days = r.jours ?? [];
   const norm = r.normale_jour?.pluie_mm;
@@ -42,7 +48,7 @@ function rain(r: Row): string {
   let sum = 0;
   const cum = days.map((j) => (j.pluie_mm == null ? null : Math.round((sum += j.pluie_mm) * 10) / 10));
   let ns = 0;
-  const ncum = norm ? norm.map((v) => Math.round((ns += v) * 10) / 10) : [];
+  const ncum = norm ? norm.map((v, i) => Math.round((ns += days[i].pluie_mm == null ? 0 : v) * 10) / 10) : [];
   const last = cum.reduce<number>((b, v, i) => (v != null ? i : b), -1);
   const said = `Pluie cumulée mesurée par Météo-France ${a(r.station)} du ${ddmm(days[0].date)} au ${ddmm(days[last].date)}\u00a0: ${num(cum[last]!)} mm mesurés${norm ? `, ${num(ncum[last])} mm pour la normale 1991-2020 à cette date` : ""}.`;
   return card(r, "mm", chart({
@@ -63,9 +69,9 @@ function temperatures(r: Row): string {
     const lo = num(Math.min(...known(xs))), hi = num(Math.max(...known(xs)));
     return lo === hi ? `${hi} °C` : `de ${lo} à ${hi} °C`;
   };
-  const mean = (xs?: number[]) => xs && num(xs.reduce((a, b) => a + b, 0) / xs.length);
+  const mean = (xs: number[], got: (number | null)[]) => num(moyenne(xs, got));
   const said = `Températures de chaque jour mesurées par Météo-France ${a(r.station)} du ${ddmm(days[0].date)} au ${ddmm(lastOf(days, (j) => j.tmax != null)!)}\u00a0: maximales ${range(tx)}, minimales ${range(tn)}` +
-    `${band ? `\u00a0; normale 1991-2020\u00a0: maximales ${mean(n!.tmax)} °C, minimales ${mean(n!.tmin)} °C` : ""}.`;
+    `${band ? `\u00a0; normale 1991-2020\u00a0: maximales ${mean(n!.tmax!, tx)} °C, minimales ${mean(n!.tmin!, tn)} °C` : ""}.`;
   return card(r, "°C", chart({
     label: said, labels: days.map((j) => ddmm(j.date)), every: 7, h: H, band,
     lines: [{ pts: tx, cls: "ln-t" }, { pts: tn, cls: "ln-n" }],
@@ -82,7 +88,7 @@ function sunshine(r: Row): string {
   const grey = days.map((j) => j.soleil_pct != null && j.soleil_pct < GREY_SIGMA);
   const greys = grey.filter(Boolean).length;
   const said = `Heures de soleil de chaque jour mesurées par Météo-France ${a(r.station)} du ${ddmm(days[0].date)} au ${ddmm(lastOf(days, (j) => j.soleil_h != null)!)}\u00a0: ` +
-    `${num(known(h).reduce((a, b) => a + b, 0) / known(h).length)} h par jour en moyenne${norm ? `, normale 1991-2020 ${num(norm.reduce((a, b) => a + b, 0) / norm.length)} h` : ""}\u00a0; ` +
+    `${num(known(h).reduce((a, b) => a + b, 0) / known(h).length)} h par jour en moyenne${norm ? `, normale 1991-2020 ${num(moyenne(norm, h))} h` : ""}\u00a0; ` +
     `${greys} jour${greys > 1 ? "s" : ""} gris.`;
   return card(r, "heures", chart({
     label: said, labels: days.map((j) => ddmm(j.date)), every: 7, h: H, min: 0, max: Math.max(12, Math.ceil(Math.max(...known(h), ...(norm ?? [])))),
@@ -142,7 +148,7 @@ export function graphes(d: HistoriqueAnswer): string {
   const sun = rows.filter((r) => r.jours!.some((j) => j.soleil_h != null)).length;
   return section("h-g-pluie", "La pluie, en avance ou en retard ?",
     `La pluie tombée depuis le ${du}, additionnée jour après jour à chaque station. Quand la courbe pleine passe sous les pointillés, la station a reçu moins que la normale 1991-2020 à cette date.`,
-    `<i class="k k-p"></i>pluie mesurée, cumulée <i class="k k-no"></i>normale 1991-2020, cumulée. En millimètres\u00a0; un jour sans mesure laisse un trou.`,
+    `<i class="k k-p"></i>pluie mesurée, cumulée <i class="k k-no"></i>normale 1991-2020, cumulée. En millimètres\u00a0; un jour sans mesure laisse un trou et ne compte pas dans la normale.`,
     rows.map(rain)) +
     section("h-g-temp", "Les températures de chaque jour",
       `La maximale et la minimale de chaque jour depuis le ${du}, sur la bande de la normale 1991-2020 du mois\u00a0: de la minimale à la maximale normales.`,

@@ -5,7 +5,7 @@
 import type { Cached } from "../cache.js";
 import { SOURCE_HORAIRE } from "../providers/climat.js";
 import { a, fr, nombre } from "../tools/format.js";
-import { TODAY } from "../tools/historique.js";
+import { joursMesures, TODAY } from "../tools/historique.js";
 import { type Alerte, type HistoriqueAnswer, type HourlyAnswer } from "./data.js";
 import type { Bulletins } from "../tools/historique.js";
 import { GRAPHES_SCRIPT, graphes } from "./historique-graphes.js";
@@ -30,15 +30,20 @@ const RAIN_CLASSES = [
   { couleur: "#4dabf7", texte: "160\u00a0%", dit: `plus de ${RAIN_HIGH}\u00a0%\u00a0: nettement plus que la normale` },
 ];
 const rainClass = (x: number) => RAIN_CLASSES[x < RAIN_LOW ? 0 : x > RAIN_HIGH ? 2 : 1];
+/**
+ * « 25 jours mesurés sur 30 » under a figure and its normal, which stand on those days alone; nothing when all are.
+ * Its last space does not break: in a narrow column « 30 » would stand alone on its line.
+ */
+const manque = (sur: string) => (sur ? ` <small class="note">${sur.replace(/ (?=\d+$)/, "\u00a0")}</small>` : "");
 /** A bar of the rain against the normal: 100 % is the normal; its colour is the class of the station's ratio. */
-function rainBar(total: number, normal?: number, ratio?: number): string {
-  if (normal == null || normal <= 0) return `<b>${fr(total)}\u00a0mm</b>`;
+function rainBar(total: number, normal?: number, ratio?: number, sur = ""): string {
+  if (normal == null || normal <= 0) return `<b>${fr(total)}\u00a0mm</b>${manque(sur)}`;
   const x = ratio ?? Math.round((100 * total) / normal);
   const w = Math.min(x / 100, 2) * 50;
-  return `<b>${fr(total)}\u00a0mm</b> <small class="note">normale ${normal}\u00a0mm</small> <span class="ratio" role="img" aria-label="${x} % de la normale"><i style="width:${w}%;background:${rainClass(x).couleur}"></i><s></s></span>`;
+  return `<b>${fr(total)}\u00a0mm</b> <small class="note">normale ${normal}\u00a0mm</small>${manque(sur)} <span class="ratio" role="img" aria-label="${x} % de la normale"><i style="width:${w}%;background:${rainClass(x).couleur}"></i><s></s></span>`;
 }
-const vsNormal = (v?: number, n?: number, unit = "\u00a0°C") =>
-  v == null ? "—" : `<b>${fr(v)}${unit}</b>${n != null ? `<small class="note">normale ${fr(n)}${unit}</small>` : ""}`;
+const vsNormal = (v?: number, n?: number, sur = "", unit = "\u00a0°C") =>
+  v == null ? "—" : `<b>${fr(v)}${unit}</b>${n != null ? `<small class="note">normale ${fr(n)}${unit}</small>` : ""}${manque(sur)}`;
 
 /** A small count in letters, as « six stations »; the figure past ten. */
 const enLettres = (n: number) => ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"][n] ?? String(n);
@@ -61,10 +66,11 @@ export function historiquePage(origin: string, data: Cached<HistoriqueAnswer> | 
 
   const markers = rows.flatMap((r) => {
     const x = pct(r.pluie?.rapport_a_la_normale);
+    const sur = joursMesures(r.pluie?.jours_mesures, r.pluie?.jours_periode);
     // The station's name in the bubble only (quiet), as on the other maps of measures: written under a point by the
     // coast, « Pointe des Trois-Bassins » ran past the map's left edge at 1280.
     return x == null ? [] : [{ lon: r.lon, lat: r.lat, label: `${x}\u00a0%`, name: r.station, color: rainClass(x).couleur, ink: COUNT_COLOR, quiet: true,
-      say: `${x}\u00a0% de la pluie normale en 30\u00a0jours`, href: `#${anchorId("s", r.station)}` }];
+      say: `${x}\u00a0% de la pluie normale en 30\u00a0jours${sur ? ` (${sur})` : ""}`, href: `#${anchorId("s", r.station)}` }];
   });
 
   // The 30 days, without their year: the pill already says up to which day.
@@ -79,8 +85,8 @@ export function historiquePage(origin: string, data: Cached<HistoriqueAnswer> | 
   const table = rows.length
     // rainBar(), vsNormal(): HTML the site writes itself, from our figures.
     ? html`<div class="card table-wrap"><table class="drought histo"><caption class="sr">Les 30 derniers jours</caption><thead><tr><th>Station</th><th>Pluie, 30 jours</th><th>Maximales</th><th>Minimales</th><th>Soleil</th></tr></thead><tbody>${rows.map((r) => {
-        const e = r.ensoleillement;
-        return html`<tr><th scope="row" class="tgt" id="${anchorId("s", r.station)}">${r.station} <small class="note">${r.zone}, ${nombre(r.altitude_m)}\u00a0m</small></th><td>${r.pluie ? brut(rainBar(r.pluie.total_mm, r.pluie.normale_mm, pct(r.pluie.rapport_a_la_normale))) : "—"}</td><td>${brut(vsNormal(r.temperatures?.maximales_moyenne, r.temperatures?.maximales_normale))}</td><td>${brut(vsNormal(r.temperatures?.minimales_moyenne, r.temperatures?.minimales_normale))}</td><td>${e?.jours_mesures ? html`${brut(vsNormal(e.heures_par_jour, e.normale_heures_par_jour, "\u00a0h/j"))} <small class="note">${e.jours_gris} jour${e.jours_gris > 1 ? "s" : ""} gris</small>` : "—"}</td></tr>`;
+        const [e, t] = [r.ensoleillement, r.temperatures];
+        return html`<tr><th scope="row" class="tgt" id="${anchorId("s", r.station)}">${r.station} <small class="note">${r.zone}, ${nombre(r.altitude_m)}\u00a0m</small></th><td>${r.pluie ? brut(rainBar(r.pluie.total_mm, r.pluie.normale_mm, pct(r.pluie.rapport_a_la_normale), joursMesures(r.pluie.jours_mesures, r.pluie.jours_periode))) : "—"}</td><td>${brut(vsNormal(t?.maximales_moyenne, t?.maximales_normale, joursMesures(t?.jours_mesures_maximales, t?.jours_periode)))}</td><td>${brut(vsNormal(t?.minimales_moyenne, t?.minimales_normale, joursMesures(t?.jours_mesures_minimales, t?.jours_periode)))}</td><td>${e?.jours_mesures ? html`${brut(vsNormal(e.heures_par_jour, e.normale_heures_par_jour, joursMesures(e.jours_mesures_heures, e.jours_periode), "\u00a0h/j"))} <small class="note">${e.jours_gris} jour${e.jours_gris > 1 ? "s" : ""} gris</small>` : "—"}</td></tr>`;
       })}</tbody></table></div>`
     : "";
 
@@ -203,6 +209,7 @@ export function historiqueLive(data: Cached<HistoriqueAnswer> | null, now = new 
   if (!d) return undefined;
   const r = d.stations.find((x) => x.pluie?.rapport_a_la_normale);
   if (!r?.pluie) return empty(`Rapport à la normale pas encore calculé pour les 30 derniers jours (lecture ${readAt(data!.fetchedAt, now).de}).`);
+  const sur = joursMesures(r.pluie.jours_mesures, r.pluie.jours_periode);
   // After a name ending with its own parenthesis, « · 149,5 mm » rather than a second one (as apresNom).
-  return { valeur: `${r.pluie.rapport_a_la_normale} de la normale`, detail: `pluie des 30 derniers jours ${echappe(a(r.station))}${r.station.endsWith(")") ? " · " : " ("}${fr(r.pluie.total_mm)} mm${r.station.endsWith(")") ? "" : ")"}` };
+  return { valeur: `${r.pluie.rapport_a_la_normale} de la normale`, detail: `pluie des 30 derniers jours ${echappe(a(r.station))}${r.station.endsWith(")") ? " · " : " ("}${fr(r.pluie.total_mm)} mm${sur ? `, ${sur}` : ""}${r.station.endsWith(")") ? "" : ")"}` };
 }

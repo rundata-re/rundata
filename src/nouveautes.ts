@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-01T09:47:00+04:00", texte: "Historique météo\u00a0: la normale porte sur les seuls jours mesurés, et les jours manquants sont dits." },
   { date: "2027-01-01T08:32:00+04:00", texte: "Bus\u00a0: à un arrêt partagé, le site dit quel réseau n'a plus d'horaires publiés, et depuis quel jour" },
   { date: "2027-01-01T08:17:00+04:00", texte: "Bus Citalis\u00a0: un jour férié, le site et l'IA ne donnent que les départs du dimanche, sans ceux de la semaine." },
   { date: "2026-12-31T08:37:00+04:00", texte: "Trajet en bus\u00a0: la recherche dit quand les horaires publiés d'un réseau s'arrêtent, au lieu de «\u00a0plus aucun trajet\u00a0»." },

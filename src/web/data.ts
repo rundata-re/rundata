@@ -1575,9 +1575,9 @@ export interface HistoriqueAnswer {
     altitude_m: number;
     lon: number;
     lat: number;
-    pluie?: { total_mm: number; jours_de_pluie: number; normale_mm?: number; rapport_a_la_normale?: string; jour_le_plus_pluvieux?: { date: string; mm: number } };
-    temperatures?: { maximales_moyenne?: number; maximales_normale?: number; minimales_moyenne?: number; minimales_normale?: number; jour_le_plus_chaud?: { date: string; tx: number } };
-    ensoleillement?: { heures_par_jour?: number; normale_heures_par_jour?: number; jours_gris: number; jours_ensoleilles: number; jours_mesures: number };
+    pluie?: { total_mm: number; jours_de_pluie: number; jours_mesures?: number; jours_periode?: number; normale_mm?: number; rapport_a_la_normale?: string; jour_le_plus_pluvieux?: { date: string; mm: number } };
+    temperatures?: { maximales_moyenne?: number; maximales_normale?: number; minimales_moyenne?: number; minimales_normale?: number; jours_mesures_maximales?: number; jours_mesures_minimales?: number; jours_periode?: number; jour_le_plus_chaud?: { date: string; tx: number } };
+    ensoleillement?: { heures_par_jour?: number; normale_heures_par_jour?: number; jours_gris: number; jours_ensoleilles: number; jours_mesures: number; jours_mesures_heures?: number; jours_periode?: number };
     /** Each day of the period, oldest first, for the charts: a field without a measure that day is left out. */
     jours?: { date: string; pluie_mm?: number; tmin?: number; tmax?: number; soleil_h?: number; soleil_pct?: number }[];
     /** The normal of each day, 1991-2020 (tools/historique.ts, dailyNormals). */

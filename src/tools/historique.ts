@@ -37,7 +37,12 @@ const MONTHLY_MAX = 731;
 /** The longest period one answer reads: every year read is a row of every station tried, to parse within the Worker's CPU time. */
 const YEARS_MAX = 10;
 const DEFAULT_DAYS = 30;
-/** A station speaks for a period when it measured at least this share of its days. */
+/**
+ * A station speaks for a period when it measured at least this share of its days; below it, its rain is given without a
+ * percentage of the normal. Over 71 009 whole windows of 30 days at the stations with a normal (1991-2026), one block of
+ * days kept: with 24 days of 30 the percentage falls in another class of /historique (under 80 %, over 125 %) than the
+ * whole window's 18 % of the time, with 18 days 30 %, with 15 days 34 %; over 365 days, 18, 29 and 34 %.
+ */
 const COVERAGE = 0.6;
 /** Below this share of the possible sunshine, a day is grey. */
 export const GREY_SIGMA = 30;
@@ -164,26 +169,36 @@ function sigmaOn(s: Series, d: string): number | null {
   return inst == null ? null : Math.min(100, Math.round((100 * inst) / daylight(s.poste.lat, climat.dayOfYear(d))));
 }
 
-/** The normal of the period: rain prorated day by day from the monthly normal, temperatures and sunshine averaged. */
-function normalOver(n: climat.Normales | undefined, p: Period) {
-  if (!n) return {};
-  let rr = 0;
-  let rrOk = true;
-  const tx: number[] = [];
-  const tn: number[] = [];
-  const inst: number[] = [];
-  for (const d of days(p)) {
+/** The dates of `p` a field was measured on, with their values. */
+const measured = (p: Period, v: (d: string) => number | null): [string, number][] =>
+  [...days(p)].flatMap((d) => {
+    const x = v(d);
+    return x == null ? [] : [[d, x] as [string, number]];
+  });
+
+/**
+ * The normal of the days `ds` of a field: the rain's prorated day by day from the month's and summed, the others'
+ * averaged. Given the days that field was measured on, never the whole period's: from 14 to 31/12/2026, Cilaos's 4.3 mm
+ * of 12 days were compared with the 81 mm of 18 (5 %), not with the 54 mm of those 12 (8 %).
+ */
+function normalOn(n: climat.Normales | undefined, f: "rr" | "tx" | "tn" | "inst", ds: string[]): number | undefined {
+  if (!n?.[f] || !ds.length) return undefined;
+  const xs: number[] = [];
+  for (const d of ds) {
     const m = +d.slice(5, 7) - 1;
-    const r = n.rr?.[m];
-    if (r == null) rrOk = false;
-    else rr += r / daysIn(+d.slice(0, 4), m + 1);
-    if (n.tx?.[m] != null) tx.push(n.tx[m]!);
-    if (n.tn?.[m] != null) tn.push(n.tn[m]!);
-    if (n.inst?.[m] != null) inst.push(n.inst[m]!);
+    const x = n[f]![m];
+    if (x != null) xs.push(f === "rr" ? x / daysIn(+d.slice(0, 4), m + 1) : x);
+    else if (f === "rr") return undefined;
   }
-  const mean = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : undefined);
-  return { rr: rrOk && n.rr ? Math.round(rr) : undefined, tx: mean(tx), tn: mean(tn), instH: mean(inst) && mean(inst)! / 60 };
+  const sum = xs.reduce((s, x) => s + x, 0);
+  return f === "rr" ? Math.round(sum) : xs.length ? sum / xs.length : undefined;
 }
+
+/** « 12 jours mesurés sur 18 », empty when every day of the period was measured. */
+export const joursMesures = (n: number | undefined, sur: number | undefined): string =>
+  n == null || sur == null || n >= sur ? "" : `${n} jour${n > 1 ? "s mesurés" : " mesuré"} sur ${sur}`;
+/** « pour ces 12 jours », after a normal that covers only them. */
+const pourCesJours = (n: number) => (n > 1 ? ` pour ces ${n} jours` : " pour ce jour");
 
 function stationBlock(place: Place | null, p: Poste, what: string) {
   const f = place ? fit(place, asStation(p)) : undefined;
@@ -203,51 +218,56 @@ function stationsUsed(place: Place, uses: [Series | undefined, string][]) {
   return [...by].map(([p, what]) => stationBlock(place, p, what.join(", ")));
 }
 
-/** Sums and means of a period at the chosen stations. */
+/** Sums and means of a period at the chosen stations, each against the normal of the days it was measured on. */
 function summary(p: Period, rain?: Series, temp?: Series, sun?: Series) {
   const out: Record<string, unknown> = {};
-  const ds = [...days(p)];
+  const n = [...days(p)].length;
+  const dates = (xs: [string, number][]) => xs.map(([d]) => d);
+  const mean = (xs: [string, number][]) => xs.reduce((s, [, v]) => s + v, 0) / xs.length;
+  const r1 = (x: number | undefined) => (x == null ? undefined : round1(x));
   if (rain) {
-    const vals = ds.map((d) => [d, value(rain, "RR", d)] as const).filter(([, v]) => v != null) as [string, number][];
+    const vals = measured(p, (d) => value(rain, "RR", d));
     const total = round1(vals.reduce((s, [, v]) => s + v, 0));
     const wettest = vals.reduce<[string, number] | null>((b, x) => (!b || x[1] > b[1] ? x : b), null);
-    const norm = normalOver(climat.normalesOf(rain.poste.poste), p);
+    const norm = normalOn(climat.normalesOf(rain.poste.poste), "rr", dates(vals));
     out.pluie = {
       total_mm: total,
       jours_de_pluie: vals.filter(([, v]) => v >= 1).length,
       jours_mesures: vals.length,
-      jours_periode: ds.length,
-      normale_mm: norm.rr,
-      rapport_a_la_normale: norm.rr ? `${Math.round((100 * total) / Math.max(norm.rr, 0.1))} %` : undefined,
+      jours_periode: n,
+      normale_mm: norm,
+      rapport_a_la_normale: norm && vals.length >= COVERAGE * n ? `${Math.round((100 * total) / norm)} %` : undefined,
       jour_le_plus_pluvieux: wettest && wettest[1] > 0 ? { date: frDate(wettest[0]), mm: wettest[1] } : undefined,
     };
   }
   if (temp) {
-    const tx = ds.map((d) => [d, value(temp, "TX", d)] as const).filter(([, v]) => v != null) as [string, number][];
-    const tn = ds.map((d) => [d, value(temp, "TN", d)] as const).filter(([, v]) => v != null) as [string, number][];
-    const mean = (xs: [string, number][]) => round1(xs.reduce((s, [, v]) => s + v, 0) / xs.length);
-    const norm = normalOver(climat.normalesOf(temp.poste.poste), p);
+    const tx = measured(p, (d) => value(temp, "TX", d));
+    const tn = measured(p, (d) => value(temp, "TN", d));
+    const norm = climat.normalesOf(temp.poste.poste);
     const hot = tx.reduce<[string, number] | null>((b, x) => (!b || x[1] > b[1] ? x : b), null);
     const cold = tn.reduce<[string, number] | null>((b, x) => (!b || x[1] < b[1] ? x : b), null);
     out.temperatures = {
-      maximales_moyenne: tx.length ? mean(tx) : undefined,
-      maximales_normale: norm.tx != null ? round1(norm.tx) : undefined,
-      minimales_moyenne: tn.length ? mean(tn) : undefined,
-      minimales_normale: norm.tn != null ? round1(norm.tn) : undefined,
+      maximales_moyenne: tx.length ? round1(mean(tx)) : undefined,
+      maximales_normale: r1(normalOn(norm, "tx", dates(tx))),
+      minimales_moyenne: tn.length ? round1(mean(tn)) : undefined,
+      minimales_normale: r1(normalOn(norm, "tn", dates(tn))),
+      // Only when days are missing: how many each mean and its normal stand on.
+      ...(tx.length < n || tn.length < n ? { jours_mesures_maximales: tx.length, jours_mesures_minimales: tn.length, jours_periode: n } : {}),
       jour_le_plus_chaud: hot ? { date: frDate(hot[0]), tx: hot[1] } : undefined,
       nuit_la_plus_fraiche: cold ? { date: frDate(cold[0]), tn: cold[1] } : undefined,
     };
   }
   if (sun) {
-    const inst = ds.map((d) => value(sun, "INST", d)).filter((v): v is number => v != null);
-    const sig = ds.map((d) => sigmaOn(sun, d)).filter((v): v is number => v != null);
-    const norm = normalOver(climat.normalesOf(sun.poste.poste), p);
+    const inst = measured(p, (d) => value(sun, "INST", d));
+    const sig = measured(p, (d) => sigmaOn(sun, d)).map(([, v]) => v);
+    const norm = normalOn(climat.normalesOf(sun.poste.poste), "inst", dates(inst));
     out.ensoleillement = {
-      heures_par_jour: inst.length ? round1(inst.reduce((s, v) => s + v, 0) / inst.length / 60) : undefined,
-      normale_heures_par_jour: norm.instH != null ? round1(norm.instH) : undefined,
+      heures_par_jour: inst.length ? round1(mean(inst) / 60) : undefined,
+      normale_heures_par_jour: norm ? round1(norm / 60) : undefined,
       jours_gris: sig.filter((v) => v < GREY_SIGMA).length,
       jours_ensoleilles: sig.filter((v) => v >= SUNNY_SIGMA).length,
       jours_mesures: sig.length,
+      ...(inst.length < n ? { jours_mesures_heures: inst.length, jours_periode: n } : {}),
       definition: `Jour gris : moins de ${GREY_SIGMA} % du soleil possible ce jour-là\u00a0; ensoleillé : ${SUNNY_SIGMA} % ou plus.`,
     };
   }
@@ -292,7 +312,14 @@ function dailyNormals(p: Period, rain?: Series, temp?: Series, sun?: Series) {
   };
 }
 
-/** One row per month (or per year), each against its normal. */
+/** What `summary` gives, as its readers here and the pages use it. */
+export interface Resume {
+  pluie?: { total_mm: number; jours_de_pluie: number; jours_mesures: number; jours_periode: number; normale_mm?: number; rapport_a_la_normale?: string };
+  temperatures?: { maximales_moyenne?: number; maximales_normale?: number; minimales_moyenne?: number; minimales_normale?: number; jours_mesures_maximales?: number; jours_mesures_minimales?: number; jours_periode?: number };
+  ensoleillement?: { heures_par_jour?: number; normale_heures_par_jour?: number; jours_gris: number; jours_mesures: number; jours_mesures_heures?: number; jours_periode?: number };
+}
+
+/** One row per month (or per year), each against the normal of the days measured. */
 function groupedRows(p: Period, by: "mois" | "annee", rain?: Series, temp?: Series, sun?: Series) {
   const groups = new Map<string, Period>();
   for (const d of days(p)) {
@@ -302,9 +329,17 @@ function groupedRows(p: Period, by: "mois" | "annee", rain?: Series, temp?: Seri
     else groups.set(k, { du: d, au: d });
   }
   return [...groups].map(([k, g]) => {
-    const s = summary(g, rain, temp, sun) as { pluie?: { total_mm: number; jours_de_pluie: number; normale_mm?: number; jours_mesures: number }; temperatures?: { maximales_moyenne?: number; maximales_normale?: number; minimales_moyenne?: number }; ensoleillement?: { heures_par_jour?: number; normale_heures_par_jour?: number } };
+    const s = summary(g, rain, temp, sun) as Resume;
+    const n = [...days(g)].length;
+    const got = {
+      pluie: s.pluie?.jours_mesures,
+      maximales: s.temperatures && (s.temperatures.jours_mesures_maximales ?? n),
+      minimales: s.temperatures && (s.temperatures.jours_mesures_minimales ?? n),
+      soleil: s.ensoleillement && (s.ensoleillement.jours_mesures_heures ?? n),
+    };
+    const partial = Object.entries(got).filter(([, v]) => v != null && v < n) as [keyof typeof got, number][];
     return {
-      [by]: by === "mois" ? `${MONTHS[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}` : k,
+      ...({ [by]: by === "mois" ? `${MONTHS[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}` : k } as { mois?: string; annee?: string }),
       pluie_mm: s.pluie?.jours_mesures ? s.pluie.total_mm : undefined,
       pluie_normale_mm: s.pluie?.normale_mm,
       jours_de_pluie: s.pluie?.jours_mesures ? s.pluie.jours_de_pluie : undefined,
@@ -313,6 +348,8 @@ function groupedRows(p: Period, by: "mois" | "annee", rain?: Series, temp?: Seri
       tmin_moyenne: s.temperatures?.minimales_moyenne,
       soleil_h_par_jour: s.ensoleillement?.heures_par_jour,
       soleil_normale_h: s.ensoleillement?.normale_heures_par_jour,
+      // Only what has days missing: its figures and its normal stand on these days alone.
+      ...(partial.length ? { jours_mesures: Object.fromEntries(partial) as Partial<Record<keyof typeof got, number>>, jours_periode: n } : {}),
     };
   });
 }
@@ -648,23 +685,32 @@ export function bulletins(p: Period, now: Date): Bulletins {
 function sentence(where: string, p: Period, s: Record<string, unknown>, names: { rain?: string; temp?: string; sun?: string }): string {
   if (p.du === p.au) return oneDay(where, p.du, s, names);
   const parts: string[] = [];
-  const pl = s.pluie as { total_mm: number; jours_de_pluie: number; normale_mm?: number; jours_mesures: number } | undefined;
-  if (pl?.jours_mesures) parts.push(`${fr(pl.total_mm)} mm de pluie ${a(names.rain!)} (${pl.jours_de_pluie} jour${pl.jours_de_pluie > 1 ? "s" : ""} de pluie${pl.normale_mm != null ? `, normale ≈ ${pl.normale_mm} mm` : ""})`);
-  const t = s.temperatures as { maximales_moyenne?: number; maximales_normale?: number; minimales_moyenne?: number } | undefined;
-  if (t?.maximales_moyenne != null) parts.push(`maximales ${fr(t.maximales_moyenne)} °C en moyenne${t.maximales_normale != null ? ` (normale ${fr(t.maximales_normale)} °C)` : ""}, minimales ${fr(t.minimales_moyenne ?? NaN)} °C ${a(names.temp!)}`);
-  const e = s.ensoleillement as { heures_par_jour?: number; normale_heures_par_jour?: number; jours_gris: number; jours_mesures: number } | undefined;
-  if (e?.jours_mesures) parts.push(`soleil ${e.heures_par_jour != null ? `${fr(e.heures_par_jour)} h par jour` : ""}${e.normale_heures_par_jour != null ? ` (normale ${fr(e.normale_heures_par_jour)} h)` : ""}, ${e.jours_gris} jour${e.jours_gris > 1 ? "s" : ""} gris sur ${e.jours_mesures} ${a(names.sun!)}`);
+  const { pluie: pl, temperatures: t, ensoleillement: e } = s as Resume;
+  const plus = (xs: string[]) => (xs.some(Boolean) ? ` (${xs.filter(Boolean).join(", ")})` : "");
+  if (pl?.jours_mesures) {
+    const sur = joursMesures(pl.jours_mesures, pl.jours_periode);
+    parts.push(`${fr(pl.total_mm)} mm de pluie ${a(names.rain!)}${plus([`${pl.jours_de_pluie} jour${pl.jours_de_pluie > 1 ? "s" : ""} de pluie`, sur, pl.normale_mm != null ? `normale ≈ ${pl.normale_mm} mm${sur ? pourCesJours(pl.jours_mesures) : ""}` : ""])}`);
+  }
+  if (t?.maximales_moyenne != null) {
+    const [surTx, surTn] = [joursMesures(t.jours_mesures_maximales, t.jours_periode), joursMesures(t.jours_mesures_minimales, t.jours_periode)];
+    parts.push(`maximales ${fr(t.maximales_moyenne)} °C en moyenne${plus([t.maximales_normale != null ? `normale ${fr(t.maximales_normale)} °C` : "", surTx])}, minimales ${t.minimales_moyenne != null ? `${fr(t.minimales_moyenne)} °C` : "non mesurées"}${surTn !== surTx && t.minimales_moyenne != null ? plus([surTn || "tous les jours mesurés"]) : ""} ${a(names.temp!)}`);
+  }
+  if (e?.jours_mesures) {
+    const sur = joursMesures(e.jours_mesures_heures, e.jours_periode);
+    parts.push(`soleil ${e.heures_par_jour != null ? `${fr(e.heures_par_jour)} h par jour` : ""}${plus([e.normale_heures_par_jour != null ? `normale ${fr(e.normale_heures_par_jour)} h` : "", sur])}, ${e.jours_gris} jour${e.jours_gris > 1 ? "s" : ""} gris sur ${e.jours_mesures} ${a(names.sun!)}`);
+  }
   const span = p.du === p.au ? `le ${frDate(p.du)}` : `du ${frDate(p.du)} au ${frDate(p.au)}`;
   return `${where}, ${span} : ${parts.join("\u00a0; ") || "aucune mesure publiée"}.`;
 }
 
 /** The rain at the station on the other side of the place's altitude, said after the first one's. */
 function autreAltitude(place: Place, p: Period, rain: Series, autre: Series): string {
-  const pl = summary(p, autre).pluie as { total_mm: number };
+  const pl = (summary(p, autre) as Resume).pluie!;
+  const sur = joursMesures(pl.jours_mesures, pl.jours_periode);
   const f = fit(place, asStation(autre.poste));
   const dz = rain.poste.alt - place.altitude_m!;
   const same = p.du === p.au ? "le même jour" : "sur la même période";
-  return `${rain.poste.nom} est ${fr(Math.abs(dz))}\u00a0m plus ${dz < 0 ? "bas" : "haut"} que ${place.nom}\u00a0; plus ${dz < 0 ? "haut" : "bas"}, ${a(autre.poste.nom)} (${fr(autre.poste.alt)}\u00a0m, ${fr(f.distance_km)}\u00a0km, direction ${f.direction}), ${fr(pl.total_mm)}\u00a0mm de pluie ${same}.`;
+  return `${rain.poste.nom} est ${fr(Math.abs(dz))}\u00a0m plus ${dz < 0 ? "bas" : "haut"} que ${place.nom}\u00a0; plus ${dz < 0 ? "haut" : "bas"}, ${a(autre.poste.nom)} (${fr(autre.poste.alt)}\u00a0m, ${fr(f.distance_km)}\u00a0km, direction ${f.direction}), ${fr(pl.total_mm)}\u00a0mm de pluie ${same}${sur ? ` (${sur})` : ""}.`;
 }
 
 function oneDay(where: string, d: string, s: Record<string, unknown>, names: { rain?: string; temp?: string; sun?: string }): string {
@@ -1074,9 +1120,10 @@ export async function historiqueMeteo(
       return { zone: t.zone, station: t.poste.nom, altitude_m: t.poste.alt, lon: t.poste.lon, lat: t.poste.lat, ...summary(q, rain, temp, sun), ...series };
     });
     const resume = rows.map((r) => {
-      const pl = (r as { pluie?: { total_mm: number; normale_mm?: number } }).pluie;
-      const t = (r as { temperatures?: { maximales_moyenne?: number } }).temperatures;
-      return `${r.station} : ${pl ? `${fr(pl.total_mm)} mm${pl.normale_mm != null ? ` (normale ${pl.normale_mm})` : ""}` : "pluie non mesurée"}${t?.maximales_moyenne != null ? `, max ${fr(t.maximales_moyenne)} °C` : ""}`;
+      const { pluie: pl, temperatures: t } = r as Resume;
+      const sur = pl && joursMesures(pl.jours_mesures, pl.jours_periode);
+      const notes = pl ? [sur, pl.normale_mm != null ? `normale ${pl.normale_mm}${sur ? pourCesJours(pl.jours_mesures) : ""}` : ""].filter(Boolean) : [];
+      return `${r.station} : ${pl ? `${fr(pl.total_mm)} mm${notes.length ? ` (${notes.join(", ")})` : ""}` : "pluie non mesurée"}${t?.maximales_moyenne != null ? `, max ${fr(t.maximales_moyenne)} °C` : ""}`;
     }).join("\u00a0; ");
     // Yesterday asked and not loaded yet: each station's day as the scheduled event kept it, instead of « not yet ».
     const yesterday = iso(now.getTime() + 4 * 3600_000 - DAY_MS);

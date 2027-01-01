@@ -81,7 +81,7 @@ describe("press page", () => {
     expect(html).toContain("et les retards quand le réseau les publie");
     // The counts of the day only once this data center has them: nothing is fetched for this page.
     expect(html).not.toContain("événements dans les deux semaines");
-    expect(html).not.toContain("fermés aujourd");
+    expect(html).not.toMatch(/dont \d+ fermés/);
   });
 
   it("adds the day's counts from the copies already there", async () => {
@@ -93,7 +93,9 @@ describe("press page", () => {
     const html = await page(c);
     expect(html).toContain(`<span class="fig">61</span> <span>stations météo en direct`);
     expect(html).toContain(`<span class="fig">37</span> <span>événements dans les deux semaines qui viennent`);
-    expect(html).toContain("dont 56 fermés aujourd");
+    // The ONF's map may be days old: the count is the map's, in the words of /chiffres, never « aujourd'hui ».
+    expect(html).toContain("<small>dont 56 fermés d&#39;après la carte de l&#39;ONF</small>");
+    expect(html).not.toContain("fermés aujourd");
   });
 
   it("offers each visual as a thumbnail and an HD download, free to use with the credit", async () => {

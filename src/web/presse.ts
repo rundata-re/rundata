@@ -66,7 +66,7 @@ export async function pressFigures(cache: Cache): Promise<Figure[]> {
     { valeur: CHARGE_POINTS.size, label: "points de recharge pour voiture électrique", detail: `dans ${CHARGE_STATIONS.length} stations, libres ou occupés en direct` },
     { valeur: DAES.length, label: "défibrillateurs", detail: "avec leur accès et leurs horaires" },
     { valeur: RANDONNEES.length, label: "itinéraires de randonnée avec leur trace GPS" },
-    { valeur: Object.keys(SENTIERS).length, label: "sentiers suivis par l'ONF", detail: hikes ? `dont ${n(hikes.value.fermes)} fermés aujourd'hui` : undefined },
+    { valeur: Object.keys(SENTIERS).length, label: "sentiers suivis par l'ONF", detail: hikes ? `dont ${n(hikes.value.fermes)} fermés d'après la carte de l'ONF` : undefined },
     { valeur: BATHING_SITES.length, label: "plages et bassins contrôlés par l'ARS" },
   ];
   if (agenda) figures.push({ valeur: agenda.value.nombre, label: "événements dans les deux semaines qui viennent", detail: "fêtes, concerts, marchés, festivals" });

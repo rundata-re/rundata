@@ -105,7 +105,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Citalis's departures of a public holiday: those of its Sundays alone, no longer the week's besides (01/01/2027).
   // The networks at a station whose published timetables have ended, said beside the others' departures (01/01/2027).
   // Kar'Ouest's departures again, by its timetables to 15/02/2027 (01/01/2027).
-  bus: 20,
+  // Two alerts of one title and different texts (two closures of a stop) both given (02/01/2027).
+  bus: 21,
   // The Moon between its main phases said once in the summary: « Lune décroissante », not « Lune : Lune décroissante ».
   // Every public holiday named as people say it (« Jour de l'an », « Armistice de 1918 »), the 20 December « Fête de
   // l'abolition de l'esclavage » (24/11/2026).
@@ -142,7 +143,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Citalis's departures of a public holiday: those of its Sundays alone, as on /bus (01/01/2027).
   // The networks at its stops whose published timetables have ended, as on /bus (01/01/2027).
   // Kar'Ouest's departures again, by its timetables to 15/02/2027 (01/01/2027).
-  commune: 41,
+  // Two bus alerts of one title and different texts both given, as on /bus (02/01/2027).
+  commune: 42,
   // A La Créole notice with the hours and the streets it writes (« de 8h à 15h », « secteur suivant : »).
   // A commune whose water the ARS shares between distributors read when one of them is (L'Étang-Salé, runéo's notices).
   // What to know after a cut in the words of the ARS La Réunion's leaflet, with its link (14/11/2026).
@@ -389,7 +391,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Its first group: the last 24 hours' communiqués, then what ends first, a « Fin accident » last (07/12/2026).
   // Its news of the roads: what a court judged and who is at work (« 80 pompiers mobilisés ») no « mobilisation » (17/12/2026).
   // A forest road's reopening of a year gone said as the ONF's, with its map's day (providers/sentiers.ts dite, 30/12/2026).
-  trafic: 15,
+  // Two bus alerts of one title and different texts both given, as on /bus (02/01/2027).
+  trafic: 16,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
   // A station's last report with its day, « 31/12 23:55 », not « 23:55 » (28/12/2026).
   velos: 9,

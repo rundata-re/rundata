@@ -26,6 +26,12 @@ export const FRESH_SECONDS = 60;
 export const MAX_AGE_SECONDS = 15 * 60;
 export const SKIPPED = -1;
 
+/**
+ * What makes two alerts the same, which are then given once: their title and their text, both. The title alone merged
+ * two closures of one stop on different days (« Arrêt "Barachois" non desservi »), and the second was never said.
+ */
+export const alertKey = (titre: string, texte?: string): string => `${titre}\n${texte ?? ""}`;
+
 export interface Alert {
   titre: string;
   texte?: string;

@@ -476,7 +476,7 @@ export function alertsFor(groups: transit.StopGroup[], list: Departure[], feeds:
     // The lines of these departures and of the passes, by their GTFS id, with the name people know them by.
     const lines = new Map([...list.map((d) => d.route), ...routes].filter((r) => transit.ROUTES[r][0] === net).map((r) => [gtfsRoute(n, r), lineName(r).ligne]));
     for (const a of f.alerts) {
-      if (!rt.active(a, now.getTime() / 1000) || out.some((x) => x.titre === a.titre)) continue;
+      if (!rt.active(a, now.getTime() / 1000) || out.some((x) => rt.alertKey(x.titre, x.detail) === rt.alertKey(a.titre, a.texte))) continue;
       const named = [...new Set(a.lignes.filter((x) => lines.has(x)).map((x) => lines.get(x)!))];
       if (named.length || a.arrets.some((x) => stops.has(x))) out.push({ reseau: n.nom, ...(named.length ? { lignes: named } : {}), titre: a.titre, detail: a.texte });
     }
@@ -911,12 +911,12 @@ async function stopAnswer(asked: string, ligne: string | undefined, now: Date, c
   const proches = page ? transit.pagesNear(page).map(({ page: q, m }) => ({ nom: q.nom, commune: q.commune, distance_m: Math.round(m / 10) * 10 })) : [];
   // Nothing left today: whether anything of the stop runs today at all, which reads its passes again.
   const off = shown.every((d) => d.at >= 86400) ? await quiet(groups, where, feeds, now, cache, read) : undefined;
-  const told = new Set(off?.alertes?.map((a) => a.titre));
-  const others = alertes.filter((a) => !told.has(a.titre));
+  const told = new Set(off?.alertes?.map((a) => rt.alertKey(a.titre, a.detail)));
+  const others = alertes.filter((a) => !told.has(rt.alertKey(a.titre, a.detail)));
   // After the stop's opening, which says where and by what, the departures alone.
   const next = shown.length
     ? (off ? `Prochains départs${NBSP}: ` : `Prochains départs ${aLieu(where)}, d'après ${live.length ? "les annonces en direct des réseaux et " : ""}les horaires publiés${NBSP}: `) + shown.slice(0, 5).map(said).join("\u00a0; ") + "." +
-      (others.length ? ` Info trafic : ${others.map((a) => `${a.lignes ? `ligne ${a.lignes.join(", ")}, ` : ""}${alertWords(a)}`).join("\u00a0; ")}.` : "")
+      (others.length ? ` Info trafic : ${[...new Set(others.map((a) => `${a.lignes ? `ligne ${a.lignes.join(", ")}, ` : ""}${alertWords(a)}`))].join("\u00a0; ")}.` : "")
     : off ? "" : `Aucun départ prévu dans les prochaines heures ${aLieu(where)}, d'après les horaires publiés.`;
   const dead = mort
     ? `${mort.length > 1 ? "Les arrêts" : "L'arrêt"} ${mort.map(stopWhere).join(", ")} n'${mort.length > 1 ? "ont" : "a"} aucun passage dans les horaires publiés${NBSP}: voici les arrêts desservis les plus proches, ${near.map((x) => `${x.g.nom} à ${Math.round(x.m / 10) * 10}${NBSP}m`).join(", ")}.`
@@ -1111,10 +1111,10 @@ function linesAlerts(routes: number[], feeds: Map<string, rt.Realtime>, now: Dat
     const mine = routes.filter((r) => transit.ROUTES[r][0] === net);
     const names = new Map(mine.map((r) => [gtfsRoute(n, r), lineName(r).ligne]));
     const found = f.alerts.filter((a) => rt.active(a, now.getTime() / 1000) && a.lignes.some((x) => names.has(x)))
-      .filter((a, i, all) => all.findIndex((b) => b.titre === a.titre) === i);
+      .filter((a, i, all) => all.findIndex((b) => rt.alertKey(b.titre, b.texte) === rt.alertKey(a.titre, a.texte)) === i);
     if (!found.length) continue;
     for (const a of found) alertes.push({ reseau: n.nom, lignes: [...new Set(a.lignes.filter((x) => names.has(x)).map((x) => names.get(x)!))], titre: a.titre, ...(a.texte ? { detail: a.texte } : {}) });
-    said.push(`Info trafic de ${n.nom} (flux de ${localTime(new Date(f.at * 1000)).split(" ")[1]})${NBSP}: ${found.map((a) => `«${NBSP}${words({ titre: a.titre, detail: a.texte })}${NBSP}»`).join(`${NBSP}; `)}.`);
+    said.push(`Info trafic de ${n.nom} (flux de ${localTime(new Date(f.at * 1000)).split(" ")[1]})${NBSP}: ${[...new Set(found.map((a) => `«${NBSP}${words({ titre: a.titre, detail: a.texte })}${NBSP}»`))].join(`${NBSP}; `)}.`);
   }
   return { alertes, text: said.join(" ") };
 }
@@ -1681,7 +1681,7 @@ export async function stopPageDepartures(groups: transit.StopGroup[], now: Date,
   const lines = [...new Set(all.map((p) => transit.ENDS[p.pattern]?.[0]).filter((r): r is number => r !== undefined))].map((r) => lineName(r).ligne);
   const live = [...new Set(shown.filter((d) => d.retard !== undefined || d.supprime).map((d) => d.reseau))];
   const at = [...feeds].filter(([n]) => live.includes(n)).reduce((t, [, f]) => Math.max(t, f.at), 0);
-  const alertes = [...(off?.alertes ?? []), ...alertsFor(groups, shown, feeds, now, all)].filter((a, i, l) => l.findIndex((b) => b.titre === a.titre) === i);
+  const alertes = [...(off?.alertes ?? []), ...alertsFor(groups, shown, feeds, now, all)].filter((a, i, l) => l.findIndex((b) => rt.alertKey(b.titre, b.detail) === rt.alertKey(a.titre, a.detail)) === i);
   return {
     desserte: desserte(groups, all),
     departs: shown.map(pageRow(now)),

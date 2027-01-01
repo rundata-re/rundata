@@ -194,6 +194,24 @@ def check_quota(new_rows):
                          "(4 h à La Réunion), quand le quota repart à zéro. Rien n'a été modifié.")
 
 
+def holiday_as_sunday(calendars):
+    """The dates on which a network's file adds its Sunday services, other than Sundays: a public holiday, run as a Sunday.
+    Its services of the other days are taken out of these dates, as a GTFS file must say itself and Citalis's does not
+    (December 2026: its Sunday services added on 25/12, 01/01, 29/03…, those of the week left in, 3 954 trips on 01/01 for
+    809 on a Sunday). A service that also runs on Sundays, or that the file adds on that very date, stays. `calendars`:
+    [days Monday first as 7 bits, start, end, added dates, removed dates] each, changed in place. Returns the dates."""
+    sunday_only = [c for c in calendars if c[0] == 1]
+    dates = sorted({d for c in sunday_only for d in c[3] if date(d // 10000, d // 100 % 100, d % 100).weekday() != 6})
+    changed = set()
+    for d in dates:
+        bit = 1 << (6 - date(d // 10000, d // 100 % 100, d % 100).weekday())
+        for c in calendars:
+            if c[0] & bit and not c[0] & 1 and c[1] <= d <= c[2] and d not in c[3] and d not in c[4]:
+                c[4].append(d)
+                changed.add(d)
+    return sorted(changed)
+
+
 # The stop pages (/bus/arret/…) that search engines may index: those with at least 2 lines and 60 buses on an ordinary
 # Tuesday, about 730 of some 4 900, under the 1 000 the sitemap may hold (test/arret.test.ts). The others have their page
 # too, not indexed: thousands of pages with a few buses a day would read as thin content.
@@ -283,6 +301,8 @@ def main():
         for c in table(z, "calendar_dates.txt"):
             entry = cal.setdefault(c["service_id"], [0, 0, 0, [], []])
             entry[3 if c["exception_type"] == "1" else 4].append(int(c["date"]))
+        if feries := holiday_as_sunday(cal.values()):
+            print(f"{net}: services du dimanche seuls les {', '.join(map(str, feries))} (jours fériés)")
         service_index = {sid: i for i, sid in enumerate(sorted(cal))}
         services[net] = [cal[sid] for sid in sorted(cal)]
 

@@ -153,6 +153,9 @@ export const GROUPS: StopGroup[] = (() => {
   return [...by.values()];
 })();
 
+/** A group's name, normalized: to compare with a question's (expand()) without writing it as people read it. */
+export const expandedName = (g: StopGroup) => EXPANDED.get(g) ?? expand(g.nom);
+
 /** A name in an address: « Gare de St-Pierre » → « gare-de-saint-pierre ». */
 const slugOf = (expanded: string) => expanded.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const slug = (s: string) => slugOf(expand(s));

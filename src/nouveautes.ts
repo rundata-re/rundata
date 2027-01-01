@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-01T20:42:00+04:00", texte: "Bus\u00a0: pour les jours du 17 mars au 18 mai 2027, les départs de Citalis ne sont plus donnés en double." },
   { date: "2027-01-01T20:12:00+04:00", texte: "Bus Kar'Ouest\u00a0: les nouveaux horaires du réseau, valables jusqu'au 15 février 2027." },
   { date: "2027-01-01T18:47:00+04:00", texte: "Sur un grand écran avec un texte agrandi, la page d'accueil ne déborde plus\u00a0: plus besoin de la faire défiler de côté." },
   { date: "2027-01-01T18:42:00+04:00", texte: "Sur téléphone, le lien «\u00a0Ce week-end\u00a0→\u00a0» des sorties reste dans sa carte, même avec un texte agrandi\u00a0: sa flèche n'est plus coupée." },

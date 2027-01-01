@@ -95,8 +95,11 @@ describe("one weekday timetable a day (scripts/build-transit.py `once_a_day`)", 
     expect(allowed.cal).toEqual(file());
     expect(allowed.said).toContain("admis jusqu'au 20270110 : fichier signalé au réseau");
     expect(build("carsud", file(), TIMES, { carsud: ["fichier signalé au réseau", 20261231] }).stop).toMatch(/deux fois/);
+    // Days gone: no longer a fault.
+    const past: Record<string, Calendar> = { a: [WEEK, 20261201, 20270704, [], []], b: [WEEK, 20261201, 20261231, [], []] };
+    expect(build("carsud", past, { a: range(60), b: range(60) })).toEqual({ cal: past, said: "" });
     // A few departures at the same time, two buses together: not a fault.
-    expect(build("carsud", { a: file().p, b: file().q }, { a: range(60), b: range(40, 55) })).toMatchObject({ said: "" });
+    expect(build("carsud", { a: file().p, b: file().q }, { a: range(60), b: range(40, 55) })).toEqual({ cal: { a: file().p, b: file().q }, said: "" });
   });
 });
 

@@ -295,11 +295,12 @@ def holidays_apart(cal, departures, school):
     return holidays, others
 
 
-def given_twice(cal, departures):
-    """The days on which more than MOST_TWICE of a network's departures are given twice (line, direction, first stop and
-    time), whatever the reason: [[date, departures, those given again]]."""
+def given_twice(cal, departures, today):
+    """The days from `today` on which more than MOST_TWICE of a network's departures are given twice (line, direction,
+    first stop and time), whatever the reason: [[date, departures, those given again]]. A day gone does not matter: the
+    file of Kar'Ouest of 31/12/2026 had its timetables before and after the change together until that day."""
     out, seen = [], {}
-    for d in sorted({d for c in cal.values() for d in days_of(c)}):
+    for d in sorted({d for c in cal.values() for d in days_of(c) if d >= today}):
         on = frozenset(sid for sid, c in cal.items() if runs_on(c, d))
         if on not in seen:
             day = sum((departures.get(sid, Counter()) for sid in on), Counter())
@@ -318,7 +319,7 @@ def once_a_day(net, cal, departures, school, allowed, today):
             holidays, others = holidays_apart(cal, departures, school)
             if holidays or others:
                 print(f"{net}: un seul horaire par jour, celui des vacances scolaires {len(holidays)} jours, l'ordinaire {len(others)} jours")
-        if twice := given_twice(cal, departures):
+        if twice := given_twice(cal, departures, today):
             raise ValueError(f"départs donnés deux fois {len(twice)} jours, du {twice[0][0]} au {twice[-1][0]} "
                              f"({twice[0][2]} sur {twice[0][1]} le premier)")
     except ValueError as err:

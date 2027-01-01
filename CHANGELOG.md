@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Vendredi 1er janvier 2027
 
+- Sur un grand écran avec un texte agrandi, la page d'accueil ne déborde plus : plus besoin de la faire défiler de côté.
 - Sur téléphone, le lien « Ce week-end → » des sorties reste dans sa carte, même avec un texte agrandi : sa flèche n'est plus coupée.
 - Sentiers : une partie fermée ou sans état d'après l'ONF est dite ; longueur et montée suivent un vrai parcours à pied.
 - Fiches de sentier : où sont les deux bouts, ce qui y arrive, et si l'on peut revenir au départ en boucle.

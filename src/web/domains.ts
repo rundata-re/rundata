@@ -30,7 +30,7 @@ import { AIRES_MISE_A_JOUR, climb, relief } from "../tools/sentiers.js";
 import { LIEUX_ALT_M, LIEUX_KM } from "../tools/parcours.js";
 import { COMMUNES as BIKE_COMMUNES } from "../tools/velos.js";
 import { lienJeux } from "./transport-donnees.js";
-import { OUVERT_ONF, ROAD_NEAR_M, type ActualitesAnswer, type AgendaAnswer, type Alerte, type BorneStation, type BornesAnswer, type BusData, type GareNow, type CoupuresAnswer, lusLe, type DaeAnswer, type EauAnswer, type ElectriciteAnswer, type Enclos, type HikeCard, type RandonneesAnswer, type SecheresseAnswer, type SentiersAnswer, type TraceAnswer, type TrailItem, type VeloStation, type VelosAnswer } from "./data.js";
+import { OUVERT_ONF, OUVERT_PARTIE_ONF, ROAD_NEAR_M, type ActualitesAnswer, type AgendaAnswer, type Alerte, type BorneStation, type BornesAnswer, type BusData, type GareNow, type CoupuresAnswer, lusLe, type DaeAnswer, type EauAnswer, type ElectriciteAnswer, type Enclos, type HikeCard, type RandonneesAnswer, type SecheresseAnswer, type SentiersAnswer, type TraceAnswer, type TrailItem, type VeloStation, type VelosAnswer } from "./data.js";
 import { ageMinutes, jourEnLettres, localTime } from "../geo.js";
 import { agendasNonLus, mediasNonLus } from "../tools/injoignable.js";
 import { FAST_KW, RECHARGEPEI } from "../tools/bornes.js";
@@ -1205,7 +1205,7 @@ function hikeCard(h: HikeCard, now: Date): string {
   const state = h.fermes.length
     ? html`<div class="shut"><p><b>${brut(icon("alert"))}${plural(h.fermes.length, "tronçon fermé", "tronçons fermés")}</b></p><ul>${h.fermes.map((f) => brut(closedLi(f, now)))}</ul></div>`
     : etat === "o"
-      ? html`<p class="okay">Tronçons suivis par l'ONF ouverts</p>`
+      ? html`<p class="okay">Tronçons suivis par l'ONF ouverts</p>${h.a_savoir?.length ? html`<p class="note">${h.a_savoir.join("\u00a0; ")}.</p>` : ""}`
       : html`<p class="note">État non suivi par l'ONF : se renseigner avant de partir.</p>`;
   // Never counted as open: said apart.
   const unknown = etat !== "i" && h.inconnus.length ? html`<p class="note">${plural(h.inconnus.length, "tronçon hors gestion ONF", "tronçons hors gestion ONF")} : état non connu.</p>` : "";
@@ -1219,8 +1219,8 @@ function hikeCard(h: HikeCard, now: Date): string {
 
 function trailLi(t: TrailItem, now: Date): string {
   const e = t.etat === "fermé" ? "f" : t.etat === "ouvert" ? "o" : "i";
-  const cls = e === "f" ? "q-mauvaise" : e === "o" ? "q-bonne" : "q-none";
-  const label = e === "f" ? (t.partiel ? "fermé en partie" : "fermé") : e === "o" ? "ouvert" : "état inconnu";
+  const cls = e === "f" ? "q-mauvaise" : e === "o" && !t.partiel ? "q-bonne" : "q-none";
+  const label = e === "f" ? (t.partiel ? "fermé en partie" : "fermé") : e === "o" ? (t.partiel ? "ouvert en partie" : "ouvert") : "état non connu";
   const small = [`${t.commune ? `${t.commune} · ` : ""}${kmFr(t.km)} km${t.dplus != null ? ` · ${upDown({ dplus: t.dplus, dmoins: t.dmoins })}` : ""}${t.boucle ? " · boucle" : ""}`, why_(t, now)].filter(Boolean).join(" · ");
   const on = t.randonnees.length ? html`<small>Sur : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : "";
   return html`<li ${dataOf(t, e)}><span>${t.slug ? html`<a href="/sentiers/${t.slug}">${t.nom}</a>` : t.nom} <small>${small}</small>${on}</span> <span class="${cls}">${label}</span></li>`.texte;
@@ -1263,7 +1263,7 @@ export function randonneesPage(origin: string, data: Cached<RandonneesAnswer> | 
 
   const map = d
     ? html`<figure class="card mapcard">${brut(hikesMap(d.lignes, "Carte de La Réunion (974) : les itinéraires de randonnée et les sentiers de l'ONF, ouverts ou fermés"))}
-  <figcaption class="note legend"><span><i class="sw rte"></i>itinéraire avec trace</span> <span><i class="sw ouvert"></i>sentier ouvert</span> <span><i class="sw ferme"></i>fermé</span> <span><i class="sw inconnu"></i>hors gestion ONF</span>${brut(traceSource(d.carte_mise_a_jour, true, d.carte_lue))}</figcaption></figure>`
+  <figcaption class="note legend"><span><i class="sw rte"></i>itinéraire avec trace</span> <span><i class="sw ouvert"></i>sentier ouvert</span> <span><i class="sw ferme"></i>fermé</span> <span><i class="sw inconnu"></i>état non connu</span>${brut(traceSource(d.carte_mise_a_jour, true, d.carte_lue))}</figcaption></figure>`
     : "";
 
   const band = html`${brut(crumbBar("Randonnée"))}
@@ -1416,9 +1416,9 @@ export { closedLi, hikeCard, plural, trailLi };
  * The legend under a trace, drawn as on the hikes' map and in its words: the states the trace shows, a hike in its own
  * colour, then its start.
  */
-function traceLegend(kind: "sentier" | "randonnee", etats: string[]): string {
+function traceLegend(kind: "sentier" | "randonnee", etats: string[], inconnu: boolean): string {
   const marks: [string, string][] = kind === "sentier"
-    ? ([["ouvert", "sentier ouvert"], ["ferme", "fermé"], ["inconnu", "hors gestion ONF"]] as [string, string][]).filter(([e]) => etats.includes(e))
+    ? ([["ouvert", "sentier ouvert"], ["ferme", "fermé"], ["inconnu", inconnu ? "état non connu" : "hors gestion ONF"]] as [string, string][]).filter(([e]) => etats.includes(e))
     : [["rte", "itinéraire avec trace"], ...(etats.includes("ferme") ? [["ferme", "fermé"] as [string, string]] : [])];
   return html`${[...marks, ["st", kind === "sentier" ? "début de la trace" : "départ"]].map(([c, t], i) => html`${i ? " " : ""}<span><i class="sw ${c}"></i>${t}</span>`)}`.texte;
 }
@@ -1456,7 +1456,7 @@ export function stateHead(d: TraceAnswer, now = new Date()): string | undefined 
     const weekend = onf.nuance(shut[0], now);
     const fin = onf.finWeekEnd(shut[0], now);
     // Past its last day, the notice opens it no more: the map's state, never « ouvert » on a weekend it does not cover.
-    if (!weekend || fin?.passe) return open ? "En partie fermé" : fin ? "Fermé sur la carte de l'ONF" : "Fermé";
+    if (!weekend || fin?.passe) return onf.enPartieFerme(d.troncons.map((t) => ({ statut: t.etat, par: t.par }))) ? "En partie fermé" : fin ? "Fermé sur la carte de l'ONF" : "Fermé";
     return fin ? `Fermé sur la carte de l'ONF\u00a0; avis\u00a0: ouvert le week-end jusqu'au ${fin.dit}` : weekend.split("\u00a0: «")[0];
   }
   if (open) return undefined;
@@ -1508,10 +1508,11 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
   const what = kind === "sentier" ? "sentier de l'ONF" : "itinéraire OpenStreetMap";
 
   const facts = d
-    ? html`<dl class="facts"><div><dt>${d.boucle ? "En boucle" : "Longueur"}</dt><dd>${kmFr(d.km)} km</dd></div>${d.dplus != null ? html`<div><dt>Dénivelé positif</dt><dd>${meters(d.dplus)}</dd></div><div><dt>Dénivelé négatif</dt><dd>${meters(d.dmoins ?? 0)}</dd></div>` : ""}${d.alt_max != null ? html`<div><dt>Altitudes</dt><dd>${nombre(d.alt_min ?? 0)} – ${meters(d.alt_max)}</dd></div>` : ""}</dl>`
+    ? html`<dl class="facts"><div><dt>${d.boucle ? "En boucle" : "Longueur"}</dt><dd>${kmFr(d.km)} km</dd></div>${d.dplus != null ? html`<div><dt>Dénivelé positif</dt><dd>${meters(d.dplus)}</dd></div><div><dt>Dénivelé négatif</dt><dd>${meters(d.dmoins ?? 0)}</dd></div>` : ""}${d.alt_max != null ? html`<div><dt>Altitudes</dt><dd>${nombre(d.alt_min ?? 0)} – ${meters(d.alt_max)}</dd></div>` : ""}</dl>${d.chiffres_dits ? html`<p class="note">${d.chiffres_dits}</p>` : ""}`
     : brut(loading("La trace"));
 
-  const etat = d?.etat === OUVERT_ONF ? brut(`Ouvert d'après ${onfLien(onfCarte(d.carte_mise_a_jour))}`) : d?.etat;
+  const etat = d?.etat === OUVERT_ONF ? brut(`Ouvert d'après ${onfLien(onfCarte(d.carte_mise_a_jour))}`)
+    : d?.etat === OUVERT_PARTIE_ONF ? brut(`${OUVERT_PARTIE_ONF.replace(/l'ONF$/, "")}${onfLien(onfCarte(d.carte_mise_a_jour))}`) : d?.etat;
   // Off the ONF's map of the day: its sentence, the main trail of a deviation and the official map linked.
   const hc = d?.hors_carte;
   const horsCarte = hc
@@ -1545,7 +1546,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
 
   const map = d?.lignes.length
     ? html`<figure class="card mapcard">${brut(traceMap({ lines: d.lignes, label: `Carte : la trace de ${nom}` }))}
-  <figcaption class="note legend" style="color:var(--on-night-muted)">${brut(traceLegend(kind, d.lignes.map((l) => l.etat)))}${brut(traceSource(d.carte_mise_a_jour, kind === "randonnee", d.carte_lue))}</figcaption></figure>`
+  <figcaption class="note legend" style="color:var(--on-night-muted)">${brut(traceLegend(kind, d.lignes.map((l) => l.etat), d.troncons.some((t) => t.etat === "inconnu")))}${brut(traceSource(d.carte_mise_a_jour, kind === "randonnee", d.carte_lue))}</figcaption></figure>`
     : "";
 
   const profileBlock = d?.profil.length
@@ -1555,9 +1556,9 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
 
   const rows = d?.troncons.length
     ? html`<ul class="rows eau">${d.troncons.map((t) => {
-        const cls = t.etat === "fermé" ? "q-mauvaise" : t.etat === "ouvert" ? "q-bonne" : "q-none";
+        const cls = t.etat === "fermé" ? "q-mauvaise" : t.etat === "ouvert" && t.a_savoir !== onf.OUVERT_EN_PARTIE ? "q-bonne" : "q-none";
         const name = t.sentier ? (t.page ? html`<a href="${lienSur(t.page)}">${t.sentier}</a>` : t.sentier) : nom;
-        return html`<li><span>${name} <small>${(t.etat === "fermé" ? onf.motifs(t, now) : [t.cause, t.precision].filter((x): x is string => !!x)).join(" · ")}</small></span> <span class="${cls}">${t.etat}</span></li>`;
+        return html`<li><span>${name} <small>${(t.etat === "fermé" ? onf.motifs(t, now) : [t.cause, t.precision, t.a_savoir].filter((x): x is string => !!x)).join(" · ")}</small></span> <span class="${cls}">${t.etat === "inconnu" ? "état non connu" : t.a_savoir === onf.OUVERT_EN_PARTIE ? "ouvert en partie" : t.etat}</span></li>`;
       })}</ul>`
     : "";
   const stateBlock = rows
@@ -1567,7 +1568,9 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
     : "";
 
   const others = d?.randonnees.length
-    ? html`<p class="note">${d.ferme ? "Ce sentier fermé coupe" : "Ce sentier fait partie de"} : ${d.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}.</p>`
+    ? [[d.coupees ? d.coupees.length > 0 : d.ferme, "Ce sentier fermé coupe", d.coupees ? d.randonnees.filter((r) => d.coupees!.includes(r.slug)) : d.randonnees] as const,
+      [d.coupees ? d.coupees.length < d.randonnees.length : !d.ferme, "Ce sentier fait partie de", d.coupees ? d.randonnees.filter((r) => !d.coupees!.includes(r.slug)) : d.randonnees] as const]
+      .filter(([dit]) => dit).map(([, mots, rs]) => html`<p class="note">${mots} : ${rs.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}.</p>`)
     : "";
 
   // The sector the most of it lies in (computed with the traces); a route across several names them.

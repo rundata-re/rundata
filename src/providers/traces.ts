@@ -68,16 +68,22 @@ export interface Randonnee {
   altitudes: (number | null)[][];
 }
 
+/** What an ONF trail is when its sections are not one walk (scripts/formes.py): its figures say what they count (tools/marche.ts). */
+export type CasSentier = "variante" | "boucle" | "reseau" | "raquette";
+
 export interface SentierStats {
   slug: string;
   /** Its names in the ONF's layer (« X » and « X (hors gestion ONF) » are one trail). */
   onf: string[];
   /** Its sector (src/traces/secteurs.ts): where the most of it lies. */
   secteur?: string;
+  /** From one end to the other by the shortest way; without a single walk, all its sections, one drawn twice counted once. */
   km: number;
+  cas?: CasSentier;
   /**
    * Its climb, descent and altitudes as its page computes them from the ONF's trace (scripts/relief-sentiers.ts): none
-   * when that relief is broken (`casse`, tools/parcours.ts reliefOf), as its page says none.
+   * when that relief is broken (`casse`, tools/parcours.ts reliefOf), as its page says none. Its altitudes only without a
+   * single walk (`cas` « boucle » or « reseau »).
    */
   dplus?: number;
   dmoins?: number;

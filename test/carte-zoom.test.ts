@@ -230,7 +230,7 @@ describe("the source under a map of trails", () => {
   it("goes on its own line after the legend, under the hikes' map, a sector's and a trace", () => {
     const dated = { ...data, value: { ...answer, carte_mise_a_jour: edited } };
     for (const html of [randonneesPage(O, dated, NOW), secteurPage(O, mafate, dated, null, NOW)]) {
-      expect(html).toContain(`<span><i class="sw inconnu"></i>hors gestion ONF</span>${traceSource(edited, true)}</figcaption>`);
+      expect(html).toContain(`<span><i class="sw inconnu"></i>état non connu</span>${traceSource(edited, true)}</figcaption>`);
     }
     expect(tracePage(O, "sentier", "x", "X", trace("sentier", edited), NOW)).toContain(`<span><i class="sw st"></i>début de la trace</span>${traceSource(edited, false)}</figcaption>`);
     expect(tracePage(O, "randonnee", "x", "X", trace("randonnee", edited), NOW)).toContain(`<span><i class="sw st"></i>départ</span>${traceSource(edited, true)}</figcaption>`);

@@ -11,6 +11,7 @@
 import { de, enumeration, nombre } from "../tools/format.js";
 import { AIRES_KM, AUTOUR_KM, type Parcours } from "../tools/parcours.js";
 import { carteBout, nomBout, reperesBout, retourPhrases, type VoieDite } from "../tools/bouts.js";
+import { enPartieFerme, recouvertDit, type Reste, resteDit, majuscule } from "../providers/sentiers.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { PAGES } from "./places.js";
 
@@ -57,20 +58,20 @@ export function profilDit(sujet: string, d: { genre?: string; km: number; dplus?
   const out: string[] = [];
   const trace = d.genre === "sentier" && !d.boucle;
   if (d.boucle) {
-    const extras = [hiEnd && ici(hiEnd === "fin" ? last : 0, max) ? "" : `un point haut à ${m(max)} au km ${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km ${km1(p[lo].km)}`].filter(Boolean);
+    const extras = [hiEnd && ici(hiEnd === "fin" ? last : 0, max) ? "" : `un point haut à ${m(max)} au km\u00a0${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km\u00a0${km1(p[lo].km)}`].filter(Boolean);
     out.push(`${sujet} part et revient à ${m(p[0].ele)} d'altitude${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);
   } else {
     // An ONF trail's trace is drawn in either direction: where it goes from and to, never where one starts (01/01/2027).
     const [de1, a1] = trace ? ["La trace va de", "à"] : [`${sujet} part à`, "et arrive à"];
     const at = (w: "depart" | "fin") => `${hiAt(w)}${loEnd === w ? ", son point le plus bas" : ""}`;
-    const extras = [hiEnd ? "" : `un point haut à ${m(max)} au km ${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km ${km1(p[lo].km)}`].filter(Boolean);
+    const extras = [hiEnd ? "" : `un point haut à ${m(max)} au km\u00a0${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km\u00a0${km1(p[lo].km)}`].filter(Boolean);
     const startSaid = at("depart");
     out.push(`${de1} ${m(p[0].ele)} d'altitude${startSaid ? `${startSaid},` : ""} ${a1} ${m(p[last].ele)}${at("fin")}${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);
   }
   // A trace that only climbs or only descends says the one it does, never « descend de 0 m ».
   if (d.dplus != null && d.dmoins != null && (d.dplus > 0 || d.dmoins > 0)) {
     const sens = [d.dplus > 0 ? `monte de ${m(d.dplus)}` : "", d.dmoins > 0 ? `descend de ${m(d.dmoins)}` : ""].filter(Boolean).join(" et ");
-    out.push(trace ? `Dans ce sens, elle ${sens} au total en ${km1(d.km)} km.` : `En ${km1(d.km)} km, il ${sens} au total.`);
+    out.push(trace ? `Dans ce sens, elle ${sens} au total en ${km1(d.km)}\u00a0km.` : `En ${km1(d.km)}\u00a0km, il ${sens} au total.`);
   }
   // The steepest kilometre: from each point, the first at least 1 km further; the largest climb or descent over it.
   if (p[last].km - p[0].km >= 1) {
@@ -84,7 +85,7 @@ export function profilDit(sujet: string, d: { genre?: string; km: number; dplus?
       if (!best || pente > best.pente) best = { a: p[i].km, b: p[j].km, d: dz, pente };
     }
     if (best && Math.round(Math.abs(best.d)) > 0) {
-      out.push(`Le kilomètre le plus raide, du km ${km1(best.a)} au km ${km1(best.b)}, ${best.d > 0 ? "monte" : "descend"} de ${m(Math.abs(best.d))}, soit ${nombre(Math.round(best.pente))} % en moyenne.`);
+      out.push(`Le kilomètre le plus raide, du km\u00a0${km1(best.a)} au km\u00a0${km1(best.b)}, ${best.d > 0 ? "monte" : "descend"} de ${m(Math.abs(best.d))}, soit ${nombre(Math.round(best.pente))} % en moyenne.`);
     }
   }
   // The profile in words, what its drawing shows to those who do not see it: the altitude at each kilometre (every 2 or
@@ -95,25 +96,34 @@ export function profilDit(sujet: string, d: { genre?: string; km: number; dplus?
     const at: string[] = [];
     for (let k = step; k < len - step / 2; k += step) {
       const x = p.reduce((b, y) => (Math.abs(y.km - k) < Math.abs(b.km - k) ? y : b));
-      at.push(`${m(x.ele)} au km ${k}`);
+      at.push(`${m(x.ele)} au km\u00a0${k}`);
     }
     if (at.length) out.push(`Altitude au fil du parcours : ${m(p[0].ele)} ${trace ? "au début de la trace" : "au départ"}, ${at.join(", ")}, ${m(p[last].ele)} ${trace ? "à la fin" : "à l'arrivée"}.`);
   }
   return out.join(" ");
 }
 
+type Troncon = { etat: string; cause?: string; precision?: string; par?: { nom: string; m: number } };
+
 /** The state an ONF trail's map gives it, in the reviewed sentences; `undefined` for a hike or a trail off the map. */
-function onfDit(d: { genre: string; troncons: { etat: string; cause?: string; precision?: string }[]; hors_carte?: unknown; carte_mise_a_jour?: string }): string | undefined {
+function onfDit(d: { genre: string; troncons: Troncon[]; hors_carte?: unknown; reste?: Reste; carte_mise_a_jour?: string }): string | undefined {
   if (d.genre !== "sentier" || d.hors_carte || !d.troncons.length) return undefined;
   const jour = jourCarte(d.carte_mise_a_jour);
-  const shut = d.troncons.filter((t) => t.etat === "fermé");
+  // Another trail's closed section drawn on this one: closed in part, in its own sentence.
+  const sur = d.troncons.flatMap((t) => (t.par ? [recouvertDit({ par: t.par, cause: t.cause, info: t.precision })] : []));
+  const shut = d.troncons.filter((t) => t.etat === "fermé" && !t.par);
   const open = d.troncons.some((t) => t.etat === "ouvert");
+  // After the closure, the part without a state: « une partie est ouverte » first, or « le reste » would take the open one too.
+  const reste = d.reste ? [majuscule(resteDit(d.reste))] : [];
+  if (sur.length && !shut.length) return [jour ? `Sur la carte de l'ONF du ${jour}, il est en partie fermé.` : "", ...sur, ...reste].filter(Boolean).join(" ");
+  if (!shut.length && !open && d.troncons.every((t) => t.etat === "inconnu")) return "L'ONF ne donne pas d'état pour ce sentier\u00a0: ni ouvert ni fermé ici. Se renseigner auprès de l'ONF.";
   if (!shut.length && !open) return "L'ONF ne gère pas ce sentier : sa carte ne dit pas s'il est ouvert. Renseignez-vous auprès de la commune ou du Parc national.";
   if (!jour) return undefined;
+  if (!shut.length && d.reste) return `Sur la carte de l'ONF du ${jour}, ${resteDit(d.reste)}`;
   if (!shut.length) return `Sur la carte de l'ONF du ${jour}, il est ouvert sur toute sa longueur.`;
   const motif = shut[0].cause ? ` Motif donné par l'ONF : « ${shut[0].cause.replace(/[.\s]+$/, "")} ».` : "";
   const info = shut[0].precision ? ` ${stop(shut[0].precision)}` : "";
-  return `Sur la carte de l'ONF du ${jour}, il est ${open ? "en partie fermé" : "fermé"}.${motif}${info}`;
+  return `Sur la carte de l'ONF du ${jour}, il est ${open ? "en partie fermé" : "fermé"}.${motif}${info}${[...sur, ...reste].map((s) => ` ${s}`).join("")}`;
 }
 
 const voie = (v: VoieDite) => (v.slug ? html`<a href="${lienSur(`/sentiers/${v.slug}`)}">${v.nom}</a>` : html`${v.nom}`).texte;
@@ -131,7 +141,7 @@ export function boutsSection(d: { parcours?: Parcours }): Html | "" {
 }
 
 /** The section « Le parcours en détail », or nothing when the copy has no surroundings (one built before them). */
-export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: string; km: number; dplus?: number; dmoins?: number; alt_max?: number; alt_min?: number; boucle?: boolean; profil: { km: number; ele: number }[]; troncons: { etat: string; cause?: string; precision?: string }[]; hors_carte?: unknown; carte_mise_a_jour?: string; parcours?: Parcours }): Html | "" {
+export function parcoursSection(kind: "sentier" | "randonnee", d: { sans_ordre?: boolean; reste?: Reste; genre: string; km: number; dplus?: number; dmoins?: number; alt_max?: number; alt_min?: number; boucle?: boolean; profil: { km: number; ele: number }[]; troncons: Troncon[]; hors_carte?: unknown; carte_mise_a_jour?: string; parcours?: Parcours }): Html | "" {
   const pc = d.parcours;
   if (!pc) return "";
   const sujet = kind === "sentier" ? "Le sentier" : "L'itinéraire";
@@ -139,7 +149,7 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
   const communes = pc.communes.length
     // Never « de Les Avirons »: one commune with its article (`de`), several counted.
     ? pc.communes.length > 1
-      ? `Il traverse ${pc.communes.length} communes, dans cet ordre : ${enumeration(pc.communes.map(communeLink))}.`
+      ? `Il traverse ${pc.communes.length} communes${d.sans_ordre ? "" : ", dans cet ordre"}\u00a0: ${enumeration(pc.communes.map(communeLink))}.`
       : `Il traverse la commune ${de(pc.communes[0]).replace(echappe(pc.communes[0]), communeLink(pc.communes[0]))}.`
     : "";
   // Each with its altitude from the gazetteer (IGN, OpenStreetMap), when it has one: « Caverne Dufour (2 478 m) ».
@@ -154,8 +164,9 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
     const autres = n > 1 ? `${n} autres sentiers suivis par l'ONF` : "1 autre sentier suivi par l'ONF";
     // Closed in part said apart, as each trail's own page says it: « dont 2 fermés et 1 en partie fermé ».
     const e = pc.autour_en_partie ?? 0;
-    const dont = [k ? `${k} ${k > 1 ? "fermés" : "fermé"}` : "", e ? `${e} en partie ${e > 1 ? "fermés" : "fermé"}` : ""].filter(Boolean);
-    const etats = n > 1 ? (dont.length ? `dont ${dont.join(" et ")}` : "tous ouverts") : k ? "fermé" : e ? "en partie fermé" : "ouvert";
+    const o = pc.autour_ouverts_en_partie ?? 0;
+    const dont = [k ? `${k} ${k > 1 ? "fermés" : "fermé"}` : "", e ? `${e} en partie ${e > 1 ? "fermés" : "fermé"}` : "", o ? `${o} ${o > 1 ? "ouverts" : "ouvert"} en partie` : ""].filter(Boolean);
+    const etats = n > 1 ? (dont.length ? `dont ${dont.length > 2 ? `${dont.slice(0, -1).join(", ")} et ${dont[2]}` : dont.join(" et ")}` : "tous ouverts") : k ? "fermé" : e ? "en partie fermé" : o ? "ouvert en partie" : "ouvert";
     const carte = jour ? `sur la carte du ${jour}` : "sur la même carte";
     autour = n
       ? html`<p>À moins de ${AUTOUR_KM} km de la trace, ${autres}, ${etats} ${carte}${n > pc.autour.length ? html` ; les ${pc.autour.length} plus proches` : ""} :</p>
@@ -173,10 +184,10 @@ export function parcoursSection(kind: "sentier" | "randonnee", d: { genre: strin
 // ---------------------------------------------------------------- a trail's title and description
 
 /** « ouvert », « fermé », « en partie fermé » from the ONF's map; `undefined` for a trail it does not follow. */
-export function etatCourt(troncons: { etat: string }[]): string | undefined {
+export function etatCourt(troncons: { etat: string; par?: unknown }[]): string | undefined {
   const shut = troncons.some((t) => t.etat === "fermé");
   const open = troncons.some((t) => t.etat === "ouvert");
-  return shut ? (open ? "en partie fermé" : "fermé") : open ? "ouvert" : undefined;
+  return shut ? (enPartieFerme(troncons.map((t) => ({ statut: t.etat, par: t.par }))) ? "en partie fermé" : "fermé") : open ? "ouvert" : undefined;
 }
 
 /**

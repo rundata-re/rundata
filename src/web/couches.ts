@@ -457,7 +457,8 @@ export function vitessesCouche(list: vitesses.Troncon[], lu: string): CoucheJson
 
 /** The trails the ONF closes, as its map draws them, with why and until when. */
 export function sentiersObjets(c: onf.Carte, heure: string): Objet[] {
-  return c.sentiers.filter((t) => t.statut === "fermé" && t.points.length).map((t): Objet => {
+  // Another trail's closed section on this one is on the map under its own name already.
+  return c.sentiers.filter((t) => t.statut === "fermé" && !t.par && t.points.length).map((t): Objet => {
     const [lon, lat] = t.points[Math.floor(t.points.length / 2)];
     const slug = traces.SENTIERS[t.nom]?.slug;
     return {

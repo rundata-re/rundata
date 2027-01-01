@@ -4,9 +4,9 @@ import { handle } from "../src/app.js";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { KV_KEEP_SECONDS, type KvBinding, KvStore } from "../src/kv.js";
 import { ALTI_SECONDS, decode, enChaine, gpx, measure, portionsOf, RANDONNEES, routePieces, SENTIERS, sentier, traceOnf } from "../src/providers/traces.js";
-import { AIRES_A_SAVOIR, horsCarte, REPERE_KEY, type RepereCarte, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
+import { AIRES_A_SAVOIR, horsCarte, REPERE_KEY, type RepereCarte, repere, repereOf, routesNamed, secteur, sentiersRandonnee } from "../src/tools/sentiers.js";
 import * as aires from "../src/traces/aires.js";
-import { type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
+import { avecRecouvrements, type Carte, KEY as onfKey } from "../src/providers/sentiers.js";
 import { buildRandonnees, buildRoute, buildTrail, routeGpx, trailGpx } from "../src/web/data.js";
 import { tracePage } from "../src/web/domains.js";
 import { echappe } from "../src/web/html.js";
@@ -191,7 +191,7 @@ describe("traces GPS", () => {
     const html = tracePage("https://rundata.re", "randonnee", r.slug, r.nom, { value: page, fetchedAt: NOW, stale: false }, NOW);
     expect(html).toContain(`<figcaption class="note soft">${said}</figcaption>`);
     expect(html).toContain("<dt>Longueur</dt><dd>4,1 km</dd>");
-    expect(html).toContain("En 4,1 km, il monte de 62\u00a0m et descend de 201\u00a0m au total.");
+    expect(html).toContain("En 4,1\u00a0km, il monte de 62\u00a0m et descend de 201\u00a0m au total.");
     expect(html).not.toMatch(/6,5\s*km/);
     const card = (await buildRandonnees(cache(), NOW)).randonnees.find((x) => x.slug === r.slug);
     expect(card).toMatchObject({ km: 4.1, dplus: 62, dmoins: 201 });
@@ -249,8 +249,10 @@ describe("traces GPS", () => {
     expect(b.autour.sentiers_ouverts.find((s: { sentier: string }) => s.sentier === "Le Bloc - Piton des Neiges")).toMatchObject({ trace_gpx: "https://rundata.re/sentiers/le-bloc-piton-des-neiges.gpx" });
   });
 
-  it("serves an ONF trail's GPX: its line and state from the ONF, its altitudes from the IGN, in two requests", async () => {
+  it("serves an ONF trail's GPX: its line and state from the ONF, its altitudes from the IGN, in two requests once the map is read", async () => {
     const c = cache();
+    await repere(c);
+    asked.length = 0;
     const res = await handle(new Request("https://rundata.re/sentiers/le-bloc-piton-des-neiges.gpx"), c);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/gpx+xml; charset=utf-8");
@@ -525,8 +527,8 @@ describe("traces GPS", () => {
     expect(Object.keys(index.hors)).toContain(t.nom);
     expect(Object.keys(index.hors)).not.toContain(other.nom);
     expect(Object.keys(index.hors).every((n) => !map.value.sentiers.some((s) => SENTIERS[n].onf.includes(s.nom)))).toBe(true);
-    expect(index).toEqual(repereOf(map.value, map.fetchedAt));
-    expect(JSON.stringify(index).length).toBeLessThan(JSON.stringify(map.value).length / 20);
+    expect(index).toEqual(repereOf(avecRecouvrements(map.value), map.fetchedAt));
+    expect(JSON.stringify(index).length).toBeLessThan(JSON.stringify(map.value).length / 15);
     // Said as the map's, its date and when it was read.
     expect(d.carte_lue).toBe(map.fetchedAt.toISOString());
     expect(d.carte_mise_a_jour).toBe(map.value.mise_a_jour);
@@ -675,8 +677,8 @@ describe("traces GPS", () => {
     expect(page).toContain("<title>Randonnée Mafate\u00a0: traces GPS · La Réunion (974)</title>");
     expect(page).toContain('<h1>Randonnée à Mafate</h1>');
     expect(page).toContain(`<li><a href="/randonnees">Randonnée</a></li><li aria-current="page">Mafate</li>`);
-    // The map of the day has 4 closed there; the one closed here is among them, with why.
-    expect(page).toContain(`id="h-fermes">5 sentiers fermés à Mafate</h2>`);
+    // The map of the day has 5 closed there (La Nouvelle - Maison Laclos in part, under another name); the one closed here is among them, with why.
+    expect(page).toContain(`id="h-fermes">6 sentiers fermés à Mafate</h2>`);
     expect(page).toContain(`<li><a href="/sentiers/aurere-ilet-a-malheur">Aurère - Îlet à Malheur</a>\u00a0: Éboulement · Réouverture prévue le 15/11/2026</li>`);
     expect(page).toContain(`href="/randonnees/gr-r3"`);
     expect(page).toContain("ravitaillés par hélicoptère");

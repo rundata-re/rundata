@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Vendredi 1er janvier 2027
 
+- Sentiers : une partie fermée ou sans état d'après l'ONF est dite ; longueur et montée suivent un vrai parcours à pied.
 - Fiches de sentier : où sont les deux bouts, ce qui y arrive, et si l'on peut revenir au départ en boucle.
 - Historique météo : la normale porte sur les seuls jours mesurés, et les jours manquants sont dits.
 - Bus : à un arrêt partagé, le site dit quel réseau n'a plus d'horaires publiés, et depuis quel jour

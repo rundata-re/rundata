@@ -11,7 +11,7 @@ import { boutsSentier, type Forme, type Voie } from "../traces/bouts.js";
 import { enumeration, nombre } from "./format.js";
 import type { EtatsCarte, Pt } from "./parcours.js";
 
-export type EtatVoie = "ouvert" | "fermé" | "en partie fermé" | "état non connu" | "circulation interdite";
+export type EtatVoie = "ouvert" | "ouvert en partie" | "fermé" | "en partie fermé" | "état non connu" | "circulation interdite";
 export interface VoieDite {
   nom: string;
   /** An ONF trail's page; none for a forest road of the ONF's other layer. */
@@ -38,10 +38,12 @@ export interface Bouts {
   retour?: { km: number; dplus: number; par: VoieDite[] };
   /**
    * No way back offered, and why: none was found; the shortest takes a trail the ONF's map says closed, whole or in part;
-   * one whose state for walking is not known (out of the ONF's management, a road closed to traffic); its climb is not
-   * known; or the trail has a variant, and the loop no single length. Missing when nothing can be told.
+   * one whose state for walking is not known (out of the ONF's management, a road closed to traffic); or its climb is
+   * not known. Missing when nothing can be told.
    */
-  sans_retour?: "aucun" | "ferme" | "partie" | "inconnu" | "montee" | "variante";
+  sans_retour?: "aucun" | "ferme" | "partie" | "inconnu" | "montee";
+  /** A loop on the way (traces.SentierStats `cas`): not « pas une boucle », and no way back looked for. */
+  en_chemin?: true;
 }
 
 /** An end of the bundle farther than this from every end of the lines read today: the ONF drew the trail again, its ends are not said. */
@@ -63,7 +65,7 @@ function voieDite(v: Voie, index?: EtatsCarte | null): VoieDite | undefined {
   // An index built before the states were kept in it: no state said, never « ouvert ».
   const etat: EtatVoie | undefined = !index?.fermes || !index.en_partie || !index.sans_etat ? undefined
     : index.hors[t.nom] || index.sans_etat.includes(v.slug) ? "état non connu"
-    : index.fermes.includes(v.slug) ? "fermé" : index.en_partie.includes(v.slug) ? "en partie fermé" : "ouvert";
+    : index.fermes.includes(v.slug) ? "fermé" : index.en_partie.includes(v.slug) ? "en partie fermé" : index.restes?.[v.slug] ? "ouvert en partie" : "ouvert";
   return { nom: t.nom, slug: v.slug, ...(etat && { etat }) };
 }
 
@@ -91,16 +93,19 @@ export function boutsOf(lines: Pt[][], slug: string, index: EtatsCarte | null | 
   out.ecart_m = metres(bouts[0], bouts[1]);
   // The way back: never beside a trail closed itself, nor without the states of trails and roads.
   const own = traces.sentier(slug);
+  if (own?.cas === "boucle") return { ...out, en_chemin: true };
   if (!index?.fermes || !index.en_partie || !index.sans_etat || !index.routes_fermees) return out;
   if (!own || index.hors[own.nom] || [index.fermes, index.en_partie, index.sans_etat].some((l) => l.includes(slug))) return out;
   const dites = (vs: Voie[]) => vs.map((v) => voieDite(v, index));
+  // A part of the trail itself without a state: no way back takes it.
+  if (index.restes?.[slug]) return { ...out, sans_retour: b.retours.length ? "inconnu" : "aucun" };
   const libre = (v?: VoieDite) => !!v && (v.slug ? v.etat === "ouvert" : !v.etat);
   const libres = b.retours.filter((r) => [...dites(r.par), ...dites(r.prend)].every(libre));
   // A long way back in the mountains without its climb would mislead: not offered.
   const ok = libres.find((r) => r.dplus != null);
   if (ok) out.retour = { km: ok.km, dplus: ok.dplus!, par: dites(ok.par) as VoieDite[] };
   else if (libres.length) out.sans_retour = "montee";
-  else if (!b.retours.length) out.sans_retour = b.variante ? "variante" : "aucun";
+  else if (!b.retours.length) out.sans_retour = "aucun";
   else {
     // « fermé » only when the ONF says so: of the shortest way back, the one the page speaks of.
     const etats = [...dites(b.retours[0].par), ...dites(b.retours[0].prend)].map((v) => v?.etat);
@@ -122,6 +127,7 @@ export function retourPhrases(b: Bouts, nommer: (v: VoieDite) => string = (v) =>
   if (b.forme === "branches") return [`Ce sentier a plusieurs branches, avec ${b.bouts.length} bouts. Il ne forme pas une seule boucle.`];
   if (b.forme === "autre") return ["L'ONF dessine ce sentier en plusieurs morceaux ou branches\u00a0: rundata.re ne peut pas dire où sont ses bouts, ni s'il forme une boucle."];
   const seul = `Ce sentier n'est pas une boucle\u00a0: ses deux bouts sont à ${dist(b.ecart_m ?? 0)} l'un de l'autre à vol d'oiseau. L'ONF ne dit pas de quel bout partir.`;
+  if (b.en_chemin) return [`Ce sentier a une boucle en chemin. Ses deux bouts sont à ${dist(b.ecart_m ?? 0)} l'un de l'autre à vol d'oiseau. L'ONF ne dit pas de quel bout partir.`];
   if (b.retour) {
     const d = b.retour.dplus ? ` et environ ${nombre(b.retour.dplus)}\u00a0m de montée` : ", presque sans montée";
     return [seul, `Un retour à pied relie ses deux bouts sur la carte de l'ONF, par ${enumeration(b.retour.par.map(nommer))}\u00a0: ${km1(b.retour.km)} en tout${d}, sentier compris. rundata.re n'en connaît pas la difficulté.`];
@@ -129,7 +135,6 @@ export function retourPhrases(b: Bouts, nommer: (v: VoieDite) => string = (v) =>
   if (b.sans_retour === "ferme" || b.sans_retour === "partie") return [seul, `Le retour par d'autres sentiers passe par un sentier que l'ONF donne ${b.sans_retour === "partie" ? "fermé en partie" : "fermé"}\u00a0: ne pas le prendre.`];
   if (b.sans_retour === "inconnu") return [seul, `Le retour par d'autres sentiers passe par un sentier ou une route dont rundata.re ne peut pas dire s'il est ouvert à pied\u00a0: il n'est pas proposé ici.`];
   if (b.sans_retour === "montee") return [seul, `Un retour existe sur la carte de l'ONF, mais sa montée n'est pas connue\u00a0: il n'est pas proposé ici.`];
-  if (b.sans_retour === "variante") return [seul, `Un retour existe sur la carte de l'ONF, mais ce sentier a une variante\u00a0: la longueur de la boucle n'est pas connue, elle n'est pas proposée ici.`];
   if (b.sans_retour === "aucun") return [seul, `rundata.re ne trouve pas de boucle de ${RETOUR_KM}\u00a0km ou moins par les autres sentiers et routes de l'ONF.`];
   return [seul];
 }

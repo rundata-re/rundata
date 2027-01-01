@@ -9,6 +9,7 @@
  */
 import type { Cache, Cached } from "../cache.js";
 import { getJson } from "../http.js";
+import { portions, recouvrements } from "../traces/recouvrements.js";
 import type { SourceInfo } from "../types.js";
 
 export const SOURCE: SourceInfo = {
@@ -37,8 +38,15 @@ export interface Sentier {
   /** When it reopens, or the conditions: « Réouverture 2026 », « Fermé jusqu'au 30/10/26 inclus… ». */
   info?: string;
   longueur_km: number;
+  /** The same in metres: which section of its trail it is (src/traces/recouvrements.ts). Missing from a copy made before it. */
+  longueur_m?: number;
   /** Simplified line, longitude and latitude. */
   points: Point[];
+  /**
+   * A section the ONF closes under another trail's name, drawn on this one (avecRecouvrements): that name, over how many
+   * metres of this trail, and the hikes that follow that stretch.
+   */
+  par?: { nom: string; m: number; suivi: string[] };
 }
 
 export interface Route {
@@ -55,9 +63,14 @@ export interface Route {
 export interface Carte {
   sentiers: Sentier[];
   routes: Route[];
+  /** By name, what the map gives no state for of a trail it says open elsewhere (avecRecouvrements). */
+  restes?: Record<string, Reste>;
   /** When the ONF last edited the layer, ISO. */
   mise_a_jour?: string;
 }
+
+/** The metres of a trail without a state: those the ONF says out of its management, and those it says nothing of. */
+export interface Reste { hors: number; inconnu: number }
 
 interface Feature {
   attributes: Record<string, string | number | null>;
@@ -152,6 +165,7 @@ export function parseTrails(features: Feature[]): Sentier[] {
         cause: avis(a.WS_InfCaus),
         info: avis(a.WS_InfDate),
         longueur_km: Math.round(Number(a.WS_LongM ?? 0) / 100) / 10,
+        longueur_m: Math.round(Number(a.WS_LongM ?? 0)),
         points: line(f),
       };
     });
@@ -238,8 +252,88 @@ export const ditePour = (c: Carte, now: Date): Carte => ({
   routes: c.routes.map((r) => (dite(r.info, now, c.mise_a_jour) === r.info ? r : { ...r, info: dite(r.info, now, c.mise_a_jour) })),
 });
 
+/**
+ * The map with, on each trail, the closed sections of others drawn on it (src/traces/recouvrements.ts): « La Nouvelle -
+ * Maison Laclos » was said open over a landslide the ONF closes under « La Nouvelle - Maison Laclos par PR » (01/01/2027).
+ * A section is told by its name and its length; when the ONF changed that length, any closed one of its name counts.
+ */
+export function avecRecouvrements(c: Carte): Carte {
+  const ajouts = recouvrements.flatMap((r): Sentier[] => {
+    if (!c.sentiers.some((s) => s.nom === r.sur)) return [];
+    const siens = c.sentiers.filter((s) => s.nom === r.par);
+    const meme = siens.filter((s) => estTroncon(s, r.long));
+    const x = (meme.length ? meme : siens).find((s) => s.statut === "fermé");
+    return x ? [{ nom: r.sur, statut: "fermé", cause: x.cause, info: x.info, longueur_km: Math.round(r.m / 100) / 10, points: r.points, par: { nom: r.par, m: r.m, suivi: r.suivi } }] : [];
+  });
+  const restes = restesDe(c.sentiers);
+  return { ...c, sentiers: [...c.sentiers, ...ajouts], ...(Object.keys(restes).length && { restes }) };
+}
+
+const estTroncon = (s: Sentier, long: number) => (s.longueur_m == null ? s.longueur_km === Math.round(long / 100) / 10 : s.longueur_m === long);
+/** Shorter, a stretch without a state is the crossing or the joint of two sections. */
+const RESTE_M = 50;
+
+/**
+ * For each trail the map says open on a section and gives no state for on another (« Trou Blanc - Grand Sable », « hors gestion
+ * ONF » over 3 km out of 5, was said open all along until 01/01/2027): the metres no open nor closed section covers.
+ */
+export function restesDe(sentiers: Sentier[]): Record<string, Reste> {
+  const out: Record<string, Reste> = {};
+  const sansEtat = (s: Sentier) => s.statut !== "ouvert" && s.statut !== "fermé";
+  const byNom = new Map<string, Sentier[]>();
+  for (const s of sentiers) if (!s.par) byNom.set(s.nom, [...(byNom.get(s.nom) ?? []), s]);
+  for (const [nom, siens] of byNom) {
+    if (!siens.some((s) => s.statut === "ouvert") || !siens.some(sansEtat)) continue;
+    const reste: Reste = { hors: 0, inconnu: 0 };
+    const pr = portions[nom];
+    if (!pr || siens.some((s) => !pr.t.some(([long, autre]) => !autre && estTroncon(s, long)))) {
+      // The ONF drew it again since the overlaps were computed: its sections as the map counts them.
+      for (const s of siens.filter(sansEtat)) reste[s.statut === "hors gestion ONF" ? "hors" : "inconnu"] += s.longueur_m ?? s.longueur_km * 1000;
+    } else {
+      const etats = pr.t.map(([long, autre]) => (autre ? byNom.get(autre) ?? [] : siens).filter((s) => estTroncon(s, long)).map((s) => s.statut));
+      let suite: Reste = { hors: 0, inconnu: 0 };
+      const clore = () => {
+        if (suite.hors + suite.inconnu >= RESTE_M) { reste.hors += suite.hors; reste.inconnu += suite.inconnu; }
+        suite = { hors: 0, inconnu: 0 };
+      };
+      for (const [m, ...sur] of pr.p) {
+        const ici = sur.flatMap((i) => etats[i]);
+        if (!m || ici.includes("ouvert") || ici.includes("fermé")) clore();
+        else suite[ici.includes("hors gestion ONF") ? "hors" : "inconnu"] += m;
+      }
+      clore();
+    }
+    if (reste.hors + reste.inconnu >= RESTE_M) out[nom] = reste;
+  }
+  return out;
+}
+
+/** What a trail open on a part only is said, wherever one open all along is said « ouvert » (reviewed words, 01/01/2027). */
+export const OUVERT_EN_PARTIE = "ouvert en partie, le reste sans état connu";
+
+/** The same in full: « hors gestion ONF » only when the ONF writes it. */
+export function resteDit(r: Reste): string {
+  const km = `${(Math.max(100, r.hors + r.inconnu) / 1000).toFixed(1).replace(".", ",").replace(/,0$/, "")}\u00a0km`;
+  return `une partie de ce sentier est ouverte. ${r.inconnu
+    ? `Pour le reste, ${km}, l'ONF ne donne pas d'état\u00a0: ni ouvert ni fermé ici. Se renseigner auprès de l'ONF.`
+    : `Le reste, ${km}, est hors gestion ONF\u00a0: état non connu, ni ouvert ni fermé ici. Se renseigner auprès de la commune ou du Parc national.`}`;
+}
+export const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Closed in part: a section closed, another open; or closed only where another trail's closed section lies on it. */
+export const enPartieFerme = (sections: { statut: string; par?: unknown }[]): boolean => {
+  const shut = sections.filter((s) => s.statut === "fermé");
+  return shut.length > 0 && (sections.some((s) => s.statut === "ouvert") || shut.every((s) => s.par));
+};
+
+/** The sentence that says it, in the reviewed words (01/01/2027), the cause and the notice as the ONF writes them. */
+export function recouvertDit(x: { par: { nom: string; m: number }; cause?: string; info?: string }): string {
+  const fin = (s: string) => `${s.replace(/[.\s]+$/, "")}.`;
+  return `L'ONF donne fermé «\u00a0${x.par.nom}\u00a0», dessiné sur ${Math.round(x.par.m / 10) * 10}\u00a0m de ce sentier${x.cause ? `\u00a0: ${fin(x.cause)}` : "."}${x.info ? ` ${fin(x.info)}` : ""}`;
+}
+
 /** The ONF's map, its reopenings of a year gone said as its own (dite()) on the day `now`. */
 export async function carte(cache: Cache, now = new Date()): Promise<Cached<Carte>> {
   const c = await cache.get(KEY, FRESH_SECONDS, lire);
-  return { ...c, value: ditePour(c.value, now) };
+  return { ...c, value: avecRecouvrements(ditePour(c.value, now)) };
 }

@@ -143,7 +143,7 @@ describe("sentiers de randonnée", () => {
     expect(b.autour.sentiers_ouverts.map((x: { sentier: string }) => x.sentier)).not.toContain(nom);
     expect(b.autour.sentiers_fermes.find((x: { sentier: string }) => x.sentier === nom)).toMatchObject({ etat: "fermé", ferme_en_partie: true, longueur_fermee_km: 1.8 });
     expect(b.resume).toMatch(/Dans Les Trois-Bassins|Aux Trois-Bassins/);
-    expect(b.resume).toMatch(/\d+ sentiers? fermés? \(dont 1 en partie\)/);
+    expect(b.resume).toMatch(/\d+ sentiers? fermés? \(dont 2 en partie\)/);
   });
 
   it("counts as followed by the ONF only the trails it manages, and says the others have no state", async () => {
@@ -154,7 +154,7 @@ describe("sentiers de randonnée", () => {
     // Each closed trail is a row of the list below: its cross on the map a link, out of the Tab order.
     expect(mapPoints(page)).toBeGreaterThan(50);
     expect(tabStops(page)).toBe(0);
-    expect(page).toContain(`Les autres sentiers gérés par l'ONF sont ouverts sur sa carte\u00a0; les ${d.sans_etat} sentiers hors gestion ONF ou sans état n'ont pas d'état connu ici.`);
+    expect(page).toContain(`Les autres sentiers gérés par l'ONF sont ouverts sur sa carte, parfois en partie seulement\u00a0; les ${d.sans_etat} sentiers hors gestion ONF ou sans état n'ont pas d'état connu ici.`);
     expect(page).not.toContain("Les autres sentiers suivis par l'ONF sont ouverts");
     // The title says the list, not « aujourd'hui »: the list is the ONF's map of its day, dated in the page. « À jour »
     // holds by the day the description gives, the map's own (test/titres-recherche.test.ts).
@@ -175,14 +175,14 @@ describe("sentiers de randonnée", () => {
 
   it("lists the closed trails of the island by commune", async () => {
     const b = body(await sentiersRandonnee(cache(), undefined, NOW));
-    expect(b.resume).toBe("56 sentiers fermés sur 324 suivis par l'ONF à La Réunion, et 4 routes forestières interdites à la circulation.");
+    expect(b.resume).toBe("58 sentiers fermés sur 324 suivis par l'ONF à La Réunion, et 4 routes forestières interdites à la circulation.");
     expect(b.carte_mise_a_jour).toBe("20/10/2026 (ONF)");
     expect(b.fermes_par_commune[0]).toMatchObject({ commune: "Sainte-Rose" });
-    // 56 trails, two of them closed in each of their two communes (the Piste DFCI de la Glacière, the Point de vue sur
-    // Grand Étang).
+    // 58 trails (56 by their own name, La Nouvelle - Maison Laclos and the Sentier du Grand Bord in part), three closed in each of their two communes (the Piste DFCI de la Glacière, the Point de vue sur
+    // Grand Étang, the Sentier du Grand Bord).
     const rows = b.fermes_par_commune.flatMap((c: { sentiers_fermes: { sentier: string }[] }) => c.sentiers_fermes.map((t) => t.sentier));
-    expect(rows).toHaveLength(58);
-    expect(new Set(rows).size).toBe(56);
+    expect(rows).toHaveLength(61);
+    expect(new Set(rows).size).toBe(58);
   });
 
   it("keeps a trail closed on weekdays as the map classes it, its notice beside it, the same words on Sunday 23:59 and Monday 00:01", async () => {
@@ -198,7 +198,7 @@ describe("sentiers de randonnée", () => {
     const monday = new Date("2026-10-25T20:01:00Z");
     for (const at of [NOW, sunday, monday]) {
       const at_ = () => new Cache(new MemoryStore(), () => at.getTime());
-      expect(body(await sentiersRandonnee(at_(), undefined, at)).resume).toMatch(/^56 sentiers fermés sur 324 /);
+      expect(body(await sentiersRandonnee(at_(), undefined, at)).resume).toMatch(/^58 sentiers fermés sur 324 /);
       expect(body(await sentiersRandonnee(at_(), "Sentier de Montplaisir est ouvert ?", at)).resume).toContain(`Sentier de Montplaisir : ${montplaisir} · Travaux d'exploitation forestière.`);
       const ici = body(await sentiersRandonnee(at_(), undefined, at)).fermes_par_commune.flatMap((c: { sentiers_fermes: { sentier: string }[] }) => c.sentiers_fermes);
       expect(ici.find((t: { sentier: string }) => t.sentier === "Sentier de la Onzième Ligne")).toMatchObject({ etat: "fermé", nuance: montplaisir });
@@ -302,27 +302,27 @@ describe("sentiers de randonnée", () => {
     const b = body(await sentiersRandonnee(cache(), "sentiers fermés à Mafate", NOW));
     // A hike of the cirque crosses a closed trail: said first.
     expect(b.resume).toBe("ATTENTION : PR25 emprunte 1 sentier fermé : La Nouvelle - Maison Laclos par PR (Éboulement). Un sentier fermé est interdit : ne pas s'y engager, prendre une variante ouverte ou renoncer. " +
-      "Dans le cirque de Mafate : 4 sentiers fermés, 58 ouverts. 50 aires d'accueil de l'ONF dans le cirque de Mafate (voir aires_accueil). " +
-      "58 sentiers ouverts dans le cirque de Mafate : 10 d'entre eux ici, par ordre alphabétique, avec tous les sentiers fermés. La liste complète : https://rundata.re/randonnees/mafate#h-sentiers");
-    // 10 open trails out of 58, by name; every closed one stays (5/11/2026: the 58 were 11 KB of a 20 KB answer).
+      "Dans le cirque de Mafate : 5 sentiers fermés (dont 1 en partie), 57 ouverts (dont 1 en partie, le reste sans état connu). 50 aires d'accueil de l'ONF dans le cirque de Mafate (voir aires_accueil). " +
+      "57 sentiers ouverts dans le cirque de Mafate : 10 d'entre eux ici, par ordre alphabétique, avec tous les sentiers fermés. La liste complète : https://rundata.re/randonnees/mafate#h-sentiers");
+    // 10 open trails out of 57, by name; every closed one stays (5/11/2026: the 58 were 11 KB of a 20 KB answer).
     const ouverts: string[] = b.autour.sentiers_ouverts.map((t: { sentier: string }) => t.sentier);
     expect(ouverts).toHaveLength(10);
     expect(ouverts).toEqual([...ouverts].sort((x, y) => x.localeCompare(y, "fr")));
-    expect(b.autour.sentiers_ouverts_en_tout).toBe(58);
+    expect(b.autour.sentiers_ouverts_en_tout).toBe(57);
     expect(b.avertissement.sentiers_fermes).toEqual([expect.objectContaining({ sentier: "La Nouvelle - Maison Laclos par PR", cause: "Éboulement", randonnees: ["PR25"] })]);
     expect(b.sentiers_nommes).toBeUndefined();
     // The cirque's sector, as on its page (/randonnees/mafate): Cap Noir is in it, the Maïdo's rim is not.
     const fermes = b.autour.sentiers_fermes.map((t: { sentier: string }) => t.sentier);
     expect(fermes).toContain("Sentier de Cap Noir");
     expect(fermes).not.toContain("Piste DFCI de la Glacière");
-    expect(fermes).toHaveLength(4);
+    expect(fermes).toHaveLength(5);
   });
 
   it("around a precise place, gives the nearest open trails first, and says so", async () => {
     const b = body(await sentiersRandonnee(cache(), "Maïdo", NOW));
     expect(b.autour.sentiers_ouverts).toHaveLength(10);
-    expect(b.autour.sentiers_ouverts_en_tout).toBe(42);
-    expect(b.resume).toContain("42 sentiers ouverts à moins de 4 km du Maïdo : les 10 plus proches ici, avec tous les sentiers fermés. La liste complète : https://rundata.re/randonnees#h-secteurs");
+    expect(b.autour.sentiers_ouverts_en_tout).toBe(41);
+    expect(b.resume).toContain("41 sentiers ouverts à moins de 4 km du Maïdo : les 10 plus proches ici, avec tous les sentiers fermés. La liste complète : https://rundata.re/randonnees#h-secteurs");
   });
 
   it("answers for the forest roads of the island, or one by its code or its name, never a place not found", async () => {

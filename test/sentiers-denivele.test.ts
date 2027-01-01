@@ -22,9 +22,9 @@ const answer = (nom: string, genre: TraceAnswer["genre"], x: { slug: string; km:
 const page = (d: TraceAnswer) => tracePage("https://rundata.re", d.genre, d.slug, d.nom, { value: d, fetchedAt: new Date("2026-11-04T10:00:00Z"), stale: false });
 
 describe("dénivelé d'un sentier tracé en descente", () => {
-  it("la Roche Écrite : ni montée ni descente dans le paquet, comme sa fiche, sa trace étant cassée", () => {
-    // Since 13/12/2026, the bundle's figures are its page's (scripts/relief-sentiers.ts): its sections leave a gap.
-    expect(SENTIERS["Sentier de la Roche Écrite"]).toMatchObject({ casse: "écart" });
+  it("la Roche Écrite : ni montée ni descente dans le paquet, comme sa fiche, faute de parcours unique", () => {
+    // Since 13/12/2026, the bundle's figures are its page's (scripts/relief-sentiers.ts): no single walk (tools/marche.ts).
+    expect(SENTIERS["Sentier de la Roche Écrite"]).toMatchObject({ cas: "reseau", alt_max: 2277 });
     expect(SENTIERS["Sentier de la Roche Écrite"]).not.toHaveProperty("dplus");
   });
 

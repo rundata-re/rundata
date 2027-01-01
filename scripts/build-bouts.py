@@ -7,18 +7,21 @@ does: the server takes each state from the ONF's map of the hour, and only names
 
 - The ONF's layers of trails and forest roads (src/providers/sentiers.ts), read once at full resolution. Their lines are
   snapped: on 01/01/2027, 624 ends of trails lay exactly on another trail, 10 more within 20 m. Two lines join here when
-  one's end is within JOINT_M of the other, never because they pass near each other: a cliff may lie between.
-- `forme`, from the trail's own lines as a graph, spurs under EPERON_M left out: « boucle » (no free end, or both within
-  BOUCLE_M), « raquette » (one free end, then a loop), « simple » (two free ends), « branches » (3 or 4), « autre »
-  (pieces that do not touch, or a network): its ends are not given.
+  one's end is within JOINT_M (formes.py) of the other, never because they pass near each other: a cliff may lie between.
+- `forme` and the ends: scripts/formes.py, as the trail's length in traces.json.
 - At each end: the other ONF trails and forest roads within TOUCHE_M, and the nearest road named in OpenStreetMap within
   ROUTE_M (one request to Overpass). The place names come from the gazetteer, by the server.
 - `retours`, for a « simple » one: the shortest way from one end to the other by the ONF's other trails and forest roads
-  joined end to end, none « hors gestion ONF », none along the trail itself, RETOUR_KM at most with the trail. Two at
+  joined end to end, none « hors gestion ONF », none along the trail itself, RETOUR_KM at most with the trail's own walk
+  from end to end, the shortest when it has a variant; none looked for when it has a loop on its way. Two at
   most: whatever their state, and with those open today. Its climb with the trail, from the IGN. The server says one only
   when all it takes is open on the map of the hour.
+- `recouvrements`: where a section of one trail is drawn on another trail, within RECOUVRE_M of it for RECOUVRE_LONG_M at
+  least (a crossing is shorter). The ONF closes a section under one name and leaves the other open: on 01/01/2027, « La
+  Nouvelle - Maison Laclos par PR », closed, lay on 896 m of « La Nouvelle - Maison Laclos ». The server closes that part
+  of the second when the map of the hour closes the first (src/traces/recouvrements.ts). With the hikes that follow it.
 Usage: python3 -I scripts/build-bouts.py [--cache DIR]
-  Run it after scripts/build-traces.py, whose trails it reads; about 2 min, two requests to the ONF, one to Overpass, one
+  Run it after scripts/build-traces.py, whose trails it reads; about 3 min, two requests to the ONF, one to Overpass, one
   to the IGN per way back.
 """
 import heapq
@@ -34,24 +37,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "traces" / "bouts.json"
-JOINT_M, EPERON_M, TROU_M, BOUCLE_M, TOUCHE_M, ROUTE_M, RETOUR_KM = 2, 60, 30, 60, 30, 100, 15
-# A « raquette » has a loop worth the name: this long, and this share of the trail. A turning place of 90 m at the end of a
-# forest track of 4 km is not one.
-ANNEAU_M, ANNEAU_PART = 200, 0.2
+TOUCHE_M, ROUTE_M, RETOUR_KM = 30, 100, 15
+RECOUVRE_M, RECOUVRE_LONG_M, PAS_M = 8, 50, 4
+# OpenStreetMap's lines are not the ONF's: a hike follows a stretch from this close, for this long.
+SUIT_M, SUIT_LONG_M = 15, 100
 # A stretch of a way back shorter than this is a junction, not a trail one takes: not named.
 TRONCON_M = 60
 RETOUR_MAX = 5
-TRAVERSE_PART = 0.95
 LAYER = "https://services1.arcgis.com/Y4HgaQpzkE7kenlE/arcgis/rest/services/Sentiers_La_Reunion_public/FeatureServer"
 OSM = '[out:json][timeout:100];area["ISO3166-2"="FR-974"]->.a;way(area.a)[highway][~"^(name|ref)$"~"."];out tags geom;'
 # What a car takes, or is walked to from one.
 GENERIQUE = re.compile(r"(?:(?:route|chemin|piste|voie|parking|rue)(?: (?:forestière|forestier|communale|privée))?)?$", re.I)
 ROUTES_OSM = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service", "track"}
 
-spec = importlib.util.spec_from_file_location("build_traces", Path(__file__).parent / "build-traces.py")
-bt = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(bt)
-dist = bt.dist_m
+spec = importlib.util.spec_from_file_location("formes", Path(__file__).parent / "formes.py")
+fo = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fo)
+bt, dist, key, graph, Line = fo.bt, fo.dist, fo.key, fo.graph, fo.Line
 
 
 def layer(n, fields):
@@ -65,141 +67,6 @@ def paths(f):
 
 def spaces(s):
     return re.sub(r"\s+", " ", s or "").strip()
-
-
-class Line:
-    def __init__(self, kind, name, points):
-        self.kind, self.name, self.points = kind, name, points
-        self.box = bt.bbox(points, 0.0015)
-
-    def near(self, q):
-        """How far q is from the line in m, and after which of its points; none when it is out of its box."""
-        b = self.box
-        if not (b[0] <= q[0] <= b[2] and b[1] <= q[1] <= b[3]):
-            return None
-        return min((bt.seg_dist_m(q, a, c), i) for i, (a, c) in enumerate(zip(self.points, self.points[1:])))
-
-
-def along(q, a, b):
-    k = math.cos(math.radians(q[1]))
-    dx, dy = (b[0] - a[0]) * k, b[1] - a[1]
-    n = dx * dx + dy * dy
-    return 0 if not n else max(0, min(1, ((q[0] - a[0]) * k * dx + (q[1] - a[1]) * dy) / n))
-
-
-def key(q):
-    return round(q[0], 5), round(q[1], 5)
-
-
-def graph(lines):
-    """The lines as a graph: each point a node, the ends of every line put into those they lie on."""
-    ends = {e for l in lines for e in (l.points[0], l.points[-1])}
-    g = defaultdict(list)
-    for l in lines:
-        cuts = defaultdict(list)
-        for q in ends:
-            n = l.near(q)
-            if n and n[0] <= JOINT_M:
-                cuts[n[1]].append((along(q, l.points[n[1]], l.points[n[1] + 1]), q))
-        pts = []
-        for i, a in enumerate(l.points):
-            pts += [a] + [q for _, q in sorted(cuts[i])]
-        for a, b in zip(pts, pts[1:]):
-            u, v = key(a), key(b)
-            if u != v:
-                w = dist(a, b)
-                g[u].append((v, w, l))
-                g[v].append((u, w, l))
-    return g
-
-
-def shape(sections):
-    """(forme, free ends) of a trail from its own sections."""
-    g = {u: {v: w for v, w, _ in vs} for u, vs in graph([Line("s", "", p) for p in sections]).items()}
-    # Two pieces that stop short of each other are joined when they are within TROU_M.
-    def parts():
-        seen, out = set(), []
-        for u in g:
-            if u in seen:
-                continue
-            todo, c = [u], set()
-            while todo:
-                x = todo.pop()
-                if x not in c:
-                    c.add(x)
-                    todo += g[x]
-            seen |= c
-            out.append(c)
-        return out
-    ps = parts()
-    while len(ps) > 1:
-        a = [(dist(u, v), u, v) for i, p in enumerate(ps) for q in ps[i + 1:] for u in p if len(g[u]) == 1 for v in q]
-        best = min(a, default=(9e9, None, None))
-        if best[0] > TROU_M:
-            return "autre", []
-        g[best[1]][best[2]] = g[best[2]][best[1]] = best[0]
-        ps = parts()
-
-    def spur(u):
-        """From a free end to the first fork: its length and its points."""
-        out, w, prev, x = [u], 0, None, u
-        while True:
-            nxt = [v for v in g[x] if v != prev]
-            if (x != u and len(g[x]) != 2) or not nxt:
-                return w, out, x
-            prev, x = x, nxt[0]
-            w += g[prev][x]
-            out.append(x)
-    while True:
-        leaves = [u for u in g if len(g[u]) == 1]
-        cut = sorted((spur(u) for u in leaves), key=lambda s: s[0]) if len(leaves) > 1 else []
-        cut = [s for s in cut if s[0] < EPERON_M and len(g[s[2]]) > 2]
-        if not cut:
-            break
-        for a in cut[0][1][:-1]:
-            for b in g.pop(a):
-                g.get(b, {}).pop(a, None)
-    leaves = [u for u in g if len(g[u]) == 1]
-    rank = sum(len(v) for v in g.values()) // 2 - len(g) + 1
-    if len(leaves) == 2 and dist(*leaves) <= BOUCLE_M and bt.length_km(sections) * 1000 > 10 * BOUCLE_M:
-        return "boucle", leaves[:1]
-    if not leaves:
-        return ("boucle", [key(sections[0][0])]) if rank == 1 else ("autre", [])
-    if len(leaves) == 1:
-        if rank != 1:
-            return "autre", []
-        w, stem, fork = spur(leaves[0])
-        ring = set(g) - set(stem) | {fork}
-        around = sum(x for u in ring for v, x in g[u].items() if v in ring) / 2
-        if around >= ANNEAU_M and around >= (around + w) * ANNEAU_PART:
-            return "raquette", leaves
-        return "simple", [leaves[0], max(ring, key=lambda u: dist(u, leaves[0]))]
-    return ("simple" if len(leaves) == 2 else "branches", leaves) if len(leaves) <= 4 else ("autre", [])
-
-
-def across(sections, a, b):
-    """The points of a trail from its end a to its end b, its sections joined as in shape(); none when they do not join."""
-    g = {u: {v: w for v, w, _ in vs} for u, vs in graph([Line("s", "", p) for p in sections]).items()}
-    loose = [u for u in g if len(g[u]) == 1 and u not in (a, b)]
-    for u in loose:
-        for v in g:
-            if v not in g[u] and v != u and dist(u, v) <= TROU_M:
-                g[u][v] = g[v][u] = dist(u, v)
-    far, by, heap = {a: 0}, {}, [(0, a)]
-    while heap:
-        x, u = heapq.heappop(heap)
-        if x > far[u]:
-            continue
-        for v, w in g[u].items():
-            if x + w < far.get(v, math.inf):
-                far[v], by[v] = x + w, u
-                heapq.heappush(heap, (x + w, v))
-    if b not in far:
-        return None
-    pts = [b]
-    while pts[-1] != a:
-        pts.append(by[pts[-1]])
-    return pts[::-1]
 
 
 def way_back(g, a, b, me, limit, no):
@@ -231,14 +98,140 @@ def way_back(g, a, b, me, limit, no):
     return far[b], legs[::-1], pts[::-1]
 
 
+def plan(points):
+    """Points every PAS_M along a line, in metres on a local plane."""
+    k = math.cos(math.radians(21.1)) * 111_320
+    q = [((x - 55.5) * k, (y + 21.1) * 110_574) for x, y in points]
+    out = [(q[0], points[0])]
+    for i, (a, b) in enumerate(zip(q, q[1:])):
+        n = max(1, round(math.dist(a, b) / PAS_M))
+        for j in range(1, n + 1):
+            out.append(((a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n),
+                        (points[i][0] + (points[i + 1][0] - points[i][0]) * j / n, points[i][1] + (points[i + 1][1] - points[i][1]) * j / n)))
+    return out
+
+
+def suites(line, other, near_m, long_m):
+    """The stretches of `line` (plan()) within near_m of `other`, long_m at least each: [(metres, its points)]."""
+    cells = defaultdict(list)
+    for q, _ in other:
+        cells[int(q[0] // near_m), int(q[1] // near_m)].append(q)
+    out, run = [], []
+    for q, p in [*line, (None, None)]:
+        if q and any(math.dist(q, o) <= near_m for i in (-1, 0, 1) for j in (-1, 0, 1) for o in cells.get((int(q[0] // near_m) + i, int(q[1] // near_m) + j), ())):
+            run.append((q, p))
+            continue
+        m = sum(math.dist(a[0], b[0]) for a, b in zip(run, run[1:]))
+        if m >= long_m:
+            out.append((m, [p for _, p in run]))
+        run = []
+    return out
+
+
+def portions(sections, over):
+    """
+    Per trail drawn in several sections, its course cut where the sections lying within RECOUVRE_M change: {name: {"t":
+    [[metres] or [metres, other trail]], "p": [[metres, index in t, ...] or [0], a break]}}. A stretch drawn twice is counted
+    once. The server adds up, with the states of the hour, what no open nor closed section covers (providers/sentiers.ts).
+    """
+    own = defaultdict(list)
+    for n, long, p in sections:
+        own[n].append((long, plan(p)))
+    out = {}
+    for n, mine in own.items():
+        others = {(r["par"], r["long"]) for r in over if r["sur"] == n}
+        keys = [[long] for long in dict.fromkeys(long for long, _ in mine)]
+        if len(keys) < 2:
+            continue
+        keys += [[long, par] for par, long in sorted(others)]
+        cells = defaultdict(list)
+        def put(line, k, i):
+            for q, _ in line:
+                cells[int(q[0] // RECOUVRE_M), int(q[1] // RECOUVRE_M)].append((q, k, i))
+        for i, (long, line) in enumerate(mine):
+            put(line, keys.index([long]), i)
+        for par, long in others:
+            for l, line in own[par]:
+                if l == long:
+                    put(line, keys.index([long, par]), -1)
+        parts = []
+        for i, (long, line) in enumerate(mine):
+            parts.append([0])
+            before, last = None, None
+            for q, _ in line:
+                c = (int(q[0] // RECOUVRE_M), int(q[1] // RECOUVRE_M))
+                hit = [(k, j) for a in (-1, 0, 1) for b in (-1, 0, 1) for o, k, j in cells.get((c[0] + a, c[1] + b), ()) if math.dist(q, o) <= RECOUVRE_M]
+                seen = any(0 <= j < i for _, j in hit)
+                now = None if seen else tuple(sorted({k for k, _ in hit}))
+                if last is not None:
+                    if now is None:
+                        if parts[-1] != [0]:
+                            parts.append([0])
+                    elif now == before and parts[-1] != [0]:
+                        parts[-1][0] += math.dist(q, last)
+                    else:
+                        parts.append([math.dist(q, last), *now])
+                before, last = now, q
+        flat = [[round(p[0]), *p[1:]] for p in parts]
+        out[n] = {"t": keys, "p": [p for i, p in enumerate(flat) if p != [0] or (0 < i < len(flat) - 1 and flat[i - 1] != [0])]}
+    return out
+
+
+def recouvrements(sections, hikes):
+    """[{par, long, sur, m, ligne, suivi}]: the section `par` of `long` metres (the ONF's own length) lies on `m` metres of the trail `sur`."""
+    lines = [(n, km, plan(p), bt.bbox(p, 0.0002)) for n, km, p in sections]
+    found = {}
+    for n, km, x, bx in lines:
+        for other, _, y, by in lines:
+            if n == other or not bt.overlaps(bx, by):
+                continue
+            for m, pts in suites(x, y, RECOUVRE_M, RECOUVRE_LONG_M):
+                r = found.setdefault((n, km, other), [])
+                # The other trail may draw it twice: once is enough.
+                if not any(len(suites(plan(pts), plan(had), RECOUVRE_M, m * 0.9)) for _, had in r):
+                    r.append((m, pts))
+    out = []
+    for (n, km, other), parts in sorted(found.items()):
+        for m, pts in parts:
+            suivi = [s for s, pieces in hikes.items() if any(suites(plan(pts), plan(p), SUIT_M, SUIT_LONG_M) for p in pieces if len(p) > 1 and bt.overlaps(bt.bbox(p, 0.0005), bt.bbox(pts, 0)))]
+            out.append({"par": n, "long": km, "sur": other, "m": round(m), "ligne": bt.encode(bt.simplify(pts, 2)), "suivi": suivi})
+    return out
+
+
+def decode(s):
+    out, i, at = [], 0, [0, 0]
+    while i < len(s):
+        for k in (0, 1):
+            shift = v = 0
+            while True:
+                b = ord(s[i]) - 63
+                i += 1
+                v |= (b & 31) << shift
+                shift += 5
+                if b < 32:
+                    break
+            at[k] += ~(v >> 1) if v & 1 else v >> 1
+        out.append((at[1] / 1e5, at[0] / 1e5))
+    return out
+
+
 def main():
     if "--cache" in sys.argv:
         bt.CACHE = Path(sys.argv[sys.argv.index("--cache") + 1])
         bt.CACHE.mkdir(parents=True, exist_ok=True)
-    bundle = json.loads((ROOT / "src" / "traces" / "traces.json").read_text())["sentiers"]
+    traces = json.loads((ROOT / "src" / "traces" / "traces.json").read_text())
+    bundle = traces["sentiers"]
     slug_of = {raw: s["slug"] for s in bundle.values() for raw in s["onf"]}
-    trails, states = defaultdict(list), defaultdict(set)
-    for f in layer(5, "WS_NomIti,WS_Statut"):
+    trails, states, sections, closed = defaultdict(list), defaultdict(set), [], set()
+    for f in layer(5, "WS_NomIti,WS_Statut,WS_LongM"):
+        a = f["attributes"]
+        n = bt.clean_name(a["WS_NomIti"] or "")
+        if n:
+            # Its length as the ONF gives it: which section of its trail it is, on the map of the hour.
+            km = math.floor((a["WS_LongM"] or 0) + 0.5)
+            sections += [(n, km, p) for p in paths(f)]
+            if "ferm" in (a["WS_Statut"] or "").lower():
+                closed.add((n, km))
         s = slug_of.get((f["attributes"]["WS_NomIti"] or "").strip())
         if s:
             trails[s] += paths(f)
@@ -264,6 +257,10 @@ def main():
     unknown = {("s", s) for s, v in states.items() if any("ouvert" not in x and "ferm" not in x for x in v)}
     shut = {("s", s) for s, v in states.items() if any("ferm" in x for x in v)} | {("r", n) for n in shut_roads}
 
+    over = recouvrements(sections, {r["slug"]: [decode(l) for l in r["lignes"]] for r in traces["randonnees"]})
+    # A trail with a closed section drawn on it is no way back.
+    shut |= {("s", bundle[r["sur"]]["slug"]) for r in over if (r["par"], r["long"]) in closed and r["sur"] in bundle}
+
     def around(q, me):
         got = {}
         for l in lines:
@@ -278,22 +275,23 @@ def main():
 
     out, climbs = {}, []
     for s in sorted(trails):
-        forme, ends = shape(trails[s])
-        km = bt.length_km(trails[s])
+        f = fo.mesure(trails[s])
+        forme, ends, own = f["forme"], f["bouts"], f.get("marche")
         row = {"forme": forme, "bouts": []}
         for q in ends:
             ts, rs, road = around(q, s)
             row["bouts"].append({"lon": q[0], "lat": q[1], **({"sentiers": ts} if ts else {}), **({"routes": rs} if rs else {}),
                                  **({"route_osm": [road[1], round(road[0])]} if road else {})})
-        if forme == "simple":
+        if own and f.get("cas") != "boucle":
+            km = bt.length_km([own])
             backs = []
             for no in (unknown, unknown | shut):
                 r = way_back(net, ends[1], ends[0], s, RETOUR_KM * 1000 - km * 1000, no)
                 if not r:
                     continue
                 inner = [p for p in r[2] if min(dist(p, e) for e in ends) > 50]
-                own = [Line("s", s, p) for p in trails[s]]
-                on = sum(1 for p in inner if any((n := l.near(p)) and n[0] <= 15 for l in own))
+                mine = [Line("s", s, p) for p in trails[s]]
+                on = sum(1 for p in inner if any((n := l.near(p)) and n[0] <= 15 for l in mine))
                 legs = [[k, n] for k, n, w in r[1] if w >= TRONCON_M] or [r[1][0][:2]]
                 legs = [x for i, x in enumerate(legs) if not i or x != legs[i - 1]]
                 if (inner and on > len(inner) * 0.1) or len(legs) > RETOUR_MAX:
@@ -302,13 +300,7 @@ def main():
                 back = {"km": round(km + r[0] / 1000, 1), "par": legs, "prend": sorted({(k, n) for k, n, _ in r[1]} - {tuple(x) for x in legs})}
                 if back not in [b for b, _ in backs]:
                     backs.append((back, r[2]))
-            own = across(trails[s], ends[0], ends[1]) if backs else None
-            # A trail with a variant of its own is longer than one walk from end to end: no single loop to give a length to.
-            # Kept as « variante », so that the page does not say that no way back was found.
-            if own and bt.length_km([own]) < km * TRAVERSE_PART:
-                row["variante"] = True
-                backs = []
-            climbs += [(b, own + p) for b, p in backs if own]
+            climbs += [(b, own + p) for b, p in backs]
             if backs:
                 row["retours"] = [b for b, _ in backs]
         out[s] = row
@@ -318,8 +310,7 @@ def main():
         b["dplus"] = round(bt.climb([bt.elevations_ign(pts)])[0], -1)
     # Compact, as src/traces/voisins.json: the trails and the forest roads by name once, then by their index (a road's is
     # -1 - index). A trail: [forme, its ends, its ways back]; an end: [lon, lat, what touches it, road of OpenStreetMap, metres];
-    # a way back: [km, climb or null, what it takes in order, the short stretches it takes besides]. A 1 at the end: a way back was
-    # found, not given because the trail has a variant.
+    # a way back: [km, climb or null, what it takes in order, the short stretches it takes besides].
     slugs = sorted(out)
     roadnames = sorted({n for r in out.values() for b in r["bouts"] for n in b.get("routes", [])}
                        | {n for r in out.values() for b in r.get("retours", []) for k, n in [*b["par"], *b["prend"]] if k == "r"})
@@ -331,9 +322,11 @@ def main():
     OUT.write_text(json.dumps({
         "construit": date.today().isoformat(),
         "source": "ONF La Réunion, carte des sentiers et des routes forestières (lignes)\u00a0; routes nommées : © les contributeurs d'OpenStreetMap (ODbL)\u00a0; altitudes : IGN. Calculs de rundata.re",
+        "recouvrements": over,
+        "portions": portions(sections, over),
         "sentiers": slugs,
         "routes": roadnames,
-        "traces": [[out[s]["forme"], [end(b) for b in out[s]["bouts"]], [back(b) for b in out[s].get("retours", [])], *([1] if out[s].get("variante") else [])] for s in slugs],
+        "traces": [[out[s]["forme"], [end(b) for b in out[s]["bouts"]], [back(b) for b in out[s].get("retours", [])]] for s in slugs],
     }, ensure_ascii=False, separators=(",", ":")) + "\n")
     count = defaultdict(int)
     for r in out.values():

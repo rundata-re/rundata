@@ -167,10 +167,22 @@ def elevations_ign(points):
     return [z if z is not None and z > -1000 else None for z in out]
 
 
-def reliefs(trails, names):
+def formes(trails, names):
+    """Each ONF trail's shape, length and ends (scripts/formes.py, which reads this file's own functions: loaded here, not at the top)."""
+    spec = importlib.util.spec_from_file_location("formes", Path(__file__).with_name("formes.py"))
+    fo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fo)
+    return {n: fo.mesure(trails[n]["paths"]) for n in names}
+
+
+def length_fields(f):
+    return {"km": round(f["km"], 1), **({"cas": f["cas"]} if f.get("cas") else {})}
+
+
+def reliefs(trails, names, shapes):
     """
     Each ONF trail's relief as its page draws it, by the page's own code (scripts/relief-sentiers.ts): its sections in the
-    ONF's order, with the altitudes the server reads of them (src/providers/traces.ts altitudes): one request to the IGN
+    ONF's order, its ends and its `cas` (formes), with the altitudes the server reads of them (src/providers/traces.ts altitudes): one request to the IGN
     per trail, for its first ALTI_MAX points, to a tenth of a metre. The IGN does not give a point the same altitude in a
     request of other points (Sentier Jacky Inard on 13/12/2026: 697 m of climb from the island's points in 5 000s, 624 m
     from its own): those of the whole island's (main) are not those of its page.
@@ -183,7 +195,8 @@ def reliefs(trails, names):
         for seg in trails[n]["paths"]:
             out.append([[lon, lat, math.floor(z * 10 + 0.5) / 10 if z is not None else None] for (lon, lat), z in zip(seg, zs[i:i + len(seg)])])
             i += len(seg)
-        sections[n] = out
+        f = shapes[n]
+        sections[n] = {"sections": out, **({"cas": f["cas"]} if f.get("cas") else {}), **({"bouts": f["bouts"]} if f["forme"] == "simple" else {})}
     done = subprocess.run(["npx", "tsx", str(ROOT / "scripts" / "relief-sentiers.ts")], input=json.dumps(sections), capture_output=True,
                           text=True, cwd=ROOT, check=True)
     return json.loads(done.stdout)
@@ -193,24 +206,27 @@ def relief_fields(r):
     """A trail's figures in the bundle, as its page says them: none when its relief is broken (« casse »), nor without altitudes."""
     if not r:
         return {}
+    if r.get("casse") == "parcours":
+        return {"alt_min": r["alt_min"], "alt_max": r["alt_max"]}
     if r.get("casse"):
         return {"casse": r["casse"]}
     return {"dplus": r["dplus"], "dmoins": r["dmoins"], "alt_min": r["alt_min"], "alt_max": r["alt_max"]}
 
 
 def relief_only():
-    """--relief: the climb, descent and altitudes of the bundle's ONF trails computed again, everything else kept."""
+    """--relief: the length, climb, descent and altitudes of the bundle's ONF trails computed again, everything else kept."""
     bundle = json.loads(OUT.read_text())
     trails = onf_trails()
     names = sorted(n for n in trails if n in bundle["sentiers"])
-    figures = reliefs(trails, names)
+    shapes = formes(trails, names)
+    figures = reliefs(trails, names, shapes)
     changed = 0
     for n in names:
         old = bundle["sentiers"][n]
-        new = {k: v for k, v in old.items() if k not in ("dplus", "dmoins", "alt_min", "alt_max", "casse")}
-        at = list(old).index("km") + 1
+        new = {k: v for k, v in old.items() if k not in ("km", "cas", "dplus", "dmoins", "alt_min", "alt_max", "casse")}
+        at = list(old).index("km")
         items = list(new.items())
-        new = dict(items[:at] + list(relief_fields(figures[n]).items()) + items[at:])
+        new = dict(items[:at] + list(length_fields(shapes[n]).items()) + list(relief_fields(figures[n]).items()) + items[at:])
         changed += new != old
         bundle["sentiers"][n] = new
     OUT.write_text(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")))
@@ -486,7 +502,8 @@ def main():
     print(f"{len(names)} sentiers, {len(flat)} points : altitudes IGN…")
     zs = elevations(flat)
     print("Relief de chaque sentier comme sa fiche : altitudes IGN sentier par sentier…")
-    figures = reliefs(trails, names)
+    parcours = formes(trails, names)
+    figures = reliefs(trails, names, parcours)
     print("Secteurs : Mafate (OpenStreetMap), communes (geo.api.gouv.fr)…")
     shapes = Shapes()
     sentiers, used, i = {}, set(), 0
@@ -504,7 +521,7 @@ def main():
             "slug": s,
             "onf": sorted(trails[n]["onf"]),
             **({"secteur": where[0][0]} if where else {}),
-            "km": round(length_km(trails[n]["paths"]), 1),
+            **length_fields(parcours[n]),
             **relief_fields(figures[n]),
         }
 

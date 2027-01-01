@@ -355,7 +355,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // A reopening the ONF announces for a year gone said as the ONF's, with its map's day (providers/sentiers.ts dite, 30/12/2026).
   // The two ends of each ONF trail, what touches them, whether it comes back (`bouts`), and no start said (tools/bouts.ts, 01/01/2027).
   // Their figures and profile from one walk, or none without one, and what they count (tools/marche.ts, 01/01/2027).
-  sentiers: 37,
+  // Each closed trail's row said closed in part when it is, its own length, and the hikes it really cuts (01/01/2027).
+  sentiers: 38,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.

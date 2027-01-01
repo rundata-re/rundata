@@ -8,7 +8,7 @@ import * as traces from "../providers/traces.js";
 import type { Secteur } from "../traces/secteurs.js";
 import type { Alerte, PlaceData, RandonneesAnswer } from "./data.js";
 import { joursDuJour } from "./data.js";
-import { closedLi, connectorCta, etatOnf, describe, hikeCard, loading, plural, sectorLinks, onfDot, onfPill, randoHook, sectorTrail, sourcesNote, traceSource, trailLi, webPage } from "./domains.js";
+import { closedLi, connectorCta, etatOnf, describe, hikeCard, loading, onfCarte, plural, sectorLinks, onfDot, onfPill, randoHook, sectorTrail, sourcesNote, traceSource, trailLi, webPage } from "./domains.js";
 import { brut, html } from "./html.js";
 import { hikesMap } from "./map.js";
 import { ask, entreParentheses, icon, layout, nomDitAltitude, thin, leJour } from "./pages.js";
@@ -62,7 +62,7 @@ export function secteurPage(origin: string, s: Secteur, data: Cached<RandonneesA
 
   const status = !d
     ? brut(loading("La carte des randonnées"))
-    : html`<div class="now"><span class="big">${trails.length}</span><p>sentiers de l'ONF et <b>${plural(routes.length, "itinéraire")}</b> avec trace GPS ${s.dans}. Aujourd'hui, <b>${plural(closed.length, "sentier fermé", "sentiers fermés")}</b>${cut.length ? `, sur ${plural(cut.length, "itinéraire")}` : ""}.</p></div>`;
+    : html`<div class="now"><span class="big">${trails.length}</span><p>sentiers de l'ONF et <b>${plural(routes.length, "itinéraire")}</b> avec trace GPS ${s.dans}. D'après ${brut(onfCarte(d.carte_mise_a_jour))}, <b>${plural(closed.length, "sentier fermé", "sentiers fermés")}</b>${cut.length ? `, sur ${plural(cut.length, "itinéraire")}` : ""}.</p></div>`;
 
   const map = d && keys.size
     // hikesMap(), traceSource(), closedLi(), hikeCard(), trailLi(), sectorLinks(), sourcesNote(): HTML the site writes itself.
@@ -74,7 +74,7 @@ export function secteurPage(origin: string, s: Secteur, data: Cached<RandonneesA
     ? ""
     : closed.length || cut.length
       ? html`<section aria-labelledby="h-fermes"><div class="card warn alarm">${brut(icon("alert"))}<h2 id="h-fermes">${closed.length ? plural(closed.length, "sentier fermé", "sentiers fermés") : "Itinéraires coupés"} ${s.dans}</h2>
-  ${closed.length ? html`<ul class="plain">${closed.map((t) => brut(closedLi({ sentier: t.nom, slug: t.slug, cause: t.cause, precision: t.precision }, now)))}</ul>` : ""}
+  ${closed.length ? html`<ul class="plain">${closed.map((t) => brut(closedLi({ sentier: t.nom, partiel: t.partiel, slug: t.slug, cause: t.cause, precision: t.precision }, now)))}</ul>` : ""}
   ${cut.length ? html`<p>Itinéraires coupés : ${cut.map((h, i) => html`${i ? ", " : ""}<a href="/randonnees/${h.slug}">${h.nom}</a>`)}.</p>` : ""}
   <p class="note">Un sentier fermé est interdit, même avec la trace : prendre une variante ouverte ou choisir une autre randonnée.</p></div></section>`
       : html`<p class="card okay">Aucun sentier de l'ONF fermé ${s.dans} en ce moment.</p>`;

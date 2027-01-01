@@ -14,7 +14,7 @@ import * as fire from "../tools/feux.js";
 import { trailSecteur } from "../tools/sentiers.js";
 import { SECTEURS } from "../traces/secteurs.js";
 import * as feux from "../providers/feux.js";
-import { closedTrails, connectorCta, describe, etatOnf, hikeCrumbBar, hikeCrumbs, loading, onfCarte, onfDay, onfDot, onfLien, onfRead, sectorLinks, sourcesNote, warnings, webPage } from "./domains.js";
+import { closedInPart, closedTrails, connectorCta, describe, etatOnf, hikeCrumbBar, hikeCrumbs, loading, onfCarte, onfDay, onfDot, onfLien, onfRead, sectorLinks, sourcesNote, warnings, webPage } from "./domains.js";
 
 /**
  * The hot spots seen by satellite, on the island's map: a brown-red triangle (charter of the maps), its shape saying
@@ -40,8 +40,10 @@ export const fireId = (i: number) => `f-${i + 1}`;
 /** The closed trails on the map, each to its line among the closed trails (`page`: of /sentiers, from another page). */
 export const closedMarkers = (s: SentiersAnswer | undefined, page = ""): Marker[] => {
   const listed = new Set((s?.fermes_par_commune ?? []).flatMap((c) => c.sentiers_fermes.map((t) => t.sentier)));
-  return (s?.points ?? []).map((p) => ({ lon: p.lon, lat: p.lat, label: "×", name: `${p.nom}\u00a0: fermé`, round: true, color: CLOSED_COLOR, quiet: true,
-    ...(listed.has(p.nom) ? { place: p.nom, say: "sentier fermé", href: `${page}#${anchorId("t", p.nom)}` } : {}) }));
+  const partly = s ? closedInPart(s) : new Set<string>();
+  const etat = (nom: string) => (partly.has(nom) ? "en partie fermé" : "fermé");
+  return (s?.points ?? []).map((p) => ({ lon: p.lon, lat: p.lat, label: "×", name: `${p.nom}\u00a0: ${etat(p.nom)}`, round: true, color: CLOSED_COLOR, quiet: true,
+    ...(listed.has(p.nom) ? { place: p.nom, say: `sentier ${etat(p.nom)}`, href: `${page}#${anchorId("t", p.nom)}` } : {}) }));
 };
 
 /** The section of the fires seen by satellite (worded for the site): the emergency numbers always, a quiet day said as such. */
@@ -81,6 +83,12 @@ const SENTIERS_FAQ: Faq[] = [
   { q: "La trace GPS suffit-elle pour partir ?", a: "Non. Une trace ne remplace ni le balisage ni l'état du sentier. Vérifiez cette page le jour même : une fermeture peut tomber d'un jour à l'autre." },
 ];
 
+/** « , dont 2 en partie » after a number of closed trails; « , en partie » for the only one. */
+const dontEnPartie = (list: Closed[]) => {
+  const n = list.filter((t) => t.ferme_en_partie).length;
+  return n ? (list.length > 1 ? `, dont ${n} en partie` : ", en partie") : "";
+};
+
 type Closed = SentiersAnswer["fermes_par_commune"][number]["sentiers_fermes"][number];
 
 /**
@@ -96,7 +104,7 @@ export function closedBySecteur(d: SentiersAnswer, now: Date): { secteur: string
     for (const t of c.sentiers_fermes) {
       const seen = one.get(t.sentier);
       if (seen) { if (!seen.communes.includes(c.commune)) seen.communes.push(c.commune); continue; }
-      one.set(t.sentier, { t, communes: [c.commune], motif: onf.motifs(t, now).join(" · ") || "fermé", secteur: trailSecteur(t.sentier, at.get(t.sentier)) ?? "Ailleurs" });
+      one.set(t.sentier, { t, communes: [c.commune], motif: onf.motifs(t, now).join(" · ") || (t.ferme_en_partie ? "" : "fermé"), secteur: trailSecteur(t.sentier, at.get(t.sentier)) ?? "Ailleurs" });
     }
   }
   const all = [...one.values()];
@@ -111,10 +119,11 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
   const d = data?.value;
   const url = `${origin}/sentiers`;
   const closed = d ? closedTrails(d) : 0;
+  const partly = d ? closedInPart(d).size : 0;
 
   const status = !d
     ? brut(loading("L'état des sentiers"))
-    : html`<div class="now"><span class="big">${closed}</span><p>sentier${closed > 1 ? "s" : ""} fermé${closed > 1 ? "s" : ""} sur <b>${d.suivis}</b> suivis par l'ONF${d.carte_mise_a_jour ? html`, d'après ${brut(onfLien(`sa carte mise à jour le ${d.carte_mise_a_jour.replace(" (ONF)", "")}`))}` : ""}.</p></div>`;
+    : html`<div class="now"><span class="big">${closed}</span><p>sentier${closed > 1 ? "s" : ""} fermé${closed > 1 ? "s" : ""}${partly ? `, dont ${partly} en partie,` : ""} sur <b>${d.suivis}</b> suivis par l'ONF${d.carte_mise_a_jour ? html`, d'après ${brut(onfLien(`sa carte mise à jour le ${d.carte_mise_a_jour.replace(" (ONF)", "")}`))}` : ""}.</p></div>`;
 
   const markers = [...closedMarkers(d), ...fireMarkers(d?.feux, now)];
   // A trail across two communes is listed under each: the map leads to the first.
@@ -130,8 +139,8 @@ export function sentiersPage(origin: string, data: Cached<SentiersAnswer> | null
   const bySecteur = d
     ? html`<ul class="zones">${groups.map((g) =>
         html`<li class="card">${brut(folded(foldTrails,
-          html`<h3>${g.secteur}${foldTrails ? "\u00a0" : " "}<span class="note">${foldTrails ? "· " : ""}${g.sentiers.length}\u00a0fermé${g.sentiers.length > 1 ? "s" : ""}${g.motif ? ` · ${g.motif}` : ""}</span></h3>`.texte,
-          html`<ul class="rows eau">${g.sentiers.map(({ t, communes, motif }) => html`<li${brut(rowId(t.sentier))}><span>${t.page ? html`<a href="${lienSur(t.page.replace(/^https:\/\/rundata\.re/, ""))}">${t.sentier}</a>` : t.sentier} <small>${[communes.join(", "), g.motif ? "" : motif].filter(Boolean).join(" · ")}</small>${t.randonnees?.length ? html`<small class="cuts">Coupe : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : ""}</span> <span class="q-mauvaise">fermé</span></li>`)}</ul>`.texte))}</li>`)}</ul>`
+          html`<h3>${g.secteur}${foldTrails ? "\u00a0" : " "}<span class="note">${foldTrails ? "· " : ""}${g.sentiers.length}\u00a0fermé${g.sentiers.length > 1 ? "s" : ""}${dontEnPartie(g.sentiers.map((x) => x.t))}${g.motif ? ` · ${g.motif}` : ""}</span></h3>`.texte,
+          html`<ul class="rows eau">${g.sentiers.map(({ t, communes, motif }) => html`<li${brut(rowId(t.sentier))}><span>${t.page ? html`<a href="${lienSur(t.page.replace(/^https:\/\/rundata\.re/, ""))}">${t.sentier}</a>` : t.sentier} <small>${[communes.join(", "), g.motif ? "" : motif].filter(Boolean).join(" · ")}</small>${t.randonnees?.length ? html`<small class="cuts">Coupe : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : ""}</span> <span class="q-mauvaise">${t.ferme_en_partie ? "en\u00a0partie fermé" : "fermé"}</span></li>`)}</ul>`.texte))}</li>`)}</ul>`
     : brut(loading("L'état des sentiers", "card"));
 
   const roads = d?.routes_forestieres_fermees.length

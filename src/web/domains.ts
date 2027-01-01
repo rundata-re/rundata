@@ -1131,9 +1131,12 @@ export function traceSource(miseAJour: string | undefined, osm: boolean, lue?: s
 
 /**
  * The trails closed, by name, as sentiers_randonnee counts them: the ONF's map cuts some in several pieces, each a point
- * on the map (26/10/2026: 62 points, 56 trails).
+ * on the map (26/10/2026: 62 points, 56 trails). A trail closed only under another's name has no point of its own: counted
+ * from the list (01/01/2027: 56 said above 58 rows).
  */
-export const closedTrails = (d: SentiersAnswer) => new Set(d.points.map((p) => p.nom)).size;
+export const closedTrails = (d: SentiersAnswer) => new Set([...d.points.map((p) => p.nom), ...d.fermes_par_commune.flatMap((c) => c.sentiers_fermes.map((t) => t.sentier))]).size;
+/** Of them, those closed in part only. */
+export const closedInPart = (d: SentiersAnswer) => new Set(d.fermes_par_commune.flatMap((c) => c.sentiers_fermes.filter((t) => t.ferme_en_partie).map((t) => t.sentier)));
 
 const INFOTRAFIC = "https://www.infotrafic.re/";
 // ---------------------------------------------------------------- randonnée: the hikers' page
@@ -1166,9 +1169,9 @@ export function etatOnf(body: string): string {
 }
 
 /** A closed ONF trail, linked to its page, with why and until when. */
-const closedLi = (x: { sentier: string; slug?: string; page?: string; cause?: string; precision?: string }, now: Date) => {
+const closedLi = (x: { sentier: string; partiel?: boolean; slug?: string; page?: string; cause?: string; precision?: string }, now: Date) => {
   const href = x.page ?? (x.slug ? `/sentiers/${x.slug}` : undefined);
-  return html`<li>${href ? html`<a href="${lienSur(href)}">${x.sentier}</a>` : x.sentier}${why_(x, now) ? html` : ${why_(x, now)}` : ""}</li>`.texte;
+  return html`<li>${href ? html`<a href="${lienSur(href)}">${x.sentier}</a>` : x.sentier}${x.partiel ? " (en partie)" : ""}${why_(x, now) ? html` : ${why_(x, now)}` : ""}</li>`.texte;
 };
 
 /** What the filter reads on a hike or a trail. */

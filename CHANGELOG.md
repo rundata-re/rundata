@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Vendredi 1er janvier 2027
+
+- Bus Citalis : un jour férié, le site et l'IA ne donnent que les départs du dimanche, sans ceux de la semaine.
+
 ## Jeudi 31 décembre 2026
 
 - Trajet en bus : la recherche dit quand les horaires publiés d'un réseau s'arrêtent, au lieu de « plus aucun trajet ».

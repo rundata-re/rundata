@@ -1998,7 +1998,7 @@ function allAlerts(feeds: Map<string, rt.Realtime>, now: Date) {
   const out: { reseau: string; titre: string; detail?: string }[] = [];
   for (const [net, f] of feeds) {
     for (const a of f.alerts) {
-      if (rt.active(a, now.getTime() / 1000) && !out.some((x) => x.titre === a.titre)) out.push({ reseau: transit.NETWORKS[net].nom, titre: a.titre, detail: a.texte });
+      if (rt.active(a, now.getTime() / 1000) && !out.some((x) => rt.alertKey(x.titre, x.detail) === rt.alertKey(a.titre, a.texte))) out.push({ reseau: transit.NETWORKS[net].nom, titre: a.titre, detail: a.texte });
     }
   }
   return out;

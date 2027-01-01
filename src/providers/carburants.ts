@@ -112,7 +112,8 @@ function table(html: string): Pick<Prix, "depuis" | "precedent_depuis" | "produi
   if (!depuis) return undefined;
   const produits = rows.filter((r) => r !== head && euros(r[2] ?? "") != null).map((r): Produit => {
     const unit = /\(([^)]*)\)\s*$/.exec(r[0]);
-    const note = r.slice(3).map((c) => /\(([^)]*aide[^)]*)\)/i.exec(c)?.[1]).find(Boolean);
+    // Up to the closing bracket, or the end of the cell when the release forgets it (January 2027).
+    const note = r.slice(3).map((c) => /\(([^)]*aide[^)]*)/i.exec(c)?.[1].trim()).find(Boolean);
     return {
       produit: (unit ? r[0].slice(0, unit.index) : r[0]).trim(),
       unite: (unit?.[1] ?? "").replace("12,5kg", "12,5 kg"),
@@ -202,7 +203,8 @@ export const KV_KEY = "carburants:prix";
 // The order changes once a month; a few hours is plenty, and the stored copy is served while the store does not answer.
 const FRESH_SECONDS = 6 * 3600;
 // While the new order may be in the store and the copy does not have it (from the 28th, or the copy is an older
-// month's): asked again every quarter of an hour, as the collector reads the prefecture more often then.
+// month's): asked again every quarter of an hour, as the collector reads the prefecture more often then. So on the 1st
+// and the 2nd, when the prices are looked up most: what was read of the new order, put right in the store, shows soon.
 const EARLY_SECONDS = 15 * 60;
 
 export async function prix(cache: Cache, now = new Date()): Promise<Cached<Prix>> {
@@ -217,6 +219,7 @@ export async function prix(cache: Cache, now = new Date()): Promise<Cached<Prix>
   };
   const got = await cache.getCopy("carburants:prix", FRESH_SECONDS, load, (v) => v.lu, SOURCE.id);
   const today = localDay(now);
-  const behind = got.value.depuis.slice(0, 7) < today.slice(0, 7) || (Number(today.slice(8, 10)) >= 28 && got.value.depuis <= today);
-  return behind && now.getTime() - got.fetchedAt.getTime() > EARLY_SECONDS * 1000 ? cache.getCopy("carburants:prix", EARLY_SECONDS, load, (v) => v.lu, SOURCE.id) : got;
+  const day = Number(today.slice(8, 10));
+  const early = got.value.depuis.slice(0, 7) < today.slice(0, 7) || day <= 2 || (day >= 28 && got.value.depuis <= today);
+  return early && now.getTime() - got.fetchedAt.getTime() > EARLY_SECONDS * 1000 ? cache.getCopy("carburants:prix", EARLY_SECONDS, load, (v) => v.lu, SOURCE.id) : got;
 }

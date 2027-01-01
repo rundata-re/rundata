@@ -43,6 +43,18 @@ describe("a copy of /bus past what it knows of a station", () => {
     expect(card(evening, "de Saint-Pierre")).not.toContain(HORAIRES_CHARGENT);
   });
 
+  it("says « Sinon » of the timetables only after a network's live times", () => {
+    const now = at("2026-10-30T19:45");
+    const theory = "oraires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour";
+    for (const temps_reel of [undefined, []]) {
+      const page = busPage(ORIGIN, cached<BusData>({ ...bus.value, temps_reel }), now);
+      expect(page).toContain(`<p class="note">H${theory}`);
+      expect(page).not.toContain("Sinon, horaires");
+    }
+    const live = busPage(ORIGIN, cached<BusData>({ ...bus.value, temps_reel: [{ reseau: "Car Jaune", heure: "30/10 19:44" }] }), now);
+    expect(live).toMatch(/<p class="note">Car Jaune : heures annoncées en direct par le réseau quand le bus y figure \(données du réseau lues [^)]*\)\. Sinon, horaires théoriques publiés/);
+  });
+
   it("is refreshed before it is shown, to every visitor", () => {
     const waits = DOMAINS["/bus"].waits!;
     expect(waits("web:bus", bus.value, at("2026-10-31T01:37").getTime() - READ.getTime())).toBe(true);

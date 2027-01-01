@@ -65,7 +65,7 @@ describe("a stop's page when the network's live feed is silent or too old", () =
     expect(d.sources).toEqual([transit.SOURCE]);
     expect(d.alertes).toEqual([]);
     const html = stopPage("https://rundata.re", p, d, NOW);
-    expect(note(html)).toMatch(/^Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations\./);
+    expect(note(html)).toMatch(/^Horaires théoriques publiés par chaque réseau, sans les retards ni les déviations\./);
     expect(html).not.toMatch(/annoncées en direct|Info trafic/);
   });
 

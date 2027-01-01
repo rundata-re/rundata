@@ -69,10 +69,10 @@ function voieDite(v: Voie, index?: EtatsCarte | null): VoieDite | undefined {
   return { nom: t.nom, slug: v.slug, ...(etat && { etat }) };
 }
 
-/** `lines`: the trail's sections as read today; `pasLieu`: names that are not places one goes by (lodgings, trails). */
+/** None for a trail the ONF draws a stub of only (« bout »): its ends are the stub's. `lines`: the trail's sections as read today; `pasLieu`: names that are not places one goes by (lodgings, trails). */
 export function boutsOf(lines: Pt[][], slug: string, index: EtatsCarte | null | undefined, pasLieu: (p: Place) => boolean): Bouts | undefined {
   const b = boutsSentier(slug);
-  if (!b) return undefined;
+  if (!b || traces.sentier(slug)?.cas === "bout") return undefined;
   const ends = lines.filter((l) => l.length > 1).flatMap((l) => [l[0], l[l.length - 1]]);
   const bouts: BoutDit[] = [];
   for (const x of b.bouts) {

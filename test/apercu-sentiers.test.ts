@@ -128,9 +128,11 @@ describe("aperçu d'un sentier fermé", () => {
   });
 
   it("ouvert d'après l'ONF et état inconnu : comme avant, le nom d'abord", () => {
-    const open = trail("Sentier de la Roche Écrite", "sentier-de-la-roche-ecrite", "Ouvert d'après l'ONF", [{ etat: "ouvert" }]);
+    const open = trail("Sentier de la Roche Écrite", "sentier-de-la-roche-ecrite", "Ouvert d'après l'ONF", [{ etat: "ouvert" }], { profil: [{ km: 0, ele: 1000 }, { km: 6.4, ele: 1412 }] });
     expect(stateHead(open)).toBeUndefined();
     expect(page(open).replaceAll("\u00a0", " ")).toMatch(/^Sentier de la Roche Écrite \(.*\) : 6,4 km, 412 m de dénivelé positif\. Ouvert d'après l'ONF\. Trace GPS à télécharger \(GPX\) et profil\.$/);
+    // No profile on the page: none announced.
+    expect(page({ ...open, profil: [] })).toMatch(/Trace GPS à télécharger \(GPX\)\.$/);
     const unknown = trail("Sentier Dugain", "sentier-dugain", "Hors gestion ONF : état non connu", [{ etat: "hors gestion ONF" }]);
     expect(noticeOf([{}])).toBeUndefined();
     expect(stateHead(unknown)).toBeUndefined();

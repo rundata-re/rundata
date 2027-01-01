@@ -1323,7 +1323,7 @@ const stamp = (now: Date) => {
   return `${l.slice(8, 10)}/${l.slice(5, 7)}/${l.slice(0, 4)} à ${l.slice(11, 16)}`;
 };
 const figures = (x: { km: number; dplus?: number; dmoins?: number }) =>
-  `${String(x.km).replace(".", ",")} km${x.dplus != null ? `, dénivelé +${x.dplus} m / -${x.dmoins ?? 0} m` : ""}`;
+  `${x.km ? `${String(x.km).replace(".", ",")} km` : "longueur non connue"}${x.dplus != null ? `, dénivelé +${x.dplus} m / -${x.dmoins ?? 0} m` : ""}`;
 
 // A cause the ONF opens with the state itself (« Fermé suite aux éboulis… », « Danger Fermé suite… »).
 const SAID_SHUT = /^(Danger )?Fermée?(?: (.*))?$/i;

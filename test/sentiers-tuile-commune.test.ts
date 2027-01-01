@@ -98,6 +98,15 @@ describe("the commune's hiking tile", () => {
     expect(tile.live!.valeur).toBe("1 sentier ouvert");
   });
 
+  it("gives a trail without a known length its name and its state only, never « 0 km »", () => {
+    const gol = { k: "s1", nom: "Route Forestière du Gol (RF61)", slug: "route-forestiere-du-gol-rf61", commune: "L'Étang-Salé", communes: ["L'Étang-Salé"], km: 0, etat: "fermé", boucle: false, randonnees: [] };
+    const hikes = { value: { randonnees: [], secteurs: [{ secteur: "Littoral", communes: ["L'Étang-Salé"], sentiers: [gol] }], lignes: [], fermes: 1, suivis: 1, sources: [] } as unknown as RandonneesAnswer, fetchedAt: NOW, stale: false };
+    const more = communeHikes(pageOf("l-etang-sale")!, hikes, NOW)!.more!;
+    expect(more).toContain("Route Forestière du Gol (RF61)</a>");
+    expect(more).toContain('<span class="q-mauvaise">fermé</span>');
+    expect(more).not.toMatch(/\bkm\b|<small><\/small>/);
+  });
+
   it("shows the list in the tile on the commune's page, the tile on a whole row", async () => {
     const hikes = { value: await buildRandonnees(cache(), NOW), fetchedAt: NOW, stale: false };
     const p = pageOf("cilaos")!;

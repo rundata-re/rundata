@@ -470,7 +470,7 @@ export function sentiersObjets(c: onf.Carte, heure: string): Objet[] {
       heure,
       lien: slug ? `/sentiers/${slug}` : "/sentiers",
       trace: tracer(t.points as [number, number][]),
-      infos: { ...(t.cause && { cause: t.cause }), ...(t.info && { precision: t.info }), longueur_km: t.longueur_km },
+      infos: { ...(t.cause && { cause: t.cause }), ...(t.info && { precision: t.info }), ...(t.longueur_km && { longueur_km: t.longueur_km }) },
     };
   });
 }

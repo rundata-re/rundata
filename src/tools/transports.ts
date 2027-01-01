@@ -916,7 +916,7 @@ async function stopAnswer(asked: string, ligne: string | undefined, now: Date, c
   // After the stop's opening, which says where and by what, the departures alone.
   const next = shown.length
     ? (off ? `Prochains départs${NBSP}: ` : `Prochains départs ${aLieu(where)}, d'après ${live.length ? "les annonces en direct des réseaux et " : ""}les horaires publiés${NBSP}: `) + shown.slice(0, 5).map(said).join("\u00a0; ") + "." +
-      (others.length ? ` Info trafic : ${others.map((a) => `${a.lignes ? `ligne ${a.lignes.join(", ")}, ` : ""}${a.titre}`).join("\u00a0; ")}.` : "")
+      (others.length ? ` Info trafic : ${others.map((a) => `${a.lignes ? `ligne ${a.lignes.join(", ")}, ` : ""}${alertWords(a)}`).join("\u00a0; ")}.` : "")
     : off ? "" : `Aucun départ prévu dans les prochaines heures ${aLieu(where)}, d'après les horaires publiés.`;
   const dead = mort
     ? `${mort.length > 1 ? "Les arrêts" : "L'arrêt"} ${mort.map(stopWhere).join(", ")} n'${mort.length > 1 ? "ont" : "a"} aucun passage dans les horaires publiés${NBSP}: voici les arrêts desservis les plus proches, ${near.map((x) => `${x.g.nom} à ${Math.round(x.m / 10) * 10}${NBSP}m`).join(", ")}.`
@@ -1062,8 +1062,25 @@ async function offDay(patterns: number[], d: Day, cache?: Cache): Promise<{ fin:
   return others.some((w) => patterns.some((p) => runsOn(p, w))) ? undefined : { weekday: true };
 }
 
+/** A date or a time in a network's words: « 11 janvier », « 15/11/2026 », « 14h00 », « 1er », « lundi ». */
+const WHEN = /\b\d{1,2}(?:er)?\s+(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)|\b\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?\b|\b\d{1,2}\s?(?:h|:)\s?(?:\d{2})?\b|\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?\b/i;
+
+/**
+ * An alert as a sentence cites it, in its network's words, without the last full stop: its title, and its full text when
+ * it says when (« le lundi 11 janvier 2027 de 11h00 à 12h00 »), which the title leaves out: « Arrêt "St-Gilles les
+ * Bains" non desservi » alone, ten days before, read as a stop closed now (01/01/2027). The text alone when it says the
+ * title again. No date is worked out here: what the network does not say is not said.
+ */
+export function alertWords(a: { titre: string; detail?: string }): string {
+  const bare = (s: string) => s.trim().replace(/\.$/, "");
+  const [titre, detail] = [bare(a.titre), bare(a.detail ?? "")];
+  if (!detail || !WHEN.test(detail)) return titre;
+  const has = new Set(normalize(detail).split(" "));
+  return normalize(titre).split(" ").every((w) => has.has(w)) ? detail : `${titre}${NBSP}: ${detail}`;
+}
+
 /** The live alerts in force about these lines, by network, the network's words quoted: « Info trafic de Car Jaune (flux de 07:29) : « … ». ». */
-function linesAlerts(routes: number[], feeds: Map<string, rt.Realtime>, now: Date) {
+function linesAlerts(routes: number[], feeds: Map<string, rt.Realtime>, now: Date, words = alertWords) {
   const alertes: { reseau: string; lignes: string[]; titre: string; detail?: string }[] = [];
   const said: string[] = [];
   for (const [net, f] of feeds) {
@@ -1074,7 +1091,7 @@ function linesAlerts(routes: number[], feeds: Map<string, rt.Realtime>, now: Dat
       .filter((a, i, all) => all.findIndex((b) => b.titre === a.titre) === i);
     if (!found.length) continue;
     for (const a of found) alertes.push({ reseau: n.nom, lignes: [...new Set(a.lignes.filter((x) => names.has(x)).map((x) => names.get(x)!))], titre: a.titre, ...(a.texte ? { detail: a.texte } : {}) });
-    said.push(`Info trafic de ${n.nom} (flux de ${localTime(new Date(f.at * 1000)).split(" ")[1]})${NBSP}: ${found.map((a) => `«${NBSP}${a.titre.trim().replace(/\.$/, "")}${NBSP}»`).join(`${NBSP}; `)}.`);
+    said.push(`Info trafic de ${n.nom} (flux de ${localTime(new Date(f.at * 1000)).split(" ")[1]})${NBSP}: ${found.map((a) => `«${NBSP}${words({ titre: a.titre, detail: a.texte })}${NBSP}»`).join(`${NBSP}; `)}.`);
   }
   return { alertes, text: said.join(" ") };
 }
@@ -1119,7 +1136,8 @@ async function quiet(groups: transit.StopGroup[], where: string | undefined, fee
   if (off && "fin" in off) return { text: `${head}${NBSP}: ${off.fin}.`, fin: true };
   if (off && "ferie" in off) return { text: `${head}, ${off.ferie}, d'après les horaires publiés.` };
   if (off) return { text: `${head}. D'après les horaires publiés, aucune des lignes qui le desservent ne circule le ${WEEKDAYS[today.weekday]}.` };
-  const { alertes, text: told } = linesAlerts([...new Set(pats.map((p) => transit.ENDS[p][0]))], feeds, now);
+  // A stop's page lists the alerts whole under that sentence (web/domains.ts `alertList`): their titles there.
+  const { alertes, text: told } = linesAlerts([...new Set(pats.map((p) => transit.ENDS[p][0]))], feeds, now, where ? alertWords : ({ titre }) => alertWords({ titre }));
   return { text: `${head}, d'après les horaires publiés.${told ? ` ${told}` : ""}`, ...(alertes.length ? { alertes } : {}) };
 }
 
@@ -1364,11 +1382,11 @@ async function lineAnswer(ligne: string, asked: string, now: Date, cache?: Cache
 }
 
 /**
- * The alerts for `info_trafic`, without the title of those the summary already says word for word: their network's
- * full text stays, with its dates (« le 15/11/2026 de 14h00 à 19h00 »). The title alone is kept where it is all there is.
+ * The alerts for `info_trafic`, without the title of those the summary already says: their network's full text stays,
+ * with its dates (« le 15/11/2026 de 14h00 à 19h00 »). The title alone is kept where it is all there is.
  */
 export const untold = <A extends { titre: string; detail?: string }>(alertes: A[], resume: string) =>
-  alertes.map((a) => (a.detail && resume.includes(a.titre.trim().replace(/\.$/, "")) ? (({ titre: _, ...rest }) => rest)(a) : a));
+  alertes.map((a) => (a.detail && resume.includes(alertWords(a)) ? (({ titre: _, ...rest }) => rest)(a) : a));
 
 /** A line's stops by commune, in their order: « Saint-Joseph : Église Vincendo, Gare de St-Joseph ». */
 function byCommune(list: transit.Stop[]): string[] {

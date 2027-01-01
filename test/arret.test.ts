@@ -266,7 +266,7 @@ describe("the stop pages", () => {
     expect(description).toMatch(/^Prochains bus à l&#39;arrêt Gare de St-Pierre, tous réseaux\u00a0: lignes [^,]+(, [^,]+)*( et \d+ autres)?, (directions et heures de passage, )?d&#39;après les horaires et les annonces en direct( de Car Jaune et Alternéo)?\.$/);
     expect(html).toContain(`<link rel="canonical" href="${O}/bus/arret/saint-pierre/gare-de-saint-pierre">`);
     expect(html).not.toContain(`content="noindex"`);
-    expect(html).toContain("Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour le 23/10 à 07:30.");
+    expect(html).toContain('<p class="note">Horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour le 23/10 à 07:30.');
     // Each wait says the time of the bus too, « 07:42, dans 12 min », and its direction in the case of a sentence.
     const first = d.departs.find((x) => x.dans_min >= 1 && x.dans_min < 90)!;
     expect(html).toContain(`<span class="note">${first.heure_annoncee ?? first.heure}, dans ${first.dans_min} min`);

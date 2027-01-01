@@ -599,6 +599,10 @@ export function linesList(): string {
 /** A network's closure (tools/transports.ts `closures`), with its announcement, which has the shuttles' timetable, on a line of its own. */
 export const fermetureDite = (f: { phrase: string; lien: string }) => html`${f.phrase}<br>${brut(lienNom(f.lien, "Horaires des navettes sur citalis.re"))}`;
 
+/** What the times of a list of departures are: « Sinon, … » only after the sentence of the networks announced live. */
+export const horairesTheoriques = (direct: boolean) =>
+  `${direct ? "Sinon, horaires" : "Horaires"} théoriques publiés par chaque réseau, sans les retards ni les déviations.`;
+
 /** A network's information line and site under its name on /bus, as the tool gives them (CONTACTS). */
 const contactLine = (c: ContactReseau) =>
   html`<br><span class="note">${c.telephone
@@ -635,7 +639,7 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
           : busOutran(g, now.getTime() - data!.fetchedAt.getTime())
             ? html`<p>${brut(HORAIRES_EN_ATTENTE)}</p>`
             : html`<p>Pas de départ prévu dans les prochaines heures.</p>`}</li>`;
-      })}</ul><p class="note">${d!.temps_reel?.length ? html`${d!.temps_reel.map((t) => t.reseau).join(", ")} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${leJour(d!.temps_reel[0].heure)}). ` : ""}Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${leAt(data!.fetchedAt)}.</p>`
+      })}</ul><p class="note">${d!.temps_reel?.length ? html`${d!.temps_reel.map((t) => t.reseau).join(", ")} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${leJour(d!.temps_reel[0].heure)}). ` : ""}${horairesTheoriques(!!d!.temps_reel?.length)} Mis à jour ${leAt(data!.fetchedAt)}.</p>`
     : html`<p class="card">Les prochains départs à n'importe quel arrêt de l'île sont donnés par le connecteur : demandez à votre assistant « le prochain bus à la gare de Saint-Pierre ? ».</p>`;
 
   const title = "Horaires bus Car Jaune, Citalis, Kar'Ouest · La Réunion";

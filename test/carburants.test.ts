@@ -49,6 +49,11 @@ describe("the prefect's fuel prices", () => {
       ["Gaz", 21.87, 20.81],
     ]);
     expect(nov.titre).toBe("Évolution du prix des carburants : baisse de 11 centimes du gazole, hausse du sans-plomb de 11 centimes");
+    // January 2027's release leaves the gas bottle's bracket open: « stable (18€ avec aides locales ».
+    const janv = carburants.parseRelease(fixture("carburants_janvier.html"), LIEN, new Date("2027-01-01T06:00:00Z"))!;
+    expect(janv).toMatchObject({ depuis: "2027-01-01", precedent_depuis: "2026-12-01", publie: "2026-12-31" });
+    expect(janv.produits.find((p) => p.produit === "Gaz")).toEqual({ produit: "Gaz", unite: "€/bouteille de 12,5 kg", prix_eur: 22.96, precedent_eur: 22.52, note: "18 € avec aides locales" });
+    expect(janv.produits.filter((p) => p.note).map((p) => p.produit)).toEqual(["Gaz"]);
     // A page without the table is not taken for one.
     expect(carburants.parseRelease("<h1>Prix des carburants</h1><p>Voir le tableau.</p>", LIEN)).toBeUndefined();
   });
@@ -178,6 +183,16 @@ describe("the prefect's fuel prices", () => {
     // In November, before the new order is read: said to be October's.
     const later = body(await annuaireTool(new Cache(), "gazole", undefined, new Date("2026-11-03T08:00:00Z")));
     expect(later.avertissements[0]).toBe("Les prix maximum de novembre 2026 ne sont pas encore lus : ce sont ceux d'octobre 2026, qui ont pu changer le 1er du mois.");
+  });
+
+  it("say the gas bottle's price with the local aids on the page and in the tool, its bracket left open in the release", async () => {
+    const now = new Date("2027-01-01T07:00:00Z");
+    const prix = carburants.parseRelease(fixture("carburants_janvier.html"), LIEN, now)!;
+    dansLeWorker({ [carburants.KV_KEY]: () => prix });
+    const r = body(await annuaireTool(new Cache(), "gaz", undefined, now));
+    expect(r.resume).toContain("gaz 22,96 € la bouteille de 12,5 kg (+0,44 €), 18 € avec aides locales. Les mêmes dans toute l'île.");
+    const page = render("https://rundata.re", { value: prix, fetchedAt: now, stale: false }, now);
+    expect(page).toContain('<span class="cf-v">22,96 €</span> <span class="cf-u">la bouteille de 12,5 kg</span> <span class="cf-u">+0,44 € par rapport à décembre</span> <span class="cf-u">18 € avec aides locales</span>');
   });
 
   it("are asked in plain words, and only then", () => {
@@ -337,7 +352,13 @@ describe("a new order read before its 1st", () => {
     expect((await carburants.prix(cache, new Date(clock))).value.depuis).toBe("2026-10-01");
     clock += 6 * 60_000;
     expect((await carburants.prix(cache, new Date(clock))).value.depuis).toBe("2026-11-01");
-    // A copy of the month is kept its six hours.
+    // The month's own copy too on the 1st and the 2nd, when what was read of the new order may be put right.
+    copy = { ...copy, titre: "corrigé" };
+    clock += 16 * 60_000;
+    expect((await carburants.prix(cache, new Date(clock))).value.titre).toBe("corrigé");
+    // From the 3rd, a copy of the month is kept its six hours.
+    clock = Date.parse("2026-11-03T02:00:00Z");
+    await carburants.prix(cache, new Date(clock));
     copy = { ...copy, titre: "relu" };
     clock += 60 * 60_000;
     expect((await carburants.prix(cache, new Date(clock))).value.titre).not.toBe("relu");

@@ -247,7 +247,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Saint-Denis's hours carry CAMS's estimated UV of the days gone, its source named « Indice UV du modèle… » (07/12/2026).
   // Notre copie de l'archive horaire ou des records qui ne se relit pas à la construction : dit sur /historique et /meteo, jamais tu (23/12/2026).
   // Le bulletin climatique mensuel de Météo-France (PDF) lié, le même dans historique_meteo et sur /historique (25/12/2026).
-  historique: 12,
+  // Chaque normale porte sur les jours mesurés, et les jours manquants sont dits (01/01/2027).
+  historique: 13,
   // A place said with its article (« Mesures les plus proches du Maïdo », « PRÉVISION … pour le Piton de la Fournaise »).
   // Its sea answer reads the waves of the west and the south from MFWAM, with the main swell (tools/mer.ts).
   // Its sea sentence: the satellite's pass first (« passage de cette nuit à 01:39 »), else « moyenne d'hier, 06/11 ».
@@ -367,7 +368,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Built again with the leagues' programmes among the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
   sport: 40,
   // A station's commune, from its outline, no longer the nearest place's (24/11/2026).
-  station: 3,
+  // Each normal over the days measured, the missing ones said (01/01/2027).
+  station: 4,
   // Its copy keeps the bus feeds' times (`temps_reel`, data.ts `feedTimes`), now with their day.
   // Its bus alerts with two quoted stop names joined by a bare comma spaced, as on /bus.
   // Its news of the roads: « mobilisation » for a strike or a blockade only (« mobilisation financière » left out).

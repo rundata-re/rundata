@@ -8,7 +8,7 @@ import type { Cache, Cached } from "../cache.js";
 import { sun } from "../providers/calendrier.js";
 import * as climat from "../providers/climat.js";
 import * as meteofrance from "../providers/meteofrance.js";
-import { stationHistory, type StationHistory } from "../tools/historique.js";
+import { joursMesures, type Resume, stationHistory, type StationHistory } from "../tools/historique.js";
 import { why } from "../types.js";
 import type { Alerte, StationNow } from "./data.js";
 import { crumbBar, crumbs, describe, webPage } from "./domains.js";
@@ -198,20 +198,18 @@ function lastDay(d: StationData): string {
   <div class="sta-grid">${cards}</div></section>`.texte;
 }
 
-// What the history's summaries hold (tools/historique.ts, `summary` and `groupedRows`).
-interface Resume {
-  pluie?: { total_mm: number; jours_de_pluie: number; jours_mesures: number; normale_mm?: number; rapport_a_la_normale?: string };
-  temperatures?: { maximales_moyenne?: number; maximales_normale?: number };
-  ensoleillement?: { heures_par_jour?: number };
-}
 const ddmm = (frDate: string) => frDate.slice(0, 5);
 
 function archive(h: StationHistory, now: Date): string {
   const r = h.trente.resume as Resume;
   const parts: string[] = [];
-  if (r.pluie?.jours_mesures) parts.push(thin(`${num(r.pluie.total_mm)} mm de pluie en ${r.pluie.jours_de_pluie} ${r.pluie.jours_de_pluie > 1 ? "jours" : "jour"}${r.pluie.normale_mm != null ? ` (normale d'environ ${r.pluie.normale_mm} mm)` : ""}`));
-  if (r.temperatures?.maximales_moyenne != null) parts.push(thin(`maximales de ${deg(r.temperatures.maximales_moyenne)} en moyenne${r.temperatures.maximales_normale != null ? ` (normale ${deg(r.temperatures.maximales_normale)})` : ""}`));
-  if (r.ensoleillement?.heures_par_jour != null) parts.push(`${num(r.ensoleillement.heures_par_jour)}${T}h de soleil par jour`);
+  const plus = (xs: string[]) => (xs.some(Boolean) ? ` (${xs.filter(Boolean).join(", ")})` : "");
+  const [rr30, t30, s30] = [r.pluie, r.temperatures, r.ensoleillement];
+  // A normal stands on the days measured: said when some are missing.
+  const surRr = joursMesures(rr30?.jours_mesures, rr30?.jours_periode);
+  if (rr30?.jours_mesures) parts.push(thin(`${num(rr30.total_mm)} mm de pluie en ${rr30.jours_de_pluie} ${rr30.jours_de_pluie > 1 ? "jours" : "jour"}${plus([surRr, rr30.normale_mm != null ? `normale d'environ ${rr30.normale_mm} mm${surRr ? " pour ces jours" : ""}` : ""])}`));
+  if (t30?.maximales_moyenne != null) parts.push(thin(`maximales de ${deg(t30.maximales_moyenne)} en moyenne${plus([joursMesures(t30.jours_mesures_maximales, t30.jours_periode), t30.maximales_normale != null ? `normale ${deg(t30.maximales_normale)}` : ""])}`));
+  if (s30?.heures_par_jour != null) parts.push(`${num(s30.heures_par_jour)}${T}h de soleil par jour${plus([joursMesures(s30.jours_mesures_heures, s30.jours_periode)])}`);
   const days = h.trente.jours;
   const labels = days.map((j) => ddmm(j.date));
   const tmin = days.map((j) => j.tmin ?? null), tmax = days.map((j) => j.tmax ?? null), rr = days.map((j) => j.pluie_mm ?? null);
@@ -223,12 +221,17 @@ function archive(h: StationHistory, now: Date): string {
   <div class="sta-grid two">${cards}</div></section>`;
 
   const y = h.annee.resume as Resume;
-  const since = y.pluie?.jours_mesures ? thin(` Depuis janvier : ${fr(Math.round(y.pluie.total_mm))} mm de pluie${y.pluie.rapport_a_la_normale ? `, ${echappe(String(y.pluie.rapport_a_la_normale))} de la normale` : ""}.`) : "";
-  const cell = (v: number | undefined, unit: string, normal?: number, round = num) => (v == null ? html`<td>—</td>` : html`<td><b>${thin(`${round(v)} ${unit}`)}</b>${normal != null ? html` <small>normale ${round(normal)}</small>` : ""}</td>`);
+  const surAn = joursMesures(y.pluie?.jours_mesures, y.pluie?.jours_periode);
+  const since = y.pluie?.jours_mesures ? thin(` Depuis janvier : ${fr(Math.round(y.pluie.total_mm))} mm de pluie${surAn ? ` (${surAn})` : ""}${y.pluie.rapport_a_la_normale ? `, ${echappe(String(y.pluie.rapport_a_la_normale))} de la normale${surAn ? " de ces jours" : ""}` : ""}.`) : "";
+  // `got` of `of` days measured, when some are missing: the figure and its normal stand on those days alone.
+  const cell = (v: number | undefined, unit: string, normal?: number, round = num, got?: number, of?: number) => {
+    const small = [normal != null ? `normale ${round(normal)}` : "", got != null ? `${got} jour${got > 1 ? "s" : ""} sur ${of}` : ""].filter(Boolean).join(", ");
+    return v == null ? html`<td>—</td>` : html`<td><b>${thin(`${round(v)} ${unit}`)}</b>${small ? html` <small>${small}</small>` : ""}</td>`;
+  };
   const whole = (n: number) => fr(Math.round(n));
   const rows = h.annee.mois.map((m) => {
     const name = String(m.mois).replace(/ \d{4}$/, "");
-    return html`<tr><td>${name.charAt(0).toUpperCase() + name.slice(1)}</td>${cell(m.pluie_mm, "mm", m.pluie_normale_mm, whole)}${cell(m.tmax_moyenne, "°C", m.tmax_normale)}${cell(m.soleil_h_par_jour, "h")}</tr>`;
+    return html`<tr><td>${name.charAt(0).toUpperCase() + name.slice(1)}</td>${cell(m.pluie_mm, "mm", m.pluie_normale_mm, whole, m.jours_mesures?.pluie, m.jours_periode)}${cell(m.tmax_moyenne, "°C", m.tmax_normale, num, m.jours_mesures?.maximales, m.jours_periode)}${cell(m.soleil_h_par_jour, "h", undefined, num, m.jours_mesures?.soleil, m.jours_periode)}</tr>`;
   });
   // The month of the last day, when it is not over.
   const au = h.annee.mois.length ? h.jusqu_au : "";

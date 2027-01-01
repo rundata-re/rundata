@@ -327,7 +327,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The ONF's trails of 14/12/2026: the Boucle de Dioré added, the Trou de Fer's deviation by the RF Fleurs Jaunes gone.
   // The ONF's trails of 21/12/2026: the Grand Sable's Fleurs Jaunes trail to the Plaine des Merles and the Plaine des Merles' own added, the one to the Col de Fourche gone, the Bélier - Col de Fourche drawn the other way.
   // A reopening the ONF announces for a year gone said as the ONF's, with its map's day (providers/sentiers.ts dite, 30/12/2026).
-  randonnees: 26,
+  // Each ONF trail said a loop from its whole trace (traces/bouts.ts enBoucle), no longer from two points 150 m apart (01/01/2027).
+  randonnees: 27,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
@@ -351,7 +352,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The ONF's trails of 21/12/2026: the Grand Sable's Fleurs Jaunes trail to the Plaine des Merles and the Plaine des Merles' own added, the one to the Col de Fourche gone, the Bélier - Col de Fourche drawn the other way.
   // A weekend notice whose last day is written in words ends then; the map's day in La Réunion in the tool's answer (28/12/2026).
   // A reopening the ONF announces for a year gone said as the ONF's, with its map's day (providers/sentiers.ts dite, 30/12/2026).
-  sentiers: 35,
+  // The two ends of each ONF trail, what touches them, whether it comes back (`bouts`), and no start said (tools/bouts.ts, 01/01/2027).
+  sentiers: 36,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.
@@ -522,7 +524,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // The index of that map for the trails' pages (tools/sentiers.ts `repere`): it keeps `horsCarte`'s sentence, so a
   // change of that sentence raises it.
   // The trails closed and those without a state (`fermes`, `sans_etat`), for the trails around a trail's page.
-  "onf:sentiers:repere": 2,
+  // The forest roads closed to traffic (`routes_fermees`), for the ends of a trail (01/01/2027).
+  "onf:sentiers:repere": 3,
   // The trace of one trail (onf:trace:<slug>), its notice parted by « · » too (parseTrace, Sentier Bayonne).
   onf: 1,
   // CAMS's UV index: a day without its hours of 10 h to 14 h kept without an index, never « UV 0 » (10/11/2026).

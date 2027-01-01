@@ -43,7 +43,7 @@ import { type Cle, COUNT_COLOR, legende, ROND } from "./carte-legende.js";
 import { arretsAutour } from "./arrets-autour.js";
 import { anneeSection, filieresSection, installationsLegend, installationsList, installationsMap, installationsReplay, productionChart } from "./electricite-carte.js";
 import { cloudSeaLink, type Summit, weatherForTrace } from "./liens.js";
-import { descriptionSentier, parcoursSection, titreSentier } from "./parcours.js";
+import { boutsSection, descriptionSentier, parcoursSection, titreSentier } from "./parcours.js";
 import { LINE as BAIGNADE_LINE } from "./baignade.js";
 import { T as FERRY } from "../tools/ferries.js";
 import { BUILT as DAE_BUILT, DAES } from "../providers/dae.js";
@@ -1191,6 +1191,7 @@ const LIRE_FICHE = html`<section aria-labelledby="lire-fiche">
   <p>La trace GPX est celle de l'ONF, à pleine résolution. Elle s'ouvre dans les applications de randonnée et les montres GPS. Altitudes, dénivelés et profil viennent du modèle de terrain de l'IGN (RGE ALTI).</p>
   <p>Les fiches d'itinéraire suivent la trace complète relevée par les contributeurs d'OpenStreetMap, pas celle de l'ONF. Un itinéraire peut emprunter des sentiers fermés\u00a0: la fiche donne l'état de chaque sentier traversé, d'après la carte de l'ONF.</p>
   <p>Les communes traversées viennent des contours de geo.api.gouv.fr. Les lieux cités en chemin sont les lieux-dits d'OpenStreetMap et de l'IGN situés à moins de ${nombre(LIEUX_KM * 1000)}\u00a0m de la trace et à moins de ${nombre(LIEUX_ALT_M)}\u00a0m de son altitude.</p>
+  <p>L'ONF trace chaque sentier dans un sens ou dans l'autre, sans dire d'où partir\u00a0: la fiche donne ses deux bouts, avec les sentiers et les routes qui y arrivent. Un retour à pied n'est cité que si tous les sentiers qu'il emprunte se rejoignent sur la carte de l'ONF et y sont ouverts.</p>
   <p>Les aires d'accueil portent le nom que leur donne la carte des sentiers de l'ONF${AIRES_MISE_A_JOUR ? ` (mise à jour le ${AIRES_MISE_A_JOUR})` : ""}, codes compris\u00a0: «\u00a0RF\u00a0» désigne une route forestière, et «\u00a0pk\u00a0» le point kilométrique sur cette route. La carte ne dit pas ce qu'on trouve sur chaque aire, ni ce qu'on a le droit d'y faire (camper, faire du feu)\u00a0: se renseigner auprès de l'ONF.</p>
   </div>
   </details>
@@ -1419,7 +1420,7 @@ function traceLegend(kind: "sentier" | "randonnee", etats: string[]): string {
   const marks: [string, string][] = kind === "sentier"
     ? ([["ouvert", "sentier ouvert"], ["ferme", "fermé"], ["inconnu", "hors gestion ONF"]] as [string, string][]).filter(([e]) => etats.includes(e))
     : [["rte", "itinéraire avec trace"], ...(etats.includes("ferme") ? [["ferme", "fermé"] as [string, string]] : [])];
-  return html`${[...marks, ["st", "départ"]].map(([c, t], i) => html`${i ? " " : ""}<span><i class="sw ${c}"></i>${t}</span>`)}`.texte;
+  return html`${[...marks, ["st", kind === "sentier" ? "début de la trace" : "départ"]].map(([c, t], i) => html`${i ? " " : ""}<span><i class="sw ${c}"></i>${t}</span>`)}`.texte;
 }
 
 /**
@@ -1496,7 +1497,7 @@ export function traceDescription(d: TraceAnswer, nom: string, where: string, sho
  * Where a trail's or a hike's page gets its figures, in one line, and how to read it on /randonnees (#lire-fiche): the
  * method once for every page, not repeated on each (24/12/2026). The safety rules stay on each page, whole.
  */
-const FICHE_SOURCES_SENTIER = "Sources\u00a0: carte des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr.";
+const FICHE_SOURCES_SENTIER = "Sources\u00a0: carte des sentiers de l'ONF, relief de l'IGN, routes et lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr.";
 const FICHE_SOURCES_RANDONNEE = "Sources\u00a0: itinéraire relevé par les contributeurs d'OpenStreetMap, état des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr.";
 
 /** `summit`: the summit the trace reaches, when the page its link leads to tells the morning's cloud sea (site.ts). */
@@ -1618,6 +1619,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
 </div>`;
 
   const body = html`${profileBlock}
+${d && kind === "sentier" ? boutsSection(d) : ""}
 ${d ? parcoursSection(kind, d) : ""}
 ${stateBlock}
 <section aria-labelledby="h-savoir">

@@ -10,6 +10,7 @@
  */
 import { de, enumeration, nombre } from "../tools/format.js";
 import { AIRES_KM, AUTOUR_KM, type Parcours } from "../tools/parcours.js";
+import { carteBout, nomBout, reperesBout, retourPhrases, type VoieDite } from "../tools/bouts.js";
 import { brut, echappe, href as lienSur, html, type Html } from "./html.js";
 import { PAGES } from "./places.js";
 
@@ -33,7 +34,7 @@ export const jourCarte = (iso?: string) => {
 const stop = (s: string) => ([".", "!", "?", "…"].some((c) => s.endsWith(c)) ? s : `${s}.`);
 
 /** What the profile says, in two or three sentences; `undefined` without a profile. */
-export function profilDit(sujet: string, d: { km: number; dplus?: number; dmoins?: number; alt_max?: number; alt_min?: number; boucle?: boolean; profil: { km: number; ele: number }[] }): string | undefined {
+export function profilDit(sujet: string, d: { genre?: string; km: number; dplus?: number; dmoins?: number; alt_max?: number; alt_min?: number; boucle?: boolean; profil: { km: number; ele: number }[] }): string | undefined {
   const p = d.profil;
   if (p.length < 2) return undefined;
   const last = p.length - 1;
@@ -54,19 +55,22 @@ export function profilDit(sujet: string, d: { km: number; dplus?: number; dmoins
   const hiAt = (w: "depart" | "fin") => (hiEnd !== w ? "" : ici(w === "fin" ? last : 0, max) ? ", son point le plus haut" : `, juste sous son point le plus haut (${m(max)})`);
   const loEnd = end(lo) && ici(end(lo) === "fin" ? last : 0, min) ? end(lo) : undefined;
   const out: string[] = [];
+  const trace = d.genre === "sentier" && !d.boucle;
   if (d.boucle) {
     const extras = [hiEnd && ici(hiEnd === "fin" ? last : 0, max) ? "" : `un point haut à ${m(max)} au km ${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km ${km1(p[lo].km)}`].filter(Boolean);
     out.push(`${sujet} part et revient à ${m(p[0].ele)} d'altitude${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);
   } else {
+    // An ONF trail's trace is drawn in either direction: where it goes from and to, never where one starts (01/01/2027).
+    const [de1, a1] = trace ? ["La trace va de", "à"] : [`${sujet} part à`, "et arrive à"];
     const at = (w: "depart" | "fin") => `${hiAt(w)}${loEnd === w ? ", son point le plus bas" : ""}`;
     const extras = [hiEnd ? "" : `un point haut à ${m(max)} au km ${km1(p[hi].km)}`, loEnd ? "" : `un point bas à ${m(min)} au km ${km1(p[lo].km)}`].filter(Boolean);
     const startSaid = at("depart");
-    out.push(`${sujet} part à ${m(p[0].ele)} d'altitude${startSaid ? `${startSaid},` : ""} et arrive à ${m(p[last].ele)}${at("fin")}${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);
+    out.push(`${de1} ${m(p[0].ele)} d'altitude${startSaid ? `${startSaid},` : ""} ${a1} ${m(p[last].ele)}${at("fin")}${extras.length ? `, avec ${extras.join(" et ")}` : ""}.`);
   }
   // A trace that only climbs or only descends says the one it does, never « descend de 0 m ».
   if (d.dplus != null && d.dmoins != null && (d.dplus > 0 || d.dmoins > 0)) {
     const sens = [d.dplus > 0 ? `monte de ${m(d.dplus)}` : "", d.dmoins > 0 ? `descend de ${m(d.dmoins)}` : ""].filter(Boolean).join(" et ");
-    out.push(`En ${km1(d.km)} km, il ${sens} au total.`);
+    out.push(trace ? `Dans ce sens, elle ${sens} au total en ${km1(d.km)} km.` : `En ${km1(d.km)} km, il ${sens} au total.`);
   }
   // The steepest kilometre: from each point, the first at least 1 km further; the largest climb or descent over it.
   if (p[last].km - p[0].km >= 1) {
@@ -93,7 +97,7 @@ export function profilDit(sujet: string, d: { km: number; dplus?: number; dmoins
       const x = p.reduce((b, y) => (Math.abs(y.km - k) < Math.abs(b.km - k) ? y : b));
       at.push(`${m(x.ele)} au km ${k}`);
     }
-    if (at.length) out.push(`Altitude au fil du parcours : ${m(p[0].ele)} au départ, ${at.join(", ")}, ${m(p[last].ele)} à l'arrivée.`);
+    if (at.length) out.push(`Altitude au fil du parcours : ${m(p[0].ele)} ${trace ? "au début de la trace" : "au départ"}, ${at.join(", ")}, ${m(p[last].ele)} ${trace ? "à la fin" : "à l'arrivée"}.`);
   }
   return out.join(" ");
 }
@@ -110,6 +114,20 @@ function onfDit(d: { genre: string; troncons: { etat: string; cause?: string; pr
   const motif = shut[0].cause ? ` Motif donné par l'ONF : « ${shut[0].cause.replace(/[.\s]+$/, "")} ».` : "";
   const info = shut[0].precision ? ` ${stop(shut[0].precision)}` : "";
   return `Sur la carte de l'ONF du ${jour}, il est ${open ? "en partie fermé" : "fermé"}.${motif}${info}`;
+}
+
+const voie = (v: VoieDite) => (v.slug ? html`<a href="${lienSur(`/sentiers/${v.slug}`)}">${v.nom}</a>` : html`${v.nom}`).texte;
+/** An ONF trail's two ends, and whether one comes back to where one set out (tools/bouts.ts, the tool's words); nothing when its copy has none. */
+export function boutsSection(d: { parcours?: Parcours }): Html | "" {
+  const b = d.parcours?.bouts;
+  if (!b) return "";
+  const lignes = b.bouts.map((x, i) => {
+    const touche = x.touche.map((v) => `${voie(v)}${v.etat ? ` (${v.etat})` : ""}`);
+    const ou = [touche.length ? `il rejoint ${enumeration(touche)}` : "", ...reperesBout(x).map((r) => echappe(r))].filter(Boolean);
+    return html`<li><b>${nomBout(b, i)}</b>${x.alt != null ? `, à ${m(x.alt)} d'altitude` : ""}${ou.length ? html`\u00a0: ${brut(ou.join("\u00a0; "))}` : ""}.<br><a href="${lienSur(carteBout(x))}" rel="noopener">Voir ce point sur la carte\u00a0↗</a></li>`;
+  });
+  return html`<section aria-labelledby="h-bouts"><div class="sec-h"><p class="eyebrow">D'après la trace de l'ONF</p><h2 id="h-bouts">Les bouts du sentier</h2></div>
+  <div class="card">${retourPhrases(b, voie).map((x) => html`<p>${brut(x)}</p>`)}${lignes.length ? html`<ul>${lignes}</ul>` : ""}</div></section>`;
 }
 
 /** The section « Le parcours en détail », or nothing when the copy has no surroundings (one built before them). */

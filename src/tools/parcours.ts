@@ -5,16 +5,19 @@
  * trails (traces/voisins.ts) and the ONF's map, never written by hand.
  */
 import { distanceKm, toLineM } from "../geo.js";
-import { communeAt, normalize, placesNear } from "../places/resolve.js";
+import { communeAt, normalize, type Place, placesNear } from "../places/resolve.js";
 import * as traces from "../providers/traces.js";
 import * as aires from "../traces/aires.js";
 import { voisins } from "../traces/voisins.js";
+import { type Bouts, boutsOf } from "./bouts.js";
 
 /** The state of the bundle's trails on one map of the ONF: the slugs closed, those without a state, the names gone. */
 export interface EtatsCarte {
   fermes?: string[];
   en_partie?: string[];
   sans_etat?: string[];
+  /** The forest roads closed to traffic, by name. */
+  routes_fermees?: string[];
   hors: Record<string, unknown>;
 }
 
@@ -227,6 +230,8 @@ export interface Parcours {
   autour_en_partie?: number;
   /** The ONF's reception areas within AIRES_KM, the nearest first, at most AIRES_MAX. */
   aires: { nom: string; km: number }[];
+  /** An ONF trail's ends, what touches them and the way back (tools/bouts.ts); missing for a hike or a trace drawn again. */
+  bouts?: Bouts;
 }
 
 export const LIEUX_KM = 0.3;
@@ -246,6 +251,7 @@ const NOT_PLACES = new Set(["commune", "route", "equipement", "aeroport", "port"
 // The ONF's reception areas are said apart, with their distance.
 const NOT_NAMES = /^(?:g[iî]te|camping|chez|auberge|h[oô]tel|restaurant|snack|boutique|[ée]picerie|chambres? d|table d.h[oô]te|sentier|chemin|piste|boucle|variante|acc[eè]s|route forest|aire d.accueil|aire de pique|parking)\b/i;
 const TRAIL_NAMES = new Set(Object.keys(traces.SENTIERS).map((n) => normalize(n)));
+const pasLieu = (p: Place) => NOT_NAMES.test(p.nom) || TRAIL_NAMES.has(normalize(p.nom));
 
 /** A name without its article nor its accents, to tell « Nez de Bœuf » and « Le Nez de Bœuf », « Îlet » and « Ilet » one place. */
 const bare = (s: string) => normalize(s).replace(/^(le|la|les|l) /, "");
@@ -271,7 +277,7 @@ function lieuxOf(points: Pt[], nom: string): Parcours["lieux"] {
   points.forEach(([lon, lat, ele], i) => {
     if (ele == null) return;
     for (const p of placesNear(lon, lat, LIEUX_KM)) {
-      if (NOT_PLACES.has(p.type) || NOT_NAMES.test(p.nom) || TRAIL_NAMES.has(normalize(p.nom)) || p.altitude_m == null) continue;
+      if (NOT_PLACES.has(p.type) || pasLieu(p) || p.altitude_m == null) continue;
       if (Math.abs(p.altitude_m - ele) > LIEUX_ALT_M) continue;
       const k = bare(p.nom);
       // The trail's own name says it already (« Sentier du Piton des Neiges » and the summit), in another spelling too
@@ -310,7 +316,9 @@ export function parcoursOf(lines: Pt[][], nom: string, slug?: string, index?: Et
   // Every 250 m: a commune crossed for less than that is not said; every 100 m, a place 300 m away is not missed.
   const points = every(sections, 0.25);
   const communes = [...new Set(points.map(([lon, lat]) => communeAt(lon, lat)).filter(Boolean))];
+  const bouts = slug ? boutsOf(lines, slug, index, pasLieu) : undefined;
   return {
+    ...(bouts && { bouts }),
     communes,
     lieux: lieuxOf(every(sections, 0.1), nom),
     // An index built before the states were kept in it: the trails around are not said.

@@ -16,6 +16,14 @@ describe("the home page's sections under the hero", () => {
     expect(CSS).toMatch(/\.loin\{content-visibility:auto;/);
   });
 
+  it("never reach past the page's margins on a wide screen: with text enlarged by the root's size, the page scrolled sideways", () => {
+    const bord = "clamp(.5rem,(100cqi - 72rem)/2,1.5rem)";
+    expect(CSS).toContain(`@media (min-width:76rem){.loin{padding-inline:${bord};margin-inline:calc(-1*${bord})}}`);
+    // What the formula counts on: the page's widest content, and html as the container the cqi are read on.
+    expect(CSS).toContain(".wrap{max-width:72rem;");
+    expect(CSS).toContain("container:page/inline-size}");
+  });
+
   it("are all drawn after the frame that follows the load, or from the start on an anchor, a reload or a return", () => {
     const at = home.indexOf(`<script>${LOIN_SCRIPT}</script>`);
     expect(at).toBeGreaterThan(0);

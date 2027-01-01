@@ -172,14 +172,24 @@ const MOTS_VIDES = new Set([
   "actu", "actus", "actualite", "actualites", "info", "infos", "information", "informations", "nouvelles", "news",
 ]);
 
-/** How `sujet` is understood: one of the subjects, or else words that must all be in the headline or its first lines. */
-export function sujetMatcher(sujet: string | undefined): { nom: string; test: (i: src.Info) => boolean } | null {
+const motsDe = (s: string) => normalize(s).split(" ").filter((w) => w.length >= 3 && !MOTS_VIDES.has(w));
+
+/**
+ * How `sujet` is understood: one of the subjects, or else words that must all be in the headline or its first lines.
+ * Several words that name a subject (« garantie émeute ») may ask for one article of another: `titre` says whether a
+ * headline outside the subject has them all, each at the start of a word (« émeute » in « émeutes », not « eau » in « bureau »).
+ */
+export function sujetMatcher(sujet: string | undefined): { nom: string; test: (i: src.Info) => boolean; titre?: (i: src.Info) => boolean } | null {
   // Words of 1 or 2 letters and empty words dropped: what is left is the subject, or nothing (said not understood).
-  const words = normalize(sujet ?? "").split(" ").filter((w) => w.length >= 3 && !MOTS_VIDES.has(w));
+  const words = motsDe(sujet ?? "");
   if (!words.length) return null;
   const q = words.join(" ");
   const known = src.SUJETS.filter((s) => s.id === q || s.re.test(q) || normalize(s.nom).includes(q));
-  if (known.length) return { nom: known.map((s) => s.nom).join(", "), test: (i) => known.some((s) => i.sujets.includes(s.id)) };
+  if (known.length) {
+    const test = (i: src.Info) => known.some((s) => i.sujets.includes(s.id));
+    const nomSeul = words.length < 2 || known.some((s) => motsDe(s.nom).join(" ") === q);
+    return { nom: known.map((s) => s.nom).join(", "), test, titre: nomSeul ? undefined : (i) => !test(i) && words.every((w) => ` ${normalize(i.titre)}`.includes(` ${w}`)) };
+  }
   return { nom: `« ${sujet!.trim()} »`, test: (i) => words.every((w) => normalize(`${i.titre} ${i.resume ?? ""}`).includes(w)) };
 }
 
@@ -215,6 +225,8 @@ export async function actualites(cache: Cache, lieu?: string, sujet?: string, he
   const since = new Date(now.getTime() - h * 3600_000).toISOString();
   const what = sujetMatcher(sujet);
   const pool = data.infos.filter((i) => i.publie >= since && (!what || what.test(i)));
+  // Under no subject asked, but with all the words asked in their headline: given first, and said apart in the summary.
+  const parTitre = what?.titre ? data.infos.filter((i) => i.publie >= since && !i.direct && what.titre!(i)) : [];
 
   // A road: what names the road, never the news of the commune of the point the gazetteer gives it.
   const way = lieu?.trim() ? roadOf(lieu, res) : undefined;
@@ -235,9 +247,10 @@ export async function actualites(cache: Cache, lieu?: string, sujet?: string, he
   const live = pool.filter((i) => i.direct).slice(0, LIVE_MAX);
   const articles = pool.filter((i) => !i.direct);
   const mine = asked ? pool.filter(names).sort((x, y) => Number(own(y)) - Number(own(x))) : articles;
+  const trouves = asked ? parTitre.filter(names) : parTitre;
   // Unknown to the gazetteer and named by no article read: unknown (when no media answered, that is said instead).
-  if (said && !mine.length && data.infos.length) return notFound(lieu!);
-  const prefecture = data.prefecture.filter((i) => i.publie >= new Date(now.getTime() - PREFECTURE_DAYS * 86_400_000).toISOString() && (!what || what.test(i))).slice(0, 3);
+  if (said && !mine.length && !trouves.length && data.infos.length) return notFound(lieu!);
+  const prefecture = data.prefecture.filter((i) => i.publie >= new Date(now.getTime() - PREFECTURE_DAYS * 86_400_000).toISOString() && (!what || what.test(i) || !!what.titre?.(i))).slice(0, 3);
 
   // The prefecture's acts that name the place: the store is read only when a place is asked.
   const raaCopie = asked ? (await raa.copie(cache))?.value : undefined;
@@ -252,8 +265,11 @@ export async function actualites(cache: Cache, lieu?: string, sujet?: string, he
   const prefSilent = prefectureLueTexte(data, now);
   const blind = !data.infos.length && !!silent;
   // Nothing naming the place, or nothing at all: not that nothing happens there (a media that did not answer is said apart).
-  if (!blind && !(asked ? mine.length : pool.length)) rienTrouve("actualites");
+  if (!blind && !trouves.length && !(asked ? mine.length : pool.length)) rienTrouve("actualites");
+  const nTitre = trouves.length;
   const resume = [
+    nTitre ? `Avec les mots « ${sujet!.trim()} » dans le titre, ${nTitre} information${nTitre > 1 ? "s" : ""} des dernières ${h} h${asked ? ` mentionne${nTitre > 1 ? "nt" : ""} ${whom(nTitre, trouves.filter(own).length)}` : ""}\u00a0: ` +
+      trouves.slice(0, 4).map(latest).join("\u00a0; ") + "." : "",
     blind ? "" : asked
       ? mine.length
         ? `${mine.length} information${mine.length > 1 ? "s" : ""}${kind} des dernières ${h} h mentionne${mine.length > 1 ? "nt" : ""} ${whom(mine.length, mine.filter(own).length)}. ` +
@@ -289,7 +305,7 @@ export async function actualites(cache: Cache, lieu?: string, sujet?: string, he
     route_du_littoral: roadAsked ? littoral.forTool(littoral.littoral(data, now), now) : undefined,
     radars_fixes: cameras,
     periode: `les dernières ${h} heures`,
-    infos: mine.filter((i) => !asked || !i.direct).slice(0, ARTICLES_MAX).map((i) => infoRow(i, now)),
+    infos: [...trouves, ...mine.filter((i) => !asked || !i.direct)].slice(0, ARTICLES_MAX).map((i) => infoRow(i, now)),
     en_direct: live.length ? live.map((i) => ({ ...infoRow(i, now), mentionne_le_lieu: asked ? names(i) : undefined })) : undefined,
     prefecture: prefecture.length ? prefecture.map((i) => infoRow(i, now)) : undefined,
     prefecture_injoignable: prefSilent,

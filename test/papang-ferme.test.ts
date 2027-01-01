@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as transit from "../src/providers/transit.js";
-import { stopPageDepartures, transports } from "../src/tools/transports.js";
+import { findStops, linesNamed, searchStops, stopPageDepartures, transports } from "../src/tools/transports.js";
 import { stopPage } from "../src/web/arret.js";
 import { busPage, lienNom } from "../src/web/domains.js";
 import { answer, itinerairePage } from "../src/web/itineraire.js";
@@ -96,5 +96,54 @@ describe("the cable car closed by its announcement, while its timetables run on"
     expect(bus("2027-01-04").split(`<br><span class="note">${SERA}<br>${NAVETTES}</span>`)).toHaveLength(2);
     expect(bus("2027-01-29")).toContain(EST);
     expect(bus("2027-01-30")).not.toContain("fermé du");
+  });
+});
+
+describe("the cable car by its name", () => {
+  const nom = (i: number) => transit.ROUTES[i][1];
+
+  it("is its one line, with its closure: « Papang », « téléphérique Papang »", async () => {
+    for (const ligne of ["Papang", "papang", "ligne Papang", "téléphérique Papang", "le téléphérique", "Téléphérique de Papang", "PAP1"]) {
+      expect(linesNamed(ligne).map(nom), ligne).toEqual(["PAP1"]);
+      const avant = await tool(undefined, ligne, le("2027-01-04"));
+      expect(avant.resume, ligne).toContain("Ligne PAP1");
+      expect(avant.resume, ligne).toContain(SERA);
+      expect((await tool(undefined, ligne, le("2027-01-12"))).resume, ligne).toContain(EST);
+    }
+  });
+
+  it("is its five stations in place of a stop, on the site's search too", async () => {
+    for (const arret of ["Papang", "téléphérique Papang", "le téléphérique Papang", "téléphérique Papang, Saint-Denis"]) {
+      expect(findStops(arret).groups.map((g) => g.reseau), arret).toEqual(Array(5).fill("papang"));
+      expect(searchStops(arret), arret).toHaveLength(5);
+    }
+    const avant = await tool("téléphérique Papang", undefined, le("2027-01-04"));
+    expect(avant.resume).toContain(SERA);
+    expect(avant.departs.length).toBeGreaterThan(0);
+    expect(new Set(avant.departs.map((d: { ligne: string }) => d.ligne))).toEqual(new Set(["PAP1"]));
+    expect(await tool("téléphérique Papang", undefined, le("2027-01-12"))).toMatchObject({ departs: [], fermetures: [LIEN] });
+    // One station, no longer said to lack the word « papang ».
+    expect((await tool("téléphérique Papang Bancoul", undefined, le("2027-01-04"))).avertissement).toBeUndefined();
+  });
+
+  it("is the line at a stop it shares with the buses", async () => {
+    const r = await tool("Bancoul, Saint-Denis", "Papang", le("2027-01-04"));
+    expect(r.resume).toContain("Ligne PAP1");
+    expect(r.resume).toContain("Elle s'arrête à Bancoul (Saint-Denis)");
+    expect(r.resume).toContain(SERA);
+    expect(r.ligne_introuvable).toBeUndefined();
+    for (const station of ["Bois de Nèfles", "Moufia", "Campus", "Chaudron"]) {
+      expect((await tool(`${station}, Saint-Denis`, "Papang", le("2027-01-04"))).resume.toLowerCase()).toContain(`elle s'arrête à ${station.toLowerCase()} (saint-denis).`);
+    }
+    expect((await tool("Bancoul, Saint-Denis", "Papang", le("2027-01-12"))).resume).toContain(EST);
+  });
+
+  it("leaves the other networks named alone, and the streets of its name, as they were", () => {
+    for (const reseau of ["Citalis", "Car Jaune", "Estival", "Alternéo"]) {
+      expect(linesNamed(reseau), reseau).toEqual([]);
+      expect(searchStops(reseau), reseau).toEqual([]);
+    }
+    expect(linesNamed("S1 Car Jaune").map(nom)).toContain("S1");
+    expect(findStops("Rue des Papangues").groups.map((g) => g.reseau)).not.toContain("papang");
   });
 });

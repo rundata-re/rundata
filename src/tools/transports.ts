@@ -35,16 +35,18 @@ const NETWORK_WORDS: [RegExp, string][] = [
 // Longest first, so that « Saint-Pierre » is not taken for « Pierrefonds » and « Sainte-Marie » not for « Saint… ».
 const COMMUNES = Object.keys(INSEE).map((c) => ({ c, n: transit.expand(c) })).sort((a, b) => b.n.length - a.n.length);
 
+/** The network a question names, and the question without its words, each time they come: « téléphérique Papang » says one network twice. */
+function networkSaid(asked: string): { reseau?: string; reste: string } {
+  let reste = ` ${transit.expand(asked)} `;
+  let reseau: string | undefined;
+  for (const [re, id] of NETWORK_WORDS) for (; re.test(reste); reste = reste.replace(re, " ")) reseau = id;
+  return { reseau, reste };
+}
+
 /** What a question says: a network, a commune, and the words left for the stop's name. */
 export function parseQuery(asked: string): { reseau?: string; commune?: string; words: string[] } {
-  let q = ` ${transit.expand(asked)} `;
-  let reseau: string | undefined;
-  for (const [re, id] of NETWORK_WORDS) {
-    if (re.test(q)) {
-      reseau = id;
-      q = q.replace(re, " ");
-    }
-  }
+  const { reseau, reste } = networkSaid(asked);
+  let q = reste;
   const c = COMMUNES.find(({ n }) => q.includes(` ${n} `));
   if (c) q = q.replace(` ${c.n} `, " ");
   return { reseau, commune: c?.c, words: q.split(" ").filter((w) => w && !FILLER.has(w)) };
@@ -61,10 +63,8 @@ const BEFORE_NAME = /^(?:(?:prochaine?s?|horaires?|bus|cars?|arrets?|a|au|aux|de
  * commune, not the stop of its name.
  */
 function namedStops(asked: string): Set<transit.StopGroup> {
-  let q = ` ${transit.expand(asked)} `;
-  let reseau: string | undefined;
-  for (const [re, id] of NETWORK_WORDS) if (re.test(q)) [reseau, q] = [id, q.replace(re, " ")];
-  const whole = q.replace(/ +/g, " ").trim();
+  const { reseau, reste } = networkSaid(asked);
+  const whole = reste.replace(/ +/g, " ").trim();
   const bare = whole.replace(BEFORE_NAME, "");
   if (!whole || COMMUNES.some(({ n }) => n === whole || n.replace(BEFORE_NAME, "") === bare)) return new Set();
   const town = COMMUNES.find(({ n }) => whole.endsWith(` ${n}`));
@@ -76,6 +76,13 @@ function namedStops(asked: string): Set<transit.StopGroup> {
     if (found.length) return new Set(found);
   }
   return new Set();
+}
+
+/** All the stops of a small network a question names alone, or with the commune they are all in: « le téléphérique Papang, Saint-Denis ». */
+function smallNetwork({ reseau, commune, words }: ReturnType<typeof parseQuery>): transit.StopGroup[] {
+  if (!reseau || words.length) return [];
+  const all = transit.GROUPS.filter((g) => g.reseau === reseau);
+  return all.length <= 6 && all.every((g) => !commune || g.commune === commune) ? all : [];
 }
 
 /** Beyond this distance from the place a question names whole, a stop matching some of its words only is not that place's. */
@@ -138,8 +145,8 @@ export function findStops(asked: string): { groups: transit.StopGroup[]; near: {
       return manque.length ? { groups, near: [], manque } : { groups, near: [] };
     }
   }
-  // A small network named alone (« le téléphérique »): all its stops.
-  if (reseau && !commune && !words.length && pool.length <= 6) return { groups: pool, near: [] };
+  const small = smallNetwork({ reseau, commune, words });
+  if (small.length) return { groups: small, near: [] };
   const place = resolvePlace(asked) ?? (commune ? resolvePlace(commune) : null);
   if (!place) return { groups: [], near: [] };
   const near = nearStops(place.lieu.lon, place.lieu.lat, reseau);
@@ -1205,11 +1212,17 @@ function networkIn(s: string): string | undefined {
   return NETWORK_WORDS.find(([re]) => re.test(q))?.[1];
 }
 
-/** The lines `ligne` names (« S1 », « ligne O1X », « S1 Car Jaune »), within `reseau` when given. */
+/**
+ * The lines `ligne` names (« S1 », « ligne O1X », « S1 Car Jaune »), within `reseau` when given. A network of one line
+ * named alone is that line: « Papang », « le téléphérique », whose line its network calls « PAP1 ».
+ */
 export function linesNamed(ligne: string, reseau?: string): number[] {
-  let l = ` ${transit.expand(ligne)} `;
-  for (const [re] of NETWORK_WORDS) l = l.replace(re, " ");
-  l = l.replace(/^\s*ligne\s+/, "").trim();
+  const { reseau: dit, reste } = networkSaid(ligne);
+  const l = reste.replace(/^\s*ligne\s+/, "").trim();
+  if (dit && l.split(" ").every((w) => !w || FILLER.has(w))) {
+    const its = transit.ROUTES.flatMap(([net], i) => (net === dit ? [i] : []));
+    if (its.length === 1) return its;
+  }
   if (!l) return [];
   const all = transit.ROUTES.map((r, i) => [r, i] as const).filter(([[net]]) => !reseau || net === reseau);
   const exact = all.filter(([[, short]]) => transit.expand(short) === l);
@@ -1367,7 +1380,8 @@ async function lineAnswer(ligne: string, asked: string, now: Date, cache?: Cache
     const found = findStops(where);
     let groups: transit.StopGroup[] = [];
     if (lineStops.length) {
-      const named = found.groups.find((g) => g.ids.some((id) => lineStops.includes(id)));
+      // A name two places share: the one the line stops at, « Bancoul » of the cable car, 600 m from the buses' « Bancoul ».
+      const named = [...found.groups, ...namedStops(where)].find((g) => g.ids.some((id) => lineStops.includes(id)));
       const at = named ?? found.groups[0] ?? (() => { const r = resolvePlace(where); return r ? { lon: r.lieu.lon, lat: r.lieu.lat } : undefined; })();
       if (at) {
         const nearest = lineStops.map((id) => ({ s: transit.stop(id), m: named?.ids.includes(id) ? 0 : distanceKm(at.lon, at.lat, transit.stop(id).lon, transit.stop(id).lat) * 1000 })).sort((a, b) => a.m - b.m)[0];
@@ -1701,11 +1715,11 @@ export async function stopPageDepartures(groups: transit.StopGroup[], now: Date,
 
 /**
  * The stop pages a search names (/bus/arret?q=), the best first: the stops of that very name, then the words of a stop's name, as the tool matches them
- * (`findStops`), within the network and the commune it names; never the stops near a place.
+ * (`findStops`), within the network and the commune it names; a small network's, when it names it alone; never the stops near a place.
  */
 export function searchStops(asked: string): transit.StopPage[] {
   const { reseau, commune, words } = parseQuery(asked);
-  const named = namedStops(asked);
+  const named = new Set([...namedStops(asked), ...smallNetwork({ reseau, commune, words })]);
   if (!words.length && !named.size) return [];
   const pool = transit.GROUPS.filter((g) => (!reseau || g.reseau === reseau) && (!commune || g.commune === commune));
   const scored = pool.map((g) => ({ g, n: words.filter((w) => matches(g, w)).length })).filter((x) => x.n >= Math.max(1, Math.ceil(words.length / 2)));

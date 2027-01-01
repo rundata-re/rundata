@@ -44,7 +44,7 @@ import { previsionMeteo } from "../tools/prevision.js";
 import type { Bloc as UvMesureBloc } from "../providers/uv-mesure.js";
 import { buildChiffres, type Chiffres } from "./en-chiffres.js";
 import { named } from "../tools/annuaire.js";
-import { alertsFor, applyRealtime, busiestStops, completeMinutes, CONTACTS, type ContactReseau, departures, findStops, nearStops, type PageRow, pageRow, realtimeFeeds, spread, stationDepartures, stopIds } from "../tools/transports.js";
+import { alertsFor, applyRealtime, busiestStops, completeMinutes, CONTACTS, type ContactReseau, departures, endedHere, findStops, nearStops, type PageRow, pageRow, realtimeFeeds, spread, stationDepartures, stopIds } from "../tools/transports.js";
 import * as prefecture from "../providers/prefecture.js";
 import type { Cyclone } from "../providers/prefecture.js";
 import type { ReleveEntree } from "../providers/prefecture-copie.js";
@@ -1924,6 +1924,8 @@ export interface GareNow {
   /** The stop's name in each network that serves it, and its page (/bus/arret/<page>). */
   arrets: { nom: string; reseau: string; page?: string }[];
   departs: PageRow[];
+  /** The networks there whose published timetables have ended, said beside the others' departures (tools/transports.ts `endedHere`). */
+  fin?: string;
   /**
    * Minutes after the copy's time until which `departs` holds every departure kept by the page's rule: how far its
    * list looked, or the first departure it left out (a fourth of a line, a ninth of the station). Past that, the copy
@@ -1978,12 +1980,14 @@ export async function buildBus(now = new Date(), cache?: Cache): Promise<BusData
     const stations = garesTrouvees();
     const lists = await stationDepartures(stations, now);
     stations.forEach((groups, i) => {
+      const fin = endedHere(groups, now);
       const all = applyRealtime(lists[i].departs, feeds, now);
       const kept = spread(all, 8);
       gares.push({
         commune: groups[0].commune,
         arrets: groups.map((g) => ({ nom: g.nom, reseau: transit.NETWORKS[g.reseau]?.nom ?? g.reseau, ...(transit.pageOfStop(g.ids[0]) ? { page: transit.pageOfStop(g.ids[0])!.slug } : {}) })),
         departs: kept.map(pageRow(now)),
+        ...(fin ? { fin } : {}),
         complet_min: completeMinutes(all, kept, lists[i].horizon),
       });
     });
@@ -2192,6 +2196,7 @@ export interface CommuneData {
     departs: PageRow[];
     /** As a station's of /bus (`GareNow`). */
     complet_min?: number;
+    fin?: string;
     alertes?: { reseau: string; lignes?: string[]; titre: string; detail?: string }[];
     /** The commune's stops most served, the page's FAQ links (tools/transports.ts `busiestStops`). */
     desservis?: { nom: string; page: string }[];
@@ -2249,6 +2254,7 @@ export async function buildCommune(cache: Cache, p: PlacePage, now = new Date())
       const feeds = await realtimeFeeds(groups.map((g) => g.reseau), cache, now);
       const all = applyRealtime(list, feeds, now);
       const shown = spread(all, 6);
+      const fin = endedHere(groups, now);
       const alertes = alertsFor(groups, shown, feeds, now, read);
       // Its most served stops, for the FAQ: none said when they cannot be read, the rest of the block kept.
       const desservis = await busiestStops(p.nom, now).catch((err) => (console.error(`page ${p.slug} : arrêts les plus desservis indisponibles`, why(err)), []));
@@ -2256,6 +2262,7 @@ export async function buildCommune(cache: Cache, p: PlacePage, now = new Date())
         gare,
         arrets: groups.map((g) => ({ nom: g.nom, reseau: transit.NETWORKS[g.reseau]?.nom ?? g.reseau, ...(transit.pageOfStop(g.ids[0]) ? { page: transit.pageOfStop(g.ids[0])!.slug } : {}) })),
         departs: shown.map(pageRow(now)),
+        ...(fin ? { fin } : {}),
         complet_min: completeMinutes(all, shown, horizon),
         ...(alertes.length ? { alertes } : {}),
         ...(desservis.length ? { desservis: desservis.map(({ nom, page }) => ({ nom, page })) } : {}),

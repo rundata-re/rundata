@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Vendredi 1er janvier 2027
 
+- Bus : à un arrêt partagé, le site dit quel réseau n'a plus d'horaires publiés, et depuis quel jour
 - Bus Citalis : un jour férié, le site et l'IA ne donnent que les départs du dimanche, sans ceux de la semaine.
 
 ## Jeudi 31 décembre 2026

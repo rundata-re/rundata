@@ -627,7 +627,7 @@ export function busPage(origin: string, data: Cached<BusData> | null, now = new 
   const gares = d?.gares.length
     ? html`<ul class="zones">${d.gares.map((g) => {
         const left = stillToCome(g.departs, data!.fetchedAt, now);
-        return html`<li class="card"><h3>Gare ${de(g.commune)}</h3><p class="note">${g.arrets.map((a, i) => html`${i ? " · " : ""}${a.reseau} : ${a.page ? html`<a href="${STOP_PATH}/${a.page}">${a.nom}</a>` : a.nom}`)}</p>${left.length
+        return html`<li class="card"><h3>Gare ${de(g.commune)}</h3><p class="note">${g.arrets.map((a, i) => html`${i ? " · " : ""}${a.reseau} : ${a.page ? html`<a href="${STOP_PATH}/${a.page}">${a.nom}</a>` : a.nom}`)}</p>${g.fin ? html`<p>${g.fin}</p>` : ""}${left.length
           ? html`<ul class="rows departs">${left.map(({ x, min, heure }) => brut(departureLi(x, waitText(min, listClock(heure)), listClock(heure))))}</ul>`
           : busOutran(g, now.getTime() - data!.fetchedAt.getTime())
             ? html`<p>${brut(HORAIRES_EN_ATTENTE)}</p>`

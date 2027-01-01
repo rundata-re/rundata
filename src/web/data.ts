@@ -1953,11 +1953,14 @@ export async function buildCalendrier(cache: Cache, now = new Date()): Promise<C
   return out;
 }
 
-/** The bus stations shown on the page /bus, as the tool finds them. */
+/**
+ * The bus stations shown on the page /bus, as the tool finds them. « Gare Routière » is the very name of one network's
+ * stop at Saint-Denis and Saint-Paul, which would come before Car Jaune's: « gare » there, for the order of the others.
+ */
 export const GARES = [
-  "gare routière Saint-Denis",
+  "gare Saint-Denis",
   "gare routière Saint-Pierre",
-  "gare routière Saint-Paul",
+  "gare Saint-Paul",
   "gare routière du Tampon",
   "gare routière Saint-André",
   "gare routière Saint-Benoît",

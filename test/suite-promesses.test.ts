@@ -101,7 +101,7 @@ describe("sentiers_randonnee: a commune outside the cirques", () => {
 
   it("says a commune with no closed trail as such, « au Tampon », never a closure it does not know", async () => {
     const b = body(await sentiersRandonnee(cache(now), "Le Tampon", now));
-    expect(b.resume.startsWith("Au Tampon : 0 sentier fermé, 14 ouverts, 4 hors gestion ONF (état non connu).")).toBe(true);
+    expect(b.resume.startsWith("Au Tampon : 0 sentier fermé, 14 ouverts (dont 3 en partie, le reste sans état connu), 4 hors gestion ONF (état non connu).")).toBe(true);
     expect(b.autour.sentiers_fermes).toEqual([]);
     expect(b.avertissement).toBeUndefined();
   });

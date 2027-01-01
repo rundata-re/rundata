@@ -66,15 +66,21 @@ export interface Etat {
   fermes?: { sentier: string; cause?: string; info?: string }[];
 }
 
-export function etat(m: Marmaille, onf: Pick<Sentier, "nom" | "statut" | "cause" | "info">[]): Etat {
+export function etat(m: Marmaille, onf: Pick<Sentier, "nom" | "statut" | "cause" | "info" | "par">[], restes: Record<string, unknown> = {}): Etat {
   if (!m.sentiers_onf.length) return { etat: "non suivi par l'ONF", texte: "État non suivi par l'ONF\u00a0: ce sentier n'emprunte aucun sentier de sa carte." };
   const of = (nom: string) => onf.filter((s) => s.nom === nom);
-  const fermes = m.sentiers_onf.flatMap((nom) => of(nom).filter((s) => s.statut === "fermé").slice(0, 1).map((s) => ({ sentier: nom, cause: s.cause, info: s.info })));
+  const fermes = m.sentiers_onf.flatMap((nom) => of(nom).filter((s) => s.statut === "fermé" && !(s.par && m.sentiers_onf.includes(s.par.nom))).slice(0, 1).map((s) => ({ sentier: nom, cause: s.cause, info: s.info })));
   if (fermes.length) return { etat: "fermé", texte: `Fermé par l'ONF\u00a0: ${fermes.map((f) => `${f.sentier}${f.cause ? ` (${f.cause})` : ""}`).join(", ")}.`, fermes };
   const open = m.sentiers_onf.filter((nom) => of(nom).some((s) => s.statut === "ouvert"));
   const other = m.sentiers_onf.filter((nom) => !open.includes(nom));
   if (!open.length) return { etat: "non suivi par l'ONF", texte: `État non connu\u00a0: ${other.join(", ")}, sans état sur la carte de l'ONF (hors gestion ONF).` };
-  if (other.length) return { etat: "en partie suivi par l'ONF", texte: `Ouvert sur la carte de l'ONF\u00a0: ${open.join(", ")}. Sans état sur sa carte (hors gestion ONF)\u00a0: ${other.join(", ")}.` };
+  if (other.length) return { etat: "en partie suivi par l'ONF", texte: `Ouvert sur la carte de l'ONF\u00a0: ${open.map((nom) => (restes[nom] ? `${nom} (en partie, le reste sans état connu)` : nom)).join(", ")}. Sans état sur sa carte (hors gestion ONF)\u00a0: ${other.join(", ")}.` };
+  // Open on a part only, the rest without a state: named, never « ouverts » for all.
+  const partiels = open.filter((nom) => restes[nom]);
+  if (partiels.length) {
+    const entiers = open.filter((nom) => !restes[nom]);
+    return { etat: "en partie suivi par l'ONF", texte: `${entiers.length ? `Ouvert sur la carte de l'ONF\u00a0: ${entiers.join(", ")}. ` : ""}Ouvert en partie, le reste sans état connu\u00a0: ${partiels.join(", ")}.` };
+  }
   return {
     etat: "ouvert sur les sentiers de l'ONF",
     texte: m.part_onf >= PRESQUE

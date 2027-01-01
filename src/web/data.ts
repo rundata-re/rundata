@@ -60,8 +60,9 @@ import { credits, entreGuillemets } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
 import { enBoucle } from "../traces/bouts.js";
-import { chiffresRandonnee, kmRandonnee, parcoursOf, traceRandonnee, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
-import { communesOf, type HorsCarte, horsGestion, repere, routeRow, secteur, SECTEURS, sentiersRandonnee, trailKm, trailPlace } from "../tools/sentiers.js";
+import { chiffresDits, marcheOnf } from "../tools/marche.js";
+import { chiffresRandonnee, kmRandonnee, parcoursOf, traceRandonnee, type Parcours, type Pt, type Relief } from "../tools/parcours.js";
+import { communesOf, type HorsCarte, horsGestion, type Recouvert, repere, routeRow, secteur, SECTEURS, sentiersRandonnee, trailKm, trailPlace } from "../tools/sentiers.js";
 import { pathOf } from "./map.js";
 import { MESURES, mesure } from "./mesure.js";
 import { type PlusRecent, restrictionsEau } from "../tools/secheresse.js";
@@ -88,6 +89,7 @@ import { littoral, type Littoral } from "../tools/littoral.js";
 import { type Observation, why } from "../types.js";
 import { type Entree, FICHES, FICHES_EVERY_MS, PASSE_JOURS, registre } from "./fiches.js";
 import * as traces from "../providers/traces.js";
+import { recouvrements } from "../traces/recouvrements.js";
 import { coastal, PAGES, type PlacePage } from "./places.js";
 import { bloc as blocArretes, type BlocArretes } from "../providers/arretes-travaux.js";
 import { attendu } from "../attentes.js";
@@ -826,7 +828,7 @@ export async function buildSentiers(cache: Cache, now = new Date()): Promise<Sen
   const read = await onf.carte(cache, now);
   const carte = read.value;
   const points = carte.sentiers
-    .filter((t) => t.statut === "fermé" && t.points.length)
+    .filter((t) => t.statut === "fermé" && !t.par && t.points.length)
     .map((t) => {
       const [lon, lat] = t.points[Math.floor(t.points.length / 2)];
       return { nom: t.nom, lon, lat };
@@ -853,13 +855,15 @@ export const hikesThrough = (nom: string) => traces.RANDONNEES.filter((r) => r.s
 type Etat = "ouvert" | "fermé" | "inconnu";
 /** The notices of a hike's trails outside the ONF's management, or nothing. */
 function noticesOf(troncons: { sentier: string; etat: string; cause?: string; precision?: string }[]): { avis?: string[] } {
-  const avis = troncons.filter((t) => t.etat !== "fermé" && t.etat !== "ouvert" && (t.cause || t.precision)).map((t) => `${t.sentier} (hors gestion ONF), ${horsGestion(t)}`);
+  const avis = troncons.filter((t) => t.etat !== "fermé" && t.etat !== "ouvert" && (t.cause || t.precision)).map((t) => `${t.sentier}${t.etat === "hors gestion ONF" ? " (hors gestion ONF)" : ""}, ${horsGestion(t)}`);
   return avis.length ? { avis } : {};
 }
 
 const etatOf = (s: onf.Statut): Etat => (s === "ouvert" || s === "fermé" ? s : "inconnu");
 
 export interface HikeCard {
+  /** What its open trails are beyond it: closed in part elsewhere, or open on a part only. */
+  a_savoir?: string[];
   /** Its key on the map and in the filter. */
   k: string;
   nom: string;
@@ -892,7 +896,7 @@ export interface TrailItem {
   dplus?: number;
   dmoins?: number;
   etat: Etat;
-  /** Closed in part only: some of its pieces are open. */
+  /** Closed in part only, some of its pieces being open; or open in part only, the rest without a state. */
   partiel?: boolean;
   cause?: string;
   precision?: string;
@@ -992,6 +996,7 @@ export async function buildRandonnees(cache: Cache, now = new Date()): Promise<R
       secteur: r.secteur ?? (r.secteurs && r.secteurs.length > 1 ? "plusieurs secteurs" : km >= CROSSING_KM ? "plusieurs secteurs" : middle ? secteur(...middle).secteur : ""),
       fermes: (row.troncons_onf ?? []).filter((t) => t.etat === "fermé").map((t) => ({ sentier: t.sentier, slug: traces.SENTIERS[t.sentier]?.slug, cause: t.cause, precision: t.precision })),
       inconnus: (row.troncons_onf ?? []).filter((t) => t.etat !== "fermé" && t.etat !== "ouvert").map((t) => t.sentier),
+      ...((n) => (n.length ? { a_savoir: n } : {}))((row.troncons_onf ?? []).flatMap((t) => (t.a_savoir ? [`${t.sentier}, ${t.a_savoir}`] : []))),
       ...noticesOf(row.troncons_onf ?? []),
       onf: r.sentiers_onf.length,
     };
@@ -1015,7 +1020,7 @@ export async function buildRandonnees(cache: Cache, now = new Date()): Promise<R
       dplus: stats?.dplus,
       dmoins: stats?.dmoins,
       etat: shut ? "fermé" : open ? "ouvert" : "inconnu",
-      ...(shut && open ? { partiel: true } : {}),
+      ...(onf.enPartieFerme(parts) || (!shut && carte.restes?.[nom]) ? { partiel: true } : {}),
       cause: shut?.cause,
       precision: shut?.info,
       boucle: enBoucle(stats?.slug),
@@ -1084,7 +1089,14 @@ export interface TraceAnswer {
   /** The state, in a sentence. */
   etat: string;
   ferme: boolean;
-  troncons: { sentier?: string; etat: string; cause?: string; precision?: string; page?: string }[];
+  /** `par`: another trail's closed section drawn on this one (onf.avecRecouvrements), over `m` metres. */
+  troncons: { sentier?: string; etat: string; cause?: string; precision?: string; page?: string; par?: { nom: string; m: number }; a_savoir?: string }[];
+  /** What the map gives no state for, of a trail it says open elsewhere. */
+  reste?: onf.Reste;
+  /** Of `randonnees`, the slugs of those cut when the trail is closed on a part only; missing when it cuts them all. */
+  coupees?: string[];
+  /** No single course: its communes are in no order. */
+  sans_ordre?: true;
   lignes: ReturnType<typeof lineOf>[];
   profil: { km: number; ele: number }[];
   /**
@@ -1094,6 +1106,8 @@ export interface TraceAnswer {
   profil_casse?: Relief["casse"];
   /** A hike's figures and profile leave out a variant (tools/parcours.ts partielDit): the sentence that says so. */
   profil_partiel?: string;
+  /** What an ONF trail's figures count or leave out (tools/marche.ts chiffresDits). */
+  chiffres_dits?: string;
   /** The other trace: the hikes an ONF trail is part of, or nothing. */
   randonnees: { nom: string; slug: string }[];
   /** A hike's ONF trails closed now, and those whose state is not known. */
@@ -1125,6 +1139,8 @@ export { toLineM } from "../geo.js";
 
 /** An open trail's state in its copy; the page adds the map's date (web/domains.ts, tracePage). */
 export const OUVERT_ONF = "Ouvert d'après l'ONF";
+/** The same for a trail open on a part only: the page links the map at its end. */
+export const OUVERT_PARTIE_ONF = `${onf.majuscule(onf.OUVERT_EN_PARTIE)}, d'après l'ONF`;
 /** « la carte de l'ONF du 24/11 », from a trail's sentence off the map (horsCarte). */
 const HORS_CARTE = (h: HorsCarte) => /la carte de l'ONF(?: du \d\d\/\d\d)?/.exec(h.texte)![0];
 
@@ -1140,26 +1156,29 @@ export function noticeOf(troncons: { cause?: string; info?: string }[]): string 
 }
 
 /**
- * An ONF trail's sections in the order one walks them (traces.enChaine), from the end nearest to where its first section
- * starts, and their relief: the profile, the figures and the GPX all come from this one series.
- */
-export function enOrdre(tr: traces.TraceOnf): { troncons: traces.Troncon[]; relief?: Relief } {
-  const { chaine, ecarts_km } = traces.enChaine(tr.troncons, tr.troncons[0]?.points[0]);
-  return { troncons: chaine, relief: reliefOf(chaine.map((x) => x.points), ecarts_km) };
-}
-
-/**
  * The figures of a trace: from its relief when its altitudes were read (the series of its profile, so that climb minus
  * descent is its arrival minus its start), none when that series is broken, else those of the bundle.
  */
 function chiffres(bundle: { dplus?: number; dmoins?: number; alt_min?: number; alt_max?: number }, relief: Relief | undefined) {
   if (!relief) return { dplus: bundle.dplus, dmoins: bundle.dmoins, alt_min: bundle.alt_min, alt_max: bundle.alt_max };
+  // No single walk: no climb, its altitudes still true.
+  if (relief.casse === "parcours") return { profil_casse: relief.casse, alt_min: relief.alt_min, alt_max: relief.alt_max };
   if (relief.casse) return { profil_casse: relief.casse };
   return { dplus: relief.dplus, dmoins: relief.dmoins, alt_min: relief.alt_min, alt_max: relief.alt_max };
 }
 
+const dits = (t: traces.SentierStats, c: { dplus?: number }) => { const s = chiffresDits({ cas: t.cas, dplus: c.dplus }); return { ...(s && { chiffres_dits: s }), ...((t.cas === "boucle" || t.cas === "reseau") && { sans_ordre: true as const }) }; };
+
 /** A trace's points for its surroundings (tools/parcours.ts), with their altitude. */
 export const ptsOf = (pieces: traces.Point[][]): Pt[][] => pieces.map((x) => x.map((y): Pt => (y.ele != null ? [y.lon, y.lat, y.ele] : [y.lon, y.lat])));
+
+/** Where a closed section of another trail lies on the trail `nom` (src/traces/recouvrements.ts). */
+const recouvrementDe = (x: Recouvert, nom: string) => recouvrements.find((r) => r.sur === nom && r.par === x.par.nom && r.m === x.par.m);
+const pointsDe = (x: Recouvert, nom: string): traces.Point[] => (recouvrementDe(x, nom)?.points ?? []).map(([lon, lat]) => ({ lon, lat }));
+const coupees = (nom: string, xs: Recouvert[]) => hikesThrough(nom).filter((h) => xs.some((x) => recouvrementDe(x, nom)?.suivi.includes(h.slug))).map((h) => h.slug);
+
+/** Without the map's index: a trail with a section without a state, or on which another trail is drawn, is not said open all along. */
+const douteux = (nom: string, troncons: traces.TraceOnf["troncons"]) => troncons.some((x) => x.statut !== "ouvert") || recouvrements.some((r) => r.sur === nom);
 
 /** An ONF trail: its line and state read from the ONF, its altitudes from the IGN. */
 export async function buildTrail(cache: Cache, t: { nom: string } & traces.SentierStats, now = new Date()): Promise<TraceAnswer> {
@@ -1173,7 +1192,7 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
   if (got instanceof Error && !hors) throw got;
   const tr = got instanceof Error ? null : (got as traces.TraceOnf);
   if (hors) {
-    const ordre = tr ? enOrdre(tr) : undefined;
+    const ordre = tr ? marcheOnf(t, tr.troncons) : undefined;
     const pieces = ordre ? ordre.troncons.map((x) => x.points) : [];
     const m = traces.measure(pieces);
     const c = chiffres({ dplus: t.dplus ?? m.dplus, dmoins: t.dmoins ?? m.dmoins, alt_min: t.alt_min ?? m.alt_min, alt_max: t.alt_max ?? m.alt_max }, ordre?.relief);
@@ -1187,7 +1206,8 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
       ferme: false,
       troncons: [],
       lignes: pieces.map((x) => lineOf(x, "inconnu")),
-      profil: tr && !c.profil_casse ? profileOf(pieces) : [],
+      ...dits(t, c),
+      profil: ordre && !c.profil_casse ? profileOf(ordre.pieces) : [],
       randonnees: hikesThrough(t.nom),
       fermes: [],
       inconnus: [],
@@ -1199,13 +1219,18 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
     };
   }
   if (!tr) throw new Error(`trace absente : ${t.nom}`);
-  const ordre = enOrdre(tr);
+  const ordre = marcheOnf(t, tr.troncons);
   const pieces = ordre.troncons.map((x) => x.points);
   const m = traces.measure(pieces);
   const c = chiffres({ dplus: t.dplus ?? m.dplus, dmoins: t.dmoins ?? m.dmoins, alt_min: t.alt_min ?? m.alt_min, alt_max: t.alt_max ?? m.alt_max }, ordre.relief);
-  const shut = tr.troncons.filter((x) => x.statut === "fermé");
-  const open = tr.troncons.some((x) => x.statut === "ouvert");
-  const states = [...new Map(tr.troncons.map((x) => [`${x.statut}|${x.cause ?? ""}`, { etat: x.statut, cause: x.cause, precision: x.info }])).values()];
+  const recouverts = carte?.recouverts?.[t.slug] ?? [];
+  const reste = carte?.restes?.[t.slug];
+  const shut: { cause?: string; info?: string }[] = [...tr.troncons.filter((x) => x.statut === "fermé"), ...recouverts];
+  const open = onf.enPartieFerme([...tr.troncons, ...recouverts.map((x) => ({ statut: "fermé", par: x.par }))]) || tr.troncons.some((x) => x.statut === "ouvert");
+  // Sections without a state all drawn on the open or closed ones (Sentier du Grand Bord): nothing of the trail lacks one.
+  const connus = tr.troncons.filter((x) => x.statut === "ouvert" || x.statut === "fermé");
+  const couvert = !!carte?.restes && !reste && connus.some((x) => x.statut === "ouvert");
+  const states = [...new Map((couvert ? connus : tr.troncons).map((x) => [`${x.statut}|${x.cause ?? ""}`, { etat: x.statut, cause: x.cause, precision: x.info }])).values()];
   return {
     nom: t.nom,
     slug: t.slug,
@@ -1214,11 +1239,19 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
     ...c,
     etat: shut.length
       ? onf.nuance(shut[0], now) ? `${onf.motifs(shut[0], now).join(" · ")}${open ? ", en partie" : ""}` : closedState(shut[0].cause, shut[0].info, open)
-      : open ? OUVERT_ONF : noticeOf(tr.troncons) ?? "Hors gestion ONF : état non connu",
+      : open ? (reste || (!carte && douteux(t.nom, tr.troncons)) ? OUVERT_PARTIE_ONF : OUVERT_ONF) : noticeOf(tr.troncons) ?? (tr.troncons.some((x) => x.statut === "hors gestion ONF") ? "Hors gestion ONF : état non connu" : "État non connu"),
+    ...(reste && { reste }),
     ferme: shut.length > 0,
-    troncons: states,
-    lignes: ordre.troncons.map((x) => lineOf(x.points, x.statut)),
-    profil: c.profil_casse ? [] : profileOf(pieces),
+    troncons: [...states, ...recouverts.map((x) => {
+      const slug = traces.SENTIERS[x.par.nom]?.slug;
+      return { sentier: x.par.nom, etat: "fermé", cause: x.cause, precision: x.info, ...(slug && { page: `/sentiers/${slug}` }), par: x.par };
+    })],
+    // Closed under another name only: the hikes that follow that stretch, or that closed trail.
+    ...(recouverts.length && !tr.troncons.some((x) => x.statut === "fermé") && { coupees: coupees(t.nom, recouverts) }),
+    // The closed stretch over the trail's own line.
+    lignes: [...ordre.troncons.filter((x) => !couvert || x.statut === "ouvert" || x.statut === "fermé").map((x) => lineOf(x.points, x.statut)), ...recouverts.map((x) => lineOf(pointsDe(x, t.nom), "fermé"))],
+    ...dits(t, c),
+    profil: c.profil_casse ? [] : profileOf(ordre.pieces),
     randonnees: hikesThrough(t.nom),
     fermes: [],
     inconnus: [],
@@ -1240,7 +1273,7 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
   const c = chiffresRandonnee(r);
   const slugOf = (nom: string) => traces.SENTIERS[nom]?.slug;
   const troncons = (row?.troncons_onf ?? r.sentiers_onf.map((sentier) => ({ sentier, etat: "inconnu" as const, cause: undefined, precision: undefined })))
-    .map((x) => ({ sentier: x.sentier, etat: x.etat as string, cause: x.cause, precision: x.precision, page: slugOf(x.sentier) && `/sentiers/${slugOf(x.sentier)}` }));
+    .map((x) => ({ sentier: x.sentier, etat: x.etat as string, cause: x.cause, precision: x.precision, ...("a_savoir" in x && x.a_savoir ? { a_savoir: x.a_savoir } : {}), page: slugOf(x.sentier) && `/sentiers/${slugOf(x.sentier)}` }));
   const fermes = troncons.filter((x) => x.etat === "fermé");
   // « Y aller » to the start (the white dot of the map): never without the ONF's map, past a closed trail or by a
   // closed forest road.
@@ -1300,13 +1333,15 @@ export function closedState(cause: string | undefined, info: string | undefined,
 
 /** An ONF trail's GPX: its state when downloaded in the description, the ONF as author. */
 export async function trailGpx(cache: Cache, origin: string, t: { nom: string } & traces.SentierStats, now = new Date()): Promise<string> {
-  const tr = (await traces.traceOnf(cache, t)).value;
+  const [{ value: tr }, carte] = await Promise.all([traces.traceOnf(cache, t), repere(cache).catch(() => null)]);
+  const recouverts = carte?.value.recouverts?.[t.slug] ?? [];
   // The sections and the figures of the page: in the order one walks them, the figures of their relief.
-  const ordre = enOrdre(tr);
+  const ordre = marcheOnf(t, tr.troncons);
   const shut = ordre.troncons.filter((x) => x.statut === "fermé");
   const etat = shut.length
     ? onf.nuance(shut[0], now) ? onf.motifs(shut[0], now).join(" · ") : `FERMÉ${shut[0].cause ? ` (${shut[0].cause})` : ""}${shut[0].info ? `, ${shut[0].info}` : ""}`
-    : tr.troncons.some((x) => x.statut === "ouvert") ? "ouvert" : "hors gestion ONF, état non connu";
+    : recouverts.length ? `EN PARTIE FERMÉ. ${recouverts.map(onf.recouvertDit).join(" ").replace(/\.$/, "")}`
+    : tr.troncons.some((x) => x.statut === "ouvert") ? (carte?.value.restes?.[t.slug] || (!carte && douteux(t.nom, tr.troncons)) ? onf.OUVERT_EN_PARTIE : "ouvert") : `${tr.troncons.some((x) => x.statut === "hors gestion ONF") ? "hors gestion ONF, " : ""}état non connu`;
   return traces.gpx({
     nom: t.nom,
     description: `${t.nom}, sentier de l'ONF à La Réunion : ${figures({ km: t.km, ...chiffres(t, ordre.relief) })}. État d'après la carte de l'ONF le ${stamp(now)} : ${etat}. ` +
@@ -1314,7 +1349,10 @@ export async function trailGpx(cache: Cache, origin: string, t: { nom: string } 
     page: `${origin}/sentiers/${t.slug}`,
     auteur: "ONF La Réunion",
     pieces: ordre.troncons.map((x) => x.points),
-    waypoints: shut.map((x) => closedPoint(t.nom, x.cause, x.info, x.points[0], now)),
+    waypoints: [
+      ...shut.map((x) => closedPoint(t.nom, x.cause, x.info, x.points[0], now)),
+      ...recouverts.map((x) => closedPoint(x.par.nom, x.cause, x.info, pointsDe(x, t.nom)[0], now)),
+    ],
     now,
   });
 }

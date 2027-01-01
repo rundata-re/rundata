@@ -29,12 +29,10 @@ export interface BoutsSentier {
   forme: Forme;
   bouts: Bout[];
   retours: Retour[];
-  /** A way back was found, not given: the trail has a variant, so the loop has no single length. */
-  variante?: true;
 }
 
 type BoutBrut = [number, number, number[], string?, number?];
-type Brut = [Forme, BoutBrut[], [number, number | null, number[], number[]][], 1?];
+type Brut = [Forme, BoutBrut[], [number, number | null, number[], number[]][]];
 const TRACES = data.traces as unknown as Brut[];
 const AT = new Map(data.sentiers.map((s, i) => [s, i]));
 const voie = (i: number): Voie => (i < 0 ? { route: data.routes[-1 - i] } : { slug: data.sentiers[i] });
@@ -42,12 +40,11 @@ const voie = (i: number): Voie => (i < 0 ? { route: data.routes[-1 - i] } : { sl
 export function boutsSentier(slug: string): BoutsSentier | undefined {
   const i = AT.get(slug);
   if (i == null) return undefined;
-  const [forme, bouts, retours, variante] = TRACES[i];
+  const [forme, bouts, retours] = TRACES[i];
   return {
     forme,
     bouts: bouts.map(([lon, lat, touche, nom, m]) => ({ lon, lat, touche: touche.map(voie), ...(nom != null && m != null ? { route: { nom, m } } : {}) })),
     retours: retours.map(([km, dplus, par, prend]) => ({ km, ...(dplus != null ? { dplus } : {}), par: par.map(voie), prend: prend.map(voie) })),
-    ...(variante && { variante: true as const }),
   };
 }
 

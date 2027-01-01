@@ -60,12 +60,12 @@ describe("les deux bouts d'un sentier", () => {
     expect(retourDit(route)).not.toContain("fermé");
   });
 
-  it("un sentier à variante : un retour existe, sa longueur n'est pas connue, jamais « ne trouve pas de boucle »", () => {
-    for (const s of ["la-nouvelle-maison-laclos", "sentier-des-trous-blancs"]) {
+  it("un sentier qui a une boucle en chemin : jamais « n'est pas une boucle », ni de retour", () => {
+    for (const s of ["sentier-du-gol", "sentier-botanique-de-notre-dame-de-la-paix"]) {
       const b = bouts(s, ligne(s))!;
-      expect(b, s).toMatchObject({ sans_retour: "variante" });
-      expect(plat(retourDit(b)), s).toContain("Un retour existe sur la carte de l'ONF, mais ce sentier a une variante : la longueur de la boucle n'est pas connue, elle n'est pas proposée ici.");
-      expect(retourDit(b), s).not.toMatch(/ne trouve pas de boucle|Un retour à pied/);
+      expect(b, s).toMatchObject({ en_chemin: true });
+      expect(b.retour ?? b.sans_retour, s).toBeUndefined();
+      expect(plat(retourDit(b)), s).toMatch(/^Ce sentier a une boucle en chemin\. Ses deux bouts sont à [\d,]+ k?m l'un de l'autre à vol d'oiseau\. L'ONF ne dit pas de quel bout partir\.$/);
     }
   });
 

@@ -19,6 +19,8 @@ export interface EtatsCarte {
   /** The forest roads closed to traffic, by name. */
   routes_fermees?: string[];
   hors: Record<string, unknown>;
+  /** The slugs of the trails open on a part only, the rest without a state. */
+  restes?: Record<string, unknown>;
 }
 
 /** A point of a trace: longitude, latitude and, when the IGN gave it, altitude. */
@@ -46,8 +48,8 @@ export interface Relief {
   dmoins: number;
   alt_min: number;
   alt_max: number;
-  /** Why its figures are not said: a gap between two of its sections, a jump between two points, a kilometre too steep. */
-  casse?: "écart" | "saut" | "pente";
+  /** Why its figures are not said: a gap between two of its sections, a jump between two points, a kilometre too steep; « parcours », no single walk (tools/marche.ts), its altitudes still true. */
+  casse?: "écart" | "saut" | "pente" | "parcours";
 }
 
 // Climb and descent count from one turning point to the next once past this, as traces.measure does.
@@ -223,11 +225,13 @@ export interface Parcours {
    * The ONF trails, open or closed on the same map, within AUTOUR_KM of the trace, the nearest first, at most AUTOUR_MAX;
    * missing when the map's index was not read.
    */
-  autour?: { nom: string; slug: string; km: number; etat: "ouvert" | "fermé" | "en partie fermé" }[];
+  autour?: { nom: string; slug: string; km: number; etat: "ouvert" | "ouvert en partie" | "fermé" | "en partie fermé" }[];
   /** How many there are within AUTOUR_KM, and how many of them closed, the list being cut. */
   autour_nombre?: number;
   autour_fermes?: number;
   autour_en_partie?: number;
+  /** Open on a part only, the rest without a state. */
+  autour_ouverts_en_partie?: number;
   /** The ONF's reception areas within AIRES_KM, the nearest first, at most AIRES_MAX. */
   aires: { nom: string; km: number }[];
   /** An ONF trail's ends, what touches them and the way back (tools/bouts.ts); missing for a hike or a trace drawn again. */
@@ -303,8 +307,9 @@ function autourOf(slug: string, index: EtatsCarte & { fermes: string[]; sans_eta
   const horsSlugs = new Set(Object.keys(index.hors).map((n) => traces.SENTIERS[n]?.slug));
   const near = voisins(slug)
     .filter((v) => v.km <= AUTOUR_KM && !sans.has(v.slug) && !horsSlugs.has(v.slug) && traces.sentier(v.slug))
-    .map((v) => ({ nom: traces.sentier(v.slug)!.nom, slug: v.slug, km: v.km, etat: fermes.has(v.slug) ? ("fermé" as const) : enPartie.has(v.slug) ? ("en partie fermé" as const) : ("ouvert" as const) }));
-  return { autour: near.slice(0, AUTOUR_MAX), autour_nombre: near.length, autour_fermes: near.filter((x) => x.etat === "fermé").length, autour_en_partie: near.filter((x) => x.etat === "en partie fermé").length };
+    .map((v) => ({ nom: traces.sentier(v.slug)!.nom, slug: v.slug, km: v.km, etat: fermes.has(v.slug) ? ("fermé" as const) : enPartie.has(v.slug) ? ("en partie fermé" as const) : index.restes?.[v.slug] ? ("ouvert en partie" as const) : ("ouvert" as const) }));
+  const partiels = near.filter((x) => x.etat === "ouvert en partie").length;
+  return { autour: near.slice(0, AUTOUR_MAX), autour_nombre: near.length, autour_fermes: near.filter((x) => x.etat === "fermé").length, autour_en_partie: near.filter((x) => x.etat === "en partie fermé").length, ...(partiels && { autour_ouverts_en_partie: partiels }) };
 }
 
 /**

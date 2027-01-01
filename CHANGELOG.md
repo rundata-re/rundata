@@ -4,6 +4,10 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 <!-- Généré à partir de src/nouveautes.ts par `npm run changelog` : modifier la liste là-bas. -->
 
+## Samedi 2 janvier 2027
+
+- Confidentialité : la page dit ce que Waze et Google reçoivent quand vous affichez la carte Waze de la page Circulation.
+
 ## Vendredi 1er janvier 2027
 
 - Accueil : sur la carte, une autre station prend le relais quand celle du littoral, du cirque ou de la plaine ne mesure plus.

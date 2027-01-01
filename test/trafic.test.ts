@@ -5,6 +5,8 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import * as carburants from "../src/providers/carburants.js";
 import type { Fil, Info } from "../src/providers/actualites.js";
 import { buildTrafic, roadNewsNow, withRoadNews } from "../src/web/data.js";
+import { legalPage } from "../src/web/legal-page.js";
+import { scriptsEnLigne } from "../src/web/securite.js";
 import { traficPage } from "../src/web/trafic.js";
 import { islandMap, ownIds } from "../src/web/map.js";
 import { doubleIds } from "./cartes.js";
@@ -39,6 +41,22 @@ describe("circulation", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     horsWorker();
+  });
+
+  it("has its Waze map told on /confidentialite: the button that loads it, who receives what, nothing before", async () => {
+    const page = await (await handle(new Request("https://rundata.re/trafic", BOT), cache())).text();
+    const bouton = page.match(/<button type="button" id="wz-go"[^>]*>(?:<svg.*?<\/svg>)?([^<]+)<\/button>/s)![1];
+    expect(legalPage("https://rundata.re", "confidentialite")).toContain(
+      `<p id="waze">Si vous appuyez sur «\u00a0${bouton}\u00a0» sur la page de la circulation, votre navigateur charge la carte de Waze (<span class="adrweb">embed.<wbr class="adr">waze.<wbr class="adr">com</span>). ` +
+        "Google et Waze reçoivent alors votre adresse IP, et peuvent garder des cookies et d'autres données dans votre navigateur\u00a0; rundata.re n'en pose aucun. " +
+        "Waze apprend aussi que vous venez de rundata.re. Rien n'est chargé tant que vous n'appuyez pas sur ce bouton.</p>",
+    );
+    // What the last two sentences rest on: Waze's address is only in the script, set by the click, and the frame sends the site's name, not the page.
+    expect(page).not.toContain("<iframe");
+    const fois = (t: string) => t.split("embed.waze.com").length - 1;
+    expect(fois(page)).toBe(1);
+    expect(fois(scriptsEnLigne(page).join("\n"))).toBe(1);
+    expect(page).toContain('f.referrerPolicy="strict-origin-when-cross-origin"');
   });
 
   it("says plainly it has no traffic data, and points to the Région's official map first, Waze's only below it", async () => {

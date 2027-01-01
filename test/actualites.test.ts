@@ -423,6 +423,59 @@ describe("actualités", () => {
     ]) expect(sujetsOf(titre + suite, titre), titre).toContain("mobilisation");
   });
 
+  it("says no « mobilisation » for people stuck somewhere, but for a road or an access blocked (02/01/2027)", () => {
+    // Freedom, 01/01/2027 at 16:25, its headline and the start of its lead: first answer to « il y a des blocages ? ».
+    const ascenseur = "Le Tampon : plusieurs personnes, dont un enfant de 4 ans, bloquées plus de 30 minutes dans un ascenseur ce 1er janvier";
+    const suite = " Grosse frayeur cet après-midi à la résidence Quartz, au Tampon. À la suite d’un repas en famille, quatre personnes se sont retrouvées piégées à l’intérieur d’un ascenseur en panne, déclenchant un vif moment d’inquiétude parmi leurs proches.";
+    expect(sujetsOf(ascenseur + suite, ascenseur)).toEqual([]);
+    // Built for this test.
+    for (const [titre, suite] of [
+      ["Bloqués dans un ascenseur au Chaudron, ils attendent deux heures", ""],
+      ["Ascenseur en panne : cinq personnes bloquées", ""],
+      ["Téléphérique Papang : des passagers bloqués vingt minutes dans une cabine", ""],
+      ["Saint-Denis : un ascenseur bloqué, une famille secourue par les pompiers", " Les occupants sont restés bloqués une heure."],
+      ["Un enfant bloqué dans une voiture en plein soleil", ""],
+      ["Cilaos : deux randonneurs bloqués sur un sentier, secourus par hélicoptère", ""],
+      ["Une famille bloquée dans une ravine à Saint-Joseph", ""],
+      ["Salazie : un homme bloqué en falaise", ""],
+      ["Inondations : une famille bloquée par la montée des eaux", ""],
+      ["Frayeur au Tampon", " Quatre personnes sont restées bloquées dans un ascenseur."],
+    ]) expect(sujetsOf(titre + suite, titre), titre).not.toContain("mobilisation");
+    // A road, an access, drivers held up, or who blocks: kept. So is what leaves a doubt.
+    for (const [titre, suite] of [
+      ["Saint-Denis : le rond-point du Chaudron bloqué", ""],
+      ["Saint-Paul : les transporteurs bloquent le rond-point de Savanna", ""],
+      ["Route bloquée à Saint-Leu", ""],
+      ["Accès bloqué au port", ""],
+      ["Des automobilistes bloqués par un barrage", ""],
+      ["Des automobilistes bloqués dans leur voiture depuis 5 heures du matin", ""],
+      ["Des familles bloquées dans leur voiture sur la route du Littoral", ""],
+      ["Des passagers bloqués à l'aéroport", ""],
+      ["Des personnes bloquées par des agriculteurs dans une ravine", ""],
+      ["Un homme bloqué dans sa voiture par des agriculteurs", ""],
+      ["Des habitants bloqués à la Rivière des Galets", ""],
+      ["Des habitants bloqués dans la Ravine des Cabris", ""],
+      ["Ascenseur social : la route du lycée bloquée", ""],
+      ["Téléphérique bloqué à Saint-Denis", ""],
+      // An article that says both.
+      [ascenseur, " Dans la même commune, la route de la Plaine reste bloquée."],
+      [ascenseur, " Les automobilistes sont toujours bloqués à l'entrée de la ville."],
+      [ascenseur, " Des manifestants occupent la résidence."],
+    ]) expect(sujetsOf(titre + suite, titre), titre + suite).toContain("mobilisation");
+  });
+
+  it("files no lift nor vehicle « en panne » under water and power (02/01/2027)", () => {
+    for (const t of ["Un ascenseur en panne au Tampon", "Panne d'ascenseur : les locataires excédés", "Une voiture tombée en panne sur la quatre-voies", "L'ascenseur est toujours en panne"]) expect(sujetsOf(t, t), t).not.toContain("eau");
+    // A word repeated on purpose takes no longer than another text.
+    for (const mot of ["reste", "bloque", "dans", "personne", "ascenseur"]) {
+      const t = `${`${mot} `.repeat(60)}en panne`;
+      const t0 = performance.now();
+      sujetsOf(t, t);
+      expect(performance.now() - t0, mot).toBeLessThan(500);
+    }
+    for (const t of ["Panne d'électricité à Saint-Leu : les ascenseurs à l'arrêt", "Une panne prive 3 000 foyers de courant", "Saint-Louis : station de pompage en panne", "Les Avirons : la panne proviendrait d'un défaut de communication"]) expect(sujetsOf(t, t), t).toContain("eau");
+  });
+
   it("says « mobilisé » of people in a protest only, whoever writes it (17/12/2026)", () => {
     // Built for this test: people and means at work, in a medium's headline.
     for (const t of [
@@ -994,7 +1047,7 @@ describe("actualités", () => {
   // A change that keeps something else (a link, a field, a medium, a filter) changes it: add its fingerprint here and
   // raise SOURCE_REVISION["actualites:fil"] (and RENDU_REVISION.actualites), so that the entry read by the old code is
   // read again after the deploy. A fixture changed alone: add its fingerprint and raise the number all the same.
-  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8", "0bef043421536b8b", "b214138caa423eb5", "6c7779c340d2cb0c"];
+  const FIL = ["b7e88ffb49a93884", "44c0eb346a5da96e", "95031bc5918208dd", "d177bf8851fdca3e", "e8416969f0a2d8cc", "3091f8c4c8a956ed", "257b273333650345", "69195050c2791723", "dcf1a479d2810ca3", "a79102468fde6006", "ea2fd4bd49be75b4", "e67521815e8d3c38", "f0c3ca5108027054", "39702ef46071dc7d", "6506703a95d80f3c", "a9e3b953338b7bb8", "0bef043421536b8b", "b214138caa423eb5", "6c7779c340d2cb0c", "773526a46c400a90"];
 
   it("keeps, from the same pages, what its revision says: one fingerprint per revision of actualites:fil", async () => {
     const { value } = await fil(cache(), NOW);
@@ -1011,7 +1064,9 @@ describe("actualités", () => {
     const enseignants = "Mobilisation des parents contre le manque d'enseignants";
     // Since revision 19, with an insurance against riots (Imaz Press, 30/12/2026).
     const garantie = "Une nouvelle garantie émeute obligatoire dans les contrats d'assurance dès le 1er janvier";
-    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers), sujetsOf(cyber, cyber), sujetsOf(enseignants, enseignants), sujetsOf(garantie, garantie)])).digest("hex").slice(0, 16);
+    // Since revision 20, with people stuck in a lift (Freedom, 01/01/2027).
+    const coinces = "Le Tampon : plusieurs personnes, dont un enfant de 4 ans, bloquées plus de 30 minutes dans un ascenseur ce 1er janvier";
+    const now = createHash("sha256").update(JSON.stringify([value, sujetsOf(juge, juge), sujetsOf(alcool), sujetsOf(edf), sujetsOf(pompiers, pompiers), sujetsOf(cyber, cyber), sujetsOf(enseignants, enseignants), sujetsOf(garantie, garantie), sujetsOf(coinces, coinces)])).digest("hex").slice(0, 16);
     expect(FIL).toHaveLength(SOURCE_REVISION["actualites:fil"]);
     expect(new Set(FIL).size).toBe(FIL.length);
     expect(now, "ce que garde actualites:fil a changé : ajoute son empreinte à FIL et monte SOURCE_REVISION").toBe(FIL.at(-1));

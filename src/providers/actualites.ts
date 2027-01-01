@@ -425,6 +425,28 @@ function sansEmeuteNommee(t: string): string {
   const annee = new Date().getUTCFullYear();
   return t.replace(EMEUTE_NOMMEE, ",").replace(EMEUTE_DATEE, (m, a) => (Number(a) < annee ? "," : m));
 }
+// People stuck somewhere are no blockade: « plusieurs personnes, dont un enfant de 4 ans, bloquées plus de 30 minutes dans
+// un ascenseur » (Freedom, 01/01/2027), walkers on a path or in a ravine, a family the water surrounds. Said of a lift or
+// a cabin, or of persons (never drivers, held up by a barrage too) in a closed or wild place, with no word of a road or
+// an access between them and no one named as blocking them (« par des agriculteurs »). In doubt « bloqué » stays a blockade.
+const VOIE = String.raw`routes?|rn|rue|rues|boulevards?|avenues?|chemins?|voies?|ronds? points?|carrefours?|ponts?|radiers?|echangeurs?|acces|circulation|trafic|axes?|entrees?|ports?|depots?|sites?|usines?|barrages?|automobilistes|conducteurs|usagers|transporteurs|camions?|tracteurs?`;
+const MOTS = (n: number) => String.raw`(?: (?!(?:${VOIE}|par)\b)\w+){0,${n}}?`;
+const CABINE = String.raw`(?:ascenseurs?(?! social)|monte charges?|telepheriques?|telecabines?|cabines?|nacelles?)`;
+const PERSONNES = String.raw`(?:personnes?|enfants?|bebes?|fillettes?|garcons?|ados?|adolescente?s?|jeunes?|hommes?|femmes?|familles?|couples?|touristes?|vacanciers?|visiteurs?|habitants?|occupants?|passager\w*|randonneu\w*|promeneu\w*|marcheu\w*|traileu\w*|grimpeu\w*|\w+genaires?|trentenaires?)`;
+const LIEU_CLOS = String.raw`(?:(?:dans|sur) (?:une?|la|le|l|les|des|leurs?|sa|son) (?:voitures?|vehicules?|habitacle|sentiers?|grottes?|falaises?|remparts?|paroi|arbres?|toits?|canyon|(?:ravine|riviere)(?! (?:des?|du|d|a|st|saint|sainte|blanche|creuse)\b))|dans une (?:ravine|riviere)|en (?:pleine )?(?:falaise|montagne|ravine|mer))\b(?!(?: \w+){0,6}? (?:${VOIE})\b)`;
+const EAUX = String.raw`par (?:(?:la|les|l|une) )?(?:montee des eaux|crue|eaux|inondations?)\b`;
+// Who or what may follow « par »: the rescue and the weather, never who blocks.
+const SANS_AUTEUR = String.raw`(?!${MOTS(6)} par (?!(?:(?:la|le|les|l|des|un|une|du|leurs?) )?(?:pompiers|sapeurs|secours|sauveteurs|secouristes|gendarmes?|policiers|pghm|helicoptere|technicien|panne|coupure|montee|crue|eaux|pluies?|inondations?|nuit|brouillard)\b))`;
+const COINCES = new RegExp(String.raw`\b(?:(?<=\b${CABINE}${MOTS(8)} ${PERSONNES}${MOTS(5)} |\bascenseurs?${MOTS(3)} )bloquee?s?\b${SANS_AUTEUR}|bloquee?s?\b(?=${MOTS(7)} (?:dans|en) (?:(?:une?|la|le|l|les|des|cet|cette) )?${CABINE}\b)${SANS_AUTEUR}|(?<=\b${PERSONNES}${MOTS(8)} )bloquee?s?\b(?:(?=${MOTS(6)} ${LIEU_CLOS})${SANS_AUTEUR}|(?= ${EAUX})))`, "g");
+// The rest of the article on them (« les occupants sont restés bloqués une heure »): not a road's nor a driver's.
+const ENCORE_COINCES = new RegExp(String.raw`(?<!\b(?:${VOIE})\b(?: \w+){0,6} )\bbloquee?s?\b(?!${MOTS(4)} (?:${VOIE})\b)${SANS_AUTEUR}`, "g");
+/** A text's sentences, normalised, without the « bloqué » said of people stuck in it. */
+function sansCoinces(textes: string[]): string[] {
+  if (!textes.some((t) => t.includes("bloque"))) return textes;
+  const sans = textes.map((t) => t.replace(COINCES, ","));
+  return sans.some((t, i) => t !== textes[i]) ? sans.map((t) => t.replace(ENCORE_COINCES, ",")) : textes;
+}
+
 // The words that say people in the streets or roads blocked wherever they are in the lead; « mobilisation » alone says
 // it in the headline only: « Cette mobilisation s'inscrivait dans le cadre du 37e anniversaire de la Convention
 // internationale des droits de l'enfant » (Freedom, 22/11/2026, 700 children at a day on their rights in Bras-Panon).
@@ -448,9 +470,10 @@ const phrases = (s: string) => s.split(/(?<=[.!?…])\s+/);
 /** Whether a headline and its lead say people in the streets or roads blocked, now or that day: a headline alone, else a sentence of the lead. */
 function dansLaRue(text: string, titre = text): boolean {
   if (JUSTICE.test(titre.toLowerCase())) return EN_COURS.test(normalize(text));
-  const t = sansEmeuteNommee(normalize(titre));
+  const suite = phrases(text.startsWith(titre) ? text.slice(titre.length) : text);
+  const [t, ...reste] = sansCoinces([titre, ...suite].map((p) => sansEmeuteNommee(normalize(p))));
   if (MOBILISES_RE.test(t) || MOBILISATION_RE.test(t)) return true;
-  return phrases(text.startsWith(titre) ? text.slice(titre.length) : text).some((p) => (JUSTICE.test(p.toLowerCase()) ? EN_COURS : MOBILISES_RE).test(sansEmeuteNommee(normalize(p))));
+  return reste.some((p, i) => (JUSTICE.test(suite[i].toLowerCase()) ? EN_COURS : MOBILISES_RE).test(p));
 }
 
 /** The subjects, for the questions people ask on a day like this. */
@@ -460,7 +483,8 @@ export const SUJETS: { id: string; nom: string; re: RegExp }[] = [
   // « Vigilance » with its colour or a word of the weather only: « le CROS prône la vigilance » is no weather (24/10/2026).
   { id: "meteo", nom: "météo et cyclones", re: new RegExp(`\\b(?:${WEATHER}|vigilance (?:jaune|orange|rouge|violette|meteo\\w*|cyclon\\w*|fortes?)|alerte cyclonique)\\b`) },
   { id: "volcan", nom: "volcan et séismes", re: /\b(?:volcan\w*|eruption\w*(?! (?:de joie|cutanee)\b)|fournaise|dolomieu|seisme\w*|sismi\w*|enclos)\b/ },
-  { id: "eau", nom: "eau et électricité", re: /\b(?:eau potable|coupures?(?! de presse\b)|robinet|citernes?|secheresse|ne buvez pas|ne pas boire|edf|electricite|delestage\w*|pannes?)\b/ },
+  // Not a lift nor a vehicle « en panne » (Freedom, 01/01/2027).
+  { id: "eau", nom: "eau et électricité", re: /\b(?:eau potable|coupures?(?! de presse\b)|robinet|citernes?|secheresse|ne buvez pas|ne pas boire|edf|electricite|delestage\w*|(?<!\b(?:ascenseurs?|voitures?|vehicules?|camions?|bus)(?: (?:est|sont|tombee?s?|restent|restee?s?|toujours)){0,3} en )pannes?(?! (?:d |de l |des )ascenseurs?\b))\b/ },
   // Not « une enquête publique » nor « le tribunal administratif », procedures of a project, not crimes (19/11/2026).
   { id: "securite", nom: "faits divers et sécurité", re: /\b(?:incendi\w*|feux(?! d artifices?\b)|police\w*|gendarm\w*|interpell\w*|tribunal(?! administratif)|proces|agression\w*|vols?(?! (?:vers|pour|directs?|reguliers?|d air)\b)|meurtre\w*|enquete(?! publique)|secours|pompiers|braconnage)\b/ },
   { id: "sante", nom: "santé", re: /\b(?:sante|chu|hopita\w*|ars|epidemie|dengue|chikungunya|leptospirose|vaccin\w*|cancer|avc)\b/ },

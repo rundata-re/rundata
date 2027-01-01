@@ -57,10 +57,10 @@ export function relief(x: { dplus?: number; dmoins?: number; alt_min?: number; a
 }
 
 const filtering = (f?: Filtre): f is Filtre => !!f && (f.longueur_min_km != null || f.longueur_max_km != null || f.denivele_max_m != null);
-/** `dp`: the trace's climb() */
+/** `dp`: the trace's climb(). A length not known (0 km, a « bout ») passes no length filter. */
 export const fits = (f: Filtre | undefined, km: number, dp?: number) =>
   !filtering(f) ||
-  ((f.longueur_min_km == null || km >= f.longueur_min_km) && (f.longueur_max_km == null || km <= f.longueur_max_km) && (f.denivele_max_m == null || (dp != null && dp <= f.denivele_max_m)));
+  ((f.longueur_min_km == null || (km > 0 && km >= f.longueur_min_km)) && (f.longueur_max_km == null || (km > 0 && km <= f.longueur_max_km)) && (f.denivele_max_m == null || (dp != null && dp <= f.denivele_max_m)));
 const PROPOSALS_MAX = 15;
 // The ONF's reception areas said with a zone or a trail: the nearest, at most this many; along a trail, this close.
 const AIRES_MAX = 10;
@@ -761,7 +761,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
       ...(warn ? { avertissement: { message: warn.message, sentiers_fermes: warn.sentiers_fermes } } : {}),
       resume: `${warn ? `${warn.message} ` : ""}${routes.length} itinéraire${routes.length > 1 ? "s" : ""} complet${routes.length > 1 ? "s" : ""} et ${open.length} sentier${open.length > 1 ? "s" : ""} ouvert${open.length > 1 ? "s" : ""} de l'ONF${enPartie(open.filter((x) => carte.restes?.[x.nom]).length)} correspondent (listes limitées à ${PROPOSALS_MAX}). Préciser un lieu (cirque, commune, sommet) pour choisir.`,
       randonnees_avec_trace: routes.map((r) => routeBrief(r, carte, now)),
-      sentiers_ouverts: await Promise.all(open.map(async ({ nom, t }) => ({ sentier: nom, longueur_km: t.km, ...(await chiffresSentier(t)), ...precision(nom), ...resteRow(carte, nom), secteur: (() => { const s = carte.sentiers.find((x) => x.nom === nom && x.points.length); return trailSecteur(nom, s && mid(s)); })(), trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx`, page: `${SITE_URL}/sentiers/${t.slug}` }))),
+      sentiers_ouverts: await Promise.all(open.map(async ({ nom, t }) => ({ sentier: nom, longueur_km: t.km || undefined, ...(await chiffresSentier(t)), ...precision(nom), ...resteRow(carte, nom), secteur: (() => { const s = carte.sentiers.find((x) => x.nom === nom && x.points.length); return trailSecteur(nom, s && mid(s)); })(), trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx`, page: `${SITE_URL}/sentiers/${t.slug}` }))),
       ...common,
     });
   }
@@ -781,7 +781,10 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
 
   // The forest roads, all or named; a name that no road has may still be a place (« routes forestières à Cilaos »).
   const asked = roadsAsked(carte.routes, lieu);
-  if (asked && !("introuvable" in asked && !asked.code)) return roadsAnswer(asked, carte.routes, common, fireSentence);
+  // So is a code that a trail bears and no road (« Route Forestière du Gol (RF61) », closed): the trail is the answer.
+  const codeDeSentier = asked && "introuvable" in asked && asked.code && carte.sentiers.some((s) => new RegExp(`\\(${asked.introuvable.replace("RF", "RF0*")}\\)`).test(s.nom));
+  if (codeDeSentier) lieu = lieu.replace(/\brf\s+(?=\d)/i, "RF");
+  if (asked && !codeDeSentier && !("introuvable" in asked && !asked.code)) return roadsAnswer(asked, carte.routes, common, fireSentence);
 
   const q = normalize(lieu);
   const cirqueKey = Object.keys(CIRQUES).find((k) => q.split(" ").includes(k));
@@ -957,7 +960,7 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
       }),
       sentiers_ouverts: await Promise.all(ordered.slice(0, OPEN_MAX).map(async (nom) => {
         const t = traces.SENTIERS[nom];
-        return t ? { sentier: nom, longueur_km: t.km, ...(await chiffresSentier(t)), ...precision(nom), ...resteRow(carte, nom), trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx` } : { sentier: nom, longueur_km: trailKm(nom, zone!.sentiers.filter((x) => x.nom === nom)) };
+        return t ? { sentier: nom, longueur_km: t.km || undefined, ...(await chiffresSentier(t)), ...precision(nom), ...resteRow(carte, nom), trace_gpx: `${SITE_URL}/sentiers/${t.slug}.gpx` } : { sentier: nom, longueur_km: trailKm(nom, zone!.sentiers.filter((x) => x.nom === nom)) };
       })),
       sentiers_ouverts_en_tout: cut ? ordered.length : undefined,
       hors_gestion_onf: zOther ? others : undefined,

@@ -205,8 +205,8 @@ export function titreSentier(d: { km: number; dplus?: number; troncons: { etat: 
   const etat = court === "ouvert" ? undefined : court;
   const say = (withCommune: boolean, withClimb: boolean) => {
     const paren = [twin, withCommune ? commune : undefined].filter(Boolean).join(", ");
-    const facts = [`${km1(d.km)} km`, withClimb && d.dplus != null && Math.round(d.dplus) > 0 ? `${m(d.dplus)} de montée` : "", etat ?? ""].filter(Boolean).join(", ");
-    return `${nom}${paren ? ` (${paren})` : ""} : ${facts}`;
+    const facts = [d.km ? `${km1(d.km)} km` : "", withClimb && d.dplus != null && Math.round(d.dplus) > 0 ? `${m(d.dplus)} de montée` : "", etat ?? ""].filter(Boolean).join(", ");
+    return `${nom}${paren ? ` (${paren})` : ""}${facts ? ` : ${facts}` : ""}`;
   };
   return [say(true, true), say(true, false), say(false, true), say(false, false)].find((t) => t.length <= max);
 }
@@ -218,7 +218,7 @@ export function titreSentier(d: { km: number; dplus?: number; troncons: { etat: 
  */
 export function descriptionSentier(d: { genre: string; km: number; alt_min?: number; alt_max?: number; troncons: { etat: string }[]; carte_mise_a_jour?: string }, nom: string, secteur: string | undefined, max: number): string | undefined {
   const jour = jourCarte(d.carte_mise_a_jour);
-  if (d.genre !== "sentier" || etatCourt(d.troncons) !== "ouvert" || !secteur || d.alt_min == null || d.alt_max == null || !jour) return undefined;
+  if (d.genre !== "sentier" || etatCourt(d.troncons) !== "ouvert" || !d.km || !secteur || d.alt_min == null || d.alt_max == null || !jour) return undefined;
   const t = `${nom}, ${secteur} : ${km1(d.km)} km de ${nombre(Math.round(d.alt_min))} à ${m(d.alt_max)}, trace GPX de l'ONF et état du sentier d'après la carte de l'ONF du ${jour}.`;
   return t.length <= max ? t : undefined;
 }

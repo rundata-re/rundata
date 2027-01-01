@@ -1176,11 +1176,11 @@ const closedLi = (x: { sentier: string; partiel?: boolean; slug?: string; page?:
 
 /** What the filter reads on a hike or a trail. */
 // The filter's dénivelé is the bigger of the two (climb): a trail drawn downhill is not a flat one. Each attribute only
-// when it is not the filter's default (no dénivelé known, open, not a loop): on the few hundred lines of /randonnees,
+// when it is not the filter's default (no length known, no dénivelé known, open, not a loop): on the few hundred lines of /randonnees,
 // the defaults written out would weigh more than its map's zoom.
 const dataOf = (x: { k: string; km: number; dplus?: number; dmoins?: number; boucle: boolean }, etat: "o" | "f" | "i") => {
   const dp = climb(x);
-  return html`data-k="${x.k}" data-km="${x.km}"${dp != null ? html` data-dp="${dp}"` : ""}${etat !== "o" ? html` data-e="${etat}"` : ""}${x.boucle ? html` data-b="1"` : ""}`;
+  return html`data-k="${x.k}"${x.km ? html` data-km="${x.km}"` : ""}${dp != null ? html` data-dp="${dp}"` : ""}${etat !== "o" ? html` data-e="${etat}"` : ""}${x.boucle ? html` data-b="1"` : ""}`;
 };
 /**
  * How to read a trail's or a hike's page, said once here for all of them (24/12/2026): each page keeps its own figures,
@@ -1224,7 +1224,7 @@ function trailLi(t: TrailItem, now: Date): string {
   const e = t.etat === "fermé" ? "f" : t.etat === "ouvert" ? "o" : "i";
   const cls = e === "f" ? "q-mauvaise" : e === "o" && !t.partiel ? "q-bonne" : "q-none";
   const label = e === "f" ? (t.partiel ? "en\u00a0partie fermé" : "fermé") : e === "o" ? (t.partiel ? "ouvert en partie" : "ouvert") : "état non connu";
-  const small = [`${t.commune ? `${t.commune} · ` : ""}${kmFr(t.km)} km${t.dplus != null ? ` · ${upDown({ dplus: t.dplus, dmoins: t.dmoins })}` : ""}${t.boucle ? " · boucle" : ""}`, why_(t, now)].filter(Boolean).join(" · ");
+  const small = [t.commune, t.km ? `${kmFr(t.km)} km` : "", t.dplus != null ? upDown({ dplus: t.dplus, dmoins: t.dmoins }) : "", t.boucle ? "boucle" : "", why_(t, now)].filter(Boolean).join(" · ");
   const on = t.randonnees.length ? html`<small>Sur : ${t.randonnees.map((r, i) => html`${i ? ", " : ""}<a href="/randonnees/${r.slug}">${r.nom}</a>`)}</small>` : "";
   return html`<li ${dataOf(t, e)}><span>${t.slug ? html`<a href="/sentiers/${t.slug}">${t.nom}</a>` : t.nom} <small>${small}</small>${on}</span> <span class="${cls}">${label}</span></li>`.texte;
 }
@@ -1245,10 +1245,10 @@ for(const e of items){row[e.dataset.k]=e;e.dataset.q=norm(e.textContent)+" "+nor
 document.querySelectorAll("#hmap [data-k]").forEach((p)=>(lines[p.dataset.k]??=[]).push(p));
 document.getElementById("hmap").addEventListener("click",(ev)=>{const k=ev.target.dataset?.k,a=k&&row[k]?.querySelector("a");if(a)location.href=a.href});
 const range=(v)=>v.split("-").map(Number);
-const run=()=>{const q=norm(f.q.value).split(" ").filter(Boolean),[a,b]=range(f.km.value),[c,d]=range(f.dp.value),dpAll=f.dp.value==="0-1e9",open=f.ouv.checked,bo=f.bo.value;
-const active=q.length||f.km.value!=="0-1e9"||!dpAll||open||bo!=="";let nr=0,ns=0;
-for(const e of items){const x=e.dataset,km=+x.km,dp=x.dp?+x.dp:NaN;
-const ok=q.every((t)=>x.q.includes(t))&&km>=a&&km<b&&(dpAll||(dp>=c&&dp<d))&&(!open||!x.e)&&(bo===""||(x.b||"0")===bo);
+const run=()=>{const q=norm(f.q.value).split(" ").filter(Boolean),[a,b]=range(f.km.value),[c,d]=range(f.dp.value),kmAll=f.km.value==="0-1e9",dpAll=f.dp.value==="0-1e9",open=f.ouv.checked,bo=f.bo.value;
+const active=q.length||!kmAll||!dpAll||open||bo!=="";let nr=0,ns=0;
+for(const e of items){const x=e.dataset,km=x.km?+x.km:NaN,dp=x.dp?+x.dp:NaN;
+const ok=q.every((t)=>x.q.includes(t))&&(kmAll||(km>=a&&km<b))&&(dpAll||(dp>=c&&dp<d))&&(!open||!x.e)&&(bo===""||(x.b||"0")===bo);
 e.hidden=!ok;for(const p of lines[x.k]||[])p.style.display=ok?"":"none";if(ok)x.k[0]==="r"?nr++:ns++}
 document.querySelectorAll("details.sect").forEach((s)=>{const n=s.querySelectorAll("li[data-k]:not([hidden])").length;s.hidden=!n;s.querySelector(".cnt").textContent=n;if(active)s.open=n>0&&n<=40});
 document.getElementById("rf-n").textContent=active?nr+" itinéraire"+(nr>1?"s":"")+" et "+ns+" sentier"+(ns>1?"s":"")+" correspondent.":"";};
@@ -1477,17 +1477,19 @@ const stop = (s: string) => ([".", "!", "?", "…"].some((c) => s.endsWith(c)) ?
  * others: name, figures, state, as before.
  */
 export function traceDescription(d: TraceAnswer, nom: string, where: string, short: string, now = new Date()): string {
-  const figures = `${kmFr(d.km)} km${relief(d) ? `, ${relief(d)}` : ""}`;
+  // No length when the ONF draws a stub of it only: its name alone.
+  const figures = d.km ? ` : ${kmFr(d.km)} km${relief(d) ? `, ${relief(d)}` : ""}` : "";
   const head = stateHead(d, now);
+  const gps = `Trace GPS à télécharger (GPX)${d.profil.length ? " et profil" : ""}.`;
   if (!head) {
-    return describe(`${nom} (${where}) : ${figures}. ${stop(d.etat)} Trace GPS à télécharger (GPX) et profil.`,
-      describe(`${nom} (La Réunion) : ${figures}. ${stop(d.etat)} Trace GPS à télécharger (GPX) et profil.`, short));
+    return describe(`${nom} (${where})${figures}. ${stop(d.etat)} ${gps}`,
+      describe(`${nom} (La Réunion)${figures}. ${stop(d.etat)} ${gps}`, short));
   }
   // A weekend notice past its last day: its words (« ouvert le samedi et le dimanche ») stay out of the preview.
   const over = d.genre === "sentier" && d.troncons.some((t) => t.etat === "fermé" && onf.finWeekEnd(t, now)?.passe);
   const said = over ? [head] : [d.etat, head];
   // Last for each, the state alone: the page's title names the trail.
-  const tries = said.map(stop).flatMap((s) => [`${s} ${nom} (${where}) : ${figures}.`, `${s} ${nom} (La Réunion) : ${figures}.`, `${s} ${nom} (La Réunion).`, s]);
+  const tries = said.map(stop).flatMap((s) => [`${s} ${nom} (${where})${figures}.`, `${s} ${nom} (La Réunion)${figures}.`, `${s} ${nom} (La Réunion).`, s]);
   const fit = tries.find((t) => t.length <= DESCRIPTION_MAX);
   if (fit) return fit;
   // A state longer than a preview: cut between two words, « … » after a word, never after a full stop.
@@ -1511,7 +1513,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
   const what = kind === "sentier" ? "sentier de l'ONF" : "itinéraire OpenStreetMap";
 
   const facts = d
-    ? html`<dl class="facts"><div><dt>${d.boucle ? "En boucle" : "Longueur"}</dt><dd>${kmFr(d.km)} km</dd></div>${d.dplus != null ? html`<div><dt>Dénivelé positif</dt><dd>${meters(d.dplus)}</dd></div><div><dt>Dénivelé négatif</dt><dd>${meters(d.dmoins ?? 0)}</dd></div>` : ""}${d.alt_max != null ? html`<div><dt>Altitudes</dt><dd>${nombre(d.alt_min ?? 0)} – ${meters(d.alt_max)}</dd></div>` : ""}</dl>${d.chiffres_dits ? html`<p class="note">${d.chiffres_dits}</p>` : ""}`
+    ? html`<dl class="facts">${d.km ? html`<div><dt>${d.boucle ? "En boucle" : "Longueur"}</dt><dd>${kmFr(d.km)} km</dd></div>` : ""}${d.dplus != null ? html`<div><dt>Dénivelé positif</dt><dd>${meters(d.dplus)}</dd></div><div><dt>Dénivelé négatif</dt><dd>${meters(d.dmoins ?? 0)}</dd></div>` : ""}${d.alt_max != null ? html`<div><dt>Altitudes</dt><dd>${nombre(d.alt_min ?? 0)} – ${meters(d.alt_max)}</dd></div>` : ""}</dl>${d.chiffres_dits ? html`<p class="note">${d.chiffres_dits}</p>` : ""}`
     : brut(loading("La trace"));
 
   const etat = d?.etat === OUVERT_ONF ? brut(`Ouvert d'après ${onfLien(onfCarte(d.carte_mise_a_jour))}`)

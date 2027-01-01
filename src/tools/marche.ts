@@ -118,7 +118,7 @@ export function marcher<T extends { points: Point[] }>(troncons: T[], cas?: CasS
   const { chaine, ecarts_km } = enChaine(troncons, troncons[0]?.points[0]);
   const pieces = chaine.map((x) => x.points);
   const relief = reliefOf(pieces, ecarts_km);
-  if (cas === "boucle" || cas === "reseau") return { troncons: chaine, pieces, relief: relief && { ...relief, casse: "parcours" } };
+  if (cas === "boucle" || cas === "reseau" || cas === "bout") return { troncons: chaine, pieces, relief: relief && { ...relief, casse: "parcours" } };
   const sections = pieces.filter((p) => p.length > 1);
   const marche = sections.length > 1 && bouts?.length === 2 ? dUnBoutALAutre(sections, bouts[0], bouts[1]) : undefined;
   if (!marche) return { troncons: chaine, pieces, relief };
@@ -145,6 +145,7 @@ export function chiffresDits(t: { cas?: CasSentier; dplus?: number }): string | 
   if (t.cas === "variante") return "Ces chiffres vont d'un bout à l'autre par le chemin le plus court. L'ONF dessine aussi une variante.";
   if (t.cas === "boucle") return `Ce sentier a une boucle en chemin\u00a0: ${sans}`;
   if (t.cas === "reseau") return `Ce sentier n'a pas un parcours unique\u00a0: ${sans}`;
+  if (t.cas === "bout") return "La carte de l'ONF en dessine moins de 50\u00a0m\u00a0: rundata.re ne donne ni longueur, ni dénivelé, ni profil.";
   if (t.cas === "raquette") return `La longueur${t.dplus != null ? ", la montée et la descente comptent" : " compte"} une seule fois la partie commune à l'aller et au retour.`;
   return undefined;
 }

@@ -4,10 +4,10 @@ import { Cache, MemoryStore } from "../src/cache.js";
 import type { Carte } from "../src/providers/sentiers.js";
 import { type CasSentier, measure, type Point, sentier, SENTIERS, type TraceOnf } from "../src/providers/traces.js";
 import { chiffresDits, marcher } from "../src/tools/marche.js";
-import { sentiersRandonnee } from "../src/tools/sentiers.js";
+import { fits, sentiersRandonnee } from "../src/tools/sentiers.js";
 import { boutsSentier } from "../src/traces/bouts.js";
-import { buildTrail } from "../src/web/data.js";
-import { tracePage } from "../src/web/domains.js";
+import { buildRandonnees, buildTrail, trailGpx } from "../src/web/data.js";
+import { randonneesPage, tracePage } from "../src/web/domains.js";
 
 const plat = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
 /** Points given in hundreds of metres east and north of a place, with their altitude. */
@@ -70,7 +70,9 @@ describe("les sentiers du paquet", () => {
       const f = boutsSentier(t.slug)!.forme;
       if (f === "branches" || f === "autre") expect(t.cas, nom).toBe("reseau");
       if (f === "raquette") expect(t.cas, nom).toBe("raquette");
-      if (t.cas === "boucle" || t.cas === "reseau") {
+      // The ONF draws less than 50 m of it: 0 km, and nothing else has that length.
+      expect(t.cas === "bout", nom).toBe(t.km === 0);
+      if (t.cas === "boucle" || t.cas === "reseau" || t.cas === "bout") {
         expect(t.dplus ?? t.dmoins, nom).toBeUndefined();
         expect(t.alt_max, nom).toBeTypeOf("number");
       } else if (t.cas) expect(t.dplus, nom).toBeTypeOf("number");
@@ -89,7 +91,7 @@ describe("la fiche et l'outil", () => {
   const carte: Carte = {
     mise_a_jour: NOW.toISOString(),
     sentiers: Object.values(SENTIERS).map((s) => ({ nom: s.onf[0], statut: "ouvert", longueur_km: s.km, points: boutsSentier(s.slug)!.bouts.map((b): [number, number] => [b.lon, b.lat]) })),
-    routes: [],
+    routes: [{ nom: "Route Forestière de la Roche Écrite (RF01)", circulation: "Circulation autorisée", longueur_km: 10, points: [[55.45, -20.95], [55.44, -20.97]] }],
   };
   let cache: Cache;
   beforeEach(async () => {
@@ -115,6 +117,92 @@ describe("la fiche et l'outil", () => {
     const r = JSON.parse((await sentiersRandonnee(cache, t.nom, NOW)).content[0].text).sentiers_nommes.find((x: { sentier: string }) => x.sentier === t.nom);
     expect(r).toMatchObject({ longueur_km: t.km, altitude_max_m: 1900, chiffres_precision: chiffresDits(t) });
     expect(r.denivele_positif_m).toBeUndefined();
+  });
+
+  it("un bout de moins de 50 m (Route Forestière du Gol) : ni « 0 km », ni montée, ni profil, et la phrase qui le dit", async () => {
+    const t = sentier("route-forestiere-du-gol-rf61")!;
+    const points: Point[] = [{ lon: 55.364314, lat: -21.279921, ele: 6.8 }, { lon: 55.364252, lat: -21.280059, ele: 6.1 }];
+    await cache.get(`onf:trace:${t.slug}`, 3600, async () => ({ nom: t.nom, troncons: [{ statut: "fermé", points }] }) as unknown as TraceOnf);
+    const d = await buildTrail(cache, t, NOW);
+    expect(d).toMatchObject({ km: 0, profil: [] });
+    const brut = tracePage("https://rundata.re", "sentier", t.slug, t.nom, { value: d, fetchedAt: NOW, stale: false }, NOW).replaceAll("&#39;", "'");
+    const h = plat(brut);
+    expect(h).toContain("<title>Route Forestière du Gol (RF61) : fermé");
+    expect(h).toContain('<meta name="description" content="Fermé. Route Forestière du Gol (RF61) (Littoral, La Réunion).');
+    expect(h).toContain("La carte de l'ONF en dessine moins de 50 m : rundata.re ne donne ni longueur, ni dénivelé, ni profil.");
+    expect(h).not.toMatch(/\b0 km|<dt>Longueur|<dt>Dénivelé|id="h-profil"|n'est pas une boucle|id="h-bouts"/);
+    const g = plat(await trailGpx(cache, "https://rundata.re", t, NOW));
+    expect(g).toContain("longueur non connue. État");
+    expect(g).not.toMatch(/\b0 km|dénivelé/);
+    const r = JSON.parse((await sentiersRandonnee(cache, "Route Forestière du Gol", NOW)).content[0].text).sentiers_nommes.find((x: { sentier: string }) => x.sentier === t.nom);
+    expect(r.chiffres_precision).toBe(chiffresDits(t));
+    expect(r.longueur_km ?? r.denivele_positif_m).toBeUndefined();
+    // Its ends would be those of the 17 m drawn, said as the trail's.
+    expect(r.parcours?.bouts).toBeUndefined();
+    const dit = JSON.stringify(JSON.parse((await sentiersRandonnee(cache, t.nom, NOW)).content[0].text));
+    expect(dit).toContain("Route Forestière du Gol (RF61) : ouvert.");
+    expect(dit).not.toContain("n'est pas une boucle");
+  });
+
+  it("la route du Gol ouverte : aucun filtre de longueur ne la prend, et sa description n'annonce pas de profil", async () => {
+    const GOL = "Route Forestière du Gol (RF61)";
+    expect(carte.sentiers.find((x) => x.nom === GOL)?.statut).toBe("ouvert");
+    // At most 0,1 km: the answer's list is whole, not cut at its first ten.
+    const { autour } = JSON.parse((await sentiersRandonnee(cache, "L'Étang-Salé", NOW, { longueur_max_km: 0.1 })).content[0].text);
+    expect(autour.sentiers_ouverts.map((x: { sentier: string }) => x.sentier)).toEqual(["Piste du Gouffre d'Étang-Salé"]);
+    for (const f of [{ longueur_max_km: 5 }, { longueur_min_km: 0 }, { longueur_min_km: 0, longueur_max_km: 5 }]) {
+      expect(fits(f, 0), JSON.stringify(f)).toBe(false);
+      expect(fits(f, 0.1), JSON.stringify(f)).toBe(true);
+    }
+    expect(fits(undefined, 0)).toBe(true);
+
+    const t = sentier("route-forestiere-du-gol-rf61")!;
+    const points: Point[] = [{ lon: 55.364314, lat: -21.279921, ele: 6.8 }, { lon: 55.364252, lat: -21.280059, ele: 6.1 }];
+    await cache.get(`onf:trace:${t.slug}`, 3600, async () => ({ nom: t.nom, troncons: [{ statut: "ouvert", points }] }) as unknown as TraceOnf);
+    const d = await buildTrail(cache, t, NOW);
+    const h = plat(tracePage("https://rundata.re", "sentier", t.slug, t.nom, { value: d, fetchedAt: NOW, stale: false }, NOW).replaceAll("&#39;", "'"));
+    const description = h.match(/name="description" content="([^"]*)"/)![1];
+    expect(description).toMatch(/^Route Forestière du Gol \(RF61\) \(.*Trace GPS à télécharger \(GPX\)\.$/);
+  });
+
+  it("le filtre de /randonnees : une longueur non connue sort de chaque distance, et reste sous « toutes »", async () => {
+    const h = randonneesPage("https://rundata.re", { value: await buildRandonnees(cache, NOW), fetchedAt: NOW, stale: false }, NOW).replaceAll("&#39;", "'");
+    const script = h.match(/<script[^>]*>(\(\(\)=>\{const f=document\.getElementById\("rf"\).*?)<\/script>/s)![1];
+    const items = [...h.matchAll(/<li [^>]*?data-k="[^>]*>(?:(?!<\/li>).)*/gs)].map(([li]) => ({
+      dataset: Object.fromEntries([...li.slice(0, li.indexOf(">")).matchAll(/data-(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]])) as Record<string, string>,
+      textContent: [...li.matchAll(/>([^<]+)/g)].map((m) => m[1]).join(" "), closest: () => null, hidden: false,
+    }));
+    let run = () => {};
+    const f = { hidden: true, q: { value: "" }, km: { value: "0-1e9" }, dp: { value: "0-1e9" }, ouv: { checked: false }, bo: { value: "" }, addEventListener: (e: string, g: () => void) => { if (e === "input") run = g; } };
+    const note = { textContent: "" };
+    new Function("document", "location", script)({
+      getElementById: (id: string) => (id === "rf" ? f : id === "rf-n" ? note : { addEventListener: () => {} }),
+      querySelectorAll: (q: string) => (q === "li[data-k]" ? items : []),
+    }, {});
+    const gol = items.find((x) => x.textContent.includes("(RF61)"))!;
+    const court = items.find((x) => x.textContent.includes("Piste du Gouffre"))!;
+    const vus = (v: string) => { f.km.value = v; run(); return [!gol.hidden, !court.hidden]; };
+    expect(gol.dataset.km).toBeUndefined();
+    expect(vus("0-1e9")).toEqual([true, true]);
+    expect(vus("0-5")).toEqual([false, true]);
+    expect(vus("5-10")).toEqual([false, false]);
+    expect(vus("20-1e9")).toEqual([false, false]);
+  });
+
+  it("un sentier au nom de route forestière se trouve par son nom entier ou son code, quand aucune route n'a ce code", async () => {
+    const dit = async (q: string) => JSON.parse((await sentiersRandonnee(cache, q, NOW)).content[0].text);
+    // No road of the map has their code (01/01/2027); RF27, RF30 and RF61 were closed.
+    for (const nom of ["Chemin route forestière de Bois Blanc (RF18)", "Piste Forestière de la Plaine des Merles (RF21)", "Route Forestière de la Léocadie (RF27)",
+      "Route Forestière de la Source (RF30)", "Route Forestière du Piton Textor (RF46)", "Route Forestière du Chalet des Pâtres (RF49)",
+      "Route Forestière du Piton des Neiges (RF50)", "Route Forestière du Gol (RF61)", "Route Forestière de l'Eden (RF80)"]) {
+      const code = nom.match(/RF\d+/)![0];
+      for (const q of [nom, code, code.replace("RF", "RF ")]) expect((await dit(q)).sentiers_nommes?.map((x: { sentier: string }) => x.sentier), q).toContain(nom);
+    }
+    for (const q of ["RF99", "Route Forestière du Gol (RF99)"]) {
+      const r = await dit(q);
+      expect(r.resume, q).toContain("Pas de route forestière « RF99 » sur la carte de l'ONF.");
+      expect(r.sentiers_nommes, q).toBeUndefined();
+    }
   });
 
   it("le parcours en détail va d'un bout à l'autre, « km » jamais séparé de son chiffre", async () => {

@@ -18,7 +18,7 @@ import * as seismes from "../src/providers/seismes.js";
 import * as vigicrues from "../src/providers/vigicrues.js";
 import * as mfStations from "../src/providers/meteofrance-stations.js";
 import * as onf from "../src/providers/sentiers.js";
-import { bornesCouche, COUCHES, couchePath, type CoucheJson, MAX_GZIP, precisionDe, RESUME_PATH, type Resume } from "../src/web/couches.js";
+import { bornesCouche, COUCHES, couchePath, type CoucheJson, MAX_GZIP, precisionDe, RESUME_PATH, type Resume, sentiersObjets } from "../src/web/couches.js";
 
 const NOW = new Date("2026-10-31T18:00:00Z");
 
@@ -196,6 +196,15 @@ describe("the figures of /carte's « En direct » band", () => {
     const sans = await serve(RESUME_PATH, store);
     expect(sans.r.status).toBe(200);
     expect(Number.isFinite(Date.parse((JSON.parse(sans.text) as Resume).stations!.heure))).toBe(true);
+  });
+
+  it("give a closed trail its length only when the ONF's map has one, never « 0 km »", () => {
+    const ferme = (nom: string, longueur_km: number): onf.Sentier => ({ nom, statut: "fermé", cause: "Sentier dégradé", longueur_km, points: [[55.5, -21.1], [55.51, -21.11]] });
+    const objets = sentiersObjets({ sentiers: [ferme("Sans longueur", 0), ferme("Avec longueur", 2.4)], routes: [] }, NOW.toISOString());
+    expect(objets.map((o) => [o.nom, o.infos])).toEqual([
+      ["Sans longueur", { cause: "Sentier dégradé" }],
+      ["Avec longueur", { cause: "Sentier dégradé", longueur_km: 2.4 }],
+    ]);
   });
 
   it("gives a point given with few decimals the precision it has", () => {

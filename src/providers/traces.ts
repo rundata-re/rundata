@@ -68,8 +68,11 @@ export interface Randonnee {
   altitudes: (number | null)[][];
 }
 
-/** What an ONF trail is when its sections are not one walk (scripts/formes.py): its figures say what they count (tools/marche.ts). */
-export type CasSentier = "variante" | "boucle" | "reseau" | "raquette";
+/**
+ * What an ONF trail is when its sections are not one walk (scripts/formes.py): its figures say what they count
+ * (tools/marche.ts). « bout »: the ONF's map draws less than 50 m of it (its length rounds to 0 km), which is not its length.
+ */
+export type CasSentier = "variante" | "boucle" | "reseau" | "raquette" | "bout";
 
 export interface SentierStats {
   slug: string;
@@ -94,7 +97,8 @@ export interface SentierStats {
 
 export const RANDONNEES = data.randonnees as unknown as Randonnee[];
 /** By the trail's name as src/providers/sentiers.ts gives it. */
-export const SENTIERS = data.sentiers as Record<string, SentierStats>;
+export const SENTIERS: Record<string, SentierStats> = Object.fromEntries(
+  Object.entries(data.sentiers as Record<string, SentierStats>).map(([nom, s]) => [nom, s.km ? s : { ...s, cas: "bout", dplus: undefined, dmoins: undefined }]));
 export const BUILT = data.construit;
 const RANDO_BY_SLUG = new Map(RANDONNEES.map((r) => [r.slug, r]));
 const TRAIL_BY_SLUG = new Map(Object.entries(SENTIERS).map(([nom, s]) => [s.slug, { nom, ...s }]));

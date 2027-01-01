@@ -6,7 +6,7 @@
 import * as transit from "../providers/transit.js";
 import { type Answer, type Asked, at, capital, type End, ITINERAIRE_PATH, type Journey, lasting, type Leg, missingTrips, noneSaid, nowAsked, prose, said, stopName, walkMin } from "../tools/itineraire.js";
 import { a as aCommune, de as deCommune, fr } from "../tools/format.js";
-import { crumbBar, crumbs } from "./domains.js";
+import { crumbBar, crumbs, fermetureDite } from "./domains.js";
 import { brut, href as lienSur, html, type Html } from "./html.js";
 import { type Alerte, credit } from "./data.js";
 import { credits, layout } from "./pages.js";
@@ -95,7 +95,7 @@ export function itinerairePage(origin: string, r: Answer | undefined, alerte?: A
         : search.trajets.length
           ? html`${r.fin ? html`<p class="note">${missingTrips(r.fin)}</p>` : ""}<ul class="plain trajets">${search.trajets.map(journeyCard)}</ul>`
           : html`<p>${noneSaid(r)}</p>`;
-      result = html`<p>${capital(said(de, false))} ${said(a, true)}, ${r.quand}.</p>${zones}${found}`;
+      result = html`<p>${capital(said(de, false))} ${said(a, true)}, ${r.quand}.</p>${zones}${(r.fermetures ?? []).map((f) => html`<p>${fermetureDite(f)}</p>`)}${found}`;
     }
   }
   // crumbBar(), journeyForm(), credits(): HTML the site writes itself.

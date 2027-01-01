@@ -8,7 +8,7 @@ import * as transit from "../providers/transit.js";
 import { distanceKm } from "../geo.js";
 import { porte, type Porte } from "./aller.js";
 import { SAME_STOP_M, type stopPageDepartures } from "../tools/transports.js";
-import { alertList, crumbBar, crumbs, departureLi, listClock, STOP_PATH, stopSearch, waitText } from "./domains.js";
+import { alertList, crumbBar, crumbs, departureLi, fermetureDite, listClock, STOP_PATH, stopSearch, waitText } from "./domains.js";
 import { brut, html } from "./html.js";
 import { arretsAutour } from "./arrets-autour.js";
 import { type Alerte, credit } from "./data.js";
@@ -157,12 +157,13 @@ export function stopPage(origin: string, p: transit.StopPage, d: Departures, now
   const rows = d.departs.length
     // The wait under the direction (.rows.departs, as on /bus and the communes): beside it, a delay announced leaves the direction no room on a phone.
     ? html`<ul class="rows departs">${d.departs.map((x) => brut(departureLi(x, atStop(x.dans_min, listClock(x.heure_annoncee ?? x.heure)), listClock(x.heure_annoncee ?? x.heure))))}</ul>`
-    : html`<p>Pas de départ prévu dans les prochaines heures.</p>`;
+    // « Aucun départ aujourd'hui » (d.aucun) has said it.
+    : d.aucun ? "" : html`<p>Pas de départ prévu dans les prochaines heures.</p>`;
   const flux = d.flux ? leAt(new Date(d.flux * 1000)) : undefined;
   const note = html`<p class="note">${d.direct.length && flux ? `${d.direct.join(", ")} : heures annoncées en direct par le réseau quand le bus y figure (données du réseau lues ${flux}). ` : ""}Sinon, horaires théoriques publiés par chaque réseau, sans les retards ni les déviations. Mis à jour ${leAt(now)}.</p>`;
 
   const body = html`<section>
-  <div class="card">${d.aucun ? html`<p>${d.aucun}</p>` : ""}${d.fin ? html`<p>${d.fin}</p>` : ""}${rows}</div>
+  <div class="card">${d.aucun ? html`<p>${d.aucun}</p>` : ""}${(d.fermetures ?? []).map((f) => f.commencee ? html`<p>${fermetureDite(f)}</p>` : html`<p class="note">${fermetureDite(f)}</p>`)}${d.fin ? html`<p>${d.fin}</p>` : ""}${rows}</div>
   ${note}
   <p class="sources">Sources : ${brut(credits(d.sources.map(credit)))}.</p>
 </section>

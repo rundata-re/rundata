@@ -9,7 +9,7 @@ import { resolvePlace } from "../places/resolve.js";
 import * as transit from "../providers/transit.js";
 import { why } from "../types.js";
 import { a as aCommune, de as deCommune, fr } from "./format.js";
-import { dayName, findStops, networksEnded, parseQuery, type Departure, tripPath } from "./transports.js";
+import { closures, dayName, findStops, networksEnded, parseQuery, type Departure, tripPath } from "./transports.js";
 
 /** The longest walk to change bus, as the crow flies, and the detour a street adds to it. */
 export const WALK_MAX_M = 400;
@@ -495,6 +495,8 @@ export interface Answer {
   search?: Search;
   /** The networks at the start or at the end whose published timetables end before the day asked, said (networksEnded()). */
   fin?: string;
+  /** The networks at the start or at the end closed on the day asked (closures()). */
+  fermetures?: { phrase: string; lien: string }[];
   /** The timetables did not answer. */
   indisponible?: boolean;
 }
@@ -520,7 +522,8 @@ export async function answer(asked: Asked, now: Date): Promise<Answer> {
   try {
     const search = await journeys(de, a, ymd, h * 3600 + m * 60, asked.arrivee);
     const fin = networksEnded(search.reseaux ?? [], ymd);
-    return { asked, quand, heure: spoken, de, a, search, ...(fin ? { fin } : {}) };
+    const fermetures = closures((search.reseaux ?? []).filter((n) => transit.closedOn(n, ymd)), now);
+    return { asked, quand, heure: spoken, de, a, search, ...(fin ? { fin } : {}), ...(fermetures.length ? { fermetures } : {}) };
   } catch (err) {
     console.error(`trajet ${asked.de} → ${asked.a} : horaires indisponibles`, why(err));
     return { asked, quand, heure: spoken, de, a, indisponible: true };

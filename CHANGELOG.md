@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 2 janvier 2027
 
+- Téléphérique Papang : la fermeture du 11 au 29 janvier 2027 est annoncée, et ses départs ne sont plus donnés ces jours-là.
 - Confidentialité : la page dit ce que Waze et Google reçoivent quand vous affichez la carte Waze de la page Circulation.
 
 ## Vendredi 1er janvier 2027

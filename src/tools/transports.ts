@@ -791,12 +791,12 @@ async function tripAnswer(trip: { de: string; a: string }, now: Date): Promise<{
   if (r.search.trop_large) return { why: `Trop d'arrêts et de lignes au départ ou à l'arrivée pour chercher le trajet${NBSP}: préciser l'arrêt ou le quartier. ${link}` };
   const head = `Trajets en bus ${endSaid(r.de!, false)} ${endSaid(r.a!, true)}, ${r.quand}`;
   // None direct or with one change: maybe with two, which the search does not look for; the departures at the start then.
-  if (!r.search.trajets.length) return { why: `${head}. ${noneSaid(r)} ${link}` };
+  if (!r.search.trajets.length) return { why: `${head}. ${[noneSaid(r), ...(r.fermetures ?? []).map((f) => f.phrase), link].join(" ")}` };
   const trajets = r.search.trajets.map(journeyRow);
   const resume = `${head}, d'après les horaires prévus par les réseaux${NBSP}: ${trajets.length} trouvé${trajets.length > 1 ? "s" : ""}, le premier part à ${trajets[0].depart} et arrive à ${trajets[0].arrivee}.`;
   return {
     answer: text({
-      ...(r.fin ? { avertissement: missingTrips(r.fin) } : {}),
+      ...(r.fin || r.fermetures ? { avertissement: [...(r.fin ? [missingTrips(r.fin)] : []), ...(r.fermetures ?? []).map((f) => f.phrase)].join(" ") } : {}),
       resume,
       trajets,
       page,
@@ -922,9 +922,10 @@ async function stopAnswer(asked: string, ligne: string | undefined, now: Date, c
     ? `${mort.length > 1 ? "Les arrêts" : "L'arrêt"} ${mort.map(stopWhere).join(", ")} n'${mort.length > 1 ? "ont" : "a"} aucun passage dans les horaires publiés${NBSP}: voici les arrêts desservis les plus proches, ${near.map((x) => `${x.g.nom} à ${Math.round(x.m / 10) * 10}${NBSP}m`).join(", ")}.`
     : undefined;
   const news = busNews(await newsCopy(cache), groups.map((g) => g.reseau), [...new Set(shown.map((d) => lineName(d.route).ligne))], groups.map((g) => g.commune), now);
+  const fermetures = closures(groups.map((g) => g.reseau), now);
   // Beside the other networks' departures; a stop with none left to give has just said it (quiet()).
   const fin = off?.fin ? undefined : endedHere(groups, now);
-  const resume = [dead, off?.text, next, fin].filter(Boolean).join(" ") + newsText(news);
+  const resume = [dead, off?.text, ...fermetures.map((f) => f.phrase), next, fin].filter(Boolean).join(" ") + newsText(news);
   const used = live.length > 0 || alertes.length > 0 || !!off?.alertes;
   return text({
     ...first,
@@ -942,6 +943,7 @@ async function stopAnswer(asked: string, ligne: string | undefined, now: Date, c
         : {}),
     ...(ligne ? { ligne_introuvable: `Aucune ligne « ${ligne} » dans les horaires publiés : tous les départs sont donnés.` } : {}),
     departs: shown.map(toolRow),
+    ...(fermetures.length ? { fermetures: fermetures.map((f) => f.lien) } : {}),
     ...(alertes.length || off?.alertes ? { info_trafic: untold([...(off?.alertes ?? []), ...others], resume) } : {}),
     ...(news.length ? { dans_les_medias: news } : {}),
     horaires: timetables(live, feeds),
@@ -1033,6 +1035,25 @@ function endedSaid(nets: string[]): string | undefined {
   return `${said.join(", ")}, et rundata.re n'a pas encore trouvé ceux d'après`;
 }
 
+/**
+ * The closures announced by these networks (transit.FERMETURES), from their announcement to their last day, in words:
+ * before, a traveller plans; during, the timetables' departures are not given. The shuttles are not in the timetables.
+ */
+export function closures(nets: string[], now: Date): { phrase: string; lien: string; commencee: boolean }[] {
+  const today = day(now).ymd;
+  return [...new Set(nets)].flatMap((net) => {
+    const f = transit.FERMETURES[net];
+    if (!f || f.au < today) return [];
+    const on = (ymd: number) => dayName({ ymd, weekday: weekdayOf(ymd) });
+    const soon = today < f.du;
+    return [{
+      phrase: `Le téléphérique Papang ${soon ? "sera" : "est"} fermé du ${on(f.du).replace(/ \S+$/, "")} au ${on(f.au)} ${Math.floor(f.au / 10000)} inclus, pour sa maintenance. Des navettes de bus Citalis ${soon ? "desserviront" : "desservent"} ses cinq stations. Reprise prévue le ${on(addDays(f.au, 1))} à partir de 06:00, sous réserve de la fin des travaux.`,
+      lien: f.lien,
+      commencee: !soon,
+    }];
+  });
+}
+
 /** Whether a trip of this pattern runs on that day, by the services in the bundle. */
 const runsOn = (pattern: number, d: Day) => transit.servicesOf(pattern).some((sv) => transit.serviceRuns(netOf(pattern), sv, d.ymd, d.weekday));
 
@@ -1045,7 +1066,9 @@ const NBSP = "\u00a0";
  * with its name unless it is only a date; a weekday they run on no week of the published timetables; else nothing. A day
  * past the end of the published timetables says that first.
  */
-async function offDay(patterns: number[], d: Day, cache?: Cache): Promise<{ fin: string } | { ferie: string } | { weekday: true } | undefined> {
+async function offDay(patterns: number[], d: Day, cache?: Cache): Promise<{ ferme: true } | { fin: string } | { ferie: string } | { weekday: true } | undefined> {
+  // Closed by the network's own announcement (closures()), which its timetables do not know.
+  if (patterns.length && patterns.every((p) => transit.closedOn(netOf(p), d.ymd))) return { ferme: true };
   // Past the published timetables, before a holiday: the 1st of January is both, and the end is why.
   const fin = timetablesEnded(patterns, d);
   if (fin) return { fin };
@@ -1103,6 +1126,8 @@ function linesAlerts(routes: number[], feeds: Map<string, rt.Realtime>, now: Dat
 async function notToday(line: string, net: string, routes: number[], patterns: number[], d: Day, now: Date, cache?: Cache) {
   const head = `Ligne ${line}${NBSP}: aucun départ aujourd'hui, ${dayName(d)}`;
   const off = await offDay(patterns, d, cache);
+  // closures() says why, after it.
+  if (off && "ferme" in off) return { text: `${head}.` };
   if (off && "fin" in off) return { text: `${head}${NBSP}: ${off.fin}.` };
   if (off && "ferie" in off) return { text: `${head}, ${off.ferie}, d'après les horaires publiés.` };
   const weekday = WEEKDAYS[d.weekday];
@@ -1133,6 +1158,7 @@ async function quiet(groups: transit.StopGroup[], where: string | undefined, fee
   // A stop's page names the stop in its title: its sentence starts with the fact.
   const head = where ? `Arrêt${groups.length > 1 ? "s" : ""} ${where}${NBSP}: aucun départ aujourd'hui, ${dayName(today)}` : `Aucun départ aujourd'hui, ${dayName(today)}`;
   const off = await offDay(pats, today, cache);
+  if (off && "ferme" in off) return { text: `${head}.` };
   if (off && "fin" in off) return { text: `${head}${NBSP}: ${off.fin}.`, fin: true };
   if (off && "ferie" in off) return { text: `${head}, ${off.ferie}, d'après les horaires publiés.` };
   if (off) return { text: `${head}. D'après les horaires publiés, aucune des lignes qui le desservent ne circule le ${WEEKDAYS[today.weekday]}.` };
@@ -1287,21 +1313,24 @@ async function lineAnswer(ligne: string, asked: string, now: Date, cache?: Cache
   const hour = hourAsked(asked);
   const day_ = await lineDay(routes, now, hour);
   const { pats, today, d, ahead } = day_;
+  const fermetures = closures([net], now);
+  const closed = fermetures.map((f) => ` ${f.phrase}`).join("");
+  const annonces = fermetures.length ? { fermetures: fermetures.map((f) => f.lien) } : {};
   if (!day_.sens) {
     const fin = "fin" in day_ ? day_.fin : undefined;
-    return text({ resume: fin ? `Ligne ${said_line}${NBSP}: ${fin}.` : `La ligne ${said_line} n'a aucun départ dans les deux semaines qui viennent, d'après les horaires publiés.`, reseaux: networksOf([net]), sources: credits([transit.SOURCE]) });
+    return text({ resume: fin ? `Ligne ${said_line}${NBSP}: ${fin}.` : `La ligne ${said_line} n'a aucun départ dans les deux semaines qui viennent${closed ? `.${closed}` : ", d'après les horaires publiés."}`, ...annonces, reseaux: networksOf([net]), sources: credits([transit.SOURCE]) });
   }
   // Past the two weeks without a departure, the line's day is all there.
   const { running, rows, stopsOf, sens } = day_ as Required<typeof day_>;
   const off = ahead ? await notToday(`${name.ligne} (${[name.nom_ligne, name.reseau].filter(Boolean).join(", ")})`, net, routes, pats, today, now, cache) : undefined;
   let resume = off
-    ? `${off.text} Prochaine journée de service, ${dayName(d)}\u00a0: `
+    ? `${off.text}${closed} Prochaine journée de service, ${dayName(d)}\u00a0: `
     : `Ligne ${said_line}, d'après les horaires publiés : `;
   resume += sens.map(({ out }) => {
     const s = out.departs_du_jour as ReturnType<typeof daySummary>;
     const range = s.nombre ? `${off ? "" : ","} de ${s.premier} à ${s.dernier}` : "";
     return `${out.direction}${out.nombre_arrets ? `, ${out.nombre_arrets} arrêts` : ""}, ${s.nombre} départ${s.nombre > 1 ? "s" : ""}${off ? "" : " aujourd'hui"}${range}`;
-  }).join("\u00a0; ") + ".";
+  }).join("\u00a0; ") + "." + (off ? "" : closed);
   if (!stopsOf) resume += " La liste de ses arrêts n'est pas disponible pour le moment.";
 
   // Its buses on the road now, when the network's feed gives their positions: by their trip, which says the direction,
@@ -1366,6 +1395,7 @@ async function lineAnswer(ligne: string, asked: string, now: Date, cache?: Cache
     resume,
     ligne: name,
     ...(page ? { page: `${SITE_URL}${LINE_PATH}/${page.slug}` } : {}),
+    ...annonces,
     jour: dayName(d),
     sens: sens.map((x) => x.out),
     ...(buses?.length ? { bus_en_circulation: buses } : {}),
@@ -1659,6 +1689,7 @@ export async function stopPageDepartures(groups: transit.StopGroup[], now: Date,
     /** The networks there whose timetables have ended, unless `aucun` says it. */
     fin: off?.fin ? undefined : endedHere(groups, now),
     alertes,
+    fermetures: closures(groups.map((g) => g.reseau), now),
     lignes: [...new Set(lines)].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })),
     /** The networks whose departures shown come from their feed, and the feed's time (seconds since 1970). */
     direct: live.map((n) => transit.NETWORKS[n].nom),

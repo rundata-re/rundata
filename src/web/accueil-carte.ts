@@ -23,7 +23,7 @@ import { alerteVolcan } from "./volcan-alerte.js";
 import { closedTrails } from "./domains.js";
 import { brut, href as lienSur, html, type Html } from "./html.js";
 import { islandMap, type Marker, project, reliefDefs } from "./map.js";
-import { apresNom, chip, deg, hm, leAt, shortName, stationId, thin, withTemp } from "./pages.js";
+import { apresNom, chip, deg, hm, leAt, shortName, stationId, thin, withTempAll } from "./pages.js";
 
 // ---------------------------------------------------------------- geometry, in map units
 
@@ -212,8 +212,16 @@ const HREF: Record<Id, string> = {
   sortie: "/evenements", sentiers: "/sentiers", routes: "/trafic", mer: "/mer", volcan: "/volcan", velos: "/velos", meteo: "/meteo", air: "/air", elec: "/electricite",
 };
 
-/** Météo-France's three stations of the map: the coast, a cirque, a plain (the mock-up's): Gillot, Cilaos, Plaine des Cafres. */
-export const TROIS = ["97418110", "97424410", "97422440"];
+/**
+ * Météo-France's stations of the map, one per zone: the coast, a cirque, a plain (the mock-up's). In each, the station
+ * shown, then the one that takes its place while it has no temperature: a station of the same zone, near its altitude
+ * (Cilaos silent from 25/12/2026, the map no longer showed the cirques).
+ */
+export const ZONES = [
+  ["97418110", "97411132"], // the coast: Gillot, else Chaudron
+  ["97424410", "97421220"], // a cirque: Cilaos, else Grand-Îlet (Salazie)
+  ["97422440", "97406220"], // a plain: Plaine des Cafres, else Plaine des Palmistes
+];
 const NEIGES = project(55.4783, -21.0989) as P;
 const FOURNAISE = project(55.7083, -21.2444) as P;
 /** The cirques that are communes (Mafate is not one). */
@@ -242,10 +250,13 @@ const words3 = (s: string) => {
   return `${k.join(" ")}…`;
 };
 
-/** The three stations shown, those of TROIS that measured, in that order. */
+/**
+ * The stations shown: in each of ZONES, the first that measured, in that order; a zone where none did is left out. From
+ * every station the page's copy holds (`toutes`), the replacing ones not being in the island's tour.
+ */
 export function trois(meteo: Cached<HomeData> | null | undefined) {
-  const l = withTemp(meteo ?? null).filter((s) => s.source === "meteofrance" && s.id && TROIS.includes(s.id));
-  return TROIS.map((id) => l.find((s) => s.id === id)).filter((s) => !!s);
+  const l = withTempAll(meteo ?? null).filter((s) => s.source === "meteofrance");
+  return ZONES.map((z) => z.map((id) => l.find((s) => s.id === id)).find((s) => !!s)).filter((s) => !!s);
 }
 
 function meteo(h: HomeLive, now: Date): Sujet | undefined {
@@ -566,9 +577,9 @@ export const LAYOUTS: Layout[] = [
     mer: [0, -260], meteo: [410, -260], routes: [150, -150], sentiers: [1000, -150, "r"],
     air: [0, 820], elec: [0, 930], volcan: [1000, 930, "r"], velos: [0, 1090], sortie: [460, 1090] } },
   // The left column 60 units further out, the coast's communes left free; Air between Mer and Vélos, Électricité in its
-  // old place.
+  // old place. Routes 40 units further left (01/01/2027), clear of Chaudron's disc when it stands in for Gillot's.
   { name: "large", frame: [-260, -70, 1200, 990], F1: 25, F2: 37, at: {
-    sortie: [-250, 110], routes: [150, -60], sentiers: [1190, 60, "r"],
+    sortie: [-250, 110], routes: [110, -60], sentiers: [1190, 60, "r"],
     mer: [-250, 420], air: [-250, 600], velos: [-250, 830], elec: [480, 878], volcan: [1190, 520, "r"], meteo: [1190, -60, "r"] } },
 ];
 
@@ -1056,7 +1067,7 @@ function layoutSvg(L: Layout, list: Sujet[], temps: Marker[]): { svg: string; pr
   return { svg, problems: d.problems };
 }
 
-/** The temperatures of TROIS on the map, as on /meteo: each its station's row there, its bubble. */
+/** The temperatures of the stations shown on the map, as on /meteo: each its station's row there, its bubble. */
 function tempMarkers(h: HomeLive, now: Date): Marker[] {
   const by = (s: { source: string }) => (s.source === "meteofrance" ? " par Météo-France" : "");
   return trois(h.meteo).map((s) => ({

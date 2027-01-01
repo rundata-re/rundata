@@ -130,6 +130,57 @@ describe("the home page's island", () => {
     expect(sea([beach]).tip).toEqual({ place: "Saint-Leu", value: "26,4\u202f°C", detail: "mesurée par satellite à\u00a009:49 (NOAA)" });
   });
 
+  // As the stations stand (providers/meteofrance-stations.ts), none of the three in the island's tour (`stations`).
+  const REPLACING = [
+    station("97411132", "Chaudron", 25.2, 55.495, -20.897),
+    station("97421220", "Grand-Îlet", 19.4, 55.471667, -21.028667),
+    station("97406220", "Plaine des Palmistes", 18.6, 55.627167, -21.136167),
+  ];
+  const withStations = (toutes: unknown[]): HomeLive => ({ ...live, meteo: cached({ ...(live.meteo as unknown as { value: object }).value, stations, toutes }) });
+  const shown = (h: HomeLive) => {
+    const s = sujets(h, NOW).find((x) => x.id === "meteo");
+    return s && { src: s.src, place: s.tip.place, discs: [...layout(accueilCarte(h, NOW)!, "tel").matchAll(/<a class="mk" href="([^"]*)"/g)].map((m) => m[1]) };
+  };
+  const PREVUES = {
+    src: "3 stations", place: "Gillot 24\u202f°C · Cilaos 15\u202f°C · Plaine des Cafres 10\u202f°C",
+    discs: ["/meteo#st-saint-denis-gillot-aeroport", "/meteo#st-cilaos", "/meteo#st-plaine-des-cafres"],
+  };
+
+  it("shows each zone's own station while it measures, whatever the others do", () => {
+    expect(shown(withStations([...REPLACING, ...stations]))).toEqual(PREVUES);
+  });
+
+  it("shows, in a zone whose station has no temperature, the one that replaces it, under its own name, until the first measures again", () => {
+    const mute = { ...stations[1], temperature: undefined };
+    // Cilaos gone from the readings, then there without a temperature (its rain alone): the same.
+    for (const l of [[stations[0], stations[2]], [stations[0], mute, stations[2]]]) {
+      expect(shown(withStations([...REPLACING, ...l]))).toEqual({
+        src: "3 stations", place: "Gillot 24\u202f°C · Grand-Îlet 19\u202f°C · Plaine des Cafres 10\u202f°C",
+        discs: ["/meteo#st-saint-denis-gillot-aeroport", "/meteo#st-grand-ilet", "/meteo#st-plaine-des-cafres"],
+      });
+    }
+    expect(shown(withStations(REPLACING))).toMatchObject({ src: "3 stations", place: "Chaudron 25\u202f°C · Grand-Îlet 19\u202f°C · Plaine des Palmistes 19\u202f°C" });
+    expect(shown(withStations([...REPLACING, ...stations]))).toEqual(PREVUES);
+  });
+
+  it("leaves out a zone where nothing measured, and counts the stations that did", () => {
+    expect(shown(withStations([stations[0], REPLACING[2]]))).toMatchObject({ src: "2 stations", place: "Gillot 24\u202f°C · Plaine des Palmistes 19\u202f°C" });
+    expect(shown(withStations([stations[0]]))).toMatchObject({ src: "1 station", place: "Gillot 24\u202f°C" });
+    expect(shown(withStations([]))).toBeUndefined();
+  });
+
+  it("keeps its labels and tracks clear of the replacing stations", () => {
+    const of = (on: number[]) => withStations(on.map((r, i) => (r ? REPLACING[i] : stations[i])));
+    for (const on of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 0, 1]]) expect(problemes(of(on), NOW), on.join()).toEqual([]);
+    // Both of the Hauts replaced, with trails closed round Hell-Bourg (as on 01/01/2027).
+    const points = [[55.5499, -21.0463], [55.5559, -21.0544], [55.5365, -21.0619]].map(([lon, lat], i) => ({ nom: `Sentier ${i}`, lon, lat }));
+    const sentiers = cached({
+      ...(live.sentiers as unknown as { value: object }).value, points,
+      fermes_par_commune: [{ commune: "Salazie", sentiers_fermes: points.map((p) => ({ sentier: p.nom })) }],
+    });
+    for (const on of [[0, 1, 1], [1, 1, 1]]) expect(problemes({ ...of(on), sentiers }, NOW), on.join()).toEqual([]);
+  });
+
   it("opens each label's bubble away from the island: above the top band, below the bottom one, beside the flanks on a wide screen", () => {
     const side = (name: string) => Object.fromEntries([...layout(html, name).matchAll(/data-k="([a-z]+)" data-h="[a-z]+" aria-label="[^"]*" data-cote="([tblr])"/g)].map((m) => [m[1], m[2]]));
     expect(side("tel")).toEqual({ sortie: "b", routes: "t", sentiers: "t", volcan: "b", mer: "t", velos: "b", meteo: "t", air: "b", elec: "b" });

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Vendredi 1er janvier 2027
 
+- Accueil : sur la carte, une autre station prend le relais quand celle du littoral, du cirque ou de la plaine ne mesure plus.
 - Assistants IA : l'info trafic des bus donne la date et l'heure annoncées par le réseau, pas seulement l'arrêt non desservi.
 - Bus : un arrêt donné par son nom exact et sa commune (« Station Chaudron, Saint-Denis ») passe avant les noms voisins.
 - Bus : pour les jours du 17 mars au 18 mai 2027, les départs de Citalis ne sont plus donnés en double.

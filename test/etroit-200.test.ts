@@ -53,16 +53,12 @@ describe("a 320 px phone with its text at 200 %", () => {
     expect(CSS.indexOf(".fil-l h3{font-size:.9rem}")).toBeGreaterThan(CSS.indexOf(".fil-l h3{display:flex"));
   });
 
-  it("keeps « Ce week-end → » whole, never cut at its hyphen, and a little smaller on a narrow screen to stay in its tile", () => {
+  it("keeps « Ce week-end → » whole and in its tile, at any width and text size: its own size, or the one the tile allows", () => {
     expect(LIENS_SORTIR).toContain('<a href="/evenements/ce-week-end" class="lien-entier">');
-    expect(CSS).toContain(".lien-entier{white-space:nowrap}");
-    expect(CSS).toMatch(/@media \(max-width:12\.5rem\)\{[^@]*\.lien-entier\{font-size:\.85em\}/);
-  });
-
-  it("makes « Ce week-end → » smaller on a 320 px phone at the text's own size too, and only there", () => {
-    const regle = "@media (max-width:340px){@container page (min-width:19.5rem){.lien-entier{font-size:min(.85em,.85rem)}}}";
-    expect(CSS.split(regle)).toHaveLength(2);
-    // No twin in rem: it would reach a 390 px phone with larger text.
-    expect(CSS.split(".lien-entier{font-size:min(")).toHaveLength(2);
+    expect(CSS).toContain(".lien-entier{white-space:nowrap;font-size:min(1em,12.9cqi);line-height:1}.tl .lien-entier{font-size:min(1em,11.8cqi)}");
+    // The tile is the container the cqi are read on.
+    expect(CSS).toContain(".tile{container:tuile/inline-size}");
+    // No other size for it, which would stand in for this one on some screens only.
+    expect(CSS.match(/\.lien-entier\{[^}]*font-size/g)).toHaveLength(2);
   });
 });

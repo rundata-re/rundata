@@ -9,15 +9,6 @@ import { site } from "../src/web/site.js";
 // Text enlarged by the root's size (the browsers inside Facebook, Instagram and Messenger, Samsung Internet): the
 // small-screen rules follow it through their twin on the page's container, the rest of the sheet is as before.
 describe("small-screen rules on the page's container", () => {
-  // The one rule on the page's container written by hand, not a twin: a 320 px phone at the text's own size only, so a
-  // width in px and a page in rem. A media query alone would also reach the text enlarged by the root's size.
-  const BY_HAND = "@media (max-width:340px){@container page (min-width:19.5rem){.lien-entier{font-size:min(.85em,.85rem)}}}";
-  const TWINNED = CSS.replace(BY_HAND, "");
-
-  it("has one rule on the page's container written by hand, once", () => {
-    expect(CSS.split(BY_HAND)).toHaveLength(2);
-  });
-
   it("makes the whole page the container, html, so that the header, the menu and the footer are inside it", () => {
     expect(CSS).toContain("html{scroll-padding-top:calc(var(--entete,4.5rem) + .5rem);-webkit-text-size-adjust:100%;container:page/inline-size}");
   });
@@ -32,11 +23,11 @@ describe("small-screen rules on the page's container", () => {
       const body = CSS.slice(start, end - 1);
       expect(CSS.slice(end).startsWith(`@container page (max-width:${m[1]}){${body}}`), m[0] + body.slice(0, 60)).toBe(true);
     }
-    expect(TWINNED.match(/@container page /g)?.length).toBe(media.length);
+    expect(CSS.match(/@container page /g)?.length).toBe(media.length);
   });
 
   it("leaves the wide-screen rules, the compound queries and those in px as media queries, without a twin", () => {
-    expect(TWINNED).not.toMatch(/@container page \((min-width|max-height|min-aspect-ratio)/);
+    expect(CSS).not.toMatch(/@container page \((min-width|max-height|min-aspect-ratio)/);
     expect(CSS).not.toMatch(/@container page \(max-width:[\d.]+px\)/);
     expect(CSS).toContain("@media (min-width:48rem) and (max-height:35.98rem){");
     expect(CSS).toContain("@media (min-width:58rem){footer.foot .wrap{");

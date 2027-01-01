@@ -128,7 +128,7 @@ const ZOOM_320_CSS =
   ".wxbar>.aqtabs{flex-wrap:wrap;min-width:0;max-width:100%}.days{grid-auto-columns:minmax(min(10.5rem,100%),1fr)}" +
   ".rows.eau li{grid-template-columns:minmax(0,1fr)}.rows.eau .du{max-width:none;text-align:left}.cplie>summary .nw{white-space:normal}" +
   ".ech-p{margin-left:2rem;margin-right:1rem}.ech-p :is(.cy,.cx){font-size:.75rem}.ech-p .cy[data-u]::after{content:attr(data-u);display:block}" +
-  ".ech-p .cx:nth-child(even of .cx),.ech-p .cy:not(:nth-last-child(3n+1 of .cy)){display:none}.lien-entier{font-size:.85em}}" +
+  ".ech-p .cx:nth-child(even of .cx),.ech-p .cy:not(:nth-last-child(3n+1 of .cy)){display:none}}" +
   "@media (max-width:10.5rem){.ech-p .cx:not(:nth-child(4n+1 of .cx)){display:none}.cta>h2{font-size:1.4rem}.fil-l h3{font-size:.9rem}}";
 
 export const CSS = narrowTwins(`
@@ -1297,11 +1297,9 @@ footer.foot .pied-plus>summary{cursor:pointer;min-height:44px;display:block;padd
 footer.foot .pied-plus>summary::-webkit-details-marker{display:none}footer.foot .pied-plus>summary::after{content:"\\a0▸"}footer.foot .pied-plus[open]>summary::after{content:"\\a0▾"}
 footer.foot .pied-plus>p,footer.foot .pied-plus>h3{margin-top:.6rem}
 .ia-pli>summary+*{margin-top:.6rem}
-.lien-entier{white-space:nowrap}
-/* On a 320 px phone at the text's own size, « Ce week-end → » (121 px on the home page, 130 on a commune's) is wider than its
-   tile of two columns (106 px): smaller there, so that it keeps the tile's side. The width in px and the page in rem: a 390 px
-   phone with larger text, whose page is as narrow in rem, stays as it is. */
-@media (max-width:340px){@container page (min-width:19.5rem){.lien-entier{font-size:min(.85em,.85rem)}}}
+/* The two links of the Sorties and Événements tiles, each whole on its line: at their own size when the tile has the room,
+   else at the size its width allows (« Ce week-end → » is at most 7.7 times its size, 8.4 in bold on the home page). */
+.lien-entier{white-space:nowrap;font-size:min(1em,12.9cqi);line-height:1}.tl .lien-entier{font-size:min(1em,11.8cqi)}
 `.replace(/\n/g, "") + AVIS_CSS + AIDE_CSS + FORMS_CSS + PWA_CSS + FOND_CSS + MOTIF_CSS + POINTS_CSS + LEGENDE_CSS + ELECTRICITE_CSS + CARTE_CSS + PLEIN_ECRAN_CSS + ZOOM_PAGE_CSS + ZOOM_320_CSS);
 /**
  * The stylesheet, a file of its own (web/site.ts) rather than copied into every page: its address changes with its

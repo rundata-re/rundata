@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-01T18:42:00+04:00", texte: "Sur téléphone, le lien «\u00a0Ce week-end\u00a0→\u00a0» des sorties reste dans sa carte, même avec un texte agrandi\u00a0: sa flèche n'est plus coupée." },
   { date: "2027-01-01T11:27:00+04:00", texte: "Sentiers\u00a0: une partie fermée ou sans état d'après l'ONF est dite\u00a0; longueur et montée suivent un vrai parcours à pied." },
   { date: "2027-01-01T10:12:00+04:00", texte: "Fiches de sentier\u00a0: où sont les deux bouts, ce qui y arrive, et si l'on peut revenir au départ en boucle." },
   { date: "2027-01-01T09:47:00+04:00", texte: "Historique météo\u00a0: la normale porte sur les seuls jours mesurés, et les jours manquants sont dits." },

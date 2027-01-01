@@ -1,1 +1,0 @@
-Sur un téléphone de 320 px de large, le lien « Ce week-end → » des sorties ne touche plus le bord de sa carte.

@@ -59,6 +59,7 @@ import { commonAt as eauCommon } from "../tools/eau.js";
 import { credits, entreGuillemets } from "../tools/format.js";
 import * as onf from "../providers/sentiers.js";
 import * as feux from "../providers/feux.js";
+import { enBoucle } from "../traces/bouts.js";
 import { chiffresRandonnee, kmRandonnee, parcoursOf, traceRandonnee, type Parcours, type Pt, type Relief, reliefOf } from "../tools/parcours.js";
 import { communesOf, type HorsCarte, horsGestion, repere, routeRow, secteur, SECTEURS, sentiersRandonnee, trailKm, trailPlace } from "../tools/sentiers.js";
 import { pathOf } from "./map.js";
@@ -961,7 +962,6 @@ async function hautsNow(cache: Cache, now: Date): Promise<RandonneesAnswer["haut
   }
 }
 
-const LOOP_M = 150;
 const CROSSING_KM = 40;
 
 /** Every hike with its trace and every ONF trail, with their state now and where they are; and the island's map of them. */
@@ -1004,7 +1004,6 @@ export async function buildRandonnees(cache: Cache, now = new Date()): Promise<R
     const open = parts.some((x) => x.statut === "ouvert");
     const where = trailPlace(nom, parts);
     const stats = traces.SENTIERS[nom];
-    const one = parts.length === 1 && parts[0].points.length > 2 ? parts[0].points : undefined;
     return {
       k: `s${i}`,
       nom,
@@ -1019,7 +1018,7 @@ export async function buildRandonnees(cache: Cache, now = new Date()): Promise<R
       ...(shut && open ? { partiel: true } : {}),
       cause: shut?.cause,
       precision: shut?.info,
-      boucle: !!one && distanceKm(...one[0], ...one[one.length - 1]) * 1000 < LOOP_M,
+      boucle: enBoucle(stats?.slug),
       randonnees: hikesThrough(nom),
     };
   });

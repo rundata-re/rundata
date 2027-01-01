@@ -5,7 +5,8 @@ import * as feux from "../providers/feux.js";
 import * as onf from "../providers/sentiers.js";
 import * as traces from "../providers/traces.js";
 import * as aires from "../traces/aires.js";
-import { AIRES_KM, AUTOUR_KM, chiffresRandonnee, kmRandonnee, LIEUX_KM, parcoursOf, type Pt, type Relief, reliefOf } from "./parcours.js";
+import { type Bouts, carteBout, nomBout, reperesBout, retourDit, type VoieDite } from "./bouts.js";
+import { AIRES_KM, AUTOUR_KM, chiffresRandonnee, kmRandonnee, LIEUX_KM, type Parcours, parcoursOf, type Pt, type Relief, reliefOf } from "./parcours.js";
 import { secteurNamed } from "../traces/secteurs.js";
 import * as canyons from "../vie/canyons.js";
 import * as marmailles from "../vie/marmailles.js";
@@ -169,15 +170,26 @@ export interface RepereCarte {
   fermes?: string[];
   en_partie?: string[];
   sans_etat?: string[];
+  /** The forest roads closed to traffic, by name: for the roads at a trail's ends (tools/bouts.ts). Missing from an index built before. */
+  routes_fermees?: string[];
+}
+
+const voieOut = (v: VoieDite) => ({ nom: v.nom, etat: v.etat, page: v.slug ? `${SITE_URL}/sentiers/${v.slug}` : undefined });
+/** A trail's two ends, as its page says them (tools/bouts.ts). */
+function boutsOut(b: Bouts) {
+  return {
+    forme: retourDit(b),
+    points: b.bouts.map((x, i) => ({ bout: nomBout(b, i), lat: x.lat, lon: x.lon, altitude_m: x.alt, rejoint: x.touche.length ? x.touche.map(voieOut) : undefined, a_cote: reperesBout(x).join(", ") || undefined, carte: carteBout(x) })),
+  };
 }
 
 /**
  * « Le parcours en détail » of a trail's page, for the tool (tools/parcours.ts, the same function): the communes and
  * places it passes, the ONF trails around it with their state on the same map. Its reception areas are `aires_accueil`.
  */
-function parcoursOut(lines: Pt[][], nom: string, etats: RepereCarte | null) {
-  const p = parcoursOf(lines, nom, traces.SENTIERS[nom]?.slug, etats);
+function parcoursOut(p: Parcours) {
   return {
+    ...(p.bouts && { bouts: boutsOut(p.bouts) }),
     communes: p.communes,
     lieux_proches: { a_moins_de_km: LIEUX_KM, lieux: p.lieux.map((x) => (x.alt != null ? { nom: x.nom, altitude_m: x.alt } : { nom: x.nom })) },
     ...(p.autour && { sentiers_autour: { a_moins_de_km: AUTOUR_KM, nombre: p.autour_nombre, fermes: p.autour_fermes, en_partie_fermes: p.autour_en_partie, plus_proches: p.autour.map((x) => ({ sentier: x.nom, distance_km: x.km, etat: x.etat, page: `${SITE_URL}/sentiers/${x.slug}` })) } }),
@@ -204,7 +216,7 @@ export function repereOf(carte: onf.Carte, lue: Date): RepereCarte {
     if (segs.some((s) => s.statut === "fermé")) (open ? enPartie : fermes).push(t.slug);
     else if (segs.length && !open) sansEtat.push(t.slug);
   }
-  return { ...(carte.mise_a_jour && { mise_a_jour: carte.mise_a_jour }), lue: lue.toISOString(), hors, fermes, en_partie: enPartie, sans_etat: sansEtat };
+  return { ...(carte.mise_a_jour && { mise_a_jour: carte.mise_a_jour }), lue: lue.toISOString(), hors, fermes, en_partie: enPartie, sans_etat: sansEtat, routes_fermees: unique(carte.routes.filter((r) => /interdit/i.test(r.circulation)).map((r) => r.nom)) };
 }
 
 /** The index of the ONF's map for the trails' pages, from this data center's copy of the map. */
@@ -827,7 +839,8 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
     const closedKm = Math.round(closed.reduce((t, x) => t + x.longueur_km, 0) * 10) / 10;
     const s = closed[0] ?? all.find((x) => x.statut === "ouvert") ?? all[0];
     const kept = lignesDe.get(nom);
-    return { s, partly, row: { ...trailRow(s, undefined, now), ...reliefOut(kept?.relief), longueur_km: trailKm(nom, all) || undefined, ...(partly ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}), parcours: parcoursOut(kept?.lignes ?? all.map((x) => x.points), nom, etats) } };
+    const p = parcoursOf(kept?.lignes ?? all.map((x) => x.points), nom, traces.SENTIERS[nom]?.slug, etats);
+    return { s, partly, bouts: p.bouts, row: { ...trailRow(s, undefined, now), ...reliefOut(kept?.relief), longueur_km: trailKm(nom, all) || undefined, ...(partly ? { ferme_en_partie: true, longueur_fermee_km: closedKm || undefined } : {}), parcours: parcoursOut(p) } };
   });
   if (namedTrails.length) {
     const shut = namedTrails.filter((t) => t.s.statut === "fermé");
@@ -835,6 +848,12 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
     parts.push(namedTrails.length === 1
       ? `${one.nom} : ${one.statut === "fermé" ? (onf.nuance(one, now) ? onf.motifs(one, now).join(" · ") : `${partly ? "EN PARTIE FERMÉ" : "FERMÉ"}${one.cause ? ` (${one.cause})` : ""}`) : one.statut === "ouvert" ? "ouvert" : "état non connu (hors gestion ONF)"}.`
       : `${namedTrails.length} sentiers portent ce nom : ${shut.length ? `${shut.length} fermé${shut.length > 1 ? "s" : ""} (${shut.map((t) => t.s.nom + (t.partly ? " en partie" : "")).join(", ")})` : "aucun fermé"}.`);
+    // Its ends and whether it comes back, as its page says them: what one asks of a trail by its name (01/01/2027).
+    const b = namedTrails.length === 1 ? namedTrails[0].bouts : undefined;
+    if (b) parts.push([retourDit(b), ...b.bouts.map((x, i) => {
+      const ou = [...(x.touche.length ? [`rejoint ${x.touche.map((v) => v.nom + (v.etat ? ` (${v.etat})` : "")).join(", ")}`] : []), ...reperesBout(x)];
+      return ou.length ? `${nomBout(b, i)}\u00a0: ${ou.join("\u00a0; ")}.` : "";
+    })].filter(Boolean).join(" "));
   }
   let zoneOut: Record<string, unknown> | undefined;
   // The ONF's reception areas of the zone, else along the trail asked by its name.
@@ -925,6 +944,6 @@ export async function sentiersRandonnee(cache: Cache, lieu: string | undefined, 
     aires_accueil: reception?.nombre ? reception : undefined,
     ...common,
     feux_detectes: fires ? fire.block(fires, now, center ?? undefined) : undefined,
-    sources: credits([onf.SOURCE, ...(reception?.nombre ? [aires.SOURCE] : []), ...(fires ? [feux.SOURCE] : [])]),
+    sources: credits([onf.SOURCE, ...(namedTrails.some((x) => x.bouts?.bouts.some((y) => y.route || y.lieu)) ? [traces.SOURCES.osm] : []), ...(reception?.nombre ? [aires.SOURCE] : []), ...(fires ? [feux.SOURCE] : [])]),
   });
 }

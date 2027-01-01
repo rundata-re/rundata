@@ -375,7 +375,7 @@ describe("traces GPS", () => {
       "Une trace ne remplace ni le balisage ni une carte. Urgence en montagne : 112.",
     ];
     for (const [path, sources] of [
-      ["/sentiers/le-bloc-piton-des-neiges", "Sources : carte des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr."],
+      ["/sentiers/le-bloc-piton-des-neiges", "Sources : carte des sentiers de l'ONF, relief de l'IGN, routes et lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr."],
       ["/randonnees/sentier-du-piton-des-neiges", "Sources : itinéraire relevé par les contributeurs d'OpenStreetMap, état des sentiers de l'ONF, relief de l'IGN, lieux-dits d'OpenStreetMap et de l'IGN, communes de geo.api.gouv.fr."],
     ] as const) {
       const page = await (await handle(new Request(`https://rundata.re${path}`, BOT), c)).text();
@@ -472,11 +472,11 @@ describe("traces GPS", () => {
     const text = sec.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(text).toContain("Le parcours en détail");
     // Spaces as read (« \s » takes the no-break ones too).
-    expect(text).toMatch(/Le sentier part à 1 372 m d&#39;altitude, son point le plus bas, et arrive à 3 065 m, son point le plus haut\./);
+    expect(text).toMatch(/La trace va de 1 372 m d&#39;altitude, son point le plus bas, à 3 065 m, son point le plus haut\./);
     // Climb, descent and the ends from one series, the profile's: climb minus descent is the arrival minus the start.
-    expect(text).toMatch(/En 7,6 km, il monte de 1 693 m au total\./);
+    expect(text).toMatch(/Dans ce sens, elle monte de 1 693 m au total en 7,6 km\./);
     expect(text).toMatch(/Le kilomètre le plus raide, du km 0 au km 1, monte de 527 m, soit 52 % en moyenne\./);
-    expect(text).toContain("Altitude au fil du parcours : 1 372 m au départ, 1 898 m au km 1, 2 246 m au km 2, 2 606 m au km 3, 2 843 m au km 4, 3 065 m à l&#39;arrivée.");
+    expect(text).toContain("Altitude au fil du parcours : 1 372 m au début de la trace, 1 898 m au km 1, 2 246 m au km 2, 2 606 m au km 3, 2 843 m au km 4, 3 065 m à la fin.");
     expect(sec).toContain('<a href="/communes/cilaos">Cilaos</a>');
     expect(text).toMatch(/Il traverse 3 communes, dans cet ordre : Cilaos , Saint-Benoît et Salazie \./);
     expect(text).toMatch(/En chemin, il passe près de .*Caverne Dufour \(2 480 m\)/);
@@ -741,7 +741,7 @@ describe("traces GPS", () => {
     // Out of order and backwards: the same walk, its sections chained, the same words as from the one section.
     sections = "melangees";
     const mixed = await page();
-    for (const s of ["Le sentier part à 1 372 m d&#39;altitude, son point le plus bas, et arrive à 3 065 m, son point le plus haut.", "En 7,6 km, il monte de 1 693 m au total.", "1 372 m au départ, 1 898 m au km 1"]) {
+    for (const s of ["La trace va de 1 372 m d&#39;altitude, son point le plus bas, à 3 065 m, son point le plus haut.", "Dans ce sens, elle monte de 1 693 m au total en 7,6 km.", "1 372 m au début de la trace, 1 898 m au km 1"]) {
       expect(whole).toContain(s);
       expect(said(mixed)).toContain(s);
     }
@@ -752,7 +752,7 @@ describe("traces GPS", () => {
     // Broken by a gap: no profile, no climb in its title, its header or its preview; never a figure said wrong.
     sections = "ecart";
     const broken = await page();
-    expect(said(broken)).not.toMatch(/part à|monte de|Altitude au fil/);
+    expect(said(broken)).not.toMatch(/La trace va de|part à|monte de|Altitude au fil/);
     expect(broken).not.toContain('<svg class="profile"');
     expect(broken).toMatch(/<title>Le Bloc - Piton des Neiges \(Cilaos\)\u00a0: \d+,\d\u00a0km<\/title>/);
     // (The download's note still credits the IGN for « dénivelés »: a source, not a figure.)

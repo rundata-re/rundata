@@ -1182,6 +1182,12 @@ const TRANCHES: [number, number, string][] = [
   [19 * 3600, 48 * 3600, "après 19 h"],
 ];
 
+/** « Environ toutes les N min »: to the nearest 5 minutes, and to the minute under 5: the cable car's one a minute is not one every 5. */
+export function everyMin(first: number, last: number, departures: number): number {
+  const gap = (last - first) / (departures - 1);
+  return gap < 4.5 * 60 ? Math.max(1, Math.round(gap / 60)) : Math.max(5, Math.round(gap / 300) * 5);
+}
+
 /** A day's departures in a few figures: how many, the first, the last, and by part of the day how often. */
 function daySummary(starts: number[]) {
   const t = [...new Set(starts)].sort((a, b) => a - b);
@@ -1194,7 +1200,7 @@ function daySummary(starts: number[]) {
       const x = t.filter((s) => s >= from && s < to);
       if (!x.length) return [];
       // How often, from three departures on: between two, the gap says nothing of a rhythm.
-      const every = x.length > 2 ? Math.max(5, Math.round((x[x.length - 1] - x[0]) / (x.length - 1) / 300) * 5) : undefined;
+      const every = x.length > 2 ? everyMin(x[0], x[x.length - 1], x.length) : undefined;
       return [{ tranche, departs: x.length, ...(every ? { environ_toutes_les_min: every } : {}) }];
     }),
   };

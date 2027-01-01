@@ -69,6 +69,23 @@ describe("a network whose published timetables have ended, beside another's depa
     expect(endedHere([g], EVE)).toBeUndefined();
   });
 
+  it("is no longer said of Kar'Ouest, whose next timetables run to 15/02/2027, before the day after", async () => {
+    const ouest = transit.GROUPS.filter((g) => g.reseau === "karouest");
+    const paul = findStops("gare routière Saint-Paul").groups;
+    expect(paul.map((g) => g.reseau)).toContain("karouest");
+    for (const now of [NEW_YEAR, new Date("2027-01-02T03:30:00Z"), new Date("2027-02-15T19:30:00Z")]) {
+      expect(ouest.filter((g) => endedHere([g], now))).toEqual([]);
+      expect(body(await transports("gare routière Saint-Paul", undefined, now)).resume).not.toContain("s'arrêtent");
+      const p = transit.pageOfStop(paul[0].ids[0])!;
+      expect(stopPage(O, p, await stopPageDepartures(p.groups, now), now)).not.toContain("s&#39;arrêtent");
+      // /bus: no station names Kar'Ouest; Estival's still do.
+      const fins = (await buildBus(now)).gares.flatMap((g) => g.fin ?? []);
+      expect(fins.length).toBeGreaterThan(0);
+      expect(fins.join(" ")).not.toContain("Kar'Ouest");
+    }
+    expect(endedHere(paul, new Date("2027-02-16T03:30:00Z"))).toBe("Les horaires publiés de Kar'Ouest s'arrêtent au lundi 15 février 2027, et rundata.re n'a pas encore trouvé ceux d'après.");
+  });
+
   it("is said by the tool after the departures", async () => {
     for (const q of ["Gare routière, Saint-André", "Mairie de Bras-Panon"]) {
       const r = body(await transports(q, undefined, NEW_YEAR));

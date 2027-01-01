@@ -17,7 +17,7 @@ with --d1, the feeds the database holds are left out of dist/transit.sql, and th
 when the import would take the account over D1's daily write quota. dist/transit-prune.sql deletes the feeds no
 longer in use; run it once the new build is deployed, on another day if the import was a large one.
 
-Usage: python3 -I scripts/build-transit.py [--cache DIR] [--d1 rundata-transports | --sans-feeds F --sans-stops-feeds F]
+Usage: python3 -I scripts/build-transit.py [--cache DIR] [--d1 rundata-transports | --sans-feeds F --sans-stops-feeds F] [--garder-indexees]
 --sans-feeds and --sans-stops-feeds: the feeds of the two tables as the database's owner read them, when the run must not
 read the production database itself; the quota is then not checked here, and the run prints the rows to write.
 Then: npx wrangler d1 execute rundata-transports --remote --file dist/transit.sql, and deploy.
@@ -256,6 +256,8 @@ def main():
     ap.add_argument("--sans-feeds", metavar="FICHIER", help="the feeds already in the database (table feeds), one per line, "
                     "as its owner read them: left out of the SQL, without reading the database from here")
     ap.add_argument("--sans-stops-feeds", metavar="FICHIER", help="the same for the table stops_feeds")
+    ap.add_argument("--garder-indexees", action="store_true", help="keep the indexable stop pages of the bundle, by name and "
+                    "commune or by position: in the holidays, or with a network between two timetables, next Tuesday is no ordinary day")
     args = ap.parse_args()
     if args.d1 and (args.sans_feeds or args.sans_stops_feeds):
         ap.error("--d1 or --sans-feeds / --sans-stops-feeds, not both")
@@ -384,8 +386,17 @@ def main():
     today = date.today()
     tuesday = today + timedelta(days=(1 - today.weekday()) % 7 or 7)
     indexed, pages = indexed_stops(stops, services, patterns, calls_of, tuesday)
-    out = {"build": build, "networks": networks, "routes": routes, "stops": stops, "services": services, "patterns": spans, "ends": ends, "indexes": indexed}
     path = ROOT / "src" / "transit" / "network.json"
+    if args.garder_indexees:
+        old = json.loads(path.read_text())
+        busy = {(name_key(old["stops"][i][1]), old["stops"][i][4]) for i in old["indexes"]}
+        # A stop its network renamed (« Pôle d'Echanges », « Pôle d'Echanges du Port ») is known by its position.
+        known = {(name_key(s[1]), s[4]) for s in stops}
+        places = {(s[0], s[2], s[3]) for s in (old["stops"][i] for i in old["indexes"]) if (name_key(s[1]), s[4]) not in known}
+        busy |= {(name_key(s[1]), s[4]) for s in stops if (s[0], s[2], s[3]) in places}
+        indexed = [i for i, s in enumerate(stops) if (name_key(s[1]), s[4]) in busy]
+        pages = len({(name_key(stops[i][1]), stops[i][4]) for i in indexed})
+    out = {"build": build, "networks": networks, "routes": routes, "stops": stops, "services": services, "patterns": spans, "ends": ends, "indexes": indexed}
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 
@@ -459,7 +470,8 @@ def main():
     print(f"build {build} : {len(stops)} arrêts, {len(routes)} lignes, {len(patterns)} parcours, "
           f"{len(passes)} arrêts desservis ; {path.stat().st_size // 1024} Ko bundlés, {sql_path.stat().st_size // 1024} Ko de SQL, "
           f"environ {written} lignes écrites dans D1 ({time.strftime('%Y-%m-%d')}) ; "
-          f"{pages} pages d'arrêt indexables ({len(indexed)} arrêts), d'après le mardi {tuesday.isoformat()}")
+          f"{pages} pages d'arrêt indexables ({len(indexed)} arrêts), "
+          + ("celles d'avant" if args.garder_indexees else f"d'après le mardi {tuesday.isoformat()}"))
 
 
 if __name__ == "__main__":

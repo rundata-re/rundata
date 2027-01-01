@@ -31,12 +31,13 @@ describe("past the published timetables", () => {
     expect(timetablesEnded(transit.patternsOf(linesNamed("E1", "carjaune")[0]), day(MON))).toBeUndefined();
   });
 
-  it("knows it from the calendars of a network whose GTFS gives no end (Kar'Ouest: 31/12/2026)", () => {
+  it("knows it from the calendars of a network whose GTFS gives no end (Kar'Ouest: 15/02/2027)", () => {
     expect(transit.NETWORKS.karouest.valide_jusqu_au).toBeNull();
-    expect(transit.publishedUntil("karouest")).toBe("20261231");
+    expect(transit.publishedUntil("karouest")).toBe("20270215");
     const p = transit.patternsOf(transit.ROUTES.findIndex(([n]) => n === "karouest"));
-    expect(timetablesEnded(p, day(new Date("2026-12-31T19:30:00Z")))).toBeUndefined();
-    for (const now of [NEW_YEAR, MON]) expect(timetablesEnded(p, day(now))).toBe(FIN.replace("d'Estival", "de Kar'Ouest"));
+    for (const now of [MON, new Date("2027-02-15T19:30:00Z")]) expect(timetablesEnded(p, day(now))).toBeUndefined();
+    for (const at of ["2027-02-15T20:30:00Z", "2027-03-01T03:30:00Z"])
+      expect(timetablesEnded(p, day(new Date(at)))).toBe(FIN.replace("d'Estival", "de Kar'Ouest").replace("jeudi 31 décembre 2026", "lundi 15 février 2027"));
     // Citalis's calendars, given no end either, run to July 2027: its lines are not said ended.
     expect(transit.NETWORKS.citalis.valide_jusqu_au).toBeNull();
     expect(transit.publishedUntil("citalis")).toBe("20270704");

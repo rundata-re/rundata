@@ -251,6 +251,14 @@ describe("departures in real time", () => {
     const withText = body(await transports("gare routière Saint-Pierre", undefined, NOW, withFeed({ ...feed, alerts: [{ ...feed.alerts[0], texte }] })));
     expect(withText.resume).toContain("Déviation à Saint-Pierre");
     expect(withText.info_trafic).toEqual([{ reseau: "Car Jaune", lignes: expect.any(Array), detail: texte }]);
+    // The summary says when, in the network's words, once (01/01/2027: « Arrêt non desservi », of ten days later, without its date).
+    const dit = withText.resume.slice(withText.resume.indexOf("Info trafic"));
+    expect(dit).toMatch(/^Info trafic : ligne [^,]+, Travaux - Déviation à Saint-Pierre le 14\/11\/2026 de 08h00 à 18h00\.(?: |$)/);
+    expect(withText.resume.match(/Déviation à Saint-Pierre/g)).toHaveLength(1);
+    // A trip with no bus found: the departures at its start, with the same words.
+    const trajet = body(await transports("de gare routière Saint-Pierre à Cilaos", undefined, NOW, withFeed({ ...feed, alerts: [{ ...feed.alerts[0], texte }] })));
+    expect(trajet.trajet_en_bus).toBeTruthy();
+    expect(trajet.resume).toContain("Travaux - Déviation à Saint-Pierre le 14/11/2026 de 08h00 à 18h00.");
     expect(r.horaires).toMatch(/^Car Jaune : heures annoncées en direct par le réseau \(flux de \d\d:\d\d\)/);
     expect(JSON.stringify(r.sources)).toMatch(/GTFS-RT/);
     // Early or on time: the participle agrees with the noun before it.

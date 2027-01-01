@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-01T21:22:00+04:00", texte: "Assistants IA\u00a0: l'info trafic des bus donne la date et l'heure annoncées par le réseau, pas seulement l'arrêt non desservi." },
   { date: "2027-01-01T21:02:00+04:00", texte: "Bus\u00a0: un arrêt donné par son nom exact et sa commune («\u00a0Station Chaudron, Saint-Denis\u00a0») passe avant les noms voisins." },
   { date: "2027-01-01T20:42:00+04:00", texte: "Bus\u00a0: pour les jours du 17 mars au 18 mai 2027, les départs de Citalis ne sont plus donnés en double." },
   { date: "2027-01-01T20:12:00+04:00", texte: "Bus Kar'Ouest\u00a0: les nouveaux horaires du réseau, valables jusqu'au 15 février 2027." },

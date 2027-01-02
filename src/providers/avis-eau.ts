@@ -150,13 +150,14 @@ export function communesIn(text: string): string[] {
 }
 
 const local = (d: string, hm: string) => `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}T${hm}`;
-const DRINK = /ne pas boire|impropre (?:à|a) la consommation|eau embouteill|bouillie|faire bouillir|restrictions? d.usage/i;
+const DRINK = /ne pas boire|ne pas consommer l.eau|impropre (?:à|a) la consommation|eau embouteill|bouillie|faire bouillir|restrictions? d.usage/i;
 /**
  * The notice that lifts a « ne pas boire » (« les résultats sont conformes », « de nouveau potable »), not the one that
  * awaits it: « jusqu'à l'annonce d'un retour à la normale » (Dionéo and runéo, 03 and 04/11/2026), « jusqu'à nouvelle
- * information de retour à la conformité » (CISE Réunion), « le retour à la normale est prévu en fin de journée ».
+ * information de retour à la conformité » (CISE Réunion), « le retour à la normale est prévu en fin de journée », nor « ne pas
+ * consommer l'eau avant le retour à la normale », « avant que l'eau soit de nouveau potable ».
  */
-export const BACK = /(?<!(?:annonce|attente|information|confirmation) d(?:['’]un|u|e) |jusqu['’](?:au|à un|a un) )retour (?:à|a) la (?:normale|conformit)(?!\p{L}* (?:est |sera )?(?:prévu|attendu|annoncé))|lev[ée]e de la restriction|de nouveau (?:potable|garantie|consommable)|à nouveau (?:potable|consommable)|(?:sont|est) conformes?\b|redevenue? potable/iu;
+export const BACK = /(?<!(?:annonce|attente|information|confirmation) d(?:['’]un|u|e) |jusqu['’](?:au|à un|a un) |(?:avant|attendant|d['’]ici) (?:le |un |tout )?)retour (?:à|a) la (?:normale|conformit)(?!\p{L}* (?:est |sera )?(?:prévu|attendu|annoncé))|lev[ée]e de la restriction|(?<!(?:avant|tant|jusqu['’]à ce) qu[^.]{0,60})(?:de nouveau (?:potable|garantie|consommable)|à nouveau (?:potable|consommable))|(?:sont|est) conformes?\b|redevenue? potable/iu;
 /**
  * A notice that lifts the advice for some sectors and keeps it for others: « retour à la normale … sur le secteur alimenté
  * par le forage Bras Piton. Pour les secteurs de premier village et deuxième village, les restrictions d’usage sont
@@ -186,23 +187,50 @@ export function sansPrecaution(texte: string): { texte: string; precaution?: str
 }
 
 /**
- * The same told apart in any distributor's words, sentence by sentence: the advice for when the water comes back is a
- * sentence that says so (« Lorsque l’eau revient au robinet après un incident, elle peut être impropre… », runéo; « ne pas
- * consommer l'eau du réseau immédiatement après le rétablissement de la distribution », SPL Sources et Eaux; « lors de la
- * remise en eau », La Créole) and the ones that go on with it (`REPRISE_SUITE`). A sentence that speaks of now (`MAINTENANT`)
- * is never one of them, nor any sentence of an unknown turn: in doubt, the advice not to drink stays. « Jusqu'à la remise en
- * service » is before the return, not after it.
+ * The whole sentences by which the notices really read give their advice for the return of the water, each with the ones
+ * that go on with it: CISE Réunion (Sainte-Marie, 29/07/2026;
+ * Saint-André, 02/01/2027), runéo and Eaux de La Possession (16/12 and 27/10/2026), the
+ * SPL Sources et Eaux (Petite-Île, 14/11/2026), La Créole (23/10/2026). Whole, from the first word to the full stop: a
+ * sentence with one word more (« …, y compris après la remise en eau ») or of any other turn (« Suite à la remise en
+ * service, l'eau est impropre… ») is not one of them, and keeps its « ne pas boire ». Advice too many is better than
+ * advice missing: a new wording is added here only once read in a notice.
  */
-const REPRISE = /(?<![\p{L}'’])(?:après|lors de|dès|à) (?:la |le |l['’])(?:remise en (?:eau|service|charge)|rétablissement|reprise|retour de l.eau)|constatant la reprise|l.eau revient|peut être impropre à la consommation durant quelques heures/iu;
-const REPRISE_SUITE = /^(?:par précaution|[àa] défaut|pour (?:la consommation|les usages alimentaires|la boisson)|(?:cette eau|l.eau(?: du (?:robinet|réseau))?) peut (?:toutefois )?être utilisée|il est nécessaire, durant cette période|durant cette période)/i;
-const MAINTENANT = /actuellement|dès (?:maintenant|à présent)|toujours|(?<!\p{L})reste(?!\p{L})|demeure|perdure|persist|jusqu.à (?:nouvel|nouvelle)|jusqu.au retour/iu;
-/** A notice's text, its lines kept, without its advice for the return of the water: what it says of the water now. */
+const CONSEILS_REPRISE: { debut: RegExp; suite: RegExp[] }[] = [
+  {
+    debut: /^(?:Recommandations concernant la qualité de l.eau à la reprise de la distribution )?Les abonnés constatant la reprise de la distribution doivent prendre la précaution de ne pas boire l.eau du réseau\.$/i,
+    suite: [
+      /^Pour la consommation \(boisson, préparation des repas\), il est conseillé d.utiliser de l.eau embouteillée\.$/i,
+      /^[AÀ] défaut, faire bouillir l.eau du robinet et la maintenir à ébullition au moins 3 minutes\.$/i,
+    ],
+  },
+  {
+    debut: /^Lorsque l.eau revient au robinet après (?:une coupure|un incident), elle peut être impropre à la consommation durant quelques heures\.$/i,
+    suite: [/^Il est nécessaire, durant cette période, de ne pas utiliser l.eau pour la boisson ou la préparation des aliments\s?; (?:et de )?privilégier les usages non alimentaires \([^).]*(?:\.\.\.)?\)\.$/i],
+  },
+  {
+    debut: /^Il est recommandé de ne pas consommer l.eau du réseau immédiatement après le rétablissement de la distribution\.$/i,
+    suite: [
+      /^Pour la consommation \(boisson, préparation des aliments, brossage des dents\), privilégiez l.eau en bouteille\.$/i,
+      /^[AÀ] défaut, faites bouillir l.eau du robinet pendant au moins 3 minutes avant toute consommation\.$/i,
+    ],
+  },
+  {
+    debut: /^Une turbidité temporaire de l.eau pourrait également être observée lors de la remise en eau\.$/i,
+    suite: [/^Par précaution, pour les usages alimentaires \(boisson, préparation des repas\), il est recommandé de privilégier l.eau embouteillée ou, à défaut, de faire bouillir l.eau du robinet pendant au moins trois minutes avant consommation\.$/i],
+  },
+];
+/** Between two sentences of that advice, what the water may still serve for: kept, and the advice goes on after it. */
+const AUTRES_USAGES = /^(?:Cette eau|L.eau) peut (?:toutefois )?être utilisée pour (?:tous les autres|les) usages sanitaires\b/i;
+/** A notice's text without those sentences, its other ones kept: what it says of the water now. */
 export function sansReprise(texte: string): string {
-  let suite = false;
+  let suite: RegExp[] = [];
   return texte.split(/\n+|(?<=[.!?])\s+/).filter((phrase) => {
-    const p = phrase.trim();
-    suite = !MAINTENANT.test(p) && (REPRISE.test(p) || (suite && REPRISE_SUITE.test(p)));
-    return !suite;
+    const p = phrase.replace(/\s+/g, " ").trim();
+    if (!p || (suite.length && AUTRES_USAGES.test(p))) return true;
+    const conseil = CONSEILS_REPRISE.find((c) => c.debut.test(p));
+    if (!conseil && suite.some((r) => r.test(p))) return false;
+    suite = conseil?.suite ?? [];
+    return !conseil;
   }).join("\n");
 }
 

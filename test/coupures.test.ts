@@ -3,7 +3,7 @@ import { UA_RUNDATA } from "../src/http.js";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { communesIn, communeTimes, cut, drinkSaid, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
+import { communesIn, communeTimes, cut, drinkSaid, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, strip, textOf } from "../src/providers/avis-eau.js";
 import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, finPassee, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
@@ -223,16 +223,42 @@ describe("coupures d'eau", () => {
       expect(avec("Ne pas boire l’eau du robinet jusqu’à la remise en service de l’usine.").ne_pas_boire).toBe(true);
     });
 
+    // Written for this test: each says the water bad now, with the words of a return. Lost by a rule that looked for these
+    // words anywhere in a sentence.
+    const MAINTENANT = [
+      "Suite à la remise en service du réseau, l'eau est impropre à la consommation.",
+      "Suite à la reprise de la distribution, il est demandé de ne pas boire l'eau du robinet.",
+      "Les analyses réalisées après la remise en service montrent que l'eau est impropre à la consommation.",
+      "Après la remise en eau de ce matin, l'eau est trouble. Par précaution, ne pas boire l'eau du robinet.",
+      "Grâce à la reprise des pompages, l'eau coule de nouveau mais elle est impropre à la consommation.",
+      "La distribution a repris après la remise en service de l'usine. Pour la consommation, utiliser de l'eau embouteillée.",
+      "L'eau est impropre à la consommation, y compris après la remise en eau.",
+      "Ne pas consommer l'eau avant le retour à la normale, même après la reprise de la distribution.",
+      "Ne pas boire l'eau du robinet avant que l'eau soit de nouveau potable.",
+      "Lorsque l'eau revient au robinet après une coupure, elle peut être impropre à la consommation durant quelques heures. Ne pas boire l'eau du robinet.",
+      "Lorsque l'eau revient au robinet après une coupure, elle peut être impropre à la consommation durant quelques heures, et elle l'est déjà.",
+    ];
+    it.each(MAINTENANT)("keeps « ne pas boire » by the three ways a notice is read, alone or in a real notice of a cut: %s", (phrase) => {
+      const cirest = (html: string) => parseCirest([{ ...JSON.parse(fixture("cirest-0201.json"))[0], content: { rendered: html } }])[0].ne_pas_boire;
+      const rss = (texte: string) => parseRss(`<item><title>Travaux sur le réseau</title><description>${texte}</description><pubDate>Fri, 09 Jan 2026 13:57:01 +0400</pubDate></item>`, { nom: "runéo", communes: ["Saint-Pierre"] } as never)[0].ne_pas_boire;
+      const coupure = leak.content.rendered as string;
+      const dans = coupure.replace("CISE Réunion remercie ses abonnés", `${phrase} CISE Réunion remercie ses abonnés`);
+      expect([drinkSaid("Travaux sur le réseau", phrase), cirest(`<p>${phrase}</p>`), rss(phrase)]).toEqual([true, true, true]);
+      expect([avec(phrase).ne_pas_boire, cirest(dans), rss(textOf(dans))]).toEqual([true, true, true]);
+      // The same notice without it says nothing for now.
+      expect([cirest(coupure), rss(textOf(coupure))]).toEqual([false, false]);
+    });
+
     it("says nothing for now of a notice whose advice is for the return of the water only, in each distributor's words", () => {
       expect(parseSainteMarie([leak])[0].ne_pas_boire).toBe(false);
       expect(parseCreole(fixture("lacreole.html")).filter((n) => n.ne_pas_boire)).toEqual([]);
       expect(parseRss(fixture("possession.xml"), { nom: "Eaux de La Possession", communes: ["La Possession"] } as never).filter((n) => n.ne_pas_boire)).toEqual([]);
-      const petiteIle = textOf(fixture("petite-ile-avis.html"));
+      const petiteIle = parsePetiteIlePage(fixture("petite-ile-avis.html"));
       expect(petiteIle).toContain("immédiatement après le rétablissement de la distribution");
       expect(drinkSaid("Coupures d’eau", petiteIle)).toBe(false);
       const brasPanon = wp("cirest-0201.json", "Bras-Panon : incident");
       expect(parseCirest([brasPanon])[0].ne_pas_boire).toBe(false);
-      expect(drinkSaid("Incident", textOf(brasPanon.content.rendered))).toBe(false);
+      expect(drinkSaid("Incident", strip(brasPanon.content.rendered))).toBe(false);
     });
 
     it("reads CISE Réunion's real notices of water bad now the same way, after works or with a cut every night", () => {

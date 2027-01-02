@@ -30,6 +30,7 @@ import { autorisee } from "../providers/autorisations.js";
 import { rienTrouve } from "../vide.js";
 import { meteoPath, pageOf, slugify } from "../web/places.js";
 import { SITE_URL } from "./citer.js";
+import { enStats, type Question, statistiquesMeteo } from "./historique-stats.js";
 
 /** Up to this many days, one row per day; up to 2 years one per month; beyond, one per year. */
 const DAILY_MAX = 62;
@@ -112,8 +113,9 @@ export function parseDate(s: string, end: boolean, today: string): string | null
 /**
  * The period asked: `jours` days up to yesterday, or from `du` to `au` (either alone means one day, month or year).
  * `today`: the hours of today may be asked (the hourly archive has the night that just ended), not only up to yesterday.
+ * `longue`: for the statistics, which read one field: as many years as asked.
  */
-export function period(now: Date, jours?: number, du?: string, au?: string, today = false): Period | { erreur: string } {
+export function period(now: Date, jours?: number, du?: string, au?: string, today = false, longue = false): Period | { erreur: string } {
   const yesterday = iso(now.getTime() + 4 * 3600_000 - DAY_MS);
   const last = today ? iso(now.getTime() + 4 * 3600_000) : yesterday;
   if (du || au) {
@@ -125,7 +127,7 @@ export function period(now: Date, jours?: number, du?: string, au?: string, toda
     const p = from <= to ? { du: from, au: to } : { du: to, au: from };
     if (p.au > last) p.au = last;
     if (p.du > p.au) return { erreur: p.du === iso(now.getTime() + 4 * 3600_000) ? TODAY : `Pas encore de mesure pour cette date : ${LOADED}. Pour aujourd'hui, voir meteo_actuelle.` };
-    if (+p.au.slice(0, 4) - +p.du.slice(0, 4) >= YEARS_MAX) return { erreur: `Période trop longue : ${YEARS_MAX} ans au plus par question.` };
+    if (!longue && +p.au.slice(0, 4) - +p.du.slice(0, 4) >= YEARS_MAX) return { erreur: `Période trop longue : ${YEARS_MAX} ans au plus par question.` };
     return p;
   }
   const n = Math.min(Math.max(Math.round(jours ?? DEFAULT_DAYS), 1), YEARS_MAX * 365);
@@ -1073,11 +1075,19 @@ async function uvPasse(cache: Cache, place: Place, p: Period, now: Date) {
 export async function historiqueMeteo(
   cache: Cache,
   lieu: string | undefined,
-  opts: { jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; series?: boolean; uvMesure?: boolean } = {},
+  opts: { jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; series?: boolean; uvMesure?: boolean } & Question = {},
   now = new Date(),
 ) {
   if (!climat.enabled()) {
     return { ...text({ erreur: "L'historique météo n'est disponible que sur le serveur en ligne (https://rundata.re/mcp).", consulter: climat.SOURCE.url }), isError: true };
+  }
+  if (enStats(opts)) {
+    // Statistics (historique-stats.ts): the whole archive without a period, one end alone open to the other.
+    const q = opts.jours || opts.du || opts.au
+      ? period(now, opts.jours, opts.du ?? (opts.au && "1900"), opts.au ?? (opts.du && iso(now.getTime() + 4 * 3600_000 - DAY_MS)), false, true)
+      : { du: "1900-01-01", au: iso(now.getTime() + 4 * 3600_000 - DAY_MS) };
+    if ("erreur" in q) return { ...text(q), isError: true };
+    return statistiquesMeteo(cache, lieu, { mesure: opts.mesure, au_moins: opts.au_moins, au_plus: opts.au_plus, par: opts.par }, q, now);
   }
   const canHour = climat.hourlyEnabled() && opts.detail !== "jour";
   const p = period(now, opts.jours, opts.du, opts.au, canHour && !!(opts.du || opts.au));

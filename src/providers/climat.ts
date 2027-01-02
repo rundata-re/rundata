@@ -149,6 +149,25 @@ export async function years(stations: string[], y0: number, y1: number): Promise
   return out;
 }
 
+/** One field of one station's year, as JSON: an array by day of the year, or null where the station did not measure it. */
+export interface Colonne {
+  poste: string;
+  annee: number;
+  data: string | null;
+}
+
+/**
+ * One field alone over the years `y0`…`y1`, by station then year: of some stations, or of every station that measures
+ * it. A row read per station and year, 4 714 for the island's maximum temperatures: SQLite's json_each would have each
+ * of their 928 000 days counted as a row read too. The stations come from a subquery, D1 taking at most 100 parameters.
+ */
+export async function colonne(field: Field, y0: number, y1: number, stations?: string[]): Promise<Colonne[]> {
+  const where = stations ? `poste IN (${stations.map(() => "?").join(",")})` : "poste IN (SELECT poste FROM postes WHERE ',' || params || ',' LIKE ?)";
+  return all<Colonne>(
+    `SELECT poste, annee, json_extract(data, '$.${field}') AS data FROM jours WHERE ${where} AND annee BETWEEN ? AND ? ORDER BY poste, annee`,
+    ...(stations ?? [`%,${field},%`]), y0, y1);
+}
+
 /** [value, YYYY-MM-DD]. */
 export type Extreme = [number, string];
 export interface Records {

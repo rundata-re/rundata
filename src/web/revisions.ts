@@ -173,8 +173,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // CISE Réunion's advice for the return of the water told from « ne pas boire » now, a night's hours « de 21h à 6h » and the
   // list after « de la manière suivante : » read (02/01/2027).
   // A cut's notice kept past its planned end with its advice for the return of the water (`consigne`, 02/01/2027).
+  // « Ne pas boire » judged without the sentences about the return of the water only, in every feed (02/01/2027).
   // Built again with Saint-Joseph's water notices from its feed, kept with the scheduled event's agendas, which a copy built beside another one could miss on a fresh isolate (03/12/2026).
-  coupures: 36,
+  coupures: 37,
   // Saint-André's notices read again, with its written agreement of 16/11/2026.
   // The notices of Cilaos, Saint-Philippe and Sainte-Suzanne read as the communes' public information (20/11/2026).
   // A notice written in the bold letters of Unicode read (Saint-André's of 19/11/2026, typographie.ts `unstyled`).
@@ -218,7 +219,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // published (02/01/2027). No floor: an older copy without it says the missing conclusion alone.
   // CISE Réunion's advice for the return of the water told from « ne pas boire » now, a night's hours « de 21h à 6h » and the
   // list after « de la manière suivante : » read (02/01/2027).
-  eau: 13,
+  // « Ne pas boire » judged without the sentences about the return of the water only, in every feed (02/01/2027).
+  eau: 14,
   // EDF's line older than an hour said first (perimee, avertissement), its day when not today's, never « en ce moment ».
   // Saint-André's notices read again, with its written agreement of 16/11/2026 (`coupures_annoncees`, from web:courant).
   // A past notice in `coupures_annoncees`: its sentence, its commune and its link only (19/11/2026).
@@ -543,7 +545,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   // CISE Réunion's advice for the return of the water told from « ne pas boire » now, a night's hours « de 21h à 6h » and the
   // list after « de la manière suivante : » read (02/01/2027).
   // The notice's advice for the return of the water kept apart (`precaution`, 02/01/2027).
-  "avis-eau:flux": 15,
+  // « Ne pas boire » judged without the sentences about the return of the water only, in every feed (02/01/2027).
+  "avis-eau:flux": 16,
   // The date and the cause of a notice parted by « · » (avis(), Sentier Bayonne).
   // The length of each section in metres (`longueur_m`), which tells the sections apart (01/01/2027).
   "onf:sentiers": 2,

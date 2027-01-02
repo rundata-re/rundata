@@ -71,7 +71,9 @@ describe("witness headlines, by subject", () => {
   it("« eau à ne pas boire » only when a notice says so, not the usual advice after a cut, a lifted notice or a drought", () => {
     // Written for this test on the model of the distributors' notices.
     expect(drinkSaid("Avis aux usagers", "L'eau est impropre à la consommation : ne pas boire l'eau du robinet.")).toBe(true);
-    expect(drinkSaid("Coupure d'eau ce mardi", "Après la remise en eau, l'eau peut être impropre à la consommation : faire bouillir.")).toBe(false);
+    expect(drinkSaid("Coupure d'eau ce mardi", "Lorsque l'eau revient au robinet après une coupure, elle peut être impropre à la consommation durant quelques heures.")).toBe(false);
+    // The same advice in a turn no notice was read with: kept, one too many rather than one missing.
+    expect(drinkSaid("Coupure d'eau ce mardi", "Après la remise en eau, l'eau peut être impropre à la consommation : faire bouillir.")).toBe(true);
     expect(drinkSaid("Fin de l'avis", "Retour à la normale : l'eau peut de nouveau être bue.")).toBe(false);
     expect(drinkSaid("Sécheresse", "Restrictions d'usage de l'eau : arrosage interdit.")).toBe(false);
     // A notice lifted: « retour à la normale », but not while waiting for it, nor with its restrictions kept.

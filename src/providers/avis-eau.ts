@@ -150,13 +150,14 @@ export function communesIn(text: string): string[] {
 }
 
 const local = (d: string, hm: string) => `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}T${hm}`;
-const DRINK = /ne pas boire|impropre (?:à|a) la consommation|eau embouteill|bouillie|faire bouillir|restrictions? d.usage/i;
+const DRINK = /ne pas boire|ne pas consommer l.eau|impropre (?:à|a) la consommation|eau embouteill|bouillie|faire bouillir|restrictions? d.usage/i;
 /**
  * The notice that lifts a « ne pas boire » (« les résultats sont conformes », « de nouveau potable »), not the one that
  * awaits it: « jusqu'à l'annonce d'un retour à la normale » (Dionéo and runéo, 03 and 04/11/2026), « jusqu'à nouvelle
- * information de retour à la conformité » (CISE Réunion), « le retour à la normale est prévu en fin de journée ».
+ * information de retour à la conformité » (CISE Réunion), « le retour à la normale est prévu en fin de journée », nor « ne pas
+ * consommer l'eau avant le retour à la normale », « avant que l'eau soit de nouveau potable ».
  */
-export const BACK = /(?<!(?:annonce|attente|information|confirmation) d(?:['’]un|u|e) |jusqu['’](?:au|à un|a un) )retour (?:à|a) la (?:normale|conformit)(?!\p{L}* (?:est |sera )?(?:prévu|attendu|annoncé))|lev[ée]e de la restriction|de nouveau (?:potable|garantie|consommable)|à nouveau (?:potable|consommable)|(?:sont|est) conformes?\b|redevenue? potable/iu;
+export const BACK = /(?<!(?:annonce|attente|information|confirmation) d(?:['’]un|u|e) |jusqu['’](?:au|à un|a un) |(?:avant|attendant|d['’]ici) (?:le |un |tout )?)retour (?:à|a) la (?:normale|conformit)(?!\p{L}* (?:est |sera )?(?:prévu|attendu|annoncé))|lev[ée]e de la restriction|(?<!(?:avant|tant|jusqu['’]à ce) qu[^.]{0,60})(?:de nouveau (?:potable|garantie|consommable)|à nouveau (?:potable|consommable))|(?:sont|est) conformes?\b|redevenue? potable/iu;
 /**
  * A notice that lifts the advice for some sectors and keeps it for others: « retour à la normale … sur le secteur alimenté
  * par le forage Bras Piton. Pour les secteurs de premier village et deuxième village, les restrictions d’usage sont
@@ -183,6 +184,54 @@ export function sansPrecaution(texte: string): { texte: string; precaution?: str
   let rest = texte.slice(m.index + m[0].length);
   for (let s = PRECAUTION_SUITE.exec(rest); s; s = PRECAUTION_SUITE.exec(rest)) rest = rest.slice(s[0].length);
   return { texte: `${texte.slice(0, m.index)}${rest}`, precaution: m[0] };
+}
+
+/**
+ * The whole sentences by which the notices really read give their advice for the return of the water, each with the ones
+ * that go on with it: CISE Réunion (Sainte-Marie, 29/07/2026;
+ * Saint-André, 02/01/2027), runéo and Eaux de La Possession (16/12 and 27/10/2026), the
+ * SPL Sources et Eaux (Petite-Île, 14/11/2026), La Créole (23/10/2026). Whole, from the first word to the full stop: a
+ * sentence with one word more (« …, y compris après la remise en eau ») or of any other turn (« Suite à la remise en
+ * service, l'eau est impropre… ») is not one of them, and keeps its « ne pas boire ». Advice too many is better than
+ * advice missing: a new wording is added here only once read in a notice.
+ */
+const CONSEILS_REPRISE: { debut: RegExp; suite: RegExp[] }[] = [
+  {
+    debut: /^(?:Recommandations concernant la qualité de l.eau à la reprise de la distribution )?Les abonnés constatant la reprise de la distribution doivent prendre la précaution de ne pas boire l.eau du réseau\.$/i,
+    suite: [
+      /^Pour la consommation \(boisson, préparation des repas\), il est conseillé d.utiliser de l.eau embouteillée\.$/i,
+      /^[AÀ] défaut, faire bouillir l.eau du robinet et la maintenir à ébullition au moins 3 minutes\.$/i,
+    ],
+  },
+  {
+    debut: /^Lorsque l.eau revient au robinet après (?:une coupure|un incident), elle peut être impropre à la consommation durant quelques heures\.$/i,
+    suite: [/^Il est nécessaire, durant cette période, de ne pas utiliser l.eau pour la boisson ou la préparation des aliments\s?; (?:et de )?privilégier les usages non alimentaires \([^).]*(?:\.\.\.)?\)\.$/i],
+  },
+  {
+    debut: /^Il est recommandé de ne pas consommer l.eau du réseau immédiatement après le rétablissement de la distribution\.$/i,
+    suite: [
+      /^Pour la consommation \(boisson, préparation des aliments, brossage des dents\), privilégiez l.eau en bouteille\.$/i,
+      /^[AÀ] défaut, faites bouillir l.eau du robinet pendant au moins 3 minutes avant toute consommation\.$/i,
+    ],
+  },
+  {
+    debut: /^Une turbidité temporaire de l.eau pourrait également être observée lors de la remise en eau\.$/i,
+    suite: [/^Par précaution, pour les usages alimentaires \(boisson, préparation des repas\), il est recommandé de privilégier l.eau embouteillée ou, à défaut, de faire bouillir l.eau du robinet pendant au moins trois minutes avant consommation\.$/i],
+  },
+];
+/** Between two sentences of that advice, what the water may still serve for: kept, and the advice goes on after it. */
+const AUTRES_USAGES = /^(?:Cette eau|L.eau) peut (?:toutefois )?être utilisée pour (?:tous les autres|les) usages sanitaires\b/i;
+/** A notice's text without those sentences, its other ones kept: what it says of the water now. */
+export function sansReprise(texte: string): string {
+  let suite: RegExp[] = [];
+  return texte.split(/\n+|(?<=[.!?])\s+/).filter((phrase) => {
+    const p = phrase.replace(/\s+/g, " ").trim();
+    if (!p || (suite.length && AUTRES_USAGES.test(p))) return true;
+    const conseil = CONSEILS_REPRISE.find((c) => c.debut.test(p));
+    if (!conseil && suite.some((r) => r.test(p))) return false;
+    suite = conseil?.suite ?? [];
+    return !conseil;
+  }).join("\n");
 }
 
 /** One notice of the shared platform's feed, in its usual words. */
@@ -371,6 +420,7 @@ export function parseRss(xml: string, feed: (typeof FEEDS)[number]): Avis[] {
     const tag = (t: string) => decode(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`).exec(item)?.[1] ?? "").trim();
     const texte = strip(tag("description")).replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
     const found = communesIn(texte.split("\n").find((l) => /informe ses clients/i.test(l)) ?? texte);
+    const maintenant = sansReprise(texte);
     return {
       distributeur: feed.nom,
       titre: tag("title"),
@@ -378,7 +428,7 @@ export function parseRss(xml: string, feed: (typeof FEEDS)[number]): Avis[] {
       publie: new Date(tag("pubDate")).toISOString(),
       ...parseNotice(texte),
       ...sectorList(texte, true),
-      ne_pas_boire: DRINK.test(texte) && !lifts(texte) && !/peut être impropre à la consommation durant quelques heures/i.test(texte),
+      ne_pas_boire: DRINK.test(maintenant) && !lifts(maintenant),
       ...cut(texte.replace(/^Communiqué N°[^\n]*\n/, "").replace(/^Diffusion :\n(?:(?:dans la presse|à la radio)[^\n]*\n)*/, "")),
       lien: httpUrl(tag("link")),
     };
@@ -412,7 +462,8 @@ export function parseCirest(posts: Post[]): Avis[] {
     const titre = strip(p.title.rendered).trim();
     const communes = p.categories.map((c) => CIREST_COMMUNES[c]).filter(Boolean);
     const operator = operatorOf(texte, titre);
-    const { texte: hors, precaution } = sansPrecaution(texte);
+    const { precaution } = sansPrecaution(texte);
+    const maintenant = sansReprise(body);
     // The precaution for the return of the water is never lost: cut out of the excerpt, it follows it, word for word.
     const said = cut(body);
     const excerpt = precaution && !said.texte.includes(precaution) ? { texte: `${said.texte} ${precaution}`, extrait_coupe: true as const } : said;
@@ -424,7 +475,7 @@ export function parseCirest(posts: Post[]): Avis[] {
       publie: new Date(`${p.date}+04:00`).toISOString(),
       ...cirestTimes(body, `${p.date}+04:00`),
       ...sectorList(body, false),
-      ne_pas_boire: DRINK.test(hors) && !lifts(hors),
+      ne_pas_boire: DRINK.test(maintenant) && !lifts(maintenant),
       ...(precaution && { precaution }),
       ...excerpt,
       lien: httpUrl(p.link),
@@ -433,12 +484,16 @@ export function parseCirest(posts: Post[]): Avis[] {
 }
 
 // Only what a notice says in so many words: « faire bouillir », « ne pas boire », not a « restriction d'usage » of drought.
-const DRINK_WORDS = /ne pas boire|ne pas consommer l.eau|impropre (?:à|a) la consommation|faire bouillir|eau bouillie/i;
-// The advice given with every cut, for the hours after the water comes back: a cut, not water to keep from drinking.
-const AFTER_CUT = /remise en eau|(?:rétablissement|reprise) de la distribution|après le rétablissement/i;
-const CUT = /interruption|coupure|travaux|fermer la distribution/i;
-export const drinkSaid = (titre: string, texte: string) =>
-  DRINK_WORDS.test(texte) && !lifts(texte) && !(CUT.test(`${titre} ${texte}`) && AFTER_CUT.test(texte));
+// « Utiliser de l’eau embouteillée pour la boisson » says it too, alone in a notice (Saint-Benoît, 09/12/2026).
+const DRINK_WORDS = /ne pas boire|ne pas consommer l.eau|impropre (?:à|a) la consommation|faire bouillir|eau bouillie|utiliser (?:exclusivement )?de l.eau embouteillée/i;
+/**
+ * Whether a notice says not to drink the water now. The advice given with a cut, for the hours after the water comes back,
+ * is left out (`sansReprise`), not the whole notice: one that cuts the water and says it is bad now keeps its advice.
+ */
+export function drinkSaid(titre: string, texte: string): boolean {
+  const maintenant = sansReprise(`${titre}\n${texte}`);
+  return DRINK_WORDS.test(maintenant) && !lifts(maintenant);
+}
 const lines = (html: string) => strip(html).replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 const ddmmyyyy = (d: string) => `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}`;
 

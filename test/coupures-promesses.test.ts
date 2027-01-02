@@ -41,7 +41,7 @@ describe("coupures_eau: the hours of a cut, as the notice gives them", () => {
     // Sainte-Marie, CISE Réunion's notice of 29/07/2026 relayed by the town: water back « à partir de 18 heures ».
     const now = new Date("2026-07-29T06:00:00Z");
     const b = body(await coupuresEau(cache(now), "Sainte-Marie", now));
-    expect(b.resume).toMatch(/^\d+ avis récents? ou à venir à Sainte-Marie : Communiqué CISE Réunion, jusqu'au mercredi 29\/07 à 18:00 \(Rue Jean XXIII, Rue Ravine Rose et 11 autres voies\)/);
+    expect(b.resume).toMatch(/^\d+ avis récents? ou à venir à Sainte-Marie\u00a0: Communiqué CISE Réunion, jusqu'au mercredi 29\/07 à 18:00 \(Rue Jean XXIII, Rue Ravine Rose et 10 autres voies, et toutes les voies adjacentes\)/);
     expect(b.resume).not.toContain("à partir du mercredi 29/07");
     expect(b.avis_lus_sur).toEqual({ publie_par: "la ville de Sainte-Marie", distributeur: "CISE Réunion", lien: "https://www.ville-saintemarie.re/?s=CISE" });
   });

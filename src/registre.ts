@@ -1125,7 +1125,12 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   // place and days of the last month, CAMS's estimated UV index of those days (providers/uv.ts islandPast, kept six
   // hours): the copy read, the API, the copy written, 3 more. Near Saint-Denis, the UV index measured at Moufia of those
   // days, read from KV (providers/uv-mesure.ts `passePres`, 20/12/2026): 1 more.
-  historique_meteo: { subrequests: 16, cpuMs: 60, file: "historique", d1: { d1Calls: 3, d1RowsRead: 300 }, basis: "estimé" },
+  // Its statistics (tools/historique-stats.ts): at most 2 D1 calls, the stations and one field of each station's years.
+  // The dearest, the whole island's rain: 8 660 rows read as D1 counts them and 290 ms of CPU, measured in workerd on
+  // 02/01/2027 over the whole archive; the answer over the island is kept until the next load of the archive, in
+  // the data center's cache alone (Cache API, 7 days at most, 1 to 11 KB each): its key holds the thresholds asked, and
+  // no KV write is made. A station's: some 400 rows, not kept.
+  historique_meteo: { subrequests: 16, cpuMs: 300, file: "historique", d1: { d1Calls: 3, d1RowsRead: 8_950 }, basis: "estimé" },
   sentiers_randonnee: { subrequests: 10, cpuMs: 60, file: "sentiers" },
   vigilance_meteo: { subrequests: 10, cpuMs: 50, file: "vigilance" },
   // The notices' reads, cold: 5 more since 20/11/2026, one per commune site (providers/avis-eau.ts) and one read of the

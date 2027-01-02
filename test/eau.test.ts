@@ -95,7 +95,7 @@ describe("qualité de l'eau", () => {
 
   it("finds the network of the quartier asked, and what went off the limits", async () => {
     const b = body(await qualiteEau(cache(), "Condé", undefined, NOW));
-    expect(b.resume).toBe("Eau du robinet, réseau Usine Dassy Conde à Condé : dernière analyse le 24/08/2026 : NON CONFORME, conclusion de l'ARS : « Eau d'alimentation non-conforme aux exigences de qualité »\u00a0; 6 analyses non conformes sur 16 en 6 mois.");
+    expect(b.resume).toBe("Eau du robinet, réseau Usine Dassy Conde à Condé : dernière analyse le 24/08/2026 : HORS DES LIMITES DE QUALITÉ, conclusion de l'ARS : « Eau d'alimentation non-conforme aux exigences de qualité »\u00a0; 6 analyses sur 16 hors des limites de qualité en 6 mois.");
     expect(b.eau_du_robinet.reseau.non_conformites[0]).toEqual({
       date: "24/08/2026",
       prelevements: 3,
@@ -194,7 +194,7 @@ describe("qualité de l'eau", () => {
     expect(b.eau_du_robinet.reseaux[0]).toMatchObject({ reseau: "Usine Dassy Conde", non_conformes_6_mois: 6 });
     // The ARS's site, by the name it answers to (« www.reunion.ars.sante.fr » has no DNS, 24/11/2026).
     expect(b.consulter).toEqual(["https://www.lareunion.ars.sante.fr"]);
-    expect(b.resume).toMatch(/^Eau du robinet à Saint-Pierre : 13 réseaux, 75 analyses en 6 mois\u00a0; non-conformités sur Usine Dassy Conde \(6\)\./);
+    expect(b.resume).toMatch(/^Eau du robinet à Saint-Pierre : 13 réseaux, 75 analyses en 6 mois\u00a0; analyses hors des limites de qualité sur Usine Dassy Conde \(6\)\./);
   });
 
   it("names, under the tap water, every commune whose notices are read, from the table of distributors", () => {
@@ -635,7 +635,7 @@ describe("qualité de l'eau", () => {
     try {
       vi.stubGlobal("fetch", async () => { throw new TypeError("fetch failed"); });
       const town = body(await qualiteEau(cache(), "Saint-Pierre", "robinet", NOW));
-      expect(town.resume).toBe(`Eau du robinet à Saint-Pierre : 2 réseaux, 14 analyses en 6 mois\u00a0; non-conformités sur TERRE SAINTE (1). La qualité dépend du réseau qui dessert le quartier : préciser le quartier. ${note}`);
+      expect(town.resume).toBe(`Eau du robinet à Saint-Pierre : 2 réseaux, 14 analyses en 6 mois\u00a0; analyses hors des limites de qualité sur TERRE SAINTE (1). La qualité dépend du réseau qui dessert le quartier : préciser le quartier. ${note}`);
       expect(town.eau_du_robinet).toMatchObject({ copie: note, derniere_analyse: "21/10/2026", reseaux_a_surveiller: [watched] });
       expect(town.erreur).toBeUndefined();
       expect(town.indisponible).toBeUndefined();
@@ -644,7 +644,7 @@ describe("qualité de l'eau", () => {
       expect(watchedOne.eau_du_robinet.reseau).toEqual(watched);
       expect(watchedOne.resume.endsWith(note)).toBe(true);
       const quiet = body(await qualiteEau(cache(), "Bois d'Olives", "robinet", NOW));
-      expect(quiet.resume).toBe(`Eau du robinet, réseau BOIS D'OLIVES à Bois d'Olives : dernière analyse le 21/10/2026, conclusion de l'ARS : « Eau d'alimentation conforme aux exigences de qualité »\u00a0; aucune analyse non conforme en 6 mois. ${note}`);
+      expect(quiet.resume).toBe(`Eau du robinet, réseau BOIS D'OLIVES à Bois d'Olives : dernière analyse le 21/10/2026, conclusion de l'ARS : « Eau d'alimentation conforme aux exigences de qualité »\u00a0; toutes dans les limites de qualité en 6 mois. ${note}`);
       // Read more than 7 days ago: no longer given, Hub'Eau said silent since then.
       dansLeWorker({ [KV_KEY]: async () => ({ ...copy, communes_lu: "2026-10-16T00:20:00.000Z" }) as never });
       const old = body(await qualiteEau(cache(), "Saint-Pierre", "robinet", NOW));
@@ -669,7 +669,7 @@ describe("qualité de l'eau", () => {
       expect(data.ne_pas_boire).toEqual({ "Saint-Denis": { dit: said, lien: avis.lien } });
       expect(data.sources.map((x) => x.source)).toContain(NOTICES.nom);
       const page = eauPage("https://rundata.re", { value: data, fetchedAt: NOW, stale: false } as never, NOW).replace(/&#39;/g, "'");
-      // Its commune unfolded, the notice first; Saint-Paul, every analysis conform, among the others.
+      // Its commune unfolded, the notice first; Saint-Paul, every analysis within the limits, among the others.
       const card = page.slice(page.indexOf("<h3>Saint-Denis</h3>"), page.indexOf("</details>", page.indexOf("<h3>Saint-Denis</h3>")));
       expect(card).toContain(`<b>${said}</b>`);
       expect(card).toContain(`<a href="${avis.lien}" rel="noopener">L'avis complet`);

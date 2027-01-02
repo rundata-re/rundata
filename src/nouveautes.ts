@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-02T09:47:00+04:00", texte: "Eau du robinet\u00a0: le site ne dit plus qu'une analyse est «\u00a0conforme\u00a0» sans préciser à quoi." },
   { date: "2027-01-02T09:27:00+04:00", texte: "Pages pour les enfants\u00a0: les sections et les cartes des lieux sont espacées comme ailleurs sur le site, elles ne se touchent plus." },
   { date: "2027-01-02T09:02:00+04:00", texte: "Les cartes d'une seule phrase se lisent d'un trait\u00a0: un lien ou un nom n'y passe plus seul à la ligne." },
   { date: "2027-01-02T00:22:00+04:00", texte: "Bus\u00a0: deux infos trafic au même titre mais à des dates différentes s'affichent toutes les deux, sur les pages et dans l'outil." },

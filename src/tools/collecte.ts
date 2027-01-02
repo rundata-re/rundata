@@ -38,6 +38,12 @@ const notYetIn = (commune: string, today: number) => {
   return e && !col.published(e, today, undefined, commune) ? ` ${col.notYet(e, today, col.pourDe(e, col.yearOf(today), commune))}` : "";
 };
 
+/** The page of each intercommunality of `es` that published the year being read: where to find one's street meanwhile. */
+const surLeurSite = (es: col.Epci[], today: number) => {
+  const lus = es.filter((e) => col.enLecture(e, col.yearOf(today)));
+  return lus.length ? { calendriers_officiels: lus.map((e) => ({ intercommunalite: e.source.attribution, page: e.source.url })) } : {};
+};
+
 /** The commune of the West or the East `lieu` names, and the street it gives besides (number and commune left out). */
 export function parseLieu(lieu: string): { commune?: string; rue: string } {
   const flat = normalize(lieu);
@@ -79,15 +85,16 @@ export function collecteAnswer(lieu: string | undefined, now = new Date(), avis?
     return said(commune, {
       resume: commune ? communeLine(commune) + notYetIn(commune, today) : `Le jour de collecte se donne rue par rue : précisez la rue et la commune (Saint-Paul, La Possession, Saint-Leu, Le Port, Trois-Bassins, Saint-André, Bras-Panon, Saint-Benoît, Salazie, La Plaine-des-Palmistes, Saint-Denis, Sainte-Marie, Sainte-Suzanne, Le Tampon, Saint-Joseph, Saint-Philippe, L'Entre-Deux, Saint-Pierre, Saint-Louis, Petite-Île, L'Étang-Salé, Les Avirons ou Cilaos). ${honesty(today)}`,
       page: page(commune),
+      ...surLeurSite(commune ? [col.epciIn(commune)!] : col.EPCIS, today),
       ...base,
     });
   }
   // Each intercommunality on the day's year: one whose calendars of that year are not out says so, never last year's days.
   const ici = col.epciIn(commune);
   const missing = (ici ? [ici] : col.EPCIS).filter((e) => !col.published(e, today, undefined, commune));
-  if (ici && missing.length) return said(commune, { resume: col.notYet(ici, today, col.pourDe(ici, col.yearOf(today), commune)), page: page(commune), ...base });
+  if (ici && missing.length) return said(commune, { resume: col.notYet(ici, today, col.pourDe(ici, col.yearOf(today), commune)), page: page(commune), ...surLeurSite([ici], today), ...base });
   const found = col.findStreets(rue, commune, today).slice(0, 5);
-  if (!found.length) return said(commune, { resume: missing.length ? col.waiting(missing, today, col.yearOf(today), col.notYet).join(" ") : NOT_FOUND, page: page(commune), ...base });
+  if (!found.length) return said(commune, { resume: missing.length ? col.waiting(missing, today, col.yearOf(today), col.notYet).join(" ") : NOT_FOUND, page: page(commune), ...surLeurSite(missing, today), ...base });
   const rows = found.map((s) => {
     const cal = col.CALENDARS[s.calendrier];
     const e = col.epciOf(s);

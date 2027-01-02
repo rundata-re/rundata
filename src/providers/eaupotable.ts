@@ -44,6 +44,7 @@ export interface Prelevement {
   /** ISO date and time of the sample, UTC. */
   date: string;
   conforme: boolean;
+  /** The ARS's conclusion as published, "" without one: quoted as the ARS's, so never written here. */
   conclusion: string;
   reseaux: string[];
   /** The parameters above their quality limit, for a sample that is not « conforme ». */
@@ -117,6 +118,8 @@ export function parseSamples(ecoli: ResultRow[], offLimits: ResultRow[]): Prelev
       reseaux: (r.reseaux ?? []).map((n) => n.code),
       depassements: [],
     };
+    // The same on every row of a sample: taken from the first that has it.
+    s.conclusion ||= r.conclusion_conformite_prelevement ?? "";
     samples.set(r.code_prelevement, s);
     return s;
   };
@@ -127,7 +130,6 @@ export function parseSamples(ecoli: ResultRow[], offLimits: ResultRow[]): Prelev
   for (const r of offLimits) {
     const s = add(r);
     s.conforme = false;
-    if (!s.conclusion) s.conclusion = "Eau d'alimentation non-conforme aux exigences de qualité.";
     if (above(r) && r.libelle_parametre && !s.depassements.some((d) => r.libelle_parametre!.startsWith(d.parametre))) {
       const unit = (u: string) => u.replace("n/(100mL)", "pour 100 mL");
       s.depassements.push({
@@ -141,7 +143,7 @@ export function parseSamples(ecoli: ResultRow[], offLimits: ResultRow[]): Prelev
 }
 
 const SAMPLE_FIELDS = "code_prelevement,date_prelevement,conclusion_conformite_prelevement,conformite_limites_bact_prelevement,conformite_limites_pc_prelevement,reseaux";
-const LIMIT_FIELDS = "code_prelevement,date_prelevement,libelle_parametre,resultat_alphanumerique,resultat_numerique,libelle_unite,limite_qualite_parametre,reseaux";
+const LIMIT_FIELDS = "code_prelevement,date_prelevement,conclusion_conformite_prelevement,libelle_parametre,resultat_alphanumerique,resultat_numerique,libelle_unite,limite_qualite_parametre,reseaux";
 
 export async function commune(cache: Cache, insee: string, now = new Date()): Promise<Cached<Commune>> {
   return cache.get(`eau:${insee}`, FRESH_SECONDS, async () => {

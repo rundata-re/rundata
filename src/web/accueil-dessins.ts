@@ -5,10 +5,11 @@
  * cpu_ms median 457, p90 951, 6 visits out of 28 under 40 ms).
  *
  * The drawings are kept in KV under a key made from what they depend on (`cleCarte`: each layout's labels' sizes, the
- * places, the temperatures' discs) and the code's version. A visit whose isolate has none reads them there, one read;
+ * places, the temperatures' discs) and the revision of the drawing (`DESSIN_REVISION`). A visit whose isolate has none reads them there, one read;
  * when KV has none either, the visit draws them, as before, and writes them for the others after its response, one
- * write. A key is drawn once for the whole site, then read: the drawings change only when a label's size or a place
- * does.
+ * write. A key is drawn once for the whole site, then read, across the deploys too: the drawings change only when a
+ * label's size, a place or the way they are drawn does. The key held the code's version until 02/01/2027: with 111
+ * deploys in 8 days, each threw away every drawing, though 3 of them only touched this code.
  *
  * Not in the scheduled event: the copies that the map reads of the bikes, the trails, the agenda and the weather are
  * each data center's own (web/partagees.ts keeps only the others in KV), and the event runs in a data center that a
@@ -23,9 +24,16 @@ import type { Background } from "./data.js";
 /** How long KV keeps a page's drawings: a key no visit asks for again goes by itself. */
 export const DESSINS_KEEP_SECONDS = 2 * 24 * 3600;
 
-/** The KV key of the drawings of `cle`, for the code of `version`: a deploy that draws otherwise reads none of the old. */
-async function kvKey(cle: string, version: string | undefined): Promise<string> {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${version ?? ""}\n${cle}`));
+/**
+ * The revision of the drawing: raise it in the PR that draws otherwise from the same places and labels (a constant of the
+ * placement, a way chosen otherwise, a field added to what is kept). Forgotten, the old drawings stay on the page up to
+ * `DESSINS_KEEP_SECONDS`: test/accueil-dessins.test.ts keeps a fingerprint of the drawings for each revision, and fails.
+ */
+export const DESSIN_REVISION = 1;
+
+/** The KV key of the drawings of `cle`, at this revision of the drawing: a code that draws otherwise reads none of the old. */
+async function kvKey(cle: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`dessin-${DESSIN_REVISION}\n${cle}`));
   return `accueil:dessins:${[...new Uint8Array(hash).slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
@@ -42,7 +50,7 @@ export async function dessinsAccueil(cache: Cache, h: HomeLive, now: Date, backg
     c = cleCarte(h, now);
     if (!c) return "aucun";
     if (c.ici) return "ici";
-    key = await kvKey(c.cle, cache.version);
+    key = await kvKey(c.cle);
   } catch (err) {
     console.error("carte de l'accueil : clé des dessins impossible", why(err));
     return "aucun";

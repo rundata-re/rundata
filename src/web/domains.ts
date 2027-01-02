@@ -1839,7 +1839,7 @@ export function noticeCard(n: CoupuresAnswer["avis"][number]): string {
   if (n.forme) return html`<li class="card"><h3>${brut(nobreak(n.communes.join(", ")))} <span class="note">${brut(nobreak(n.distributeur))}, ${dateOfNotice(n)}</span></h3><p>${n.lien ? html`<a href="${lienSur(n.lien)}" rel="noopener">${n.titre} →</a>` : n.titre}</p></li>`.texte;
   // Only the start written (La Créole): said as a start, not as the hour of the cut; only the end: « Jusqu'au … ».
   const span = n.coupure ? periodeCoupure(n.coupure) : "";
-  const cut = n.coupure && span ? html`<p><b>${n.coupure.de && n.coupure.a ? span : span.charAt(0).toUpperCase() + span.slice(1)}</b>${n.coupure.etat ? html` <span class="note">(${n.coupure.etat})</span>` : ""}</p>` : "";
+  const cut = n.coupure && span ? html`<p><b>${n.coupure.de && n.coupure.a && !n.consigne ? span : span.charAt(0).toUpperCase() + span.slice(1)}</b>${n.coupure.etat && !n.consigne ? html` <span class="note">(${n.coupure.etat})</span>` : ""}</p>` : "";
   return html`<li class="card${n.ne_pas_boire ? " warn" : ""}"><h3>${n.ne_pas_boire ? html`Ne pas boire l'eau · ` : ""}${brut(nobreak(n.communes.join(", ")))} <span class="note">${brut(nobreak(n.distributeur))}, ${dateOfNotice(n)}</span></h3><p>${n.titre}</p>${n.precision ? html`<p class="note">${n.precision}</p>` : ""}${cut}${n.secteurs_complets ? html`<p class="note">Secteurs : ${sectorsSaid(n.secteurs)}</p>` : n.lieu ? html`<p class="note">Lieu : ${n.lieu}</p>` : ""}<p class="note">${brut(nobreak(n.texte))}${n.lien ? html` <a href="${lienSur(n.lien)}" rel="noopener">${n.extrait_coupe && !n.secteurs_complets ? html`Les secteurs concernés dans l'avis complet` : html`L'avis complet`}<span class="sr"> : ${n.communes.join(", ")}</span> →</a>` : ""}</p></li>`.texte;
 }
 
@@ -1848,20 +1848,27 @@ export function noticeCard(n: CoupuresAnswer["avis"][number]): string {
  * from those saying not to drink the water, so that a notice about the water's quality is never read as a cut. `where`:
  * « à Salazie » on a commune's page; `dry`: the communes not to drink the water of, on the island's. `lus`: when the
  * notices were read, « le 06/11 à 14:15 », so that a copy of the page kept by a search engine never says them current;
- * `muet`: a feed did not answer, the sites read then said those that answered.
+ * `muet`: a feed did not answer, the sites read then said those that answered. A cut past its planned end, kept for its
+ * advice (`consigne`), is one more « avis sur l'eau », not a cut, as on the home page and in the day's summary.
  */
-export function noticesHead(avis: { ne_pas_boire?: boolean }[], where = "", dry: string[] = [], lus = "", muet = false): string {
+export function noticesHead(avis: { ne_pas_boire?: boolean; consigne?: string }[], where = "", dry: string[] = [], lus = "", muet = false): string {
   const bad = avis.filter((n) => n.ne_pas_boire).length;
-  const cuts = avis.length - bad;
+  const autres = avis.filter((n) => n.consigne && !n.ne_pas_boire).length;
+  const cuts = avis.length - bad - autres;
+  const autre = `${autres} autre${autres > 1 ? "s" : ""} avis sur l'eau`;
   const sectors = html`dans les secteurs ${bad > 1 ? "des avis" : html`de l'avis`}${dry.length ? html` (${dry.join(", ")})` : ""}`;
   const at = where ? html` ${where}` : "";
-  const read = lus ? html`, ${(cuts || bad) === 1 ? "lu" : "lus"} ${lus}` : "";
-  const text = !bad
+  const read = lus ? html`, ${(bad ? cuts || bad : avis.length) === 1 ? "lu" : "lus"} ${lus}` : "";
+  const text = !bad && autres
+    ? cuts
+      ? html`avis de coupure ou de travaux en cours, récents ou à venir, et ${autre}${at}${read}.`
+      : html`avis sur l'eau${at}${read}.`
+    : !bad
     ? html`avis de coupure ou de travaux en cours, récents ou à venir${at}${!cuts && lus ? html`, sur les sites des distributeurs ${muet ? "qui ont répondu" : "lus"} ${lus}` : read}.`
     : !cuts
-      ? html`avis en cours${at}${read} : <b>eau à ne pas boire</b> ${sectors}.`
-      : html`avis de coupure ou de travaux, et ${bad} avis d'<b>eau à ne pas boire</b>${lus ? html`, lus ${lus},` : ""} ${sectors}.`;
-  return html`<div class="now"><span class="big">${cuts || bad}</span><p>${text}</p></div>`.texte;
+      ? html`avis en cours${at}${read} : <b>eau à ne pas boire</b> ${sectors}${autres ? html`, et ${autre}` : ""}.`
+      : html`avis de coupure ou de travaux, ${autres ? html`${autre}, ` : ""}et ${bad} avis d'<b>eau à ne pas boire</b>${lus ? html`, lus ${lus},` : ""} ${sectors}.`;
+  return html`<div class="now"><span class="big">${cuts || bad || autres}</span><p>${text}</p></div>`.texte;
 }
 
 /** The colours of the communes followed on the map of /coupures-eau, drawn the same in its legend. */
@@ -1889,7 +1896,7 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
     const nm = MAP_NAME.get(normalize(c));
     if (!nm) continue;
     const [fill, say] = dry.includes(c) ? [WATER_CUT.dry, NE_PAS_BOIRE()]
-      : d!.avis.some((n) => n.communes.includes(c)) ? [WATER_CUT.avis, "avis en cours"]
+      : d!.avis.some((n) => n.communes.includes(c)) ? [WATER_CUT.avis, d!.avis.every((n) => !n.communes.includes(c) || n.consigne) ? "avis récent" : "avis en cours"]
       // Its feed silent, nothing kept: not known, never « aucun avis » (rule 3 ter).
       : muetPour(d!.injoignable, c, undefined, now) ? muetPour(d!.injoignable, c, undefined, now)!.illisible ? (unread.add(c), [WATER_CUT.muet, lower(ILLISIBLE_LU)]) : (mute.add(c), [WATER_CUT.muet, lower(SANS_REPONSE_LUE)])
       : [WATER_CUT.calme, lower(CALME)];
@@ -1938,7 +1945,7 @@ export function coupuresPage(origin: string, data: Cached<CoupuresAnswer> | null
   <figure class="card mapcard">${brut(islandMap({ fills, links, label: "Carte de La Réunion (974) : les communes dont les avis de coupure d'eau sont suivis" }))}
   <figcaption class="note" style="color:var(--on-night-muted)">${brut(legende([
     { forme: "aplat", couleur: WATER_CUT.dry, dit: "eau à ne pas boire" },
-    { forme: "aplat", couleur: WATER_CUT.avis, dit: "avis en cours" },
+    { forme: "aplat", couleur: WATER_CUT.avis, dit: "avis en cours ou récent" },
     { forme: "aplat", couleur: WATER_CUT.calme, dit: CALME },
     ...(mute.size || unread.size ? [{ forme: "aplat" as const, couleur: WATER_CUT.muet, dit: mute.size && unread.size ? MUET_ET_ILLISIBLE : unread.size ? ILLISIBLE_LU : SANS_REPONSE_LUE }] : []),
     { forme: "aplat", couleur: WATER_CUT.nonLu, dit: SITE_NON_LU },
@@ -1969,9 +1976,11 @@ export function coupuresLive(data: Cached<CoupuresAnswer> | null): Live | undefi
   if (!d) return undefined;
   const dry = d.ne_pas_boire ?? [];
   // The notices of cuts or works only: one saying not to drink the water is not a cut.
-  const cuts = d.avis.filter((n) => !n.ne_pas_boire).length;
+  // Nor one whose planned end is past, kept for its advice (`consigne`).
+  const live = d.avis.filter((n) => !n.consigne);
+  const cuts = live.filter((n) => !n.ne_pas_boire).length;
   return {
-    valeur: dry.length ? `ne pas boire : ${esc(dry.join(", "))}` : `${d.avis.length} avis`,
+    valeur: dry.length ? `ne pas boire : ${esc(dry.join(", "))}` : `${live.length} avis`,
     detail: dry.length ? (cuts ? `${cuts} avis de coupure ou de travaux récents ou à venir` : `${d.avis.length} avis en cours`) : "de coupure ou de travaux récents ou à venir",
   };
 }

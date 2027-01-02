@@ -29,8 +29,8 @@ function when(local?: string): string | undefined {
  * its start is written (La Créole), « jusqu'au mardi 27/10 à 06:00 » when the notice writes no start (« dès
  * maintenant »): never « undefined ». Empty when it has neither.
  */
-export const periodeCoupure = (c: { de?: string; a?: string }): string =>
-  c.de && c.a ? `${c.de} → ${c.a}` : c.de ? `à partir du ${c.de}` : c.a ? `jusqu'au ${c.a}` : "";
+export const periodeCoupure = (c: { de?: string; a?: string; etat?: string }): string =>
+  c.etat === FIN_PREVUE_PASSEE && c.a ? `fin prévue ${c.a}` : c.de && c.a ? `${c.de} → ${c.a}` : c.de ? `à partir du ${c.de}` : c.a ? `jusqu'au ${c.a}` : "";
 
 const published = (n: notices.Avis) => {
   const l = new Date(new Date(n.publie).getTime() + 4 * 3600_000).toISOString();
@@ -72,7 +72,7 @@ export function noticeSaid(n: notices.Avis, now: Date): string {
   // Begun: only what the notice plans, never « en cours » (the site does not know whether the water is cut now), in
   // words that agree with any title (« Travaux sur le réseau, jusqu'au … d'après l'avis »).
   const going = n.debut && n.debut <= here && n.fin && n.fin >= here;
-  const cut = going ? `jusqu'au ${when(n.fin)} d'après l'avis` : cutSaid(n.debut, n.fin);
+  const cut = going ? `jusqu'au ${when(n.fin)} d'après l'avis` : n.precaution && n.fin && n.fin < here ? `fin prévue ${when(n.fin)}` : cutSaid(n.debut, n.fin);
   const streets = n.secteurs_complets && n.secteurs.length ? n.secteurs : [];
   const more = streets.length - VOIES_AU_RESUME;
   const where = streets.length
@@ -100,20 +100,38 @@ export const drySaid = (n: notices.Avis, commune: string) =>
 const publishedShort = (n: notices.Avis) => published(n).replace(/^(\d\d\/\d\d)\/\d{4}/, "$1");
 const nowLocal = (now: Date) => new Date(now.getTime() + 4 * 3600_000).toISOString().slice(0, 16);
 
-/** The notices still worth telling: a cut not over yet, or anything published in the last few days. */
+/**
+ * A cut whose planned end is past and whose notice has advice for the return of the water: said still, with that advice
+ * and « fin prévue … », never « terminée » nor « rétablie », which nobody told us (Saint-André, 03/01/2027 at 06:00).
+ */
+export const FIN_PREVUE_PASSEE = "fin prévue passée";
+/**
+ * How long such a notice stays past its planned end. No source gives a number: the ARS's leaflet says « pendant plusieurs
+ * heures » (`AFTER_CUT`), CISE Réunion's notice nothing. Our choice, never said on the site: a late return and the day's meals.
+ */
+const CONSIGNE_APRES_MS = 12 * 3600_000;
+/** Whether the planned end of a cut is past, as `noticeRow` says it: no longer a cut under way or to come. */
+export const finPassee = (c?: { etat?: string }) => c?.etat === "terminée" || c?.etat === FIN_PREVUE_PASSEE;
+
+/**
+ * The notices still worth telling: a cut not over yet, one just over whose advice serves when the water comes back, or
+ * anything published in the last few days.
+ */
 export function current(list: notices.Avis[], now: Date): notices.Avis[] {
   const here = nowLocal(now);
+  const apres = nowLocal(new Date(now.getTime() - CONSIGNE_APRES_MS));
   const since = new Date(now.getTime() - RECENT_DAYS * 86400_000).toISOString();
-  return list.filter((n) => (n.fin ? n.fin >= here : n.publie >= since));
+  return list.filter((n) => (n.fin ? n.fin >= (n.precaution ? apres : here) : n.publie >= since));
 }
 
 /**
  * Whether the water of a commune should not be drunk now: its latest notice about quality says so. A notice of a cut
  * neither says it nor lifts it: on 02/12/2026 La Créole's « Interruption de la distribution » at Les Trois-Bassins
  * (« l'eau potable sera interrompue ») passed QUALITY, was the latest, and hid the turbid water of 01/12 from the tool.
+ * Nor does the advice a notice gives for the return of the water (`precaution`), whatever its title.
  */
 export function doNotDrink(list: notices.Avis[], commune: string): notices.Avis | null {
-  const latest = list.filter((n) => n.communes.includes(commune) && !annonceCoupure(n) && (QUALITY.test(n.titre + n.texte) || BACK.test(n.texte)))
+  const latest = list.filter((n) => n.communes.includes(commune) && !annonceCoupure(n) && (n.ne_pas_boire || !n.precaution) && (QUALITY.test(n.titre + n.texte) || BACK.test(n.texte)))
     .sort((x, y) => y.publie.localeCompare(x.publie))[0];
   return latest && latest.ne_pas_boire && !lifts(latest.texte) ? latest : null;
 }
@@ -121,7 +139,8 @@ export function doNotDrink(list: notices.Avis[], commune: string): notices.Avis 
 /** `current`: whether it is the notice that says not to drink the water now; older ones are superseded. */
 export function noticeRow(n: notices.Avis, now: Date, current = n.ne_pas_boire) {
   const here = nowLocal(now);
-  const state = n.debut && n.fin ? (n.fin < here ? "terminée" : n.debut <= here ? "en cours" : "à venir") : undefined;
+  const passee = n.precaution && n.fin && n.fin < here;
+  const state = passee ? FIN_PREVUE_PASSEE : n.debut && n.fin ? (n.fin < here ? "terminée" : n.debut <= here ? "en cours" : "à venir") : undefined;
   // A notice dated after now (La Créole dates some by the day of the cut): the date it bears, not a publication.
   const future = n.publie > now.toISOString();
   return {
@@ -141,6 +160,8 @@ export function noticeRow(n: notices.Avis, now: Date, current = n.ne_pas_boire) 
     // The one place named in its sentence, when it has no list: never a whole list (secteurs_complets stays false).
     lieu: n.lieu,
     ne_pas_boire: (n.ne_pas_boire && current) || undefined,
+    // Past the planned end, the notice's advice for the return of the water, word for word: when it serves.
+    consigne: passee ? n.precaution : undefined,
     forme: n.forme,
     extrait_coupe: n.extrait_coupe,
     texte: n.texte,
@@ -169,18 +190,18 @@ const commonAt = (now: Date) => ({
 // distribution », Salazie, 22/10/2026; « lavage réservoir », La Créole).
 const CUT_TITLE = /interruption|coupure|travaux|(?:arr[êe]t|fermeture)(?: \p{L}+)? de (?:la )?distribution|perturbation|fuite|casse|lavage/iu;
 /**
- * A notice that announces a cut: its hours read, or its title says so; never one saying not to drink the water, nor a
+ * A notice that announces a cut: its hours read, or its title says so; never one whose planned end is past, nor one saying not to drink the water, nor a
  * quality notice (turbid water) or a return to normal, which were counted as « avis de coupure » (04/11/2026: Salazie,
  * Sainte-Marie, Saint-Benoît, Saint-Denis).
  */
-export const annonceCoupure = (n: { titre: string; coupure?: unknown; ne_pas_boire?: boolean }) =>
-  !n.ne_pas_boire && !BACK.test(n.titre) && (!!n.coupure || CUT_TITLE.test(n.titre));
+export const annonceCoupure = (n: { titre: string; coupure?: { etat?: string }; ne_pas_boire?: boolean }) =>
+  !n.ne_pas_boire && n.coupure?.etat !== FIN_PREVUE_PASSEE && !BACK.test(n.titre) && (!!n.coupure || CUT_TITLE.test(n.titre));
 
 /**
  * The notices of a commune counted by kind, the same everywhere: « 1 avis de coupure d'eau, 1 autre avis sur l'eau, et
  * 1 avis d'eau à ne pas boire dans les secteurs de l'avis ». `autre`: « avis sur l'eau » alone when there is no cut.
  */
-export function compteAvis(avis: { titre: string; coupure?: unknown; ne_pas_boire?: boolean }[]): { coupures: number; autres: number; ne_pas_boire: number } {
+export function compteAvis(avis: { titre: string; coupure?: { etat?: string }; ne_pas_boire?: boolean }[]): { coupures: number; autres: number; ne_pas_boire: number } {
   const ne_pas_boire = avis.filter((n) => n.ne_pas_boire).length;
   const coupures = avis.filter(annonceCoupure).length;
   return { coupures, autres: avis.length - coupures - ne_pas_boire, ne_pas_boire };
@@ -267,7 +288,7 @@ export function pourAssistant(rows: ReturnType<typeof noticeRow>[], ile = false)
     const { secteurs, secteurs_complets, texte, extrait_coupe, ...rest } = r;
     // `secteurs_dits` is given for a list read whole only: it says so; a list read in part keeps its `false`.
     const said = r.secteurs_dits ? {} : { secteurs, secteurs_complets };
-    if (i < AVIS_AVEC_TEXTE || r.ne_pas_boire || !r.lien) return { ...rest, ...said, extrait_coupe, texte };
+    if (i < AVIS_AVEC_TEXTE || r.ne_pas_boire || r.consigne || !r.lien) return { ...rest, ...said, extrait_coupe, texte };
     abreges = true;
     if (ile) {
       const { secteurs_dits: _, ...short } = rest;
@@ -393,11 +414,13 @@ export async function coupuresEau(cache: Cache, lieu: string | undefined, now = 
   const named = covered && !mine.length && !mute;
   // The notices the résumé lists: every one but the one not to drink the water, said before them.
   const cuts = mine.filter((n) => n !== dry);
+  // Just past their planned end: what their notices ask when the water comes back, once each.
+  const consignes = [...new Set(cuts.map((n) => noticeRow(n, now).consigne).filter((c): c is string => !!c))];
   const resume = [
     // Always first, in its own words, never among the notices counted (the server's safety rule, worded for the site).
     dry ? drySaid(dry, commune) : "",
     cuts.length
-      ? `${cuts.length} avis récent${cuts.length > 1 ? "s" : ""} ou à venir ${a(commune)}\u00a0: ${resumeAvis(cuts, now)}.`
+      ? `${cuts.length} avis récent${cuts.length > 1 ? "s" : ""} ou à venir ${a(commune)}\u00a0: ${resumeAvis(cuts, now)}.${consignes.length ? ` Consigne de l'avis quand l'eau revient\u00a0: «\u00a0${consignes.join(" ")}\u00a0»` : ""}`
       : mute ? ""
       : covered ? `Pas d'avis de coupure récent ou à venir ${a(commune)}${where}. ${ailleurs}`
       : unread ? `Pas d'avis en ligne lisible pour ${commune} : rundata.re ne lit pas les avis de coupure de ${unread.nom}, qui y distribue l'eau. ${siteDist ? `Voir le site ${deNom(unread.nom)}, rubrique «\u00a0L'eau dans ma commune\u00a0»\u00a0: ${siteDist}, ou la mairie.` : `Voir ${unread.nom} ou la mairie.`}`

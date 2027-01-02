@@ -11,7 +11,7 @@ import type { Cached } from "../cache.js";
 import { localTime } from "../geo.js";
 import * as mf from "../providers/vigilance.js";
 import { sectorsSaid } from "../providers/avis-eau.js";
-import { DANS_LES_SECTEURS, periodeCoupure } from "../tools/coupures.js";
+import { DANS_LES_SECTEURS, finPassee, periodeCoupure } from "../tools/coupures.js";
 import { cyclone, cycloneHead, cycloneLevel, highest, raised, spans } from "../tools/vigilance.js";
 import { deCommune } from "./aujourdhui.js";
 import { type CoupuresAnswer, type RandonneesAnswer, type VolcanAnswer, volcanInFeed } from "./data.js";
@@ -109,7 +109,7 @@ function published(s: string): Date | undefined {
 
 function waterItems(p: PlacePage, c: CoupuresAnswer): Item[] {
   return c.avis
-    .filter((n) => n.communes.includes(p.nom) && n.coupure?.etat !== "terminée")
+    .filter((n) => n.communes.includes(p.nom) && !finPassee(n.coupure))
     .map((n) => ({
       title: `Eau : ${n.titre}`,
       description: [

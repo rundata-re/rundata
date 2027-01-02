@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { communesIn, communeTimes, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
-import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
+import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, finPassee, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
 import { arretesSection, coupuresCommunePage, derniersAvis, waterLive } from "../src/web/coupures.js";
@@ -16,6 +16,8 @@ import { PAGES, pageOf } from "../src/web/places.js";
 import { resume } from "../src/tools/resume.js";
 import { site } from "../src/web/site.js";
 import { aujourdhuiPage, descriptionOf } from "../src/web/aujourdhui.js";
+import { rssItems } from "../src/web/rss.js";
+import { buildChiffres } from "../src/chiffres.js";
 import { doubleIds, mapLinks } from "./cartes.js";
 
 // The distributors' notices on 24/10/2026 in the morning: a cut announced in Saint-Denis for Monday night, the water
@@ -265,6 +267,92 @@ describe("coupures d'eau", () => {
       const day = resume(pageOf("saint-andre")!, { coupures } as never, AT).resume;
       expect(day).toContain("1 avis de coupure d'eau");
       expect(day).not.toContain("à ne pas boire");
+    });
+
+    describe("past its planned end, when the water may come back", () => {
+      const advice = "Les abonnés constatant la reprise de la distribution doivent prendre la précaution de ne pas boire l’eau du réseau.";
+      const local = (d: string) => new Date(`${d}:00+04:00`);
+      const flat = (s: string) => unescape(textOf(s)).replace(/\u2060/g, "").replace(/\s+/g, " ").trim();
+
+      it("stays twelve hours, for a notice with that advice only", () => {
+        const plain = { ...night, precaution: undefined };
+        const kept = (at: string) => [night, plain].map((n) => current([n], local(at)).length);
+        expect(kept("2027-01-03T06:00")).toEqual([1, 1]);
+        expect(kept("2027-01-03T06:01")).toEqual([1, 0]);
+        expect(kept("2027-01-03T18:00")).toEqual([1, 0]);
+        expect(kept("2027-01-03T18:01")).toEqual([0, 0]);
+      });
+
+      it("says its end as planned, never the water back, and no longer counts as a cut", async () => {
+        const spy = globalThis.fetch;
+        vi.stubGlobal("fetch", async (url: string) => (url.includes("cirest") ? new Response(fixture("cirest-0201.json")) : spy(url)));
+        const at = local("2027-01-03T07:30");
+        const c = cache(at);
+        const coupures = { value: await buildCoupures(c, at), fetchedAt: at };
+        const row = coupures.value.avis.find((n) => n.communes.includes("Saint-André"))!;
+        expect(row).toMatchObject({ coupure: { etat: "fin prévue passée" }, consigne: advice });
+        expect(row.ne_pas_boire).toBeUndefined();
+        expect(annonceCoupure(row)).toBe(false);
+        expect(compteAvis([row])).toEqual({ coupures: 0, autres: 1, ne_pas_boire: 0 });
+        expect(finPassee(row.coupure)).toBe(true);
+
+        const p = pageOf("saint-andre")!;
+        const card = flat(noticeCard(row));
+        const commune = flat(coupuresCommunePage("https://rundata.re", p, { coupures }, at));
+        const r = resume(p, { coupures } as never, at);
+        const day = flat(aujourdhuiPage("https://rundata.re", p, r, at));
+        const tool = body(await coupuresEau(c, "Saint-André", at));
+        // Alone on its line on the card, it opens with a capital; within a line elsewhere, it does not.
+        for (const [name, said] of Object.entries({ card, commune, day, resume: tool.resume })) {
+          expect(said, name).toContain(`${name === "card" || name === "commune" ? "Fin" : "fin"} prévue dimanche 03/01 à 06:00`);
+        }
+        for (const [name, said] of Object.entries({ card, commune, day, resume: tool.resume, avis: JSON.stringify(tool.avis) })) {
+          expect(said, name).toContain(advice);
+          expect(said, name).not.toMatch(/terminée|rétablie|l'eau est revenue/);
+        }
+        expect(commune).not.toContain("en cours ou à venir, lu");
+        // The head counts as the home page does: one more notice about the water, not a cut.
+        expect(commune).toContain("1 avis sur l'eau à Saint-André, lu le 03/01 à 07:30.");
+        const isle = coupuresPage("https://rundata.re", coupures as never, at);
+        const cuts = coupures.value.avis.filter((n) => !n.ne_pas_boire && !n.consigne).length;
+        expect(flat(isle)).toContain(cuts ? `${cuts} avis de coupure ou de travaux, 1 autre avis sur l'eau, et ` : "et 1 autre avis sur l'eau.");
+        expect(flat(isle)).toContain("avis en cours ou récent");
+        expect(waterLive(p, { coupures }, at)!.valeur).toBe("1 avis sur l'eau");
+        expect(r.resume).toContain("1 avis sur l'eau");
+        expect(r.resume).not.toContain("avis de coupure d'eau");
+        expect(tool.avis[0].coupure.etat).toBe("fin prévue passée");
+        // /chiffres and the commune's RSS feed: cuts under way or to come only; the same copy the evening before has it.
+        const counted = async (when: Date) => {
+          const mem = new MemoryStore();
+          const read = cache(when);
+          const copy = await buildCoupures(read, when);
+          await mem.put("web:coupures", { value: copy, fetchedAt: when.getTime() } as never);
+          const nombre = (await buildChiffres(new Cache(mem, () => when.getTime()), when)).coupures_eau!.nombre;
+          return [copy.avis.length - nombre, rssItems(p, { coupures: { value: copy, fetchedAt: when } } as never, when).length];
+        };
+        const passes = coupures.value.avis.filter((n) => finPassee(n.coupure)).length;
+        expect(await counted(at)).toEqual([passes, 0]);
+        expect((await counted(local("2027-01-02T22:00")))[1]).toBe(1);
+        // The island's tile counts the notices under way or to come only.
+        const before = coupuresLive({ value: { ...coupures.value, ne_pas_boire: undefined }, fetchedAt: at })!.valeur;
+        expect(before).toBe(`${coupures.value.avis.length - 1} avis`);
+      });
+
+      it("is counted apart in the head of the pages, whatever else there is", () => {
+        const [cut, dry, past] = [{}, { ne_pas_boire: true }, { consigne: advice }];
+        const said = (...avis: object[]) => flat(noticesHead(avis, "à Salazie", [], "le 03/01 à 07:30"));
+        expect(said(past)).toBe("1 avis sur l'eau à Salazie, lu le 03/01 à 07:30.");
+        expect(said(past, past)).toBe("2 avis sur l'eau à Salazie, lus le 03/01 à 07:30.");
+        expect(said(cut, past)).toBe("1 avis de coupure ou de travaux en cours, récents ou à venir, et 1 autre avis sur l'eau à Salazie, lus le 03/01 à 07:30.");
+        expect(said(dry, past)).toBe("1 avis en cours à Salazie, lu le 03/01 à 07:30 : eau à ne pas boire dans les secteurs de l'avis, et 1 autre avis sur l'eau.");
+        expect(said(cut, dry, past, past)).toBe("1 avis de coupure ou de travaux, 2 autres avis sur l'eau, et 1 avis d'eau à ne pas boire, lus le 03/01 à 07:30, dans les secteurs de l'avis.");
+      });
+
+      it("never hides an older notice not to drink the water, whatever its title", () => {
+        const dry = { ...night, titre: "Saint-André : qualité de l’eau", publie: "2027-01-01T04:00:00.000Z", ne_pas_boire: true, precaution: undefined, texte: "Il est recommandé d’utiliser de l’eau embouteillée." };
+        const later = { ...night, titre: "Saint-André : incident sur le réseau" };
+        expect(doNotDrink([later, dry], "Saint-André")).toBe(dry);
+      });
     });
 
     it("ends a night's span the next day for La Créole's and a commune's notices too", () => {

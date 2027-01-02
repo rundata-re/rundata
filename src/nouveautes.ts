@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-02T17:02:00+04:00", texte: "Fiches de sentier et de randonnée\u00a0: voyez votre position en direct sur la carte, sans qu'elle quitte votre appareil." },
   { date: "2027-01-02T11:52:00+04:00", texte: "Qualité de l'air\u00a0: «\u00a0la veille\u00a0» n'est plus écrit pour une prévision d'Atmo Réunion diffusée deux jours plus tôt." },
   { date: "2027-01-02T10:17:00+04:00", texte: "Page d'une commune\u00a0: la carte Eau s'affiche en entier et dit d'abord les analyses hors des limites de qualité et la sécheresse." },
   { date: "2027-01-02T09:47:00+04:00", texte: "Eau du robinet\u00a0: le site ne dit plus qu'une analyse est «\u00a0conforme\u00a0» sans préciser à quoi." },

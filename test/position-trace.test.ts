@@ -188,4 +188,19 @@ describe("« Ma position sur la carte »", () => {
     expect(ouvert.h).toContain('id="pos-bloc"');
     expect(ouvert.h).not.toContain('id="pos-ferme"');
   });
+
+  // Said closed without its part closed (data.ts buildRoute), a page would lose its button for good.
+  it("finds on every hike's trace the stretch of each trail it follows", () => {
+    const sans: string[] = [];
+    let couples = 0;
+    for (const r of traces.RANDONNEES) {
+      const pieces = traces.routePieces(r);
+      for (const nom of r.sentiers_onf) {
+        couples++;
+        if (!(traces.measure(traces.portionsOf(r, nom, pieces)).km > 0)) sans.push(`${r.slug} : ${nom}`);
+      }
+    }
+    expect(couples).toBeGreaterThan(100);
+    expect(sans).toEqual([]);
+  });
 });

@@ -135,14 +135,35 @@ export function notes(all: Scrutin[]): string[] {
 /** The year of the file's first scrutin. */
 export const DEBUT = Math.min(...SCRUTINS.map((s) => s.annee));
 
+/** A 1st round's inscrits and votants. */
+export type Votes = { inscrits: number; votants: number };
+const PARTICIPATION = data.participation as unknown as Partial<Record<Type, { annees: number[]; communes: Record<string, [number, number][]> }>>;
+
 /** Its inscrits and votants in the first round of each scrutin where the whole commune votes, type by type. */
 export function participation(commune: string): { type: Type; nom: string; tours: { annee: number; inscrits: number; votants: number }[] }[] {
-  const all = data.participation as unknown as Partial<Record<Type, { annees: number[]; communes: Record<string, [number, number][]> }>>;
   return (Object.keys(TYPES) as Type[]).flatMap((type) => {
-    const s = all[type]?.communes[commune];
-    return s ? [{ type, nom: TYPES[type].nom, tours: s.map(([inscrits, votants], i) => ({ annee: all[type]!.annees[i]!, inscrits, votants })) }] : [];
+    const s = PARTICIPATION[type]?.communes[commune];
+    return s ? [{ type, nom: TYPES[type].nom, tours: s.map(([inscrits, votants], i) => ({ annee: PARTICIPATION[type]!.annees[i]!, inscrits, votants })) }] : [];
   });
 }
+
+/**
+ * The participation of one type of scrutin, 1st round after 1st round, oldest first: the island's (the sum of the 24
+ * communes) and, for a commune, its own beside it. None for the cantonales: half the cantons voted each time.
+ */
+export function serie(type: Type, commune?: string): { annee: number; commune?: Votes; ile: Votes }[] {
+  const s = PARTICIPATION[type];
+  if (!s) return [];
+  const votes = ([inscrits, votants]: [number, number]): Votes => ({ inscrits, votants });
+  return s.annees.map((annee, i) => {
+    const rows = Object.values(s.communes).map((r) => r[i]!);
+    const own = commune ? s.communes[commune]?.[i] : undefined;
+    return { annee, ...(own ? { commune: votes(own) } : {}), ile: votes([rows.reduce((n, r) => n + r[0], 0), rows.reduce((n, r) => n + r[1], 0)]) };
+  });
+}
+
+/** The types with a participation series, in the order of the page: the whole commune votes (never the cantonales). */
+export const TYPES_SUIVIS = (Object.keys(TYPES) as Type[]).filter((t) => PARTICIPATION[t]);
 
 /** The year of the commune's first scrutin in the file: its page says « depuis » this year. */
 export const debut = (commune: string) => Math.min(...ofCommune(commune).map((s) => s.annee));
@@ -152,10 +173,9 @@ export const debut = (commune: string) => Math.min(...ofCommune(commune).map((s)
  * votants, and the island's, the sum of the 24 communes in the same round.
  */
 export function derniere(commune: string): { nom: string; inscrits: number; votants: number; ile: { inscrits: number; votants: number } } | undefined {
-  const all = data.participation as unknown as Partial<Record<Type, { annees: number[]; communes: Record<string, [number, number][]> }>>;
   // SCRUTINS is in the file's order, the newest first (législatives 2024 after the européennes of the same June).
   for (const s of SCRUTINS) {
-    const serie = all[s.type];
+    const serie = PARTICIPATION[s.type];
     const i = serie?.annees.indexOf(s.annee) ?? -1;
     const own = i >= 0 ? serie!.communes[commune]?.[i] : undefined;
     if (!own) continue;

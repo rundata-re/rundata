@@ -152,7 +152,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1507";
+export const VERSION = "1.0.1508";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -759,12 +759,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
     {
       title: "Élections à La Réunion",
       description:
-        "Résultats des élections dans une commune de La Réunion (974) depuis 1999, d'après le ministère de l'Intérieur : inscrits, votants, blancs, nuls, exprimés, " +
-        "voix de chaque candidat ou liste, participation. Les candidats sont dans l'ordre des panneaux, quel que soit le résultat : donner les voix telles quelles, sans nuance politique. " +
-        "Pour : « résultats des municipales à Saint-Paul ? », « participation à la présidentielle de 2022 à Cilaos ? », « où voter à Saint-Denis ? ».",
+        "Résultats des élections dans une commune de La Réunion (974) depuis 1999, d'après le ministère de l'Intérieur : inscrits, votants, blancs, nuls, " +
+        "voix par candidat ou liste, participation d'une élection à l'autre. Les candidats sont dans l'ordre des panneaux : donner les voix telles quelles, sans nuance politique. " +
+        "Pour : « municipales à Saint-Paul ? », « vote-t-on moins qu'avant dans l'île ? », « où voter à Saint-Denis ? ».",
       inputSchema: forme("elections", () => ({
-        lieu: z.string().max(TEXTE_MAX).optional().describe("Commune ou lieu (« Saint-Paul », « Cilaos »)."),
-        scrutin: z.string().max(TEXTE_MAX).optional().describe("Municipales, législatives, européennes, présidentielle, régionales, départementales, cantonales. Vide = le dernier. « bureaux de vote » : où voter."),
+        lieu: z.string().max(TEXTE_MAX).optional().describe("Commune ou lieu (« Cilaos »)."),
+        scrutin: z.string().max(TEXTE_MAX).optional().describe("Municipales, législatives, européennes, présidentielle, régionales, départementales, cantonales. Vide = le dernier. « bureaux de vote » : où voter. « participation municipales » : la série (sans lieu : l'île)."),
         annee: z.number().int().min(1999).max(2100).optional().describe("Année (2022)."),
       })),
       annotations: { ...READ_ONLY },

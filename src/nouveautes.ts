@@ -22,7 +22,7 @@ export interface Outil {
 // Newest first: the index of the instructions reads them in this order. Except donner_avis, right after the newest tool, to
 // stay within the instructions' first 700 characters (test/serveur.test.ts); the `serveur` block sorts them by date.
 export const OUTILS: Outil[] = [
-  { nom: "elections", ligne: "résultats par commune", depuis: "2026-11-24T08:00:00+04:00" },
+  { nom: "elections", ligne: "résultats, participation", depuis: "2026-11-24T08:00:00+04:00" },
   { nom: "peche_loisir", ligne: "pêche\u00a0: bichiques, langouste", depuis: "2026-10-31T21:40:00+04:00" },
   { nom: "donner_avis", ligne: "donnée manquante ou fausse, souhait", depuis: "2026-10-24T14:15:00+04:00" },
   { nom: "emploi", ligne: "emploi public", depuis: "2026-10-29T13:05:00+04:00" },
@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-02T18:08:00+04:00", texte: "Élections\u00a0: la participation d'une élection à l'autre, par commune et pour l'île, quand on la demande à une IA reliée à rundata.re." },
   { date: "2027-01-02T18:02:00+04:00", texte: "Page Mer\u00a0: quand une bouée ne mesure plus, une seule ligne le dit, avec l'heure de sa dernière mesure." },
   { date: "2027-01-02T17:02:00+04:00", texte: "Fiches de sentier et de randonnée\u00a0: voyez votre position en direct sur la carte, sans qu'elle quitte votre appareil." },
   { date: "2027-01-02T11:52:00+04:00", texte: "Qualité de l'air\u00a0: «\u00a0la veille\u00a0» n'est plus écrit pour une prévision d'Atmo Réunion diffusée deux jours plus tôt." },

@@ -142,6 +142,64 @@ describe("the tool elections, the commune's page said to an assistant", () => {
     expect(ask("Saint-Gilles-les-Bains").page).toBe(`${O}/communes/saint-paul/elections`);
   });
 
+  const ILE = {
+    présidentielle: [[2002, "56,28 %"], [2007, "72,61 %"], [2012, "65,59 %"], [2017, "58,68 %"], [2022, "53,64 %"]],
+    municipales: [[2008, "68,68 %"], [2014, "65,77 %"], [2020, "50,32 %"], [2026, "55,27 %"]],
+  };
+  type Point = { annee: number; commune?: { participation_pourcent_des_inscrits: string }; ile: { participation_pourcent_des_inscrits: string } };
+
+  it("gives the participation of one type from one election to the next: the commune's beside the island's, the whole series", () => {
+    const r = ask("Saint-Pierre", "participation municipales");
+    expect(r.participation).toMatchObject({ scrutin: "Municipales", tour: "1er tour" });
+    expect(r.participation.serie.map((x: Point) => [x.annee, x.ile.participation_pourcent_des_inscrits])).toEqual(ILE.municipales);
+    expect(r.participation.serie[0].commune).toEqual({ participation_pourcent_des_inscrits: "69,80 %", votants: 37295, inscrits: 53432 });
+    expect(r.resume).toMatch(/^Participation au 1er tour des municipales à Saint-Pierre : 69,80 % en 2008, 65,84 % en 2014, 51,92 % en 2020, 55,47 % en 2026 \(la plus haute en 2008, la plus basse en 2020\)\. Dans toute l'île : 68,68 % en 2008, 65,77 % en 2014, 50,32 % en 2020, 55,27 % en 2026 \(la plus haute en 2008, la plus basse en 2020\)\./);
+    // The commune's page has the same figures; an abstention asked is the same series.
+    const page = pageText("saint-pierre");
+    for (const x of r.participation.serie) expect(page).toContain(`Municipales ${x.annee} ${plain(x.commune.inscrits.toLocaleString("fr-FR"))} ${plain(x.commune.votants.toLocaleString("fr-FR"))} ${x.commune.participation_pourcent_des_inscrits}`);
+    expect(ask("Saint-Pierre", "abstention aux municipales").participation).toEqual(r.participation);
+  });
+
+  it("gives the island's alone without a place, or for « La Réunion »", () => {
+    for (const lieu of [undefined, "La Réunion", "l'île"]) {
+      const r = ask(lieu, "participation à la présidentielle");
+      expect(r.participation.serie.map((x: Point) => [x.annee, x.ile.participation_pourcent_des_inscrits]), lieu).toEqual(ILE.présidentielle);
+      expect(r.participation.serie.every((x: Point) => !x.commune), lieu).toBe(true);
+      expect(r.lieu, lieu).toBeUndefined();
+      expect(r.resume, lieu).toContain("(la plus haute en 2007, la plus basse en 2022)");
+    }
+    expect(electionsAnswer("Zzyzx", "participation municipales").isError).toBe(true);
+  });
+
+  it("gives every commune and type its whole series in the summary too, no trend, no cause, one type at a time", () => {
+    for (const commune of Object.keys(INSEE)) for (const type of elections.TYPES_SUIVIS) {
+      const r = ask(commune, `participation ${elections.TYPES[type].nom}`);
+      expect(r.participation.scrutin).toBe(elections.TYPES[type].nom);
+      expect(r.participation.serie.map((x: Point) => x.annee)).toEqual(elections.participation(commune).find((x) => x.type === type)!.tours.map((t) => t.annee));
+      for (const x of r.participation.serie) for (const v of [x.commune, x.ile]) expect(r.resume, `${commune} ${type}`).toContain(`${v.participation_pourcent_des_inscrits} en ${x.annee}`);
+      expect(r.resume).not.toMatch(/moins|qu'avant|baiss|hausse|recul|progress|parce que|à cause/i);
+    }
+  });
+
+  it("asks for a type rather than putting two side by side, and has no series for the cantonales", () => {
+    for (const quoi of ["participation", "participation cantonales"]) for (const lieu of [undefined, "Cilaos"]) {
+      const r = ask(lieu, quoi);
+      expect(r.participation, quoi).toBeUndefined();
+      expect(r.types_disponibles, quoi).toHaveLength(6);
+      expect(r.types_disponibles[0], quoi).toBe("Municipales : 2008, 2014, 2020, 2026");
+      expect(r.resume, quoi).not.toContain("%");
+    }
+    expect(ask("Cilaos", "participation cantonales").a_savoir[0]).toContain("la moitié des cantons votait à chaque fois");
+  });
+
+  it("answers as before what was asked before: a scrutin of a year, even by its participation, and no place without it", () => {
+    const before = ask("Cilaos", "présidentielle", 2022);
+    expect(before.participation).toBeUndefined();
+    expect(ask("Cilaos", "participation à la présidentielle de 2022")).toEqual(before);
+    expect(ask("Cilaos", "participation à la présidentielle", 2022)).toEqual(before);
+    expect(ask(undefined, "municipales")).toEqual(ask());
+  });
+
   it("answers each of the 24 communes and each of their scrutins with their page, light enough for an assistant", () => {
     let largest = 0;
     for (const commune of Object.keys(INSEE)) {

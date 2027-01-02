@@ -5,7 +5,7 @@
  * a political nuance (the page's rules, the user's decision); the notes are the page's own sentences. Bundled data: no
  * read at all, and the day of the file as the answer's date.
  */
-import { resolvePlace } from "../places/resolve.js";
+import { resolvePlace, wholeIsland } from "../places/resolve.js";
 import * as bureauxVote from "../vie/bureaux-vote.js";
 import * as elections from "../vie/elections.js";
 import { slugify } from "../web/places.js";
@@ -22,6 +22,66 @@ const typeAsked = (quoi: string) => DEMANDES.find(([re]) => re.test(sansAccent(q
 /** A question about where to vote: « bureaux de vote », « où voter », « lieux de vote ». */
 const OU_VOTER = /\bbureaux? de vote|\bou voter|\blieux? de vote/;
 const NE_DIT_PAS = "rundata.re ne dit pas quel est le bureau d'une adresse ni d'un électeur : renvoyer à la carte électorale, à la mairie ou au service officiel (son_bureau).";
+
+/** A question about how many vote, from one election to the next: « participation », « abstention aux municipales ». */
+const PARTICIPATION = /\bparticipation|\babstention/;
+/** The type inside a sentence, as the file's notes name it. */
+const DES: Record<elections.Type, string> = {
+  muni: "des municipales", legi: "des législatives", euro: "des européennes", pres: "de la présidentielle",
+  regi: "des régionales", dpmt: "des départementales", cant: "des cantonales",
+};
+const PERIMETRE = "Votants et leur % des inscrits au 1er tour\u00a0; l'île est la somme des 24 communes. Les bureaux de vote changent de périmètre d'une élection à l'autre : la série est donnée pour la commune entière.";
+const SANS_CAUSE = "Donner toute la série avec ses années, pas seulement le début et la fin. Ne pas la comparer à un autre type de scrutin, ne pas classer les communes\u00a0; ces chiffres ne disent pas pourquoi la participation change : n'avancer aucune cause.";
+
+/** « 69,80 % en 2008, … ; la plus haute en 2008, la plus basse en 2020 »: every year, no trend said. */
+function enMots(points: { annee: number; votes: elections.Votes }[]): string {
+  const taux = (v: elections.Votes) => v.votants / v.inscrits;
+  const tri = [...points].sort((x, y) => taux(y.votes) - taux(x.votes));
+  return `${points.map((p) => `${elections.pourcent(p.votes.votants, p.votes.inscrits)} en ${p.annee}`).join(", ")} (la plus haute en ${tri[0]!.annee}, la plus basse en ${tri.at(-1)!.annee})`;
+}
+
+/**
+ * The participation in the 1st round of every election of one type, the commune's beside the island's, or the island's
+ * alone: the whole series, never only its ends nor a trend. Without a type (or for the cantonales), the types to choose
+ * from and no figure: two types are never put side by side.
+ */
+function participationAnswer(type: elections.Type | undefined, asked?: string) {
+  const res = asked && !wholeIsland(asked) ? resolvePlace(asked) : undefined;
+  if (res === null) return notFound(asked!);
+  const commune = res?.lieu.commune;
+  const base = {
+    page: commune ? `${SITE_URL}${elections.chemin(slugify(commune))}` : `${SITE_URL}/communes`,
+    mis_a_jour: jourDuFichier(elections.MIS_A_JOUR),
+    sources: credits([elections.SOURCE]),
+  };
+  const lieu = res ? { lieu: placeBlock(asked!, res) } : {};
+  const serie = type ? elections.serie(type, commune) : [];
+  if (!type || !serie.length) {
+    return text({
+      ...lieu,
+      resume: `${type ? "Pas de série de participation pour les cantonales. " : ""}La participation se suit d'une élection à l'autre pour un même type de scrutin : en donner un (types_disponibles).`,
+      types_disponibles: elections.TYPES_SUIVIS.map((t) => `${elections.TYPES[t].nom} : ${elections.serie(t).map((x) => x.annee).join(", ")}`),
+      a_savoir: [...(type ? [elections.CANTONALES] : []), "Pour la série : scrutin « participation » avec le type, comme « participation municipales ». Deux types de scrutin ne se comparent pas."],
+      ...base,
+    });
+  }
+  const chiffres = (v: elections.Votes) => ({ participation_pourcent_des_inscrits: elections.pourcent(v.votants, v.inscrits), votants: v.votants, inscrits: v.inscrits });
+  const ile = enMots(serie.map((x) => ({ annee: x.annee, votes: x.ile })));
+  const tour = `Participation au 1er tour ${DES[type]}`;
+  return text({
+    ...lieu,
+    resume: commune
+      ? `${tour} ${a(commune)} : ${enMots(serie.map((x) => ({ annee: x.annee, votes: x.commune! })))}. Dans toute l'île : ${ile}.`
+      : `${tour} dans toute l'île : ${ile}.`,
+    participation: {
+      scrutin: elections.TYPES[type].nom,
+      tour: "1er tour",
+      serie: serie.map((x) => ({ annee: x.annee, ...(x.commune ? { commune: chiffres(x.commune) } : {}), ile: chiffres(x.ile) })),
+    },
+    a_savoir: [PERIMETRE, SANS_CAUSE],
+    ...base,
+  });
+}
 
 /** The commune's polling stations, the answer to « où voter ? »: its places, never someone's bureau (vie/bureaux-vote.ts). */
 function pollingAnswer(asked: string, res: NonNullable<ReturnType<typeof resolvePlace>>, commune: string, page: string) {
@@ -65,6 +125,10 @@ export function electionsAnswer(lieu?: string, scrutin?: string, annee?: number)
   const sources = credits([elections.SOURCE]);
   const mis_a_jour = jourDuFichier(elections.MIS_A_JOUR);
   const asked = lieu?.trim();
+  const mots = sansAccent(scrutin ?? "");
+  // A year asked in a commune (« participation à la présidentielle de 2022 à Cilaos »): that scrutin's own answer, below.
+  const uneAnnee = annee ?? /\b(19|20)\d\d\b/.test(mots);
+  if (PARTICIPATION.test(mots) && !(asked && !wholeIsland(asked) && uneAnnee)) return participationAnswer(typeAsked(mots), asked);
   if (!asked) {
     return text({
       resume: `Résultats des élections commune par commune depuis ${elections.DEBUT}, tels que le ministère de l'Intérieur les publie : inscrits, votants, blancs, nuls, exprimés, puis les voix de chaque candidat ou liste. Donner une commune.`,

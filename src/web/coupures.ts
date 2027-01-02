@@ -133,14 +133,19 @@ export function waterLive(p: PlacePage, w: WaterCopies, now: Date = new Date()):
   const x = waterOf(p.nom, w, now);
   const cuts = compteAvis(x.avis).coupures;
   const valeur = x.dry ? upper(NE_PAS_BOIRE()) : cuts ? plural(cuts, "avis de coupure", "avis de coupure") : x.avis.length ? plural(x.avis.length, "avis sur l'eau", "avis sur l'eau") : x.muet ? (x.muet.illisible ? "Lecture échouée" : "Site sans réponse") : x.distributeur?.avis ? "Pas de coupure annoncée" : "Site pas lu";
+  const hors = x.robinet?.non_conformes_6_mois;
+  const niveau = x.secheresse?.eau_du_robinet;
   const detail = [
-    // When its notices were read, unless its site did not answer: that says its own hour.
+    // What to watch first, then when its notices were read, then what is well. Its distributor is in the page's questions.
+    hors ? html`robinet : ${plural(hors, "analyse", "analyses")} hors des limites de qualité en 6 mois` : "",
+    niveau ? html`sécheresse : ${niveau}` : "",
+    // Its site did not answer: that says its own hour.
     x.muet ? html`${x.muet.court}` : x.distributeur?.avis || x.avis.length ? html`avis lus ${leAt(lusLe(w.coupures, x.distributeur?.site))}` : "",
-    x.distributeur ? (x.distributeur.partage ? html`distributeurs ${x.distributeur.partage.par.map((d) => d.nom).join(" et ")}` : html`distributeur ${x.distributeur.nom}`) : "",
-    x.secheresse ? html`sécheresse : ${x.secheresse.eau_du_robinet ?? "aucune restriction"}` : "",
-    x.robinet ? (x.robinet.non_conformes_6_mois ? html`robinet : ${plural(x.robinet.non_conformes_6_mois, "analyse", "analyses")} hors des limites de qualité en 6 mois` : x.robinet.analyses_6_mois ? "robinet : analyses dans les limites de qualité" : "") : "",
+    x.secheresse && !niveau ? html`sécheresse : aucune restriction` : "",
+    !hors && x.robinet?.analyses_6_mois ? "robinet : analyses dans les limites de qualité" : "",
   ].filter(Boolean).join(" · ");
-  return { valeur, detail: detail || "coupures, sécheresse et eau du robinet" };
+  // Whole: three lines on a phone hid the tap water, and the drought or the hour where both are to watch.
+  return { valeur, detail: detail || "coupures, sécheresse et eau du robinet", entier: true };
 }
 
 /** Whether the notices of a commune's distributor are read. */

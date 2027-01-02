@@ -1562,7 +1562,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
     : "";
 
   const map = d?.lignes.length
-    ? html`<figure class="card mapcard">${brut(traceMap({ lines: d.lignes, label: `Carte : la trace de ${nom}` }))}${brut(positionBloc(d.lignes.map((l) => l.etat), !permis(alerte, "randonnee")))}
+    ? html`<figure class="card mapcard">${brut(traceMap({ lines: d.lignes, label: `Carte : la trace de ${nom}` }))}${brut(positionBloc(d.part_fermee ?? 0, !permis(alerte, "randonnee")))}
   <figcaption class="note legend" style="color:var(--on-night-muted)">${brut(traceLegend(kind, d.lignes.map((l) => l.etat), d.troncons.some((t) => t.etat === "inconnu")))}${brut(traceSource(d.carte_mise_a_jour, kind === "randonnee", d.carte_lue))}</figcaption></figure>`
     : "";
 

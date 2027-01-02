@@ -343,7 +343,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Each ONF trail said a loop from its whole trace (traces/bouts.ts enBoucle), no longer from two points 150 m apart (01/01/2027).
   // Each ONF trail's length and climb from one walk, or none without one (tools/marche.ts, 01/01/2027).
   // A trail the ONF draws less than 50 m of: without a length or a climb (providers/traces.ts « bout », 01/01/2027).
-  randonnees: 29,
+  // A hike's page keeps the part of its length closed (web/data.ts `part_fermee`), for the button of one's position (02/01/2027).
+  randonnees: 30,
   // The levels of the order n°2026-2094 of 12/11/2026 while VigiEau serves the one it replaced, VigiEau's said beside.
   // A newer drought order out in the prefecture's recueil, not taken into account yet, said first (arrete_plus_recent).
   // VigiEau answering and not read said apart (`vigieau`, 01/12/2026). No floor: an older copy without it reads as before, « n'a pas répondu ».
@@ -371,7 +372,8 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // Their figures and profile from one walk, or none without one, and what they count (tools/marche.ts, 01/01/2027).
   // Each closed trail's row said closed in part when it is, its own length, and the hikes it really cuts (01/01/2027).
   // A trail the ONF draws less than 50 m of: no length, climb or profile, and why (providers/traces.ts « bout », 01/01/2027).
-  sentiers: 39,
+  // A trail's copy keeps the part of its length closed (web/data.ts `part_fermee`), for the button of one's position (02/01/2027).
+  sentiers: 40,
   // Its copy dates the volley league's tournaments by the days of their title, else « (dates données par la Ligue) ».
   // A volley match's sets written as its score, « 26-28 ».
   // The ffgolf's written refusal of 09/11/2026: its own line, dated, in the golf's mention.

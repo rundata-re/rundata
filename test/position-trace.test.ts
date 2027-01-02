@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import island from "../src/places/island.json" with { type: "json" };
-import type { TraceAnswer } from "../src/web/data.js";
+import { Cache, MemoryStore } from "../src/cache.js";
+import * as onf from "../src/providers/sentiers.js";
+import * as traces from "../src/providers/traces.js";
+import { buildRoute, type TraceAnswer } from "../src/web/data.js";
 import { tracePage } from "../src/web/domains.js";
 import { H, W } from "../src/web/map.js";
-import { MOTS, positionBloc, SCRIPT, STALE_MS } from "../src/web/position-trace.js";
+import { FERME_PART, MOTS, positionBloc, SCRIPT, STALE_MS } from "../src/web/position-trace.js";
 import { estDeclare } from "../src/web/scripts-declares.js";
 
 const [A, B, C, D] = island.bbox;
@@ -19,7 +22,7 @@ afterEach(() => vi.useRealTimers());
 /** The script on a map, its button and its lines; the phone's answers are given by hand. */
 function run(avec = true) {
   const mk = (i: string) => ({ i, hidden: true, textContent: "", on: {} as Record<string, () => void>, addEventListener(t: string, f: () => void) { this.on[t] = f; } });
-  const els = Object.fromEntries(["pos-bloc", "pos", "pos-msg", "pos-det", "pos-avis"].map((i) => [i, mk(i)]));
+  const els = Object.fromEntries(["pos-bloc", "pos", "pos-msg", "pos-det", "pos-avis", "pos-ferme"].map((i) => [i, mk(i)]));
   let layer: Noeud[] = [];
   const node = (_: string, n: string): Noeud => ({ n, a: {}, kids: [], setAttribute(k, v) { this.a[k] = String(v); }, appendChild(k) { this.kids.push(k); }, remove() { layer = layer.filter((x) => x !== this); } });
   let box = FRAME, vu = () => {};
@@ -33,7 +36,7 @@ function run(avec = true) {
   class Ev { constructor(public type: string, public o: { detail: unknown }) {} get detail() { return this.o.detail; } }
   new Function("document", "navigator", "MutationObserver", "CustomEvent", "fetch", SCRIPT)(doc, navigator, Obs, Ev, fetch);
   return {
-    svg, watches, cleared, boxes, fetch, bloc: els["pos-bloc"], btn: els.pos, msg: els["pos-msg"], det: els["pos-det"], avis: els["pos-avis"],
+    svg, watches, cleared, boxes, fetch, bloc: els["pos-bloc"], btn: els.pos, msg: els["pos-msg"], det: els["pos-det"], avis: els["pos-avis"], ferme: els["pos-ferme"],
     layer: () => layer, tap: () => els.pos.on.click(), voir: (v: string) => { box = v; vu(); },
     fix: (lon: number, lat: number, accuracy = 20) => watches.at(-1)!.ok({ coords: { longitude: lon, latitude: lat, accuracy } }),
     rate: (code: number) => watches.at(-1)!.ko({ code }),
@@ -47,7 +50,7 @@ describe("« Ma position sur la carte »", () => {
     expect(r.watches).toHaveLength(0);
     r.tap();
     expect(r.watches).toHaveLength(1);
-    expect([r.btn.textContent, r.msg.textContent, r.avis.hidden]).toEqual([MOTS.arreter, MOTS.cherche, false]);
+    expect([r.btn.textContent, r.msg.textContent, r.avis.hidden, r.ferme.hidden]).toEqual([MOTS.arreter, MOTS.cherche, false, false]);
     r.fix(ICI.lon, ICI.lat);
     r.fix(ICI.lon + 0.001, ICI.lat);
     expect(r.layer()).toHaveLength(1);
@@ -59,7 +62,7 @@ describe("« Ma position sur la carte »", () => {
     r.tap();
     expect(r.cleared).toEqual([1]);
     expect(r.layer()).toHaveLength(0);
-    expect([r.btn.textContent, r.det.hidden, r.avis.hidden]).toEqual([MOTS.voir, true, true]);
+    expect([r.btn.textContent, r.det.hidden, r.avis.hidden, r.ferme.hidden]).toEqual([MOTS.voir, true, true, true]);
     // An answer that comes after the stop draws nothing.
     r.fix(ICI.lon, ICI.lat);
     expect(r.layer()).toHaveLength(0);
@@ -133,21 +136,46 @@ describe("« Ma position sur la carte »", () => {
     expect(dits.match(/sur le sentier/g)).toHaveLength(1);
     expect(dits).toContain("le point ne dit pas si vous êtes sur le sentier");
     expect(dits).not.toMatch(/hors du sentier/);
-    expect(positionBloc(["ferme", "ferme"], false)).toBe("");
-    expect(positionBloc([], false)).toBe("");
-    expect(positionBloc(["ouvert"], true)).toBe("");
-    expect(positionBloc(["", "ferme"], false)).toContain("En rouge sur la carte\u00a0: fermé.");
-    expect(positionBloc(["ouvert"], false)).not.toContain("En rouge sur la carte\u00a0: fermé.");
+    expect([positionBloc(1, false), positionBloc(FERME_PART, false), positionBloc(0, true)]).toEqual(["", "", ""]);
+    expect(positionBloc(0.89, false)).toContain("En rouge sur la carte\u00a0: fermé.");
+    expect(positionBloc(0, false)).not.toContain("En rouge sur la carte\u00a0: fermé.");
     expect(estDeclare(SCRIPT)).toBe(true);
   });
 
   it("is under the map of a trail's and of a hike's page", () => {
     const d = { nom: "X", slug: "x", km: 1, etat: "Ouvert", ferme: false, boucle: false, troncons: [], profil: [], randonnees: [], fermes: [], inconnus: [], sources: [], lignes: [{ etat: "ouvert", points: [[55.5, -21.1], [55.51, -21.11]] }] };
     for (const genre of ["sentier", "randonnee"] as const) {
-      const page = (etat: string) => tracePage("https://rundata.re", genre, "x", "X", { value: { ...d, genre, lignes: [{ ...d.lignes[0], etat }] } as unknown as TraceAnswer, fetchedAt: new Date(), stale: false });
+      const page = (etat: string) => tracePage("https://rundata.re", genre, "x", "X", { value: { ...d, genre, lignes: [{ ...d.lignes[0], etat }], ...(etat === "ferme" && { part_fermee: 1 }) } as unknown as TraceAnswer, fetchedAt: new Date(), stale: false });
       const h = page("ouvert");
       expect(h.indexOf('id="pos-bloc"')).toBeGreaterThan(h.indexOf('class="tabs fonds"'));
       expect(page("ferme")).not.toContain('id="pos-bloc"');
     }
+  });
+
+  // A hike's whole trace is one line without a state, its closed stretches drawn over it (data.ts buildRoute).
+  it("is not on a hike closed on its whole length, and stays on one closed on a part, the closure said under the button", async () => {
+    const now = new Date("2026-10-30T04:00:00Z");
+    const page = async (slug: string, ferme: (nom: string, i: number) => boolean) => {
+      vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+      const r = traces.RANDONNEES.find((x) => x.slug === slug)!;
+      const store = new MemoryStore();
+      await store.put(onf.KEY, { value: { sentiers: r.sentiers_onf.map((nom, i) => ({ nom, statut: ferme(nom, i) ? "fermé" : "ouvert", longueur_km: 1, points: [] })), routes: [] }, fetchedAt: now.getTime() });
+      const d = await buildRoute(new Cache(store, () => now.getTime()), r, now).finally(() => vi.unstubAllGlobals());
+      expect(d.lignes[0].etat).not.toBe("ferme");
+      return { d, h: tracePage("https://rundata.re", "randonnee", r.slug, r.nom, { value: d, fetchedAt: now, stale: false }, now) };
+    };
+    for (const slug of ["bassin-des-hirondelles", "sentier-de-l-ecole-normale", "sentier-de-takamaka"]) {
+      const { d, h } = await page(slug, () => true);
+      expect(d.part_fermee, slug).toBe(1);
+      expect(h, slug).not.toContain('id="pos-bloc"');
+    }
+    const trou = await page("sentier-du-trou-de-fer", () => true);
+    expect(trou.d.part_fermee).toBeCloseTo(0.795, 2);
+    expect(trou.h).toContain('id="pos-bloc"');
+    expect(trou.h).toMatch(/id="pos">[^<]*<\/button>\s*<p class="note" id="pos-ferme" hidden><b>En rouge sur la carte\u00a0: fermé\./);
+    const ouvert = await page("sentier-de-takamaka", () => false);
+    expect(ouvert.d.part_fermee).toBeUndefined();
+    expect(ouvert.h).toContain('id="pos-bloc"');
+    expect(ouvert.h).not.toContain('id="pos-ferme"');
   });
 });

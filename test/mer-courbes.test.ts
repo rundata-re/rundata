@@ -434,7 +434,7 @@ describe("/mer as a whole: the buoys first, each subject once, every word from w
     // No direction measured: none said.
     expect(plain(band)).not.toMatch(/houle de 1,1 m (de l|du )/);
     // Silent for more than 6 hours: said in the buoys' block, never dropped without a word.
-    expect(page).toContain('<p class="note" id="bouees-muettes">Bouée de Sainte-Marie\u00a0: aucune mesure reçue depuis le 24/11 à 02:20.</p>');
+    expect(page).toContain('<p class="note" id="bouees-muettes" style="margin-bottom:.8rem">Bouée de Sainte-Marie\u00a0: <b>aucune mesure reçue</b> depuis le 24/11 à 02:20.</p>');
     expect(page).not.toMatch(/<span>Bouée de [^<]*<\/span> <b>—/);
     expect(band).not.toContain("Bouée de Sainte-Marie");
     // A beach: the satellite's pass, an instant, in its bubble.
@@ -447,7 +447,7 @@ describe("/mer as a whole: the buoys first, each subject once, every word from w
     const dit = (h: number, plages = sea.plages) => seaPage("https://rundata.re", { value: { ...sea, plages, bouees: undefined, courbes: { ...c, bouees: c.bouees.map(le(h)) } } as unknown as SeaData, fetchedAt: NOW, stale: false } as never, NOW);
     const noms = c.bouees.map((b) => `de ${b.nom}`).join(" et ");
     const meme = dit(8);
-    expect(meme).toContain(`<p class="note" id="bouees-muettes">Bouées ${noms}\u00a0: aucune mesure reçue depuis le 24/11 à 02:20. En attendant, seule la houle prévue est donnée.</p><ul class="seas">`);
+    expect(meme).toContain(`<p class="note" id="bouees-muettes" style="margin-bottom:.8rem">Bouées ${noms}\u00a0: <b>aucune mesure reçue</b> depuis le 24/11 à 02:20. En attendant, seule la houle prévue est donnée.</p><ul class="seas">`);
     expect(meme).not.toContain("plus rien depuis");
     expect(meme).not.toContain("La houle est mesurée");
     expect(meme).toContain("La houle près des plages est une prévision, au large");

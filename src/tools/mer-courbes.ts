@@ -224,6 +224,9 @@ export function boueesDites(bouees: { nom: string }[]): string {
   return `${combien}, au large de ${ou}\u00a0: ${n === 1 ? "sa mesure ne vaut" : "leurs mesures ne valent"} pas pour toute l'île.`;
 }
 
+/** What a silent buoy's line says first: the page sets it in bold. */
+export const SANS_MESURE = "aucune mesure reçue";
+
 /**
  * The buoys without a recent measurement, in one line, for the page and the tool alike: « Bouées de Sainte-Marie et de
  * Saint-Pierre (large) : aucune mesure reçue depuis le 29/12 à 17:50. », each its own time when they differ. Why they are
@@ -240,7 +243,7 @@ export function muettesDites(bouees: { nom: string; chiffres: CourbeBouee["chiff
   const et = (xs: string[]) => xs.join(", ").replace(/, ([^,]+)$/, " et $1");
   const noms = `Bouée${muettes.length > 1 ? "s" : ""} ${et(muettes.map((b) => `de ${b.nom}`))}`;
   const quand = muettes.every((b) => b.depuis === muettes[0].depuis) ? `depuis ${muettes[0].depuis}` : et(muettes.map((b) => `à ${b.nom} depuis ${b.depuis}`));
-  return `${noms}\u00a0: aucune mesure reçue ${quand}.${prevue && !recentes.length ? " En attendant, seule la houle prévue est donnée." : ""}`;
+  return `${noms}\u00a0: ${SANS_MESURE} ${quand}.${prevue && !recentes.length ? " En attendant, seule la houle prévue est donnée." : ""}`;
 }
 
 /* Words, for the page and the tool alike. */

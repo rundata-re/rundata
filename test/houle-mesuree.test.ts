@@ -144,7 +144,7 @@ describe("the waves measured by the Candhis buoys", () => {
       const cache = await withSea();
       const dit = async (lieu?: string) => body(await temperatureMer(cache, lieu, NOW)).resume as string;
       const page = seaPage("https://rundata.re", { value: await buildSea(cache, NOW), fetchedAt: NOW, stale: false }, NOW);
-      return { ile: await dit(), sud: await dit("Plage de Saint-Pierre"), ouest: await dit("Saint-Gilles"), page: /id="bouees-muettes">([^<]*)</.exec(page)?.[1] };
+      return { ile: await dit(), sud: await dit("Plage de Saint-Pierre"), ouest: await dit("Saint-Gilles"), page: /id="bouees-muettes"[^>]*>(.*?)<\/p>/.exec(page)?.[1].replace(/<\/?b>/g, "") };
     };
     const vieux = NOW.getTime() - 64 * H - 10 * 60_000;
     const toutes = await resumes(vieux, vieux);

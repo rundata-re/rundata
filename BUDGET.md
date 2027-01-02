@@ -287,7 +287,7 @@ Chacune a sa propre minuterie (wrangler.jsonc), dans sa propre invocation, avec 
 | transports | l'outil transports | à chaque vue |  | 13 |  |  | 7 | 2 840 |  | 80 | code |
 | cyclones | l'outil cyclones | à chaque vue |  | 20 | 3 | 3 |  |  |  | 70 | mesuré |
 | actualites | l'outil actualites | à chaque vue |  | 10 |  |  |  |  |  | 180 | mesuré |
-| historique_meteo | l'outil historique_meteo | à chaque vue |  | 16 |  |  | 3 | 8 950 |  | 300 | estimé |
+| historique_meteo | l'outil historique_meteo | à chaque vue |  | 16 |  |  | 6 | 8 950 |  | 300 | estimé |
 | sentiers_randonnee | l'outil sentiers_randonnee | à chaque vue |  | 14 | 2 | 2 |  |  |  | 60 | mesuré |
 | vigilance_meteo | l'outil vigilance_meteo | à chaque vue |  | 14 | 2 | 2 |  |  |  | 50 | mesuré |
 | coupures_eau | l'outil coupures_eau | à chaque vue |  | 19 | 1 | 1 |  |  |  | 110 | estimé |

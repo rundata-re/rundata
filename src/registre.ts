@@ -1130,7 +1130,10 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   // 02/01/2027 over the whole archive; the answer over the island is kept until the next load of the archive, in
   // the data center's cache alone (Cache API, 7 days at most, 1 to 11 KB each): its key holds the thresholds asked, and
   // no KV write is made. A station's: some 400 rows, not kept.
-  historique_meteo: { subrequests: 16, cpuMs: 300, file: "historique", d1: { d1Calls: 3, d1RowsRead: 8_950 }, basis: "estimé" },
+  // By the hour (tools/historique-heures.ts): one station only, 315 rows and 1 MB at most, read one after the other until
+  // one is measured long enough: 1 read for most communes, 2 at worst, 5 at the limit, and the stations once. The whole
+  // island would be 20 440 rows and 33 to 47 MB in memory, measured in workerd the same day: refused, in words.
+  historique_meteo: { subrequests: 16, cpuMs: 300, file: "historique", d1: { d1Calls: 6, d1RowsRead: 8_950 }, basis: "estimé" },
   sentiers_randonnee: { subrequests: 10, cpuMs: 60, file: "sentiers" },
   vigilance_meteo: { subrequests: 10, cpuMs: 50, file: "vigilance" },
   // The notices' reads, cold: 5 more since 20/11/2026, one per commune site (providers/avis-eau.ts) and one read of the

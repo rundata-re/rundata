@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import * as atmo from "../src/providers/atmo.js";
 import { parse } from "../src/providers/atmo.js";
-import { airEvery, qualiteAir } from "../src/tools/air.js";
+import { airEvery, diffusion, qualiteAir } from "../src/tools/air.js";
 import { airPage } from "../src/web/air.js";
 import { CSS } from "../src/web/style.js";
 import { sourceRevision } from "../src/web/revisions.js";
@@ -81,6 +81,18 @@ describe("air quality: what the index is and where it comes from", () => {
     // Diffused the same day: no « la veille ».
     expect(body(await qualiteAir(cache(diffused("2026-10-23T04:30:00Z")), undefined, NOW)).diffusion).toBe("Prévision diffusée par Atmo Réunion le 23/10 à 08:30.");
     expect(body(await qualiteAir(cache(), undefined, NOW))).not.toHaveProperty("diffusion");
+  });
+
+  it("says « la veille » only for a diffusion of the day before the forecast's day, by La Réunion's days", () => {
+    // 02/01/2027: the last diffusion, of 31/12 at 11:13, gave the 1st and the 2nd.
+    const on = (jour: string, diffuse_le: string) => diffusion([{ ...list[0], jour, diffuse_le }], jour);
+    expect(on("2027-01-02", "2026-12-31T07:13:16Z")).toBe("Prévision diffusée par Atmo Réunion le 31/12 à 11:13");
+    expect(on("2027-01-01", "2026-12-31T07:13:16Z")).toBe("Prévision diffusée par Atmo Réunion la veille, le 31/12 à 11:13");
+    // The edges of the day before: from 00:00 to 23:59 in La Réunion.
+    expect(on("2027-01-02", "2026-12-31T19:59:00Z")).toBe("Prévision diffusée par Atmo Réunion le 31/12 à 23:59");
+    expect(on("2027-01-02", "2026-12-31T20:00:00Z")).toBe("Prévision diffusée par Atmo Réunion la veille, le 01/01 à 00:00");
+    expect(on("2027-01-02", "2027-01-01T19:59:00Z")).toBe("Prévision diffusée par Atmo Réunion la veille, le 01/01 à 23:59");
+    expect(on("2027-01-02", "2027-01-01T20:00:00Z")).toBe("Prévision diffusée par Atmo Réunion le 02/01 à 00:00");
   });
 
   it("names the producer, the layer it is spread by, its licence, and how it is made with the guide's link", async () => {

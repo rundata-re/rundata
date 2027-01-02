@@ -1136,6 +1136,9 @@ ${sombre(`.reefs{--echelle:var(--link)}`)}
 .rows .age{font-weight:700;font-size:.85rem;text-align:right;max-width:8.5rem}.rows .age.i{font-weight:400;color:var(--muted)}
 .kind h4{margin:.9rem 0 .1rem;font:700 .95rem system-ui,sans-serif;color:var(--muted)}
 .zones.top{align-items:start}#enf [hidden]{display:none!important}
+/* The <div> around these pages' sections is for their script: its sections take the gap of .corps, as if it were not there. */
+#enf,#enfc{display:contents}
+#enfc #ecl{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
 @media (max-width:600px){#kf label{flex-basis:100%}}
 @media (min-width:900px){.zones.top>li:has(details[open]){grid-column:1/-1}.zones.top details[open]>.kinds{columns:3 16rem;column-gap:2rem}.kinds .kind{break-inside:avoid}}
 .card>details>summary{cursor:pointer;list-style:none;display:block;min-height:44px;padding:.5rem 0;margin:-.5rem 0;box-sizing:border-box}.card>details>summary::-webkit-details-marker{display:none}

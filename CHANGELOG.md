@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 2 janvier 2027
 
+- Les cartes d'une seule phrase se lisent d'un trait : un lien ou un nom n'y passe plus seul à la ligne.
 - Bus : deux infos trafic au même titre mais à des dates différentes s'affichent toutes les deux, sur les pages et dans l'outil.
 - Téléphérique Papang : la fermeture du 11 au 29 janvier 2027 est annoncée, et ses départs ne sont plus donnés ces jours-là.
 - Confidentialité : la page dit ce que Waze et Google reçoivent quand vous affichez la carte Waze de la page Circulation.

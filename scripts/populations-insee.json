@@ -1,0 +1,105 @@
+{
+ "source": "INSEE, populations de référence (population municipale)",
+ "page": "https://www.insee.fr/fr/statistiques/9178179?sommaire=9180920",
+ "licence": "Licence Ouverte 2.0",
+ "annee": 2025,
+ "en_vigueur": "2027-01-01",
+ "communes": {
+  "97401": {
+   "nom": "Les Avirons",
+   "population": 11733
+  },
+  "97402": {
+   "nom": "Bras-Panon",
+   "population": 12814
+  },
+  "97403": {
+   "nom": "Entre-Deux",
+   "population": 7297
+  },
+  "97404": {
+   "nom": "L'Étang-Salé",
+   "population": 15103
+  },
+  "97405": {
+   "nom": "Petite-Île",
+   "population": 13569
+  },
+  "97406": {
+   "nom": "La Plaine-des-Palmistes",
+   "population": 7061
+  },
+  "97407": {
+   "nom": "Le Port",
+   "population": 34583
+  },
+  "97408": {
+   "nom": "La Possession",
+   "population": 37805
+  },
+  "97409": {
+   "nom": "Saint-André",
+   "population": 59780
+  },
+  "97410": {
+   "nom": "Saint-Benoît",
+   "population": 40684
+  },
+  "97411": {
+   "nom": "Saint-Denis",
+   "population": 155197
+  },
+  "97412": {
+   "nom": "Saint-Joseph",
+   "population": 39309
+  },
+  "97413": {
+   "nom": "Saint-Leu",
+   "population": 36850
+  },
+  "97414": {
+   "nom": "Saint-Louis",
+   "population": 55751
+  },
+  "97415": {
+   "nom": "Saint-Paul",
+   "population": 109104
+  },
+  "97416": {
+   "nom": "Saint-Pierre",
+   "population": 86321
+  },
+  "97417": {
+   "nom": "Saint-Philippe",
+   "population": 5222
+  },
+  "97418": {
+   "nom": "Sainte-Marie",
+   "population": 38245
+  },
+  "97419": {
+   "nom": "Sainte-Rose",
+   "population": 6498
+  },
+  "97420": {
+   "nom": "Sainte-Suzanne",
+   "population": 25102
+  },
+  "97421": {
+   "nom": "Salazie",
+   "population": 7136
+  },
+  "97422": {
+   "nom": "Le Tampon",
+   "population": 83646
+  },
+  "97423": {
+   "nom": "Les Trois-Bassins",
+   "population": 7854
+  },
+  "97424": {
+   "nom": "Cilaos",
+   "population": 5009
+  }
+ }
+}

@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 2 janvier 2027
 
+- Pages des communes : la population est celle de 2025, publiée par l'INSEE et en vigueur depuis le 1er janvier 2027.
 - Élections : la participation d'une élection à l'autre, par commune et pour l'île, quand on la demande à une IA reliée à rundata.re.
 - Page Mer : quand une bouée ne mesure plus, une seule ligne le dit, avec l'heure de sa dernière mesure.
 - Fiches de sentier et de randonnée : voyez votre position en direct sur la carte, sans qu'elle quitte votre appareil.

@@ -88,15 +88,25 @@ export const communeOf = (slug: string) => col.COMMUNES.find((c) => communeSlug(
 // Shows the full line of the streets typed (3 letters at least, 20 at most), hides the groups without a match, and
 // the communes of /collecte without one; opens those it finds. In a block: the page's own script has names of its own.
 const SCRIPT = `{const q=document.getElementById("rue");if(q){const n=(s)=>s.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();const out=document.getElementById("trouve");
-const rien=document.getElementById("rien"),dit=rien.textContent,AI=${JSON.stringify(ELSEWHERE).replace(/</g, "\\u003c")},hors=${horsTco};
+const rien=document.getElementById("rien"),dit=[...rien.childNodes],AI=${JSON.stringify(ELSEWHERE).replace(/</g, "\\u003c")},hors=${horsTco};
 q.addEventListener("input",()=>{const t=n(q.value.trim());const hits=[];document.querySelectorAll(".voies li").forEach((li)=>{const ok=t.length<3||n(li.textContent).includes(t);li.hidden=!ok;if(ok&&t.length>=3)hits.push(li)});
 document.querySelectorAll(".groupe").forEach((g)=>{g.hidden=![...g.querySelectorAll("li")].some((li)=>!li.hidden)});
 document.querySelectorAll("details.commune").forEach((d)=>{const k=[...d.querySelectorAll(".groupe")].some((g)=>!g.hidden);d.hidden=!k;if(t.length>=3&&k)d.open=true});
 if(t.length>=3)document.querySelectorAll(".groupe>details").forEach((d)=>{if(!d.parentNode.hidden)d.open=true});
 document.querySelectorAll(".sans").forEach((s)=>{s.hidden=![...s.querySelectorAll(".groupe")].some((g)=>!g.hidden)});
 out.className=hits.length?"card":"";out.replaceChildren(...hits.slice(0,20).map((li)=>{const p=document.createElement("p");const g=li.closest(".groupe");p.textContent=li.textContent+", "+g.dataset.c+" : "+g.dataset.r;return p}));
-const o=hits.length?null:hors(q.value,AI);if(o){const l=document.createElement("a");l.href=o.url;l.rel="noopener";l.textContent=o.lien;rien.replaceChildren(o.avant,l,o.apres)}else rien.textContent=dit;
+const o=hits.length?null:hors(q.value,AI);if(o){const l=document.createElement("a");l.href=o.url;l.rel="noopener";l.textContent=o.lien;rien.replaceChildren(o.avant,l,o.apres)}else rien.replaceChildren(...dit);
 rien.hidden=t.length<3||hits.length>0})}}`;
+
+/**
+ * What the search says of a street it does not find: « Rue non trouvée » once every calendar of the page is held; before,
+ * the sentences of the cards, as the tool does (« rue de paris » at Saint-Denis on 02/01/2027, none of whose streets was
+ * held, was said misspelled, above a list that was not there).
+ */
+function rienDit(missing: col.Epci[], today: number, y: number, commune?: string): Html {
+  if (!missing.length) return html`<p id="rien" hidden>${NOT_FOUND_HERE}</p>`;
+  return html`<div id="rien" hidden>${col.waiting(missing, today, y, col.notYet, commune).map((s) => html`<p>${attente(s, missing, today)}</p>`)}</div>`;
+}
 
 function groups(today: number, commune?: string): Html {
   // The streets of the day's year: an intercommunality whose calendars of that year are not out has none.
@@ -249,7 +259,7 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
   <label class="search">Votre rue <input id="rue" type="search" placeholder="Rue, chemin, impasse…" autocomplete="off" aria-describedby="ouest"></label>
   <p class="note" id="ouest">${OUEST}</p>
 </div></div>`;
-  const body = html`<section aria-label="Votre rue"><div id="trouve" aria-live="polite"></div><p id="rien" hidden>${NOT_FOUND_HERE}</p></section>
+  const body = html`<section aria-label="Votre rue"><div id="trouve" aria-live="polite"></div>${rienDit(missing, today, y, commune)}</section>
 <section aria-labelledby="h-voies">
   <div class="sec-h"><h2 id="h-voies">${commune ? html`Les rues ${de(commune)}` : html`Toutes les rues de l'île, sauf Sainte-Rose`}</h2>
   <p class="note">${honesty(today)}</p></div>

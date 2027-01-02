@@ -837,6 +837,7 @@ padding:.2rem 1rem;max-width:28rem;box-shadow:var(--shadow);color:var(--muted)}
 .chips{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.45rem}
 /* The home page's field « Aller à… » (menu.ts), not the button « Y aller » (.aller): its label above it, the pages found below it. */
 .champ{display:block}.champ label,.champ-m{display:block;font-weight:700;margin-bottom:.4rem}.champ .search{margin:0}.champ .chips{margin:.7rem 0 0}.champ .note{margin:.6rem 0 0}
+[aria-label="Votre rue"]>#rien>p+p{margin-top:.7rem}
 .rien .chips{margin:.6rem 0}.places:has(+.rien:not([hidden])){display:none}
 .chips a{display:block;padding:.4rem .9rem;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);
 text-decoration:none;font-size:.95rem;transition:border-color .15s,transform .15s}

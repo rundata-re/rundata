@@ -22,7 +22,7 @@ export interface Outil {
 // Newest first: the index of the instructions reads them in this order. Except donner_avis, right after the newest tool, to
 // stay within the instructions' first 700 characters (test/serveur.test.ts); the `serveur` block sorts them by date.
 export const OUTILS: Outil[] = [
-  { nom: "elections", ligne: "résultats par commune", depuis: "2026-11-24T08:00:00+04:00" },
+  { nom: "elections", ligne: "résultats, participation", depuis: "2026-11-24T08:00:00+04:00" },
   { nom: "peche_loisir", ligne: "pêche\u00a0: bichiques, langouste", depuis: "2026-10-31T21:40:00+04:00" },
   { nom: "donner_avis", ligne: "donnée manquante ou fausse, souhait", depuis: "2026-10-24T14:15:00+04:00" },
   { nom: "emploi", ligne: "emploi public", depuis: "2026-10-29T13:05:00+04:00" },

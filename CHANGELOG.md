@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 2 janvier 2027
 
+- Qualité de l'air : « la veille » n'est plus écrit pour une prévision d'Atmo Réunion diffusée deux jours plus tôt.
 - Page d'une commune : la carte Eau s'affiche en entier et dit d'abord les analyses hors des limites de qualité et la sécheresse.
 - Eau du robinet : le site ne dit plus qu'une analyse est « conforme » sans préciser à quoi.
 - Pages pour les enfants : les sections et les cartes des lieux sont espacées comme ailleurs sur le site, elles ne se touchent plus.

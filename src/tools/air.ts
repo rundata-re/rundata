@@ -59,15 +59,15 @@ const COMMUNES_ILE = 24;
 export const subIndices = (x: atmo.Index) => Object.fromEntries(Object.entries(x.sous_indices).map(([k, v]) => [atmo.POLLUTANTS[k], v]));
 
 /**
- * When Atmo Réunion diffused the day's forecast: « le 28/10 à 10:45 », said « la veille » when it was diffused the day
- * before, the forecast for the next day.
+ * When Atmo Réunion diffused the day's forecast: « le 28/10 à 10:45 », said « la veille » only when it was diffused the
+ * day before the forecast's own day. An older one, two days ahead (02/01/2027, diffused on 31/12), gives its date alone.
  */
 export function diffusion(list: atmo.Index[], day: string): string | undefined {
   const at = list.filter((x) => x.jour === day && x.diffuse_le).map((x) => x.diffuse_le!).sort().pop();
   if (!at) return undefined;
   const [date, time] = localTime(new Date(at)).split(" ");
-  const before = Date.parse(at) < Date.parse(`${day}T00:00:00+04:00`);
-  return `Prévision diffusée par Atmo Réunion ${before ? "la veille, " : ""}le ${date} à ${time}`;
+  const veille = today(new Date(at)) === today(new Date(Date.parse(`${day}T00:00:00+04:00`) - 86_400_000));
+  return `Prévision diffusée par Atmo Réunion ${veille ? "la veille, " : ""}le ${date} à ${time}`;
 }
 
 /**

@@ -829,7 +829,7 @@ describe("on the pages of the sea, a text read from the buoys, the gauges, the s
       bouees: [{ bouee: t, t: n - 1800_000, mesuree_a: "28/11 08:30", hauteur_significative: t, venant: t, vague_max: t, periode: t, temperature_eau: t }],
       maree: [{ maregraphe: t, hauteur_m: 0.6, tendance: t, heure_mesure: t, derniers_extremes: [{ type: t, heure: t, hauteur_m: 0.7 }], avertissement: t, age_texte: t }],
       courbes: {
-        bouees: [courbe, { ...courbe, nom: `${t} 2`, prevision: undefined, chiffres: { hauteur: { ...ch, le: n - 5 * 3600_000 } } }],
+        bouees: [courbe, { ...courbe, nom: `${t} 2`, prevision: undefined, chiffres: { hauteur: { ...ch, le: n - 7 * 3600_000 } } }],
         satellite: { points: [{ nom: t, km: 2.1, sst: [26, 27] }], chiffres: [ch], ecart: [0.3], jours: ["2026-11-26", "2026-11-27"] },
         satellite_lu: "2026-11-28T04:00:00Z",
       },

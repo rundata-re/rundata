@@ -166,7 +166,9 @@ describe("the server's instructions", () => {
     // names left to the answers, the tool kept under its 2 000 signs and the cap as it was. The same day with the CASUD's:
     // « rue par rue (hors CIVIS et Sainte-Rose) », shorter than naming the four parts of the island read. The same day with
     // the CASUD's skips: « en direct au TCO et à la CASUD », « les déchèteries » without « de l'île », the cap as it was.
-    expect(JSON.stringify(tools).length).toBeLessThanOrEqual(41_981);
+    // 42 782 on 2/1/2027 with the statistics of historique_meteo (one sentence, its arguments mesure, au_moins, au_plus
+    // and par, and what du alone means with them): « combien de jours à 35 °C depuis 1950 ? » took a question for each ten years.
+    expect(JSON.stringify(tools).length).toBeLessThanOrEqual(42_782);
     for (const t of tools) expect(t.description.length, t.name).toBeLessThanOrEqual(2_000);
   });
 

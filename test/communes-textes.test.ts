@@ -5,6 +5,9 @@ import { TEXTES } from "../src/web/communes-textes.js";
 import type { CommuneData } from "../src/web/data.js";
 import * as ecoles from "../src/vie/ecoles.js";
 import { CSS } from "../src/web/style.js";
+import { INSEE } from "../src/places/insee.js";
+import gazetteer from "../src/places/gazetteer.json" with { type: "json" };
+import populations from "../scripts/populations-insee.json" with { type: "json" };
 
 const ORIGIN = "https://rundata.re";
 const NOW = new Date("2026-11-20T06:00:00Z");
@@ -82,5 +85,39 @@ describe("a commune's own text", () => {
       const listed = Object.fromEntries((["ecole", "college", "lycee"] as const).map((k) => [k, ecoles.inCommune(c.nom).filter((e) => e.type === k).length]));
       expect([slug, counted(plain(paragraphs.join(" ")))]).toEqual([slug, listed]);
     }
+  });
+
+  describe("the populations", () => {
+    const officielles = Object.values(populations.communes);
+    const population = (nom: string) => officielles.find((c) => c.nom === nom)!.population;
+    const texte = (c: { slug: string }) => TEXTES[c.slug].join(" ").replace(/\u00a0/g, " ");
+
+    it("are INSEE's, one for each of the 24 communes", () => {
+      expect(Object.fromEntries(Object.entries(populations.communes).map(([code, c]) => [c.nom, code]))).toEqual(INSEE);
+      expect(officielles.reduce((n, c) => n + c.population, 0)).toBe(901_673);
+    });
+
+    it("are said once in each text, with their year, and are the gazetteer's", () => {
+      for (const c of COMMUNES) {
+        const dites = [...texte(c).matchAll(/(\d[\d ]*) habitants([^,.:]*)/g)].map((m) => [m[1], m[2].trim()]);
+        const dite = String(population(c.nom)).replace(/(?=(\d{3})$)/, " ");
+        expect([c.slug, dites.map(([n, suite]) => `${n} habitants ${suite.slice(0, `en ${populations.annee} d'après l'INSEE`.length)}`)]).toEqual([c.slug, [`${dite} habitants en ${populations.annee} d'après l'INSEE`]]);
+      }
+      const gaz = gazetteer.places.filter((p) => p.type === "commune").map((p) => [p.nom, (p as { population?: number }).population]);
+      expect(gaz.sort()).toEqual(officielles.map((c) => [c.nom, c.population]).sort());
+    });
+
+    it("give the ranks the texts say", () => {
+      const rangs = [...officielles].sort((a, b) => b.population - a.population).map((c) => c.nom);
+      const dits: [string, string, number][] = [
+        ["Saint-Denis", "sa commune la plus peuplée", 1], ["Saint-Paul", "la deuxième par sa population", 2],
+        ["Saint-Pierre", "la troisième commune de La Réunion par sa population", 3], ["Saint-André", "la plus peuplée des communes de l'Est et la cinquième de l'île", 5],
+        ["Saint-Louis", "ce qui en fait la sixième de l'île", 6], ["Cilaos", "la commune la moins peuplée de l'île", 24],
+      ];
+      for (const [nom, mots, rang] of dits) {
+        expect(texte(COMMUNES.find((c) => c.nom === nom)!)).toContain(mots);
+        expect([nom, rangs.indexOf(nom) + 1]).toEqual([nom, rang]);
+      }
+    });
   });
 });

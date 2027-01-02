@@ -128,6 +128,7 @@ import * as inforoute from "./inforoute.js";
 import { cyclones, PASSES_LIST } from "./tools/cyclones.js";
 import * as climat from "./providers/climat.js";
 import { historiqueMeteo } from "./tools/historique.js";
+import { type Mesure, MESURES, type Par, PAR } from "./tools/historique-stats.js";
 import * as agendaSources from "./providers/agenda.js";
 import { autorisee } from "./providers/autorisations.js";
 import { SOURCE as CONNECTEURS_SOURCE } from "./providers/agenda-connecteurs.js";
@@ -154,7 +155,7 @@ import * as peche from "./tools/peche.js";
 import * as cetaces from "./tools/cetaces.js";
 import { insecables } from "./typographie.js";
 
-export const VERSION = "1.0.1507";
+export const VERSION = "1.0.1511";
 
 // Some clients keep only the start of these instructions (Claude Code cut them near 4 000 characters): they stay under
 // 4 000 (a test checks). ChatGPT weighs the first 512 characters most: what rundata.re is and when to use it come first,
@@ -767,12 +768,12 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
     {
       title: "Élections à La Réunion",
       description:
-        "Résultats des élections dans une commune de La Réunion (974) depuis 1999, d'après le ministère de l'Intérieur : inscrits, votants, blancs, nuls, exprimés, " +
-        "voix de chaque candidat ou liste, participation. Les candidats sont dans l'ordre des panneaux, quel que soit le résultat : donner les voix telles quelles, sans nuance politique. " +
-        "Pour : « résultats des municipales à Saint-Paul ? », « participation à la présidentielle de 2022 à Cilaos ? », « où voter à Saint-Denis ? ».",
+        "Résultats des élections dans une commune de La Réunion (974) depuis 1999, d'après le ministère de l'Intérieur : inscrits, votants, blancs, nuls, " +
+        "voix par candidat ou liste, participation d'une élection à l'autre. Les candidats sont dans l'ordre des panneaux : donner les voix telles quelles, sans nuance politique. " +
+        "Pour : « municipales à Saint-Paul ? », « vote-t-on moins qu'avant dans l'île ? », « où voter à Saint-Denis ? ».",
       inputSchema: forme("elections", () => ({
-        lieu: z.string().max(TEXTE_MAX).optional().describe("Commune ou lieu (« Saint-Paul », « Cilaos »)."),
-        scrutin: z.string().max(TEXTE_MAX).optional().describe("Municipales, législatives, européennes, présidentielle, régionales, départementales, cantonales. Vide = le dernier. « bureaux de vote » : où voter."),
+        lieu: z.string().max(TEXTE_MAX).optional().describe("Commune ou lieu (« Cilaos »)."),
+        scrutin: z.string().max(TEXTE_MAX).optional().describe("Municipales, législatives, européennes, présidentielle, régionales, départementales, cantonales. Vide = le dernier. « bureaux de vote » : où voter. « participation municipales » : la série (sans lieu : l'île)."),
         annee: z.number().int().min(1999).max(2100).optional().describe("Année (2022)."),
       })),
       annotations: { ...READ_ONLY },
@@ -1068,6 +1069,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Sur 3 jours ou moins (7 avec detail « heure »), depuis 2000, aussi HEURE PAR HEURE, nuit dernière comprise : à quelle heure il a plu, quand le soleil s'est caché, rafale max et à quelle heure. " +
         "Pour toute question sur le temps qu'il a fait : « il a beaucoup plu ce mois-ci à Saint-Benoît ? », « record de chaleur à Saint-Denis ? », " +
         "« à quelle heure a-t-il plu hier à Cilaos ? », « il a plu combien hier au Tampon ? ». " +
+        "Avec mesure, des STATISTIQUES sur toute la série, en un appel : jours au-delà d'un seuil, moyennes, cumuls, extrêmes, à une station ou sur toute l'île : « combien de jours à 35 °C depuis 1950 ? ». " +
         (uvMesure.configured() ? "Près de Saint-Denis, l'indice UV MESURÉ au Moufia les jours passés, heure par heure (indice_uv_mesure), depuis le début de sa série. " : "") +
         "Pour maintenant et aujourd'hui depuis minuit (max, min, pluie), meteo_actuelle\u00a0; pour les jours à venir, prevision_meteo\u00a0; la mer passée, temperature_mer. " +
         "/ Past MEASURED weather in Réunion Island: yesterday, last week, a month or a year, and records.",
@@ -1076,14 +1078,19 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         jours: z.number().int().min(1).max(3650).optional()
           .describe("Les N derniers jours jusqu'à hier (30 par défaut)."),
         du: z.string().max(TEXTE_MAX).optional()
-          .describe("Début : « 2026-10-01 », « 01/10/2026 », « 2026-10 » (un mois), « 2006 » (une année). Seul, c'est ce jour, ce mois ou cette année."),
+          .describe("Début : « 2026-10-01 », « 01/10/2026 », « 2026-10 » (un mois), « 2006 » (une année). Seul, c'est ce jour, ce mois ou cette année\u00a0; avec mesure, depuis cette date."),
         au: z.string().max(TEXTE_MAX).optional().describe("Fin, même format. Pour « cette nuit » ou « ce matin », la date d'aujourd'hui."),
         detail: z.enum(["jour", "heure"]).optional()
           .describe("« heure » : heure par heure jusqu'à 7 jours (sinon automatique sur 3 jours ou moins)\u00a0; « jour » : sans le détail horaire."),
+        mesure: z.enum(MESURES).optional()
+          .describe("Statistiques de cette mesure, depuis le début ou de du à au : tmax, tmin (°C), pluie (mm), rafale (km/h), soleil (h)."),
+        au_moins: z.number().optional().describe("Avec mesure : les jours à cette valeur ou plus."),
+        au_plus: z.number().optional().describe("Avec mesure : les jours à cette valeur ou moins (froid : tmin, 5)."),
+        par: z.enum(PAR).optional().describe("Avec mesure : annee par défaut\u00a0; saison : novembre à avril, mai à octobre."),
       })),
       annotations: { ...READ_ONLY },
     },
-    track("historique_meteo", (args: { lieu?: string; jours?: number; du?: string; au?: string; detail?: "jour" | "heure" }) => withVigilance(cache, historiqueMeteo(cache, args.lieu, { jours: args.jours, du: args.du, au: args.au, detail: args.detail }))),
+    track("historique_meteo", (args: { lieu?: string; jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; mesure?: Mesure; au_moins?: number; au_plus?: number; par?: Par }) => withVigilance(cache, historiqueMeteo(cache, args.lieu, { jours: args.jours, du: args.du, au: args.au, detail: args.detail, mesure: args.mesure, au_moins: args.au_moins, au_plus: args.au_plus, par: args.par }))),
   );
 
   server.registerTool(

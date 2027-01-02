@@ -22,7 +22,7 @@ export interface Outil {
 // Newest first: the index of the instructions reads them in this order. Except donner_avis, right after the newest tool, to
 // stay within the instructions' first 700 characters (test/serveur.test.ts); the `serveur` block sorts them by date.
 export const OUTILS: Outil[] = [
-  { nom: "elections", ligne: "résultats par commune", depuis: "2026-11-24T08:00:00+04:00" },
+  { nom: "elections", ligne: "résultats, participation", depuis: "2026-11-24T08:00:00+04:00" },
   { nom: "peche_loisir", ligne: "pêche\u00a0: bichiques, langouste", depuis: "2026-10-31T21:40:00+04:00" },
   { nom: "donner_avis", ligne: "donnée manquante ou fausse, souhait", depuis: "2026-10-24T14:15:00+04:00" },
   { nom: "emploi", ligne: "emploi public", depuis: "2026-10-29T13:05:00+04:00" },
@@ -31,7 +31,7 @@ export const OUTILS: Outil[] = [
   { nom: "resume_du_jour", ligne: "la journée d'une commune en un appel", depuis: "2026-10-24T15:45:00+04:00" },
   { nom: "actualites", ligne: "blocages, routes, faits divers", depuis: "2026-10-24T12:32:00+04:00" },
   { nom: "evenements", ligne: "concerts, spectacles, fêtes, marchés", depuis: "2026-10-24T11:13:00+04:00" },
-  { nom: "historique_meteo", ligne: "météo mesurée passée, records", depuis: "2026-10-24T10:58:00+04:00" },
+  { nom: "historique_meteo", ligne: "météo passée, records, stats", depuis: "2026-10-24T10:58:00+04:00" },
   { nom: "cyclones", ligne: "cyclones actifs, stade du CMRS", depuis: "2026-10-24T10:45:00+04:00" },
   { nom: "sport", ligne: "matchs, résultats, agendas, Grand Raid", depuis: "2026-10-24T10:43:00+04:00" },
   { nom: "defibrillateurs", ligne: "le plus proche", depuis: "2026-10-24T10:22:00+04:00" },
@@ -59,6 +59,9 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-02T18:38:00+04:00", texte: "Connecteur\u00a0: l'historique météo compte les jours au-delà d'un seuil (35\u00a0°C, 100\u00a0mm…) sur toute la période mesurée, par année ou décennie." },
+  { date: "2027-01-02T18:23:00+04:00", texte: "Pages des communes\u00a0: la population est celle de 2025, publiée par l'INSEE et en vigueur depuis le 1er janvier 2027." },
+  { date: "2027-01-02T18:08:00+04:00", texte: "Élections\u00a0: la participation d'une élection à l'autre, par commune et pour l'île, quand on la demande à une IA reliée à rundata.re." },
   { date: "2027-01-02T18:02:00+04:00", texte: "Page Mer\u00a0: quand une bouée ne mesure plus, une seule ligne le dit, avec l'heure de sa dernière mesure." },
   { date: "2027-01-02T17:02:00+04:00", texte: "Fiches de sentier et de randonnée\u00a0: voyez votre position en direct sur la carte, sans qu'elle quitte votre appareil." },
   { date: "2027-01-02T11:52:00+04:00", texte: "Qualité de l'air\u00a0: «\u00a0la veille\u00a0» n'est plus écrit pour une prévision d'Atmo Réunion diffusée deux jours plus tôt." },

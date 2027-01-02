@@ -208,11 +208,11 @@ export function enfantsPage(origin: string, data: Cached<EnfantsAnswer> | null, 
 </div>`;
 
   const body = html`<div id="enf" data-note="${enfants.INDICATIF_NOTE}">
-${filter}
+<div>${filter}
 <section aria-labelledby="h-act" data-k>
   <div class="sec-h"><p class="eyebrow">Ce week-end d'abord</p><h2 id="h-act">${ACTIVITIES}</h2></div>
   ${activities}
-</section>
+</section></div>
 <section aria-labelledby="h-lieux">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-lieux">Où aller avec les enfants</h2></div>
   ${places}
@@ -459,10 +459,11 @@ export function enfantsCommunePage(origin: string, p: PlacePage, data: Cached<En
   ${activities}
 </section>
 ${c === saintDenis.COMMUNE ? crechesSaintDenis(g) : ""}
-<p><a href="/enfants">${MOTS.ile} →</a></p>
+<div><p><a href="/enfants">${MOTS.ile} →</a></p>
 <p class="note">${enfants.HOURS_NOTE}</p>
 <p class="note">${enfants.INDICATIF_NOTE}</p>
 <p class="note">${CREDITS}</p>
+</div>
 </div>${brut(script(MAP_SCRIPT))}${brut(g.feuille)}`;
 
   return layout(origin, { title, description, path, jsonld: [crumbs(origin, c, path, { name: "Enfants", path: "/enfants" }), webPage(origin, path, title, description, data, cityLd(p))], alerte }, band.texte, g.ligne + body.texte);

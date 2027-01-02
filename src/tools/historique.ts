@@ -30,6 +30,7 @@ import { autorisee } from "../providers/autorisations.js";
 import { rienTrouve } from "../vide.js";
 import { meteoPath, pageOf, slugify } from "../web/places.js";
 import { SITE_URL } from "./citer.js";
+import { enHeures, type QuestionHeures, statistiquesHeures } from "./historique-heures.js";
 import { enStats, type Question, statistiquesMeteo } from "./historique-stats.js";
 
 /** Up to this many days, one row per day; up to 2 years one per month; beyond, one per year. */
@@ -1075,7 +1076,7 @@ async function uvPasse(cache: Cache, place: Place, p: Period, now: Date) {
 export async function historiqueMeteo(
   cache: Cache,
   lieu: string | undefined,
-  opts: { jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; series?: boolean; uvMesure?: boolean } & Question = {},
+  opts: { jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; series?: boolean; uvMesure?: boolean } & QuestionHeures = {},
   now = new Date(),
 ) {
   if (!climat.enabled()) {
@@ -1087,7 +1088,8 @@ export async function historiqueMeteo(
       ? period(now, opts.jours, opts.du ?? (opts.au && "1900"), opts.au ?? (opts.du && iso(now.getTime() + 4 * 3600_000 - DAY_MS)), false, true)
       : { du: "1900-01-01", au: iso(now.getTime() + 4 * 3600_000 - DAY_MS) };
     if ("erreur" in q) return { ...text(q), isError: true };
-    return statistiquesMeteo(cache, lieu, { mesure: opts.mesure, au_moins: opts.au_moins, au_plus: opts.au_plus, par: opts.par }, q, now);
+    const question = { mesure: opts.mesure, au_moins: opts.au_moins, au_plus: opts.au_plus, par: opts.par };
+    return enHeures(question, opts.detail) ? statistiquesHeures(cache, lieu, question, q, now) : statistiquesMeteo(cache, lieu, question as Question, q, now);
   }
   const canHour = climat.hourlyEnabled() && opts.detail !== "jour";
   const p = period(now, opts.jours, opts.du, opts.au, canHour && !!(opts.du || opts.au));

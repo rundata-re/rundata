@@ -71,6 +71,7 @@ import { credits, text } from "./tools/format.js";
 import { localTime } from "./geo.js";
 import { INFOTRAFIC } from "./tools/littoral.js";
 import { temperatureMer, coverage as seaCoverage } from "./tools/mer.js";
+import { PAR } from "./tools/periodes.js";
 import { AROME_WAIT_MS, previsionMeteoOutil, coverage as forecastCoverage } from "./tools/prevision.js";
 import { coverage as weatherCoverage, meteoActuelleOutil, providers as weatherProviders } from "./tools/meteo.js";
 import * as vigilance from "./providers/vigilance.js";
@@ -126,7 +127,8 @@ import * as inforoute from "./inforoute.js";
 import { cyclones, PASSES_LIST } from "./tools/cyclones.js";
 import * as climat from "./providers/climat.js";
 import { historiqueMeteo } from "./tools/historique.js";
-import { type Mesure, MESURES, type Par, PAR } from "./tools/historique-stats.js";
+import type { MesureHeure, ParHeure } from "./tools/historique-heures.js";
+import { MESURES } from "./tools/historique-stats.js";
 import * as agendaSources from "./providers/agenda.js";
 import { autorisee } from "./providers/autorisations.js";
 import { SOURCE as CONNECTEURS_SOURCE } from "./providers/agenda-connecteurs.js";
@@ -1061,7 +1063,7 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "Sur 3 jours ou moins (7 avec detail « heure »), depuis 2000, aussi HEURE PAR HEURE, nuit dernière comprise : à quelle heure il a plu, quand le soleil s'est caché, rafale max et à quelle heure. " +
         "Pour toute question sur le temps qu'il a fait : « il a beaucoup plu ce mois-ci à Saint-Benoît ? », « record de chaleur à Saint-Denis ? », " +
         "« à quelle heure a-t-il plu hier à Cilaos ? », « il a plu combien hier au Tampon ? ». " +
-        "Avec mesure, des STATISTIQUES sur toute la série, en un appel : jours au-delà d'un seuil, moyennes, cumuls, extrêmes, à une station ou sur toute l'île : « combien de jours à 35 °C depuis 1950 ? ». " +
+        "Avec mesure, des STATISTIQUES sur toute la série, en un appel : jours au-delà d'un seuil, moyennes, cumuls, extrêmes, à une station ou sur toute l'île : « combien de jours à 35 °C depuis 1950 ? »\u00a0; et par heure, à une station, depuis 2000 : « à quelle heure pleut-il le plus à Saint-Denis ? ». " +
         (uvMesure.configured() ? "Près de Saint-Denis, l'indice UV MESURÉ au Moufia les jours passés, heure par heure (indice_uv_mesure), depuis le début de sa série. " : "") +
         "Pour maintenant et aujourd'hui depuis minuit (max, min, pluie), meteo_actuelle\u00a0; pour les jours à venir, prevision_meteo\u00a0; la mer passée, temperature_mer. " +
         "/ Past MEASURED weather in Réunion Island: yesterday, last week, a month or a year, and records.",
@@ -1073,16 +1075,16 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
           .describe("Début : « 2026-10-01 », « 01/10/2026 », « 2026-10 » (un mois), « 2006 » (une année). Seul, c'est ce jour, ce mois ou cette année\u00a0; avec mesure, depuis cette date."),
         au: z.string().max(TEXTE_MAX).optional().describe("Fin, même format. Pour « cette nuit » ou « ce matin », la date d'aujourd'hui."),
         detail: z.enum(["jour", "heure"]).optional()
-          .describe("« heure » : heure par heure jusqu'à 7 jours (sinon automatique sur 3 jours ou moins)\u00a0; « jour » : sans le détail horaire."),
-        mesure: z.enum(MESURES).optional()
-          .describe("Statistiques de cette mesure, depuis le début ou de du à au : tmax, tmin (°C), pluie (mm), rafale (km/h), soleil (h)."),
-        au_moins: z.number().optional().describe("Avec mesure : les jours à cette valeur ou plus."),
+          .describe("« heure » : heure par heure jusqu'à 7 jours (sinon automatique sur 3 jours ou moins)\u00a0; « jour » : sans le détail horaire. Avec mesure, « heure » compte les heures, pas les jours."),
+        mesure: z.enum([...MESURES, "temperature"]).optional()
+          .describe("Statistiques de cette mesure, depuis le début ou de du à au : tmax, tmin (°C), pluie (mm), rafale (km/h), soleil (h\u00a0; min par heure), temperature (°C, à chaque heure)."),
+        au_moins: z.number().optional().describe("Avec mesure : les jours (ou heures) à cette valeur ou plus."),
         au_plus: z.number().optional().describe("Avec mesure : les jours à cette valeur ou moins (froid : tmin, 5)."),
-        par: z.enum(PAR).optional().describe("Avec mesure : annee par défaut\u00a0; saison : novembre à avril, mai à octobre."),
+        par: z.enum([...PAR, "heure"]).optional().describe("Avec mesure : annee par défaut\u00a0; saison : novembre à avril, mai à octobre\u00a0; heure : heure de la journée."),
       })),
       annotations: { ...READ_ONLY },
     },
-    track("historique_meteo", (args: { lieu?: string; jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; mesure?: Mesure; au_moins?: number; au_plus?: number; par?: Par }) => withVigilance(cache, historiqueMeteo(cache, args.lieu, { jours: args.jours, du: args.du, au: args.au, detail: args.detail, mesure: args.mesure, au_moins: args.au_moins, au_plus: args.au_plus, par: args.par }))),
+    track("historique_meteo", (args: { lieu?: string; jours?: number; du?: string; au?: string; detail?: "jour" | "heure"; mesure?: MesureHeure; au_moins?: number; au_plus?: number; par?: ParHeure }) => withVigilance(cache, historiqueMeteo(cache, args.lieu, { jours: args.jours, du: args.du, au: args.au, detail: args.detail, mesure: args.mesure, au_moins: args.au_moins, au_plus: args.au_plus, par: args.par }))),
   );
 
   server.registerTool(

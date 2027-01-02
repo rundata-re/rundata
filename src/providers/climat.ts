@@ -126,6 +126,19 @@ export async function months(stations: string[], m0: number, m1: number): Promis
   return out;
 }
 
+/** One field of one station's month, as JSON: an array by hour (`Month`), or null where the station did not measure it. */
+export interface ColonneHoraire {
+  poste: string;
+  mois: number;
+  data: string | null;
+}
+
+/** One field alone of one station over the months `m0`…`m1` (YYYYMM), in order: a row read per month, 315 since 2000. */
+export async function colonneHoraire(field: HourField, station: string, m0: number, m1: number): Promise<ColonneHoraire[]> {
+  return allHourly<ColonneHoraire>(
+    `SELECT poste, mois, json_extract(data, '$.${field}') AS data FROM heures WHERE poste = ? AND mois BETWEEN ? AND ? ORDER BY mois`, station, m0, m1);
+}
+
 /** The value of `field` at an hour (local « YYYY-MM-DD », 0…23), from the months read. */
 export function valueAt(ms: Map<number, Month> | undefined, field: HourField, day: string, hour: number): number | null {
   const col = ms?.get(+day.slice(0, 4) * 100 + +day.slice(5, 7))?.[field];

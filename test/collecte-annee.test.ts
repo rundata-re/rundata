@@ -104,6 +104,27 @@ describe("the real files: the CIREST's 2027 out for Saint-André and Salazie onl
     expect(col.notYet(col.CINOR, col.todayOf(new Date("2028-01-02T08:00:00Z")))).toContain("pas encore trouvé les calendriers 2028 de la CINOR");
   });
 
+  it("answers a street searched where calendars are missing as the cards and the tool do, never as misspelled", () => {
+    const jan = col.todayOf(NEW_YEAR);
+    const rien = (page: string) => page.match(/<(p|div) id="rien" hidden>(.*?)<\/\1>(?=<\/section>)/s)![2];
+    const dit = (s: string) => rien(s).replaceAll("&#39;", "'");
+    const lien = (e: typeof col.CINOR) => `<a href="${e.source.url}" rel="noopener">${col.siteDe(e)}</a>`;
+    // A commune none of whose calendars of the year is held: its card's sentence, with its link.
+    expect(dit(collectePage("https://rundata.re", NEW_YEAR, "Saint-Denis"))).toBe(`<p>${col.notYet(col.CINOR, jan).replace(col.siteDe(col.CINOR), lien(col.CINOR))}</p>`);
+    expect(dit(collectePage("https://rundata.re", NEW_YEAR, "Saint-Paul"))).toBe(`<p>${col.notYet(col.TCO, jan)}</p>`);
+    expect(dit(collectePage("https://rundata.re", NEW_YEAR, "Bras-Panon"))).toBe(`<p>${col.notYet(col.CIREST, jan, ["Bras-Panon"])}</p>`);
+    // The island's page: what the tool says of a street without its commune, a sentence each.
+    const ile = dit(collectePage("https://rundata.re", NEW_YEAR));
+    const phrases = col.waiting(col.EPCIS, jan, 2027, col.notYet);
+    expect(body(collecteAnswer("rue Inexistante du Test", NEW_YEAR)).resume).toBe(phrases.join(" "));
+    expect(ile.match(/<p>/g)).toHaveLength(phrases.length);
+    for (const e of [col.CINOR, col.CIVIS]) expect(ile).toContain(lien(e));
+    for (const c of [undefined, "Saint-Denis", "Saint-Paul", "Bras-Panon"]) expect(collectePage("https://rundata.re", NEW_YEAR, c)).not.toMatch(/Vérifiez l&#39;orthographe|liste ci-dessous/);
+    // Every calendar of the page held: a street not found is said so, as before.
+    for (const c of ["Saint-André", "Salazie"]) expect(dit(collectePage("https://rundata.re", NEW_YEAR, c))).toMatch(/^Rue non trouvée dans les calendriers .* Vérifiez l'orthographe, .*liste ci-dessous\./);
+    expect(dit(collectePage("https://rundata.re", LAST_MINUTE, "Saint-Denis"))).toMatch(/^Rue non trouvée/);
+  });
+
   it("says in December that the days hold until the 31st for the CIREST's communes still waiting only", () => {
     const dec = new Date("2026-12-24T08:00:00Z");
     expect(body(collecteAnswer("chemin Abeilles, Bras-Panon", dec)).resume).toContain("Jours de collecte valables jusqu'au 31 décembre 2026 : rundata.re n'a pas encore trouvé les calendriers 2027 de la CIREST pour Bras-Panon.");
@@ -201,6 +222,7 @@ describe("one intercommunality on 2027 while the others stay on 2026", () => {
     expect(col.enLecture(col.CINOR, 2027)).toBe(false);
     expect(collectePage("https://rundata.re", NEW_YEAR, "Saint-Denis")).not.toContain("les lit en ce moment");
     expect(collectePage("https://rundata.re", NEW_YEAR, "Saint-Denis")).toContain('class="card groupe"');
+    expect(collectePage("https://rundata.re", NEW_YEAR, "Saint-Denis")).toMatch(/<p id="rien" hidden>Rue non trouvée/);
     const all = collectePage("https://rundata.re", NEW_YEAR);
     expect(all).toContain(h(`<p class="card">${col.notYet(col.CASUD, jan)}</p>`));
     expect(all).toContain(h(`<p class="card">${waiting.replace("La\u00a0Plaine-des-Palmistes", "La\u00a0<span>Plaine-des-Palmistes</span>")}</p>`));

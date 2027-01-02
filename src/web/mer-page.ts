@@ -4,7 +4,7 @@
  * lieu-page.ts, the layout shared by every page in pages.ts, the vigilance in vigilance-page.ts.
  */
 import { courbesSection, satelliteSection } from "./mer-courbes.js";
-import { leQuand } from "../tools/mer-courbes.js";
+import { SANS_MESURE, muettesDites } from "../tools/mer-courbes.js";
 import { porte } from "./aller.js";
 import { resolvePlace } from "../places/resolve.js";
 import type { Cached } from "../cache.js";
@@ -203,21 +203,20 @@ export function seaPage(origin: string, data: Cached<SeaData> | null, now = new 
   // The next tides: computed at the view, from the constants of the package, whatever the copy's age.
   const computed = GAUGES.map((x) => tidesAt(x, now, d?.maree ?? [], data?.fetchedAt)).filter((x) => !!x);
 
-  // Beach by beach, folded: the water and the swell, each with its time; the buoys, said even when silent.
-  const silent = (d?.courbes?.bouees ?? []).filter((c) => !buoys.some((b) => b.bouee === c.nom)).map((c) => {
-    const last = Math.max(...Object.values(c.chiffres).map((x) => (typeof x?.le === "number" ? x.le : 0)));
-    return last ? html`<li><span>Bouée de ${c.nom}</span> <b>—</b> <span>dernière mesure ${leQuand(last)}, plus rien depuis</span></li>` : "";
-  });
-  const nomsBouees = [...new Set([...buoys.map((b) => b.bouee), ...(d?.courbes?.bouees ?? []).map((b) => b.nom)])];
+  // Beach by beach, folded: the water and the swell, each with its time; the silent buoys in one line, over the list.
+  const silent = muettesDites(d?.courbes?.bouees ?? [], buoys.map((b) => b.bouee), !!d?.plages.some((b) => b.houle), now);
+  const [qui, depuis] = silent.split(SANS_MESURE);
+  // Measured at the buoys that measure, not at a silent one.
+  const nomsBouees = [...new Set(buoys.map((b) => b.bouee))];
   const houleDite = nomsBouees.length
     ? `La houle est mesurée ${nomsBouees.length > 1 ? "aux bouées" : "à la bouée"} ${nomsBouees.map((n) => `de ${n}`).join(", ").replace(/, (de [^,]+)$/, " et $1")}, et prévue près des plages`
     : "La houle près des plages est une prévision";
   const plages = d
     // « Y aller » to a beach, not to the centre of a town listed for its coast (Saint-Denis, Le Port…). g.aller(): HTML the site writes itself.
-    ? html`<ul class="seas">${buoys.map((b) => {
+    ? html`${silent ? html`<p class="note" id="bouees-muettes" style="margin-bottom:.8rem">${qui}<b>${SANS_MESURE}</b>${depuis}</p>` : ""}<ul class="seas">${buoys.map((b) => {
         const [jour, h] = b.mesuree_a.split(" ");
         return html`<li class="tgt" id="${anchorId("b", b.bouee)}"><span>Bouée de ${b.bouee}</span>${b.hauteur_significative ? html` <b>${thin(b.hauteur_significative)}</b>` : ""} <span>${[b.venant, b.periode && `période ${b.periode}`, b.vague_max && `vagues jusqu'à ${b.vague_max}`, b.temperature_eau && `mer à ${b.temperature_eau}`].filter(Boolean).join(", ")}, relevée le ${jour} à ${h}</span></li>`;
-      })}${silent}${d.plages.map((b) => html`<li class="tgt" id="${anchorId("p", b.nom)}"><span>${seaName(b.nom)}</span>${
+      })}${d.plages.map((b) => html`<li class="tgt" id="${anchorId("p", b.nom)}"><span>${seaName(b.nom)}</span>${
         b.valeur != null
           ? html` <b>${thin(deg(b.valeur))}</b> <span>le ${dayMonth(b.jour!)}${b.heure ? ` à ${localTime(new Date(b.heure)).split(" ")[1]}` : ""}, à ${fr(b.distance_km!)} km, par satellite</span>`
           : html` <b>—</b> <span>pas de mesure (nuages)</span>`}${

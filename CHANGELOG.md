@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 2 janvier 2027
 
+- Page Mer : quand une bouée ne mesure plus, une seule ligne le dit, avec l'heure de sa dernière mesure.
 - Fiches de sentier et de randonnée : voyez votre position en direct sur la carte, sans qu'elle quitte votre appareil.
 - Qualité de l'air : « la veille » n'est plus écrit pour une prévision d'Atmo Réunion diffusée deux jours plus tôt.
 - Page d'une commune : la carte Eau s'affiche en entier et dit d'abord les analyses hors des limites de qualité et la sécheresse.

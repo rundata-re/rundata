@@ -6,7 +6,7 @@ import * as candhis from "../providers/candhis.js";
 import * as coraux from "../providers/coraux.js";
 import * as cetaces from "./cetaces.js";
 import * as crwSerie from "../providers/crw-serie.js";
-import { courbes, historiqueBlock } from "./mer-courbes.js";
+import { courbes, historiqueBlock, muettesDites } from "./mer-courbes.js";
 import * as merHistoire from "./mer-historique.js";
 import * as merArchive from "../providers/mer-historique.js";
 import { parseDate } from "./historique.js";
@@ -679,7 +679,9 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
   if (!lieu?.trim()) {
     const [gs, ps, w, reef, buoys, serie, crw] = await Promise.all([copiedGrids(cache, now), copiedPasses(cache, now), wavesNow(cache), withCoraux ? corauxBlock(cache) : null, boueesLues(cache, now), withCoraux ? serieLue(cache) : null, withCoraux ? serieSatellite(cache) : null]);
     const t = gs.length || ps ? tourOf(gs, now, TOUR, ps) : null;
-    const histo = historiqueBlock(courbes(serie, crw, undefined, now));
+    const c = courbes(serie, crw, undefined, now);
+    const histo = historiqueBlock(c);
+    const muettes = muettesDites(c.bouees, buoys.map((b) => b.nom), !!w, now);
     const passe = await histoireMer(cache, now, undefined, h);
     if (!t && !w && !reef && !buoys.length) return unavailable();
     const measuredWaves = buoys.map((b) => releveBlock(b));
@@ -701,6 +703,8 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
       resume: [
         measured.length ? `Eau de mer, MESURÉE par satellite\u00a0: ${measured.join("\u00a0; ")}.` : "Pas de mesure satellite de l'eau pour le moment.",
         ...measuredWaves.map((b) => releveSaid(b)),
+        // A silent buoy, as /mer says it.
+        ...(muettes ? [muettes] : []),
         ...(waves.length ? [`Vagues PRÉVUES maintenant (${modelWords(models)}, pas une mesure) : ${waves.join("\u00a0; ")}.`] : []),
         // Asked about the sea, whether one may swim (24/11/2026), not only in risque_requin.
         ...(requin.regleCourte(now) ? [requin.regleCourte(now)!] : []),
@@ -738,7 +742,11 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
   if (!gs.length && !ps && !w && !buoy) return unavailable();
   const m = gs.length || ps ? reading(r.lieu, gs, now, ps) : null;
   const v = w ? waveBlock(w, r.lieu, now) : null;
-  const histo = m || v ? historiqueBlock(courbes(serie, crw, undefined, now), r.lieu, BOUEE_MAX_KM, distanceKm) : undefined;
+  const c = courbes(serie, crw, undefined, now);
+  const histo = m || v ? historiqueBlock(c, r.lieu, BOUEE_MAX_KM, distanceKm) : undefined;
+  // The silent buoys near this place, as /mer says them.
+  const pres = (x?: { lon?: number; lat?: number }) => x?.lon != null && x.lat != null && distanceKm(r.lieu.lon, r.lieu.lat, x.lon, x.lat) <= BOUEE_MAX_KM;
+  const muettes = m || v ? muettesDites(c.bouees.filter((b) => pres(candhis.BOUEES.find((x) => x.code === b.code))), buoys.filter(pres).map((b) => b.nom), !!v, now) : "";
   const passe = await histoireMer(cache, now, r.lieu, h);
   const satQuand = m && `(${measuredOn(m.mesure, now)}${"satellite" in m.mesure ? `, ${m.mesure.satellite}` : ""}, point de mesure à ${fr(m.mesure.distance_km)} km)`;
   const temperature = eau
@@ -757,7 +765,7 @@ export async function temperatureMer(cache: Cache, lieu: string | undefined, now
   return text({
     lieu: placeBlock(lieu, r),
     // On the coast, the swimming rule too, as on /mer; inland, nothing.
-    resume: `${temperature}${buoy ? ` ${releveSaid(buoy, eau?.b.bouee === buoy.bouee)}` : ""} ${waves}${(m || v) && requin.regleCourte(now) ? ` ${requin.regleCourte(now)}` : ""}`,
+    resume: `${temperature}${buoy ? ` ${releveSaid(buoy, eau?.b.bouee === buoy.bouee)}` : ""}${muettes ? ` ${muettes}` : ""} ${waves}${(m || v) && requin.regleCourte(now) ? ` ${requin.regleCourte(now)}` : ""}`,
     // The buoy's water first, as the résumé says it; the satellite's measure after.
     ...(eau ? { eau_mesuree_bouee: { nature: "mesure", bouee: eau.b.bouee, reseau: eau.b.reseau, distance_km: Math.round(eau.km * 10) / 10, mesuree_a: eau.b.mesuree_a, temperature_eau: eau.b.temperature_eau } } : {}),
     ...(m ? { mesure: said(m.mesure, true) } : {}),

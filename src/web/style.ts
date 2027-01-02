@@ -401,7 +401,8 @@ section{display:grid;gap:1.4rem;min-width:0}
 ${sombre(".eyebrow{color:var(--lave)}")}
 .sec-h p:not(.eyebrow){color:var(--muted);font-size:1.05rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1.3rem;display:grid;gap:.8rem;min-width:0;box-shadow:var(--shadow)}
-[aria-labelledby="h-voies"]>p.card{display:block}
+/* A card of one sentence: in the grid, each link or name in it would be a line of its own. */
+p.card{display:block}
 .note{font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
 /* A lead set in a white card (« Les retards des bus se chargent » on /trafic): the page's grey, not the band's, read 1.75:1 there.
    :where() keeps the weight of .lead alone, so the volcano's red card keeps its white lead. */

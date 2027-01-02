@@ -1,3 +1,4 @@
+import { waterLive } from "../src/web/coupures.js";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import * as enfants from "../src/vie/enfants.js";
@@ -152,10 +153,24 @@ describe("long lists folded, the second pages", () => {
     expect(tap).toContain('<details class="card plus cplie warn" open><summary><span><h3>Saint-Denis</h3>');
     expect(tap).toContain('<h3>Le Port</h3> <span class="note">3 réseaux, 10 analyses en 6 mois · <b>2 réseaux à surveiller</b></span>');
     expect(tap).toContain("<h3>Les 2 autres communes</h3>");
-    // The count on a commune's line bold in the text's colour: red only for « non conforme » inside (the charter).
+    // The count on a commune's line bold in the text's colour: red only for « hors limites » inside (the charter).
     expect(tap).toMatch(/<h3>Le Port<\/h3> <span class="note">[^<]*<b>2 réseaux à surveiller<\/b><\/span>/);
     expect(CSS).not.toContain(".cplie .nc");
-    for (const c of ["Bras-Panon", "Saint-Paul"]) expect(tap).toContain(`<span>${c} <small>3 réseaux, 10 analyses en 6 mois · dernière le 01/10/2026</small></span> <span class="q-bonne">conformes</span>`);
+    for (const c of ["Bras-Panon", "Saint-Paul"]) expect(tap).toContain(`<span>${c} <small>3 réseaux, 10 analyses en 6 mois · dernière le 01/10/2026</small></span> <span class="q-bonne">dans les limites</span>`);
+    // The count reads the quality limits only, not the references (Bras-Panon, within the first and off the second): said
+    // as such everywhere, a commune without a published analysis still true under the fold's note.
+    expect(tap).toContain('<span class="note">aucune analyse hors limites en 6 mois</span>');
+    expect(tap).toContain("<p>Toutes les analyses dans les limites de qualité (dernière le 01/10/2026).</p>");
+    expect(tap).toContain('<span class="q-mauvaise">1 hors limites</span>');
+    expect(tap).toContain("Des analyses hors des limites de qualité en 6 mois dans 1 commune sur 4. ");
+    const nul = { ...value, communes: [town("Bras-Panon"), { ...town("Cilaos"), analyses_6_mois: 0, derniere_analyse: undefined }], ne_pas_boire: {} } as unknown as EauAnswer;
+    const calme = eauPage(O, cached(nul), NOW);
+    expect(calme).toContain("Toutes les analyses des 6 derniers mois sont dans les limites de qualité.");
+    expect(calme).toMatch(/<span class="q-none">pas d(?:'|&#39;)analyse<\/span>/);
+    for (const html of [page, calme]) expect(html).not.toMatch(/conformes?\b/i);
+    const tuile = (watch: number) => waterLive({ nom: "Bras-Panon", slug: "bras-panon" } as never, { coupures: cached({ avis: [], sources: [] }), eau: cached({ ...value, communes: [town("Bras-Panon", watch)] }) } as never, NOW)!.detail;
+    expect(String(tuile(0))).toContain("robinet : analyses dans les limites de qualité");
+    expect(String(tuile(1))).toContain("robinet : 1 analyse hors des limites de qualité en 6 mois");
   });
 
   it("says a trail of two communes once on /sentiers, with both communes", () => {

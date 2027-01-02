@@ -87,9 +87,9 @@ export function tapSentence(row: ReturnType<typeof networkRow>, where: string): 
   if (!row.analyses_6_mois) return `Pas d'analyse publiée depuis 6 mois pour le réseau ${row.reseau} ${where}.`;
   // The ARS's conclusion quoted, as on the page: never « conforme » alone where the references of quality are not met.
   const said = row.conclusion_ars ? `, conclusion de l'ARS : « ${row.conclusion_ars.replace(/\.$/, "")} »` : "";
-  const last = `dernière analyse le ${row.derniere_analyse}${row.derniere_analyse_dans_les_limites ? said || "\u00a0: valeurs dans les limites de qualité\u00a0; l'ARS n'a pas publié de conclusion pour ce prélèvement" : ` : NON CONFORME${said}`}`;
+  const last = `dernière analyse le ${row.derniere_analyse}${row.derniere_analyse_dans_les_limites ? said || "\u00a0: valeurs dans les limites de qualité\u00a0; l'ARS n'a pas publié de conclusion pour ce prélèvement" : ` : HORS DES LIMITES DE QUALITÉ${said}`}`;
   const bad = row.non_conformes_6_mois
-    ? `${row.non_conformes_6_mois} analyse${row.non_conformes_6_mois > 1 ? "s" : ""} non conforme${row.non_conformes_6_mois > 1 ? "s" : ""} sur ${row.analyses_6_mois} en 6 mois`
+    ? `${row.non_conformes_6_mois} analyse${row.non_conformes_6_mois > 1 ? "s" : ""} sur ${row.analyses_6_mois} hors des limites de qualité en 6 mois`
     : `toutes dans les limites de qualité en 6 mois (${row.analyses_6_mois})`;
   return `Eau du robinet, réseau ${row.reseau} ${where} : ${last}\u00a0; ${bad}.`;
 }
@@ -138,7 +138,7 @@ function keptRows(c: Ile["communes"][number], res: Resolution) {
     const said = r.conclusion ? `, conclusion de l'ARS : « ${r.conclusion.trim().replace(/\.$/, "")} »` : "";
     return {
       resume: r.derniere_analyse
-        ? `Eau du robinet, réseau ${r.reseau} ${a(res.lieu.nom)} : dernière analyse le ${day(r.derniere_analyse)}${said}\u00a0; aucune analyse non conforme en 6 mois.`
+        ? `Eau du robinet, réseau ${r.reseau} ${a(res.lieu.nom)} : dernière analyse le ${day(r.derniere_analyse)}${said}\u00a0; toutes dans les limites de qualité en 6 mois.`
         : `Pas d'analyse publiée depuis 6 mois pour le réseau ${r.reseau} ${a(res.lieu.nom)}.`,
       reseau: { reseau: r.reseau, quartiers: r.quartiers.join("\u00a0; ") || undefined, derniere_analyse: r.derniere_analyse ? day(r.derniere_analyse) : undefined, conclusion_ars: r.conclusion?.trim() || undefined },
     };
@@ -147,7 +147,7 @@ function keptRows(c: Ile["communes"][number], res: Resolution) {
   return {
     resume: `Eau du robinet ${a(c.commune)} : ${c.reseaux} réseau${c.reseaux > 1 ? "x" : ""}, ${c.analyses_6_mois} analyse${c.analyses_6_mois > 1 ? "s" : ""} en 6 mois` +
       (bad.length
-        ? `\u00a0; non-conformités sur ${bad.map((r) => `${r.reseau} (${r.non_conformes_6_mois})`).join(", ")}.`
+        ? `\u00a0; analyses hors des limites de qualité sur ${bad.map((r) => `${r.reseau} (${r.non_conformes_6_mois})`).join(", ")}.`
         : c.analyses_6_mois ? ", toutes dans les limites de qualité." : ".") +
       (c.reseaux > 1 ? " La qualité dépend du réseau qui dessert le quartier : préciser le quartier." : ""),
     ...(c.derniere_analyse ? { derniere_analyse: day(c.derniere_analyse) } : {}),
@@ -196,7 +196,7 @@ async function robinet(cache: Cache, res: Resolution, now: Date) {
   const total = value.prelevements.length;
   const resume = `Eau du robinet ${a(commune)} : ${value.reseaux.length} réseau${value.reseaux.length > 1 ? "x" : ""}, ${total} analyse${total > 1 ? "s" : ""} en 6 mois` +
     (badNets.length
-      ? `\u00a0; non-conformités sur ${badNets.map((r) => `${r.reseau} (${r.non_conformes_6_mois})`).join(", ")}.`
+      ? `\u00a0; analyses hors des limites de qualité sur ${badNets.map((r) => `${r.reseau} (${r.non_conformes_6_mois})`).join(", ")}.`
       : total ? ", toutes dans les limites de qualité." : ".") +
     (value.reseaux.length > 1 ? " La qualité dépend du réseau qui dessert le quartier : préciser le quartier." : "");
   // The commune's newest analysis, of any network: the age of the answer, not the first network's (ranked by its

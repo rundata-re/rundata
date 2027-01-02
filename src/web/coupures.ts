@@ -132,7 +132,7 @@ export function waterLive(p: PlacePage, w: WaterCopies, now: Date = new Date()):
     x.muet ? html`${x.muet.court}` : x.distributeur?.avis || x.avis.length ? html`avis lus ${leAt(lusLe(w.coupures, x.distributeur?.site))}` : "",
     x.distributeur ? (x.distributeur.partage ? html`distributeurs ${x.distributeur.partage.par.map((d) => d.nom).join(" et ")}` : html`distributeur ${x.distributeur.nom}`) : "",
     x.secheresse ? html`sécheresse : ${x.secheresse.eau_du_robinet ?? "aucune restriction"}` : "",
-    x.robinet ? (x.robinet.non_conformes_6_mois ? html`robinet : ${plural(x.robinet.non_conformes_6_mois, "analyse non conforme", "analyses non conformes")} en 6 mois` : x.robinet.analyses_6_mois ? "robinet : analyses conformes" : "") : "",
+    x.robinet ? (x.robinet.non_conformes_6_mois ? html`robinet : ${plural(x.robinet.non_conformes_6_mois, "analyse", "analyses")} hors des limites de qualité en 6 mois` : x.robinet.analyses_6_mois ? "robinet : analyses dans les limites de qualité" : "") : "",
   ].filter(Boolean).join(" · ");
   return { valeur, detail: detail || "coupures, sécheresse et eau du robinet" };
 }

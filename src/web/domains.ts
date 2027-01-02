@@ -941,17 +941,21 @@ function tapCard(c: EauAnswer["communes"][number], dry?: { dit: string; lien?: s
   // One block beside the marker of the fold (.cplie: its second line under its text).
   const head = html`<span><h3>${c.commune}</h3> <span class="note">${tapCounts(c)}${watch ? html` · <b>${watch} réseau${watch > 1 ? "x" : ""} à surveiller</b>` : ""}</span></span>`;
   const body = !watch
-    ? html`<p>${c.analyses_6_mois ? "Toutes les analyses conformes" : html`Pas d'analyse publiée`}${c.derniere_analyse ? html` (dernière le ${dayFr(c.derniere_analyse)})` : ""}.</p>`
+    ? html`<p>${c.analyses_6_mois ? "Toutes les analyses dans les limites de qualité" : html`Pas d'analyse publiée`}${c.derniere_analyse ? html` (dernière le ${dayFr(c.derniere_analyse)})` : ""}.</p>`
     : html`<ul class="rows eau">${c.a_surveiller.map((r) =>
-    html`<li><span>Réseau ${r.reseau} <small>${r.quartiers ? html`${r.quartiers} · ` : ""}${(r.non_conformites ?? []).map((n, i) => html`${i ? " ; " : ""}${n.date}${n.depassements ? html` : ${n.depassements.join(", ")}` : ""}`)}</small></span> <span class="q-mauvaise">${r.non_conformes_6_mois} non conforme${r.non_conformes_6_mois > 1 ? "s" : ""}</span></li>`)}</ul>`;
+    html`<li><span>Réseau ${r.reseau} <small>${r.quartiers ? html`${r.quartiers} · ` : ""}${(r.non_conformites ?? []).map((n, i) => html`${i ? " ; " : ""}${n.date}${n.depassements ? html` : ${n.depassements.join(", ")}` : ""}`)}</small></span> <span class="q-mauvaise">${r.non_conformes_6_mois} hors limites</span></li>`)}</ul>`;
   return html`<li><details class="card plus cplie${dry ? " warn" : ""}"${dry ? brut(" open") : ""}><summary>${head}</summary>${dry ? brut(dryLine(dry, c.commune)) : ""}${body}</details></li>`.texte;
 }
 
-/** The communes whose every analysis was conform (or none published), together in one fold, each its line as before. */
+/**
+ * The communes without an analysis off the quality limits (or without any published), together in one fold, each its
+ * line as before. The limits only: the ARS also has « références de qualité », which the count does not read, and an
+ * analysis within the limits can miss them (Bras-Panon, 05/10/2026). Never « conforme » without saying to what.
+ */
 function tapQuiet(list: EauAnswer["communes"]): string {
   if (!list.length) return "";
-  return html`<li><details class="card plus cplie"><summary><span><h3>${list.length > 1 ? `Les ${list.length} autres communes` : "L'autre commune"}</h3> <span class="note">aucune analyse non conforme en 6 mois</span></span></summary><ul class="rows eau">${list.map((c) =>
-    html`<li><span>${c.commune} <small>${tapCounts(c)}${c.derniere_analyse ? html` · dernière le ${dayFr(c.derniere_analyse)}` : ""}</small></span> <span class="q-${c.analyses_6_mois ? "bonne" : "none"}">${c.analyses_6_mois ? "conformes" : "pas d'analyse"}</span></li>`)}</ul></details></li>`.texte;
+  return html`<li><details class="card plus cplie"><summary><span><h3>${list.length > 1 ? `Les ${list.length} autres communes` : "L'autre commune"}</h3> <span class="note">aucune analyse hors limites en 6 mois</span></span></summary><ul class="rows eau">${list.map((c) =>
+    html`<li><span>${c.commune} <small>${tapCounts(c)}${c.derniere_analyse ? html` · dernière le ${dayFr(c.derniere_analyse)}` : ""}</small></span> <span class="q-${c.analyses_6_mois ? "bonne" : "none"}">${c.analyses_6_mois ? "dans les limites" : "pas d'analyse"}</span></li>`)}</ul></details></li>`.texte;
 }
 
 /** The tap water of every commune, what asks to act first: a « ne pas boire » notice, then networks to watch, each by name; the others together. */
@@ -1055,7 +1059,7 @@ export function eauPage(origin: string, data: Cached<EauAnswer> | null, now = ne
 </section>
 <section aria-labelledby="h-robinet">
   <div class="sec-h"><p class="eyebrow">Commune par commune</p><h2 id="h-robinet">L'eau du robinet</h2>
-  <p>${d && !tapOld ? `${tapBad.length ? `Des analyses non conformes en 6 mois dans ${tapBad.length} commune${tapBad.length > 1 ? "s" : ""} sur ${d.communes.length}, sur un ou deux réseaux chacune.` : "Toutes les analyses des 6 derniers mois sont conformes."} ` : ""}${EAU_TEXT.robinet}</p></div>
+  <p>${d && !tapOld ? `${tapBad.length ? `Des analyses hors des limites de qualité en 6 mois dans ${tapBad.length} commune${tapBad.length > 1 ? "s" : ""} sur ${d.communes.length}.` : "Toutes les analyses des 6 derniers mois sont dans les limites de qualité."} ` : ""}${EAU_TEXT.robinet}</p></div>
   ${tapOld ? html`<p class="card">${silentTap(tapRead(d!), !!d!.communes_illisible)}</p>${Object.entries(d!.ne_pas_boire ?? {}).length ? html`<ul class="zones">${Object.entries(d!.ne_pas_boire!).map(([c, n]) => html`<li class="card warn"><h3>${c}</h3>${brut(dryLine(n, c))}</li>`)}</ul>` : ""}<p class="note"><a href="/coupures-eau">Les avis en cours →</a></p>` : ""}
   ${d && !tapOld ? html`${brut(tapList(d.communes, d.ne_pas_boire))}<p class="note">${tapNote("page", now)}<br><a href="/coupures-eau">Les avis en cours →</a></p>${data ? html`<p class="note">${d.communes_lu ? keptTap(tapRead(d), !!d.communes_illisible) : html`Analyses rassemblées ${leAt(d.lu)}.`}</p><p class="sources">Sources : ${d.sources.map((x) => x.attribution).join(" ; ")}.</p>` : ""}` : ""}
 </section>
@@ -1066,7 +1070,7 @@ ${brut(connectorAsk("la qualité de l'eau", "Saint-Denis"))}${bains.length ? bru
 
 const EAU_TEXT = {
   baignade: "Les 26 plages et bassins où l'ARS contrôle l'eau, avec le résultat de leur dernier prélèvement : bonne, moyenne ou mauvaise selon les germes trouvés (entérocoques intestinaux et E. coli).",
-  robinet: "Chaque commune a plusieurs réseaux d'eau, du centre-ville aux écarts des Hauts : la qualité dépend du réseau qui dessert le quartier. Les réseaux ci-dessous ont eu au moins une analyse non conforme.",
+  robinet: "Chaque commune a plusieurs réseaux d'eau, du centre-ville aux écarts des Hauts : la qualité dépend du réseau qui dessert le quartier. Les réseaux ci-dessous ont eu au moins une analyse hors des limites de qualité.",
 };
 
 export function eauLive(data: Cached<EauAnswer> | null, now = new Date()): Live | undefined {

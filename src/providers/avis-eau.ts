@@ -185,6 +185,27 @@ export function sansPrecaution(texte: string): { texte: string; precaution?: str
   return { texte: `${texte.slice(0, m.index)}${rest}`, precaution: m[0] };
 }
 
+/**
+ * The same told apart in any distributor's words, sentence by sentence: the advice for when the water comes back is a
+ * sentence that says so (« Lorsque l’eau revient au robinet après un incident, elle peut être impropre… », runéo; « ne pas
+ * consommer l'eau du réseau immédiatement après le rétablissement de la distribution », SPL Sources et Eaux; « lors de la
+ * remise en eau », La Créole) and the ones that go on with it (`REPRISE_SUITE`). A sentence that speaks of now (`MAINTENANT`)
+ * is never one of them, nor any sentence of an unknown turn: in doubt, the advice not to drink stays. « Jusqu'à la remise en
+ * service » is before the return, not after it.
+ */
+const REPRISE = /(?<![\p{L}'’])(?:après|lors de|dès|à) (?:la |le |l['’])(?:remise en (?:eau|service|charge)|rétablissement|reprise|retour de l.eau)|constatant la reprise|l.eau revient|peut être impropre à la consommation durant quelques heures/iu;
+const REPRISE_SUITE = /^(?:par précaution|[àa] défaut|pour (?:la consommation|les usages alimentaires|la boisson)|(?:cette eau|l.eau(?: du (?:robinet|réseau))?) peut (?:toutefois )?être utilisée|il est nécessaire, durant cette période|durant cette période)/i;
+const MAINTENANT = /actuellement|dès (?:maintenant|à présent)|toujours|(?<!\p{L})reste(?!\p{L})|demeure|perdure|persist|jusqu.à (?:nouvel|nouvelle)|jusqu.au retour/iu;
+/** A notice's text, its lines kept, without its advice for the return of the water: what it says of the water now. */
+export function sansReprise(texte: string): string {
+  let suite = false;
+  return texte.split(/\n+|(?<=[.!?])\s+/).filter((phrase) => {
+    const p = phrase.trim();
+    suite = !MAINTENANT.test(p) && (REPRISE.test(p) || (suite && REPRISE_SUITE.test(p)));
+    return !suite;
+  }).join("\n");
+}
+
 /** One notice of the shared platform's feed, in its usual words. */
 export function parseNotice(text: string): Pick<Avis, "debut" | "fin"> {
   // The start is said before the return of the water: « perturbée le 28/10/2026 à partir de 08:00 … La remise en eau est prévue à partir de 20:00 le 28/10/2026 ».
@@ -371,6 +392,7 @@ export function parseRss(xml: string, feed: (typeof FEEDS)[number]): Avis[] {
     const tag = (t: string) => decode(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`).exec(item)?.[1] ?? "").trim();
     const texte = strip(tag("description")).replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
     const found = communesIn(texte.split("\n").find((l) => /informe ses clients/i.test(l)) ?? texte);
+    const maintenant = sansReprise(texte);
     return {
       distributeur: feed.nom,
       titre: tag("title"),
@@ -378,7 +400,7 @@ export function parseRss(xml: string, feed: (typeof FEEDS)[number]): Avis[] {
       publie: new Date(tag("pubDate")).toISOString(),
       ...parseNotice(texte),
       ...sectorList(texte, true),
-      ne_pas_boire: DRINK.test(texte) && !lifts(texte) && !/peut être impropre à la consommation durant quelques heures/i.test(texte),
+      ne_pas_boire: DRINK.test(maintenant) && !lifts(maintenant),
       ...cut(texte.replace(/^Communiqué N°[^\n]*\n/, "").replace(/^Diffusion :\n(?:(?:dans la presse|à la radio)[^\n]*\n)*/, "")),
       lien: httpUrl(tag("link")),
     };
@@ -412,7 +434,8 @@ export function parseCirest(posts: Post[]): Avis[] {
     const titre = strip(p.title.rendered).trim();
     const communes = p.categories.map((c) => CIREST_COMMUNES[c]).filter(Boolean);
     const operator = operatorOf(texte, titre);
-    const { texte: hors, precaution } = sansPrecaution(texte);
+    const { precaution } = sansPrecaution(texte);
+    const maintenant = sansReprise(body);
     // The precaution for the return of the water is never lost: cut out of the excerpt, it follows it, word for word.
     const said = cut(body);
     const excerpt = precaution && !said.texte.includes(precaution) ? { texte: `${said.texte} ${precaution}`, extrait_coupe: true as const } : said;
@@ -424,7 +447,7 @@ export function parseCirest(posts: Post[]): Avis[] {
       publie: new Date(`${p.date}+04:00`).toISOString(),
       ...cirestTimes(body, `${p.date}+04:00`),
       ...sectorList(body, false),
-      ne_pas_boire: DRINK.test(hors) && !lifts(hors),
+      ne_pas_boire: DRINK.test(maintenant) && !lifts(maintenant),
       ...(precaution && { precaution }),
       ...excerpt,
       lien: httpUrl(p.link),
@@ -433,12 +456,16 @@ export function parseCirest(posts: Post[]): Avis[] {
 }
 
 // Only what a notice says in so many words: « faire bouillir », « ne pas boire », not a « restriction d'usage » of drought.
-const DRINK_WORDS = /ne pas boire|ne pas consommer l.eau|impropre (?:à|a) la consommation|faire bouillir|eau bouillie/i;
-// The advice given with every cut, for the hours after the water comes back: a cut, not water to keep from drinking.
-const AFTER_CUT = /remise en eau|(?:rétablissement|reprise) de la distribution|après le rétablissement/i;
-const CUT = /interruption|coupure|travaux|fermer la distribution/i;
-export const drinkSaid = (titre: string, texte: string) =>
-  DRINK_WORDS.test(texte) && !lifts(texte) && !(CUT.test(`${titre} ${texte}`) && AFTER_CUT.test(texte));
+// « Utiliser de l’eau embouteillée pour la boisson » says it too, alone in a notice (Saint-Benoît, 09/12/2026).
+const DRINK_WORDS = /ne pas boire|ne pas consommer l.eau|impropre (?:à|a) la consommation|faire bouillir|eau bouillie|utiliser (?:exclusivement )?de l.eau embouteillée/i;
+/**
+ * Whether a notice says not to drink the water now. The advice given with a cut, for the hours after the water comes back,
+ * is left out (`sansReprise`), not the whole notice: one that cuts the water and says it is bad now keeps its advice.
+ */
+export function drinkSaid(titre: string, texte: string): boolean {
+  const maintenant = sansReprise(`${titre}\n${texte}`);
+  return DRINK_WORDS.test(maintenant) && !lifts(maintenant);
+}
 const lines = (html: string) => strip(html).replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 const ddmmyyyy = (d: string) => `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}`;
 

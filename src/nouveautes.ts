@@ -59,6 +59,7 @@ export const OUTILS: Outil[] = [
 // Newest first; the latest few go out in sources_donnees. Plain words, for residents (worded for the site): what
 // someone can now ask or find, true outside the page too.
 export const NOUVEAUTES: { date: string; texte: string }[] = [
+  { date: "2027-01-02T18:47:00+04:00", texte: "Coupures d'eau\u00a0: un avis qui annonce une coupure et dit l'eau mauvaise dès maintenant garde sa consigne «\u00a0ne pas boire\u00a0»." },
   { date: "2027-01-02T18:38:00+04:00", texte: "Connecteur\u00a0: l'historique météo compte les jours au-delà d'un seuil (35\u00a0°C, 100\u00a0mm…) sur toute la période mesurée, par année ou décennie." },
   { date: "2027-01-02T18:23:00+04:00", texte: "Pages des communes\u00a0: la population est celle de 2025, publiée par l'INSEE et en vigueur depuis le 1er janvier 2027." },
   { date: "2027-01-02T18:08:00+04:00", texte: "Élections\u00a0: la participation d'une élection à l'autre, par commune et pour l'île, quand on la demande à une IA reliée à rundata.re." },

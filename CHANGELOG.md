@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 2 janvier 2027
 
+- Coupures d'eau : un avis qui annonce une coupure et dit l'eau mauvaise dès maintenant garde sa consigne « ne pas boire ».
 - Connecteur : l'historique météo compte les jours au-delà d'un seuil (35 °C, 100 mm…) sur toute la période mesurée, par année ou décennie.
 - Pages des communes : la population est celle de 2025, publiée par l'INSEE et en vigueur depuis le 1er janvier 2027.
 - Élections : la participation d'une élection à l'autre, par commune et pour l'île, quand on la demande à une IA reliée à rundata.re.

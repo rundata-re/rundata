@@ -74,9 +74,12 @@ export function noticeSaid(n: notices.Avis, now: Date): string {
   const going = n.debut && n.debut <= here && n.fin && n.fin >= here;
   const cut = going ? `jusqu'au ${when(n.fin)} d'après l'avis` : n.precaution && n.fin && n.fin < here ? `fin prévue ${when(n.fin)}` : cutSaid(n.debut, n.fin);
   const streets = n.secteurs_complets && n.secteurs.length ? n.secteurs : [];
-  const more = streets.length - VOIES_AU_RESUME;
+  // « et toutes les voies adjacentes » closes a list and is no street of it: said as written, never counted.
+  const near = streets.length > 1 && /^et /.test(streets.at(-1)!) ? streets.at(-1) : undefined;
+  const named = near ? streets.slice(0, -1) : streets;
+  const more = named.length - VOIES_AU_RESUME;
   const where = streets.length
-    ? ` (${streets.slice(0, VOIES_AU_RESUME).join(", ")}${more > 0 ? ` et ${more} autre${more > 1 ? "s" : ""} voie${more > 1 ? "s" : ""}` : ""})`
+    ? ` (${named.slice(0, VOIES_AU_RESUME).join(", ")}${more > 0 ? ` et ${more} autre${more > 1 ? "s" : ""} voie${more > 1 ? "s" : ""}` : ""}${near ? `${more > 0 ? "," : ""} ${near}` : ""})`
     : n.lieu ? ` (${n.lieu})` : "";
   return `${n.titre}${cut ? `, ${cut}` : `, avis du ${publishedShort(n)}`}${where}`;
 }
@@ -131,7 +134,7 @@ export function current(list: notices.Avis[], now: Date): notices.Avis[] {
  * Nor does the advice a notice gives for the return of the water (`precaution`), whatever its title.
  */
 export function doNotDrink(list: notices.Avis[], commune: string): notices.Avis | null {
-  const latest = list.filter((n) => n.communes.includes(commune) && !annonceCoupure(n) && (n.ne_pas_boire || !n.precaution) && (QUALITY.test(n.titre + n.texte) || BACK.test(n.texte)))
+  const latest = list.filter((n) => n.communes.includes(commune) && !annonceCoupure(n) && (n.ne_pas_boire || !n.precaution) && (n.ne_pas_boire || QUALITY.test(n.titre + n.texte) || BACK.test(n.texte)))
     .sort((x, y) => y.publie.localeCompare(x.publie))[0];
   return latest && latest.ne_pas_boire && !lifts(latest.texte) ? latest : null;
 }

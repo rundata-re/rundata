@@ -3,7 +3,7 @@ import { UA_RUNDATA } from "../src/http.js";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { communesIn, communeTimes, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
+import { communesIn, communeTimes, cut, drinkSaid, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
 import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, finPassee, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
@@ -199,6 +199,60 @@ describe("coupures d'eau", () => {
     expect(noticeRow(notice, at).coupure).toMatchObject({ etat: "à venir" });
   });
 
+  describe("« ne pas boire » now, told from the advice for the return of the water, in the communes' notices", () => {
+    const posts = JSON.parse(fixture("saintemarie.json"));
+    const leak = posts.find((p: { date: string }) => p.date.startsWith("2026-07-29"));
+    const AT = new Date("2026-07-29T12:00:00Z");
+    // CISE Réunion's own words, in its notice of 23/10/2026 for La Plaine-des-Palmistes (fixture cirest.json).
+    const MAUVAISE = "La qualité de l’eau est impactée : les abonnés doivent prendre la précaution de ne pas boire l’eau du réseau jusqu’à nouvelle information de retour à la conformité.";
+    const avec = (phrase: string) => {
+      expect(leak.content.rendered).toContain("CISE Réunion remercie ses abonnés");
+      return parseSainteMarie([{ ...leak, content: { rendered: leak.content.rendered.replace("CISE Réunion remercie ses abonnés", `${phrase} CISE Réunion remercie ses abonnés`) } }])[0];
+    };
+    const wp = (file: string, from: string) => JSON.parse(fixture(file)).find((p: { title: { rendered: string } }) => p.title.rendered.startsWith(from));
+
+    it("keeps the advice of a notice that cuts the water and says it is bad now", () => {
+      const n = avec(MAUVAISE);
+      expect(n.ne_pas_boire).toBe(true);
+      expect(doNotDrink([n], "Sainte-Marie")).toBe(n);
+      expect(noticeRow(n, AT).ne_pas_boire).toBe(true);
+      // The same when its excerpt, cut short, names neither the quality nor the drinking.
+      const court = { ...n, titre: "Travaux sur le réseau", texte: "CISE Réunion ferme la distribution […]" };
+      expect(doNotDrink([court], "Sainte-Marie")).toBe(court);
+      expect(avec("L’eau reste impropre à la consommation après la reprise de la distribution.").ne_pas_boire).toBe(true);
+      expect(avec("Ne pas boire l’eau du robinet jusqu’à la remise en service de l’usine.").ne_pas_boire).toBe(true);
+    });
+
+    it("says nothing for now of a notice whose advice is for the return of the water only, in each distributor's words", () => {
+      expect(parseSainteMarie([leak])[0].ne_pas_boire).toBe(false);
+      expect(parseCreole(fixture("lacreole.html")).filter((n) => n.ne_pas_boire)).toEqual([]);
+      expect(parseRss(fixture("possession.xml"), { nom: "Eaux de La Possession", communes: ["La Possession"] } as never).filter((n) => n.ne_pas_boire)).toEqual([]);
+      const petiteIle = textOf(fixture("petite-ile-avis.html"));
+      expect(petiteIle).toContain("immédiatement après le rétablissement de la distribution");
+      expect(drinkSaid("Coupures d’eau", petiteIle)).toBe(false);
+      const brasPanon = wp("cirest-0201.json", "Bras-Panon : incident");
+      expect(parseCirest([brasPanon])[0].ne_pas_boire).toBe(false);
+      expect(drinkSaid("Incident", textOf(brasPanon.content.rendered))).toBe(false);
+    });
+
+    it("reads CISE Réunion's real notices of water bad now the same way, after works or with a cut every night", () => {
+      for (const [file, titre] of [["cirest-0201.json", "Saint-Benoit, Chemin Pêche"], ["cirest-0201.json", "Salazie"], ["cirest.json", "La Plaine des Palmistes"], ["cirest.json", "Salazie : D"]]) {
+        const p = wp(file, titre);
+        expect([titre, parseCirest([p])[0].ne_pas_boire, drinkSaid(p.title.rendered, textOf(p.content.rendered))]).toEqual([titre, true, true]);
+      }
+    });
+
+    it("does not count « et les voies adjacentes » as a street in the résumé", () => {
+      const n = parseSainteMarie([leak])[0];
+      const dit = (secteurs: string[]) => resumeAvis([{ ...n, secteurs }], AT);
+      expect(n.secteurs).toHaveLength(13);
+      expect(resumeAvis([n], AT)).toContain("(Rue Jean XXIII, Rue Ravine Rose et 10 autres voies, et toutes les voies adjacentes)");
+      expect(dit(["Moka", "Butor", "et les voies adjacentes"])).toContain("(Moka, Butor et les voies adjacentes)");
+      expect(dit(["Moka", "et les voies adjacentes"])).toContain("(Moka et les voies adjacentes)");
+      expect(dit(["Moka", "Butor", "Patelin", "et les voies adjacentes"])).toContain("(Moka, Butor et 1 autre voie, et les voies adjacentes)");
+    });
+  });
+
   describe("a cut of the coming night is not water not to drink (CISE Réunion, Saint-André, 02/01/2027)", () => {
     // The twenty notices of the CIREST's feed on 02/01/2027 at 14:36, as its API gave them.
     const twenty = parseCirest(JSON.parse(fixture("cirest-0201.json")));
@@ -224,7 +278,7 @@ describe("coupures d'eau", () => {
         "Sainte-Rose, Qualité de l’eau (23/12/2026)",
         "Saint-Benoît, dégradation de la qualité de l’eau (23/12/2026)",
         "Saint-Benoit : qualité de l’eau (16/12/2026)",
-        "Bras-Panon : incident sur le réseau, mercredi 16 décembre 2026",
+        // Not Bras-Panon's leak of 16/12/2026 (runéo): « Lorsque l’eau revient au robinet après un incident… », for later only.
         // « La dégradation de la qualité de l’eau sur ce secteur perdure », after works: a word of a cut does not clear it.
         "Saint-Benoit, Chemin Pêche : fin des opérations de nettoyage, mercredi 09 décembre 2026",
         "Salazie : qualité de l’eau (08/12/2026)",

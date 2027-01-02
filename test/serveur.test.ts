@@ -168,7 +168,9 @@ describe("the server's instructions", () => {
     // the CASUD's skips: « en direct au TCO et à la CASUD », « les déchèteries » without « de l'île », the cap as it was.
     // 42 782 on 2/1/2027 with the statistics of historique_meteo (one sentence, its arguments mesure, au_moins, au_plus
     // and par, and what du alone means with them): « combien de jours à 35 °C depuis 1950 ? » took a question for each ten years.
-    expect(JSON.stringify(tools).length).toBeLessThanOrEqual(42_782);
+    // 43 576 the same day with the same statistics over the archive of the sea in temperature_mer (one sentence, the same
+    // four arguments, and that date does not go with mesure): « combien de jours par an au-dessus de 29 °C ? » took a question a day.
+    expect(JSON.stringify(tools).length).toBeLessThanOrEqual(43_576);
     for (const t of tools) expect(t.description.length, t.name).toBeLessThanOrEqual(2_000);
   });
 

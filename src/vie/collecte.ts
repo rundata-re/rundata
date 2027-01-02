@@ -227,11 +227,11 @@ const pourList = (pour?: string[]) => (pour?.length ? ` pour ${list(pour.map((c)
 const PARUS: Partial<Record<EpciId, number>> = { cinor: 2027, civis: 2027 };
 /** Whether `e` published `year` and rundata.re is still reading it. */
 export const enLecture = (e: Pick<Epci, "du"> & Partial<Epci>, year: number): boolean => !!e.id && PARUS[e.id] === year && !someIn({ id: e.id }, year);
-/** The last words of enLectureDit(), a link to the intercommunality's page on rundata.re's pages. */
-export const SUR_SON_SITE = "ils sont sur son site";
-const enLectureDit = (nom: string, year: number) => `${nom[0].toUpperCase()}${nom.slice(1)} a publié ses calendriers ${year}. rundata.re les lit en ce moment\u00a0; en attendant, ${SUR_SON_SITE}.`;
+/** The last words of enLectureDit(), a link to the intercommunality's page on rundata.re's pages: it is named, « son site » could be read as rundata.re's. */
+export const siteDe = (e: Pick<Epci, "du">) => `le site ${e.du}`;
+const enLectureDit = (nom: string, du: string, year: number) => `${nom[0].toUpperCase()}${nom.slice(1)} a publié ses calendriers ${year}. rundata.re les lit en ce moment\u00a0; en attendant, ils sont sur ${siteDe({ du })}.`;
 // « n'a pas encore trouvé », never « pas encore publiés »: rundata.re says what it holds, not what the intercommunality did.
-export const notYet = (e: Pick<Epci, "du"> & Partial<Epci>, today: number, pour?: string[]) => (e.nom && enLecture(e, yearOf(today))) ? enLectureDit(e.nom, yearOf(today)) : `rundata.re n'a pas encore trouvé les calendriers ${yearOf(today)} ${e.du}${pourList(pour)} : il ne peut pas encore donner les jours de collecte.`;
+export const notYet = (e: Pick<Epci, "du"> & Partial<Epci>, today: number, pour?: string[]) => (e.nom && enLecture(e, yearOf(today))) ? enLectureDit(e.nom, e.du, yearOf(today)) : `rundata.re n'a pas encore trouvé les calendriers ${yearOf(today)} ${e.du}${pourList(pour)} : il ne peut pas encore donner les jours de collecte.`;
 /**
  * Near the year's end, above the days still given: they hold until the 31st of December. notYet() there read as if no
  * day were given, above the days (24/11/2026). The validated words, whole in the tool's answer too.

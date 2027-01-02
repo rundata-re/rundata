@@ -350,7 +350,7 @@ describe("the tool and the pages", () => {
     const all = collectePage("https://rundata.re", new Date("2027-01-01T08:00:00Z"));
     expect(all).toContain(h(`<p class="card">${col.notYet({ du: "du TCO et de la CASUD" }, day("2027-01-01"))}</p>`));
     // The CINOR's and the CIVIS's, published and being read: each its own card, its page linked.
-    for (const [nom, url] of [["CINOR", col.CINOR_PAGE], ["CIVIS", "https://calendrier.collecte.civis.re/"]]) expect(all).toContain(`<p class="card">La ${nom} a publié ses calendriers 2027. rundata.re les lit en ce moment\u00a0; en attendant, <a href="${url}" rel="noopener">ils sont sur son site</a>.</p>`);
+    for (const [nom, url] of [["CINOR", col.CINOR_PAGE], ["CIVIS", "https://calendrier.collecte.civis.re/"]]) expect(all).toContain(`<p class="card">La ${nom} a publié ses calendriers 2027. rundata.re les lit en ce moment\u00a0; en attendant, ils sont sur <a href="${url}" rel="noopener">le site de la ${nom}</a>.</p>`);
     expect(all).toContain(h(`<p class="card">${col.notYet(col.CIREST, day("2027-01-01"), ["Bras-Panon", "La Plaine-des-Palmistes", "Saint-Benoît"]).replace("La\u00a0Plaine-des-Palmistes", "La\u00a0<span>Plaine-des-Palmistes</span>")}</p>`));
     expect(all).toContain('class="card groupe"');
   });

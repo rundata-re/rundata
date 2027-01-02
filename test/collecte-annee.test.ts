@@ -80,7 +80,7 @@ describe("the real files: the CIREST's 2027 out for Saint-André and Salazie onl
     const { collecteDit } = await import("../src/web/commune.js");
     const jan = col.todayOf(NEW_YEAR);
     for (const [e, nom, commune, rue] of [[col.CINOR, "La CINOR", "Saint-Denis", "rue de Paris"], [col.CIVIS, "La CIVIS", "Saint-Pierre", "rue des Bons Enfants"]] as const) {
-      const dit = `${nom} a publié ses calendriers 2027. rundata.re les lit en ce moment\u00a0; en attendant, ils sont sur son site.`;
+      const dit = `${nom} a publié ses calendriers 2027. rundata.re les lit en ce moment\u00a0; en attendant, ils sont sur le site ${e.du}.`;
       expect(col.notYet(e, jan)).toBe(dit);
       const officiels = [{ intercommunalite: e.source.attribution, page: e.source.url }];
       const r = body(collecteAnswer(`${rue}, ${commune}`, NEW_YEAR));
@@ -90,7 +90,7 @@ describe("the real files: the CIREST's 2027 out for Saint-André and Salazie onl
       expect(c.resume).toContain(dit);
       expect(c.calendriers_officiels).toEqual(officiels);
       const page = collectePage("https://rundata.re", NEW_YEAR, commune);
-      expect(page).toContain(`<p class="card">${dit.replace("ils sont sur son site", `<a href="${e.source.url}" rel="noopener">ils sont sur son site</a>`)}</p>`);
+      expect(page).toContain(`<p class="card">${dit.replace(`le site ${e.du}`, `<a href="${e.source.url}" rel="noopener">le site ${e.du}</a>`)}</p>`);
       expect(page).not.toContain("pas encore trouvé");
       expect(collecteDit(commune, NEW_YEAR)).toBe(`ordures ménagères, tri et déchets verts : ${e.nom} a publié son calendrier 2027, rundata.re le lit en ce moment`);
     }

@@ -21,12 +21,12 @@ import { cityLd, folded, layout } from "./pages.js";
 import { PAGES } from "./places.js";
 import { script } from "./scripts-declares.js";
 
-/** A sentence of col.waiting(): « ils sont sur son site » of an intercommunality being read is the link to its page. */
+/** A sentence of col.waiting(): « le site de la CINOR » of an intercommunality being read is the link to its page. */
 const attente = (s: string, es: col.Epci[], today: number) => {
   const e = es.find((x) => col.enLecture(x, col.yearOf(today)) && col.notYet(x, today) === s);
   if (!e) return glued(s);
-  const [avant, apres] = s.split(col.SUR_SON_SITE);
-  return html`${avant}<a href="${lienSur(e.source.url)}" rel="noopener">${col.SUR_SON_SITE}</a>${apres}`;
+  const [avant, apres] = s.split(col.siteDe(e));
+  return html`${avant}<a href="${lienSur(e.source.url)}" rel="noopener">${col.siteDe(e)}</a>${apres}`;
 };
 
 // The texts of the pages, worded for the site.

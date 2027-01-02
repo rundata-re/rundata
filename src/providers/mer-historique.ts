@@ -114,6 +114,22 @@ export async function lire(): Promise<Archive> {
   return { points: points.filter((p) => p.source === "candhis" || p.source === "crw"), jours };
 }
 
+/** One field of one point's year, as JSON: an array by day of the year, or null where it was not measured. */
+export interface Colonne {
+  point: string;
+  annee: number;
+  data: string | null;
+}
+
+/** One field alone, over every year of every point of a source, and those points: about 120 rows read. */
+export async function colonne(source: Source, champ: Champ): Promise<{ points: PointMer[]; rows: Colonne[] }> {
+  const [points, rows] = await Promise.all([
+    all<PointMer>("SELECT source, point, nom, lat, lon, debut, fin, credit FROM mer_points WHERE source = ?", source),
+    all<Colonne>(`SELECT point, annee, json_extract(data, '$.${champ}') AS data FROM mer_jour WHERE source = ? ORDER BY point, annee`, source),
+  ]);
+  return { points, rows };
+}
+
 /** Index of a day in its year's arrays: « 2010-03-15 » → 73. */
 export function indice(jour: string): number {
   const y = +jour.slice(0, 4);

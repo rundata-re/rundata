@@ -71,6 +71,8 @@ import { credits, text } from "./tools/format.js";
 import { localTime } from "./geo.js";
 import { INFOTRAFIC } from "./tools/littoral.js";
 import { temperatureMer, coverage as seaCoverage } from "./tools/mer.js";
+import { MESURES_MER } from "./tools/mer-stats.js";
+import { PAR } from "./tools/periodes.js";
 import { AROME_WAIT_MS, previsionMeteoOutil, coverage as forecastCoverage } from "./tools/prevision.js";
 import { coverage as weatherCoverage, meteoActuelleOutil, providers as weatherProviders } from "./tools/meteo.js";
 import * as vigilance from "./providers/vigilance.js";
@@ -525,17 +527,23 @@ export function createServer(cache: Cache, record: Recorder = () => {}, backgrou
         "« la houle à Saint-Leu ? », « ça surfe à Saint-Pierre demain ? », « la mer est grosse à Saint-Gilles ? ». " +
         "La mesure (avec sa date et sa distance) et la prévision des vagues (hauteur, période, direction) sont dans deux blocs séparés. " +
         "Aussi le risque de blanchissement des coraux selon NOAA (bloc coraux) et les règles d'approche des baleines, dauphins (bloc cetaces). " +
-        "Le PASSÉ (bloc historique, avec date ou historique) : houle MESURÉE aux bouées depuis 1996, eau par satellite depuis 2003, records, même jour chaque année.",
+        "Le PASSÉ (bloc historique, avec date ou historique) : houle MESURÉE aux bouées depuis 1996, eau par satellite depuis 2003, records, même jour chaque année. " +
+        "Avec mesure, des STATISTIQUES sur toute la série, en un appel : « combien de jours par an la mer dépasse 29 °C à Saint-Gilles ? », « en quels mois la houle atteint 2,5 m à Saint-Pierre ? ».",
       inputSchema: forme("temperature_mer", () => ({
         lieu,
         date: z.string().max(TEXTE_MAX).optional()
-          .describe("Jour passé, « 2019-03-15 » : la mer ce jour-là et les autres années."),
+          .describe("Jour passé, « 2019-03-15 » : la mer ce jour-là et les autres années. Jamais avec mesure."),
         historique: z.boolean().optional()
           .describe("true : records et même jour les autres années."),
+        mesure: z.enum(MESURES_MER).optional()
+          .describe("Statistiques de cette mesure sur toute la série : eau (°C, satellite au large), houle_max (m, la plus forte du jour), houle_moyenne (m, moyenne du jour)."),
+        au_moins: z.number().optional().describe("Avec mesure : les jours à cette valeur ou plus."),
+        au_plus: z.number().optional().describe("Avec mesure : les jours à cette valeur ou moins."),
+        par: z.enum(PAR).optional().describe("Avec mesure : annee par défaut\u00a0; saison : novembre à avril, mai à octobre."),
       })),
       annotations: { ...READ_ONLY },
     },
-    track("temperature_mer", (args) => withVigilance(cache, temperatureMer(cache, args.lieu, undefined, true, { date: args.date, historique: args.historique }))),
+    track("temperature_mer", (args) => withVigilance(cache, temperatureMer(cache, args.lieu, undefined, true, { date: args.date, historique: args.historique, mesure: args.mesure, au_moins: args.au_moins, au_plus: args.au_plus, par: args.par }))),
   );
 
   if (vigilance.enabled()) {

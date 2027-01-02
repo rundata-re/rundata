@@ -8,6 +8,7 @@ import * as cetaces from "./cetaces.js";
 import * as crwSerie from "../providers/crw-serie.js";
 import { courbes, historiqueBlock, muettesDites } from "./mer-courbes.js";
 import * as merHistoire from "./mer-historique.js";
+import { enStatsMer, type QuestionMer, statistiquesMer } from "./mer-stats.js";
 import * as merArchive from "../providers/mer-historique.js";
 import { parseDate } from "./historique.js";
 import * as houle from "../providers/houle.js";
@@ -645,7 +646,7 @@ export async function corauxBlock(cache: Cache, near?: { lon: number; lat: numbe
 }
 
 /** The history the tool was asked for (`historique`, or a past `date`): the same summary as /mer/historique. */
-export interface Histoire {
+export interface Histoire extends QuestionMer {
   historique?: boolean;
   /** A past day: « 2010-03-15 », « 15/03/2010 », « 15/03 ». */
   date?: string;
@@ -676,6 +677,8 @@ const histoireSources = (b: Awaited<ReturnType<typeof histoireMer>>) =>
 
 /** `withCoraux`: false for a place's page (web/data.ts), whose copy shows no corals and does not pay for their read. */
 export async function temperatureMer(cache: Cache, lieu: string | undefined, now = new Date(), withCoraux = true, h?: Histoire) {
+  // Statistics over the whole archive (mer-stats.ts): their answer alone, nothing of the sea now.
+  if (h && enStatsMer(h)) return statistiquesMer(lieu, h, BOUEE_MAX_KM, now);
   if (!lieu?.trim()) {
     const [gs, ps, w, reef, buoys, serie, crw] = await Promise.all([copiedGrids(cache, now), copiedPasses(cache, now), wavesNow(cache), withCoraux ? corauxBlock(cache) : null, boueesLues(cache, now), withCoraux ? serieLue(cache) : null, withCoraux ? serieSatellite(cache) : null]);
     const t = gs.length || ps ? tourOf(gs, now, TOUR, ps) : null;

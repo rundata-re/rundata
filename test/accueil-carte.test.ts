@@ -292,9 +292,11 @@ describe("the home page's island", () => {
     expect(await two.A.dessinsAccueil(two.cache, wider, NOW, background)).toBe("dessines");
     await Promise.all(after.splice(0));
     expect(texts.size).toBe(2);
-    // Another version of the code reads none of the old ones.
+    // Another version of the code, after a deploy, reads them too: nothing drawn, nothing written, the same page.
     const next = await isolate("1.0.541");
-    expect(await next.A.dessinsAccueil(next.cache, live, NOW, background)).toBe("dessines");
+    expect(await next.A.dessinsAccueil(next.cache, live, NOW, background)).toBe("lus");
+    expect(after).toHaveLength(0);
+    expect(next.M.accueilCarte(live, NOW)).toBe(page);
     // Drawings of another key, or not drawings, are never taken.
     const d = next.M.dessinsCarte(live, NOW)!;
     const fresh = await isolate();

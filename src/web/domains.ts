@@ -39,6 +39,7 @@ import { SECTEURS as SECTEURS_RANDO, secteurNamed, type Secteur } from "../trace
 import island from "../places/island.json" with { type: "json" };
 import { ACCUEIL, NOTE_ACCUEIL } from "../providers/accueils-medias.js";
 import { esc, fenetre, hikesMap, islandMap, laterMap, type Marker, profile, traceMap, type ZoneLink } from "./map.js";
+import { positionBloc } from "./position-trace.js";
 import { type Cle, COUNT_COLOR, legende, ROND } from "./carte-legende.js";
 import { arretsAutour } from "./arrets-autour.js";
 import { anneeSection, filieresSection, installationsLegend, installationsList, installationsMap, installationsReplay, productionChart } from "./electricite-carte.js";
@@ -1561,7 +1562,7 @@ export function tracePage(origin: string, kind: "sentier" | "randonnee", slug: s
     : "";
 
   const map = d?.lignes.length
-    ? html`<figure class="card mapcard">${brut(traceMap({ lines: d.lignes, label: `Carte : la trace de ${nom}` }))}
+    ? html`<figure class="card mapcard">${brut(traceMap({ lines: d.lignes, label: `Carte : la trace de ${nom}` }))}${brut(positionBloc(d.lignes.map((l) => l.etat), !permis(alerte, "randonnee")))}
   <figcaption class="note legend" style="color:var(--on-night-muted)">${brut(traceLegend(kind, d.lignes.map((l) => l.etat), d.troncons.some((t) => t.etat === "inconnu")))}${brut(traceSource(d.carte_mise_a_jour, kind === "randonnee", d.carte_lue))}</figcaption></figure>`
     : "";
 

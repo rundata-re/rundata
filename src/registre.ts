@@ -1113,6 +1113,8 @@ const TOOLS: Record<string, { subrequests: number; cpuMs: number; what?: string;
   // the satellite's 30 days off four beaches once a day (four requests, the cache read and write).
   // 26, and with `historique` or `date` the sea's history: its summary (two reads of D1 when not kept, as
   // /mer/historique) and that day in every year (one read, every row of the archive scanned, its one day taken out).
+  // With `mesure` (tools/mer-stats.ts), the statistics alone, no other read: two calls, the points and one field of each
+  // year of a source, 120 rows at most; the answer is kept nowhere, neither in KV nor in the data center's cache.
   temperature_mer: { subrequests: 29, cpuMs: 60, file: "mer", d1: { d1Calls: 3, d1RowsRead: 400 }, basis: "code" },
   // A trip asked (« A vers B »): its journeys, as /bus/itineraire, three reads of the database and five when the next three
   // hours have none, at most ROWS_MAX (tools/itineraire.ts) rows, then, when none is found, the departures at its start.

@@ -1,0 +1,1 @@
+Connecteur : la mer compte les jours au-delà d'un seuil (eau à 29 °C, houle de 2,5 m) depuis 2003 et 1996, par année ou par mois.

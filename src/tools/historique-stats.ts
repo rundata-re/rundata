@@ -20,12 +20,11 @@ import { why } from "../types.js";
 import { rienTrouve } from "../vide.js";
 import { slugify } from "../web/places.js";
 import { a, credits, enTableaux, enumeration, fr, nombre, notFound, placeBlock, text } from "./format.js";
+import { anneeDe, bornes, COMPLET, FIN, groupeDe, iso, joursDe, MOIS_365, MOIS_366, nomGroupe, nomUnite, type Par, PEU } from "./periodes.js";
 import { fit, mieux, pluieDabord } from "./representativeness.js";
 
 export const MESURES = ["tmax", "tmin", "pluie", "rafale", "soleil"] as const;
-export const PAR = ["annee", "decennie", "saison", "mois"] as const;
 export type Mesure = (typeof MESURES)[number];
-export type Par = (typeof PAR)[number];
 
 interface Def {
   champ: climat.Field;
@@ -49,21 +48,15 @@ const DEFS: Record<Mesure, Def> = {
 
 const DAY_MS = 86_400_000;
 const LISTE = 10;
-/** A year, a season or a month counts in the means and the extremes when at least this share of its days was measured. */
-const COMPLET = 0.9;
 /** A station long enough to speak for a place; below, the longest of those near is taken. */
 const ANNEES_LONGUES = 20;
 /** Over a shorter period, a share of its years (or of its days under a year): the place's own station missing two years
  *  of twelve is still the one to read, not another 8 km away. */
 const COUVERTE = 0.75;
 const CANDIDATES = 5;
-/** Fewer complete years than this in a decade: said. */
-const PEU = 5;
-const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 /** A measure younger than this may still be corrected by Météo-France. */
 const RECENT_MS = 92 * DAY_MS;
 
-const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 const frDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const s = (n: number) => (n > 1 ? "s" : "");
 
@@ -125,50 +118,6 @@ function manque(q: Question): string | undefined {
   if (q.au_moins !== undefined && q.au_plus !== undefined && q.au_moins > q.au_plus) return `Seuils inversés : au_moins (${fr(q.au_moins)}) est plus grand que au_plus (${fr(q.au_plus)}).`;
   return undefined;
 }
-
-// --- The groups: a year, a decade, a season or a month of the year -------------------------------------------------
-
-// The unit measured whole or not: a year, a season or one month of one year; a decade and a calendar month gather them.
-type Fin = (annee: number, mois: number) => number;
-const FIN: Record<Par, Fin> = {
-  annee: (y) => y,
-  decennie: (y) => y,
-  // November to April is the season of the year it ends in; May to October, of its own.
-  saison: (y, m) => (m >= 10 ? (y + 1) * 2 : m <= 3 ? y * 2 : y * 2 + 1),
-  mois: (y, m) => y * 12 + m,
-};
-/** The first and the last day of a unit. */
-function bornes(par: Par, u: number): [string, string] {
-  if (par === "saison") {
-    const y = Math.floor(u / 2);
-    return u % 2 ? [`${y}-05-01`, `${y}-10-31`] : [`${y - 1}-11-01`, iso(Date.UTC(y, 4, 0))];
-  }
-  if (par === "mois") {
-    const [y, m] = [Math.floor(u / 12), u % 12];
-    return [iso(Date.UTC(y, m, 1)), iso(Date.UTC(y, m + 1, 0))];
-  }
-  return [`${u}-01-01`, `${u}-12-31`];
-}
-const joursDe = ([du, au]: [string, string]) => Math.round((Date.parse(au) - Date.parse(du)) / DAY_MS) + 1;
-function nomUnite(par: Par, u: number): string {
-  if (par !== "saison") return String(u);
-  const y = Math.floor(u / 2);
-  return u % 2 ? `mai à octobre ${y}` : `novembre ${y - 1} à avril ${y}`;
-}
-/** The year a unit is of, a season's being the one it ends in. */
-const anneeDe = (par: Par, u: number) => (par === "saison" ? Math.floor(u / 2) : par === "mois" ? Math.floor(u / 12) : u);
-/** The group a unit is shown in, and its name. */
-const groupeDe = (par: Par, u: number) => (par === "decennie" ? Math.floor(u / 10) : par === "mois" ? u % 12 : u);
-const nomGroupe = (par: Par, g: number) => (par === "decennie" ? `${g * 10}-${g * 10 + 9}` : par === "mois" ? MOIS[g] : nomUnite(par, g));
-
-/** The month of each day of a year, by its index. */
-const moisDesJours = (bissextile: boolean) => {
-  const out = new Uint8Array(366);
-  for (let m = 0, i = 0; m < 12; m++) for (let d = new Date(Date.UTC(bissextile ? 2024 : 2023, m + 1, 0)).getUTCDate(); d > 0; d--) out[i++] = m;
-  return out;
-};
-const MOIS_366 = moisDesJours(true);
-const MOIS_365 = moisDesJours(false);
 
 // --- The count ------------------------------------------------------------------------------------------------------
 

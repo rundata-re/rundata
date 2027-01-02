@@ -67,13 +67,13 @@ describe("Bras-Panon's distributor, from runéo to O2LEST on 01/01/2027", () => 
     expect(plain(communeFaq("Bras-Panon", "bras-panon", [], AVANT)[0].a)).toMatch(/^runéo, d'après le contrôle sanitaire de l'ARS\./);
   });
 
-  it("says it on the commune page's water tile, and takes the silent feed of the distributor of that hour", async () => {
+  it("leaves it out of the commune page's water tile, and takes the silent feed of the distributor of that hour", async () => {
     vide();
     const c = new Cache(new MemoryStore(), () => AVANT.getTime());
     const coupures = { value: await buildCoupures(c, AVANT), fetchedAt: AVANT };
     const p = pageOf("bras-panon")!;
-    expect(waterLive(p, { coupures }, AVANT)!.detail).toContain("distributeur runéo");
-    expect(waterLive(p, { coupures }, APRES)!.detail).toContain("distributeur O2LEST");
+    // The tile no longer names it: the page's questions do, tested above.
+    expect(waterLive(p, { coupures }, APRES)!.detail).not.toMatch(/distributeur|runéo|O2LEST/);
     const runeo = { site: "https://www.runeo.re/", de: "de runéo" };
     const cirest = { site: CIREST.site, de: "de la CIREST" };
     expect(muetPour([runeo], "Bras-Panon", undefined, AVANT)).toBe(runeo);

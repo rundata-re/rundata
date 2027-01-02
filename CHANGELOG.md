@@ -6,6 +6,7 @@ Ce que rundata.re sait faire de plus, jour après jour, sur le site (https://run
 
 ## Samedi 2 janvier 2027
 
+- Page d'une commune : la carte Eau s'affiche en entier et dit d'abord les analyses hors des limites de qualité et la sécheresse.
 - Eau du robinet : le site ne dit plus qu'une analyse est « conforme » sans préciser à quoi.
 - Pages pour les enfants : les sections et les cartes des lieux sont espacées comme ailleurs sur le site, elles ne se touchent plus.
 - Les cartes d'une seule phrase se lisent d'un trait : un lien ou un nom n'y passe plus seul à la ligne.

@@ -9,9 +9,10 @@ import { insecables } from "../src/typographie.js";
 
 describe("the changes waiting to be listed (nouveautes-a-venir/)", () => {
   // The rules of the list, as one check: what a line breaks, none when it follows them.
+  // « limites de qualité » is the drinking water's own term, as « date limite » is everyone's: not a limit of the site.
   const fautes = (texte: string) => [
     texte.length > 140 ? "plus de 140 caractères" : "",
-    /quota|(?<!date )limite|sous-requête|cloudflare|staging|tailnet|NAS\b/i.test(texte) ? "interne" : "",
+    /quota|(?<!date )limite(?!s de qualité)|sous-requête|cloudflare|staging|tailnet|NAS\b/i.test(texte) ? "interne" : "",
     /\\u00a0|^\s*[-*] /.test(texte) ? "pas une phrase simple" : "",
   ].filter(Boolean);
 
@@ -21,6 +22,8 @@ describe("the changes waiting to be listed (nouveautes-a-venir/)", () => {
     expect(fautes("Bus : les horaires de la ligne 1 en direct.")).toEqual([]);
     expect(fautes(`Bus : ${"x".repeat(140)}`)).toEqual(["plus de 140 caractères"]);
     expect(fautes("Météo : moins de sous-requêtes vers Cloudflare.")).toEqual(["interne"]);
+    expect(fautes("Eau : une limite de lecture relevée.")).toEqual(["interne"]);
+    expect(fautes("Eau : les limites de lecture relevées.")).toEqual(["interne"]);
     expect(fautes("- Mer : la houle\\u00a0prévue.")).toEqual(["pas une phrase simple"]);
   });
 

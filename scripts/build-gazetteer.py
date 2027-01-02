@@ -3,6 +3,8 @@
 
 Sources:
   - communes: geo.api.gouv.fr (contours, Licence Ouverte) — also used to tag each place with its commune
+  - their population: INSEE's populations de référence, copied in scripts/populations-insee.json with their year
+    (Licence Ouverte), never geo.api.gouv.fr's, still the former year's after INSEE has published the new one
   - places, beaches, peaks, viewpoints, pools: OpenStreetMap via Overpass (ODbL)
   - every named place of IGN's BD TOPO a person may ask about (BDTOPO, by rule), via the Géoplateforme WFS (Licence
     Ouverte), merged with OSM's of the same name within 1.5 km
@@ -24,7 +26,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UA = {"User-Agent": (Path(__file__).parent / "user-agent.txt").read_text(encoding="ascii").strip(), "Accept": "application/json"}
-COMMUNES = "https://geo.api.gouv.fr/departements/974/communes?format=geojson&geometry=contour&fields=nom,code,population"
+COMMUNES = "https://geo.api.gouv.fr/departements/974/communes?format=geojson&geometry=contour&fields=nom,code"
+POPULATIONS = ROOT / "scripts" / "populations-insee.json"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 ALTI = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json"
 WFS = "https://data.geopf.fr/wfs/ows"
@@ -399,13 +402,14 @@ def main():
     # polygon centroid, which for Saint-Paul or Saint-Pierre lies far up in the hills; at its town hall (TOWN_HALLS)
     # where that node is more than 500 m from it.
     by_name = {norm(p["nom"]): p for p in places if p["type"] == "localite"}
+    populations = json.loads(POPULATIONS.read_text(encoding="utf-8"))["communes"]
     for c in communes:
         nom = c["properties"]["nom"]
         p = TOWN_HALLS.get(nom) or by_name.get(norm(nom))
         if p is None:
             raise SystemExit(f"no settlement node for commune {nom}")
         places.append({"nom": nom, "type": "commune", "lon": p["lon"], "lat": p["lat"],
-                       "population": c["properties"].get("population")})
+                       "population": populations[c["properties"]["code"]]["population"]})
 
     # Same name within 1.5 km = same place: keep the best-ranked kind, and of a kind the best known (OSM's, when the
     # BD TOPO has it too, keeps its place among OSM's).

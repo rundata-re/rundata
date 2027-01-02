@@ -30,8 +30,8 @@ const DES: Record<elections.Type, string> = {
   muni: "des municipales", legi: "des législatives", euro: "des européennes", pres: "de la présidentielle",
   regi: "des régionales", dpmt: "des départementales", cant: "des cantonales",
 };
-const PERIMETRE = "Votants et leur % des inscrits au 1er tour ; l'île est la somme des 24 communes. Les bureaux de vote changent de périmètre d'une élection à l'autre : la série est donnée pour la commune entière.";
-const SANS_CAUSE = "Donner toute la série avec ses années, pas seulement le début et la fin. Ne pas la comparer à un autre type de scrutin, ne pas classer les communes ; ces chiffres ne disent pas pourquoi la participation change : n'avancer aucune cause.";
+const PERIMETRE = "Votants et leur % des inscrits au 1er tour\u00a0; l'île est la somme des 24 communes. Les bureaux de vote changent de périmètre d'une élection à l'autre : la série est donnée pour la commune entière.";
+const SANS_CAUSE = "Donner toute la série avec ses années, pas seulement le début et la fin. Ne pas la comparer à un autre type de scrutin, ne pas classer les communes\u00a0; ces chiffres ne disent pas pourquoi la participation change : n'avancer aucune cause.";
 
 /** « 69,80 % en 2008, … ; la plus haute en 2008, la plus basse en 2020 »: every year, no trend said. */
 function enMots(points: { annee: number; votes: elections.Votes }[]): string {

@@ -210,7 +210,7 @@ const COST_UNKNOWN = 25;
  * « 1 avis de coupure d'eau », the other notices (quality, return to normal) and those saying not to drink the water
  * apart: neither is a cut (tools/coupures.ts, compteAvis).
  */
-function waterCount(avis: { titre: string; coupure?: unknown; ne_pas_boire?: boolean }[]): string {
+function waterCount(avis: { titre: string; coupure?: { etat?: string }; ne_pas_boire?: boolean }[]): string {
   const c = compteAvis(avis);
   const parts = [
     c.coupures ? `${c.coupures} avis de coupure d'eau` : "",
@@ -691,7 +691,7 @@ export function resume(commune: PlacePage, l: ResumeCopies, now: Date, leftOut: 
     actualites: l.actualites ? others.slice(0, 3).map(newsRow) : undefined,
     coupures_eau: l.coupures
       ? {
-          avis: avis.map((n) => ({ titre: n.titre, coupure: n.coupure, secteurs: n.secteurs, secteurs_complets: n.secteurs_complets, ne_pas_boire: n.ne_pas_boire, lien: n.lien })),
+          avis: avis.map((n) => ({ titre: n.titre, coupure: n.coupure, secteurs: n.secteurs, secteurs_complets: n.secteurs_complets, ne_pas_boire: n.ne_pas_boire, consigne: n.consigne, lien: n.lien })),
           // A name, the distributor whose notices are read; a shared commune read through the CIREST alone names none.
           distributeur: dist?.partage && dist.par ? undefined : dist?.nom,
           // Who publishes the notices read, when not the distributor (the CIREST, a mairie).

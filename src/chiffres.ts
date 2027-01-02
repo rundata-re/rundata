@@ -31,6 +31,7 @@ import { NOUVEAUTES } from "./nouveautes.js";
 import { compte, comptee, FAMILLES, FICHES, producteursDe, type Famille } from "./producteurs.js";
 import { etat, publiques } from "./sans-reponse.js";
 import { agenda, ofAgenda } from "./tools/agenda.js";
+import { finPassee } from "./tools/coupures.js";
 import { ahead, type CourantAnswer, followed } from "./tools/courant.js";
 import { toutes, providers as weatherProviders } from "./tools/meteo.js";
 import { type SourceInfo, why } from "./types.js";
@@ -261,7 +262,7 @@ export async function buildChiffres(cache: Cache, now = new Date()): Promise<Cop
     const noms = (s: onf.Sentier[]) => new Set(s.map((t) => t.nom)).size;
     return { nombre: onf.geres(c.value.sentiers).size, fermes: noms(c.value.sentiers.filter((t) => t.statut === "fermé")) };
   });
-  out.coupures_eau = (await copie<CoupuresAnswer>("web:coupures", (v) => v.avis.filter((a) => a.coupure?.etat !== "terminée").length)) ?? before.coupures_eau;
+  out.coupures_eau = (await copie<CoupuresAnswer>("web:coupures", (v) => v.avis.filter((a) => !finPassee(a.coupure)).length)) ?? before.coupures_eau;
   out.coupures_electricite = (await copie<CourantAnswer>("web:courant", (v, at) => v.avis.filter((a) => followed(a.commune) && ahead(a, at)).length)) ?? before.coupures_electricite;
   out.sans_reponse = await recompte("sans_reponse", async () => {
     const e = await etat(cache);

@@ -278,7 +278,7 @@ export function aujourdhuiPage(origin: string, p: PlacePage, r: Resume, at: Cach
   const cuts = r.coupures_eau
     ? card("drop", "Coupures d'eau",
         html`${r.coupures_eau.injoignable ? html`<p class="note">${brut(silentText(r.coupures_eau.injoignable))}</p>` : ""}${r.coupures_eau.avis.length
-          ? html`<ul class="plain">${r.coupures_eau.avis.map((n) => html`<li>${n.ne_pas_boire ? html`<b>Eau à ne pas boire</b> · ` : ""}${entree({ titre: n.titre, lien: n.lien })}${n.coupure && periodeCoupure(n.coupure) ? html` <span class="note">${periodeCoupure(n.coupure)}${n.coupure.etat ? html`, ${n.coupure.etat}` : ""}</span>` : ""}</li>`)}</ul>`
+          ? html`<ul class="plain">${r.coupures_eau.avis.map((n) => html`<li>${n.ne_pas_boire ? html`<b>Eau à ne pas boire</b> · ` : ""}${entree({ titre: n.titre, lien: n.lien })}${n.coupure && periodeCoupure(n.coupure) ? html` <span class="note">${periodeCoupure(n.coupure)}${n.coupure.etat && !n.consigne ? html`, ${n.coupure.etat}` : ""}</span>` : ""}${n.consigne ? html`<br><span class="note">«\u00a0${n.consigne}\u00a0»</span>` : ""}</li>`)}</ul>`
           : r.coupures_eau.injoignable ? ""
           : html`<p>${r.coupures_eau.note ?? noCut(r.coupures_eau)}${r.coupures_eau.site_distributeur && r.coupures_eau.distributeur ? html` ${brut(lienNom(r.coupures_eau.site_distributeur, `Le site de ${r.coupures_eau.distributeur} ↗`, ' rel="noopener"'))}` : ""}</p>`}${
         // Shared: who distributes which networks, and the mairie's site for the one whose notices are not read.

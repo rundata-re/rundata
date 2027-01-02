@@ -323,7 +323,7 @@ export function coupuresCommunePage(origin: string, p: PlacePage, w: WaterCopies
       // Dated always: too long with a distributor's long name, without « avec les rues… », never without its date.
       // The water not to drink never left out for the length: then said alone, with its sectors.
       ? ((dated: string) => describe(`${dated}, avec les rues, les heures et les consignes.`, describe(`${dated}.`, x.dry ? `${p.nom} (974) : ${NE_PAS_BOIRE()}.` : short)))(
-          `${p.nom} (974) : ${x.dry ? `${NE_PAS_BOIRE()} ; ` : ""}${plural(x.avis.length, "avis", "avis")} ${ofBy(by)} en cours ou à venir, ${x.avis.length > 1 ? "lus" : "lu"} ${at}`)
+          `${p.nom} (974) : ${x.dry ? `${NE_PAS_BOIRE()} ; ` : ""}${plural(x.avis.length, "avis", "avis")} ${ofBy(by)} ${x.avis.every((n) => n.consigne) ? (x.avis.length > 1 ? "récents" : "récent") : "en cours ou à venir"}, ${x.avis.length > 1 ? "lus" : "lu"} ${at}`)
       : dist?.avis && !x.muet
         // Too long, only « Sécheresse… » goes: the hour of reading always stays.
         ? describe(`${noNotice()} Sécheresse, eau du robinet et contact du distributeur.`, noNotice())

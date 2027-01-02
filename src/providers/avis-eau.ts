@@ -92,6 +92,8 @@ export interface Avis {
   lieu?: string;
   /** The water should not be drunk (« ne pas boire », « eau embouteillée ou bouillie »). */
   ne_pas_boire: boolean;
+  /** The notice's own advice for the hours after the water comes back, word for word (`sansPrecaution`). */
+  precaution?: string;
   texte: string;
   /** Absent when the feed gives no http(s) link. */
   lien?: string;
@@ -423,6 +425,7 @@ export function parseCirest(posts: Post[]): Avis[] {
       ...cirestTimes(body, `${p.date}+04:00`),
       ...sectorList(body, false),
       ne_pas_boire: DRINK.test(hors) && !lifts(hors),
+      ...(precaution && { precaution }),
       ...excerpt,
       lien: httpUrl(p.link),
     };

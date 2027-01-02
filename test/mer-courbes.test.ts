@@ -434,11 +434,37 @@ describe("/mer as a whole: the buoys first, each subject once, every word from w
     // No direction measured: none said.
     expect(plain(band)).not.toMatch(/houle de 1,1 m (de l|du )/);
     // Silent for more than 6 hours: said in the buoys' block, never dropped without a word.
-    expect(page).toMatch(/<span>Bouée de Sainte-Marie<\/span> <b>—<\/b> <span>dernière mesure [^<]*02:20, plus rien depuis<\/span>/);
+    expect(page).toContain('<p class="note" id="bouees-muettes">Bouée de Sainte-Marie\u00a0: aucune mesure reçue depuis le 24/11 à 02:20.</p>');
+    expect(page).not.toMatch(/<span>Bouée de [^<]*<\/span> <b>—/);
     expect(band).not.toContain("Bouée de Sainte-Marie");
     // A beach: the satellite's pass, an instant, in its bubble.
     expect(plain(band)).toContain("26,9 °C · houle 1,2 m, eau relevée par satellite, passage du satellite le 24/11 à 02:04 ; houle prévue 1,2 m de l'ouest, période 10 s, vers 9 h, modèle MFWAM de Météo-France");
     expect(page).toContain("un instant et pas la moyenne de la journée");
+  });
+
+  it("says every buoy silent in one line, without a tile nor a cause, and the swell as a forecast", () => {
+    const le = (h: number) => (b: (typeof c.bouees)[number]) => ({ ...b, chiffres: Object.fromEntries(Object.entries(b.chiffres).map(([k, v]) => [k, { ...v!, le: NOW.getTime() - (b.code === "97409" ? 8 : h) * HOUR }])) });
+    const dit = (h: number, plages = sea.plages) => seaPage("https://rundata.re", { value: { ...sea, plages, bouees: undefined, courbes: { ...c, bouees: c.bouees.map(le(h)) } } as unknown as SeaData, fetchedAt: NOW, stale: false } as never, NOW);
+    const noms = c.bouees.map((b) => `de ${b.nom}`).join(" et ");
+    const meme = dit(8);
+    expect(meme).toContain(`<p class="note" id="bouees-muettes">Bouées ${noms}\u00a0: aucune mesure reçue depuis le 24/11 à 02:20. En attendant, seule la houle prévue est donnée.</p><ul class="seas">`);
+    expect(meme).not.toContain("plus rien depuis");
+    expect(meme).not.toContain("La houle est mesurée");
+    expect(meme).toContain("La houle près des plages est une prévision, au large");
+    // Each its own time when they differ.
+    const autre = dit(9);
+    expect(autre).toContain("à Sainte-Marie depuis le 24/11 à 02:20");
+    expect(autre).toContain("à Saint-Pierre (large) depuis le 24/11 à 01:20");
+    // No forecast to show: none promised.
+    expect(dit(8, sea.plages.map(({ houle: _, ...p }) => p) as typeof sea.plages)).not.toContain("En attendant");
+  });
+
+  it("says nothing of a silence when every buoy measures", () => {
+    const deux = { ...sea, bouees: [...sea.bouees!, { ...(sea.bouees as { t: number }[])[0], bouee: "Sainte-Marie" }] } as unknown as SeaData;
+    const p = seaPage("https://rundata.re", { value: deux, fetchedAt: NOW, stale: false } as never, NOW);
+    expect(p).not.toContain("bouees-muettes");
+    expect(p.match(/<span>Bouée de /g)).toHaveLength(2);
+    expect(p).toContain("La houle est mesurée aux bouées de Saint-Pierre (large) et de Sainte-Marie, et prévue près des plages");
   });
 
   it("lists the buoys newest first, under a pill that says the last measurement", () => {
@@ -496,7 +522,7 @@ describe("/mer as a whole: the buoys first, each subject once, every word from w
 
   it("names the model of each beach's forecast, and says where the swell is measured", () => {
     expect(page).toContain("<span>modèle MFWAM de Météo-France</span>");
-    expect(page).toContain("La houle est mesurée aux bouées de Saint-Pierre (large) et de Sainte-Marie, et prévue près des plages");
+    expect(page).toContain("La houle est mesurée à la bouée de Saint-Pierre (large), et prévue près des plages");
     expect(page).not.toContain("La houle, elle, est une prévision");
     expect(page).not.toContain("Au mieux, la mesure d&#39;hier");
   });

@@ -134,6 +134,37 @@ describe("the waves measured by the Candhis buoys", () => {
     expect(sp.resume).toMatch(/^Eau de mer près de la plage de Saint-Pierre\u00a0: [\d,]+[\s\u00a0]°C, mesurée par satellite/);
   });
 
+  it("are said missing by the tool as /mer says it, near a silent buoy only, and never when the buoys measure", async () => {
+    const H = 3600_000;
+    const points = (fin: number): candhis.Point[] => Array.from({ length: 48 }, (_, i) => [fin - (47 - i) * H / 2, 1.1, 1.9, 7.1, 179, 26.8]);
+    const serie = (sp: number, sm: number): candhis.Serie => ({ bouees: { "97410": { hauteur_selon: "H1/3", periode_selon: "TH1/3", points: points(sp) }, "97409": { hauteur_selon: "H1/3", periode_selon: "TH1/3", points: points(sm) } } });
+    const resumes = async (sp: number, sm: number, lu = true) => {
+      const etat = { ...KEPT, mesures: { "97410": mesure("97410", sp), "97409": mesure("97409", sm) } };
+      dansLeWorker({ [candhis.KEY]: async () => (lu ? etat : null), [candhis.SERIE_KEY]: async () => serie(sp, sm) }, { candhis: KEY });
+      const cache = await withSea();
+      const dit = async (lieu?: string) => body(await temperatureMer(cache, lieu, NOW)).resume as string;
+      const page = seaPage("https://rundata.re", { value: await buildSea(cache, NOW), fetchedAt: NOW, stale: false }, NOW);
+      return { ile: await dit(), sud: await dit("Plage de Saint-Pierre"), ouest: await dit("Saint-Gilles"), page: /id="bouees-muettes">([^<]*)</.exec(page)?.[1] };
+    };
+    const vieux = NOW.getTime() - 64 * H - 10 * 60_000;
+    const toutes = await resumes(vieux, vieux);
+    expect(toutes.page).toMatch(/^Bouées de .* et de .*\u00a0: aucune mesure reçue depuis le 19\/10 à 17:50\. En attendant, seule la houle prévue est donnée\.$/);
+    expect(toutes.ile).toContain(toutes.page);
+    expect(toutes.sud).toContain("Bouée de Saint-Pierre (large)\u00a0: aucune mesure reçue depuis le 19/10 à 17:50. En attendant, seule la houle prévue est donnée.");
+    expect(toutes.sud).not.toContain("Sainte-Marie");
+    const une = await resumes(AT, vieux);
+    expect(une.page).toBe("Bouée de Sainte-Marie\u00a0: aucune mesure reçue depuis le 19/10 à 17:50.");
+    expect(une.ile).toContain(une.page);
+    expect(une.sud).not.toContain("aucune mesure reçue");
+    const aucune = await resumes(AT, AT);
+    expect(aucune.page).toBeUndefined();
+    expect(aucune.ile + aucune.sud + aucune.ouest).not.toContain("aucune mesure reçue");
+    // The buoys' state not read, their curves recent: not a silence.
+    const nonLu = await resumes(AT, AT, false);
+    expect(nonLu.page).toBeUndefined();
+    expect(nonLu.ile).not.toContain("aucune mesure reçue");
+  });
+
   it("are on /mer as the tool reads them at the view, though the page's copy was made before the last measurement", async () => {
     // The copy of /mer made 30 minutes ago, with the buoy at 09:20 (08/12/2026: the page said 06:20, the tool 06:50).
     dansLeWorker({ [candhis.KEY]: async () => KEPT }, { candhis: KEY });

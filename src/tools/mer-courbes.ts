@@ -224,6 +224,25 @@ export function boueesDites(bouees: { nom: string }[]): string {
   return `${combien}, au large de ${ou}\u00a0: ${n === 1 ? "sa mesure ne vaut" : "leurs mesures ne valent"} pas pour toute l'île.`;
 }
 
+/**
+ * The buoys without a recent measurement, in one line, for the page and the tool alike: « Bouées de Sainte-Marie et de
+ * Saint-Pierre (large) : aucune mesure reçue depuis le 29/12 à 17:50. », each its own time when they differ. Why they are
+ * silent is not known here, so not said. `recentes`: the names of those that measured lately; `prevue`: a swell forecast is
+ * shown beside, said as what is left when no buoy measures. "" when none is silent: a buoy whose last state was not
+ * read, its curve recent, is not.
+ */
+export function muettesDites(bouees: { nom: string; chiffres: CourbeBouee["chiffres"] }[], recentes: string[], prevue: boolean, now: Date): string {
+  const muettes = bouees.flatMap((b) => {
+    const le = Math.max(0, ...Object.values(b.chiffres).map((x) => (typeof x?.le === "number" ? x.le : 0)));
+    return le && now.getTime() - le > candhis.MESURE_MAX_HOURS * HOUR && !recentes.includes(b.nom) ? [{ nom: b.nom, depuis: leQuand(le) }] : [];
+  });
+  if (!muettes.length) return "";
+  const et = (xs: string[]) => xs.join(", ").replace(/, ([^,]+)$/, " et $1");
+  const noms = `Bouée${muettes.length > 1 ? "s" : ""} ${et(muettes.map((b) => `de ${b.nom}`))}`;
+  const quand = muettes.every((b) => b.depuis === muettes[0].depuis) ? `depuis ${muettes[0].depuis}` : et(muettes.map((b) => `à ${b.nom} depuis ${b.depuis}`));
+  return `${noms}\u00a0: aucune mesure reçue ${quand}.${prevue && !recentes.length ? " En attendant, seule la houle prévue est donnée." : ""}`;
+}
+
 /* Words, for the page and the tool alike. */
 
 export const metres = (v: number) => `${fr(r1(v))}\u00a0m`;

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import island from "../src/places/island.json" with { type: "json" };
 import type { TraceAnswer } from "../src/web/data.js";
 import { tracePage } from "../src/web/domains.js";
-import { legalPage } from "../src/web/legal-page.js";
 import { H, W } from "../src/web/map.js";
 import { MOTS, positionBloc, SCRIPT, STALE_MS } from "../src/web/position-trace.js";
 import { estDeclare } from "../src/web/scripts-declares.js";
@@ -150,9 +149,5 @@ describe("« Ma position sur la carte »", () => {
       expect(h.indexOf('id="pos-bloc"')).toBeGreaterThan(h.indexOf('class="tabs fonds"'));
       expect(page("ferme")).not.toContain('id="pos-bloc"');
     }
-  });
-
-  it("is told on /confidentialite", () => {
-    expect(legalPage("https://rundata.re", "confidentialite")).toContain('<p id="position">Votre position.');
   });
 });

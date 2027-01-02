@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
 import { parsePage, quality, season, SITES } from "../src/providers/baignades.js";
-import { networkName } from "../src/providers/eaupotable.js";
+import { networkName, parseSamples } from "../src/providers/eaupotable.js";
 import { SOURCE } from "../src/eau/requin.js";
 import { CONSIGNE } from "../src/eau/cyclone.js";
 import { sourceRevision } from "../src/web/revisions.js";
-import { bathSentences, commonAt, saisonSansPrelevement, noteBaignade, qualiteEau, sansPrelevement, siteNamed, sujetOf, tapNote, tapSentence } from "../src/tools/eau.js";
+import { bathSentences, commonAt, networkRow, saisonSansPrelevement, noteBaignade, qualiteEau, sansPrelevement, siteNamed, sujetOf, tapNote, tapSentence } from "../src/tools/eau.js";
 import { distributeur } from "../src/eau/distributeurs.js";
 import { KV_KEY, gather } from "../src/eau/ile.js";
 import { withLectures } from "../src/lectures.js";
@@ -242,6 +242,40 @@ describe("qualité de l'eau", () => {
     expect(sansPrelevement("2026-09-30", NOW)).toBeUndefined();
     expect(sansPrelevement("2026-10-02", new Date("2026-11-05T04:00:00Z"))).toBe("Aucun prélèvement publié par l'ARS depuis le 02/10/2026 (4 semaines).");
     expect(sansPrelevement(undefined, NOW)).toBeUndefined();
+  });
+
+  it("never gives a conclusion of its own as the ARS's: what is off the limits, then that none was published (02/01/2027)", async () => {
+    const row = { code_prelevement: "P1", date_prelevement: "2026-10-20T06:00:00Z", reseaux: [{ code: "R1", nom: "Ville" }] };
+    const off = { ...row, libelle_parametre: "Entérocoques /100ml-MS", resultat_numerique: 7, resultat_alphanumerique: "7", libelle_unite: "n/(100mL)", limite_qualite_parametre: "<=0 n/(100mL)" };
+    const published = "Eau d'alimentation non-conforme aux limites de qualité et conforme aux références de qualité.";
+    // A sample known by its rows off the limits only: the conclusion the ARS published, asked with them.
+    expect(parseSamples([], [{ ...off, conclusion_conformite_prelevement: published }] as never)[0]).toMatchObject({ conforme: false, conclusion: published });
+    expect(parseSamples([row] as never, [{ ...off, conclusion_conformite_prelevement: published }] as never)[0].conclusion).toBe(published);
+    const bare = parseSamples([], [off] as never);
+    expect(bare[0]).toMatchObject({ conforme: false, conclusion: "" });
+    // The tool: the excess first, with its parameter.
+    const r = networkRow({ code: "R1", nom: "Ville", quartiers: [] }, bare);
+    expect(r.conclusion_ars).toBeUndefined();
+    expect(tapSentence(r, "à Saint-Pierre")).toBe("Eau du robinet, réseau Ville à Saint-Pierre : dernière analyse le 20/10/2026 : HORS DES LIMITES DE QUALITÉ, Entérocoques : 7 pour 100 mL (limite ≤ 0 pour 100 mL)\u00a0; l'ARS n'a pas publié de conclusion pour ce prélèvement\u00a0; 1 analyse sur 1 hors des limites de qualité en 6 mois.");
+    // The commune's page and its question, in the same words; within the limits, the missing conclusion alone.
+    const detail = { reseau: "Ville", quartiers: [], derniere_analyse: "2026-10-20" };
+    const town = (d: object) => ({ commune: "Saint-Pierre", reseaux: 1, analyses_6_mois: 1, non_conformes_6_mois: 1, a_surveiller: [], reseaux_detail: [{ ...detail, ...d }] }) as never;
+    const hors = { hors_limites: ["Entérocoques : 7 pour 100 mL (limite ≤ 0 pour 100 mL)"] };
+    const dit = "Hors des limites de qualité : Entérocoques : 7 pour 100 mL (limite ≤ 0 pour 100 mL). L'ARS n'a pas publié de conclusion pour ce prélèvement.";
+    for (const texte of [reseauxCommune("Saint-Pierre", town(hors), NOW), eauFaq("Saint-Pierre", town(hors), NOW).at(-1)!.a]) {
+      expect(texte.replace(/&#39;/g, "'")).toContain(dit);
+      expect(texte).not.toContain("Conclusion de");
+    }
+    const dedans = reseauxCommune("Saint-Pierre", town({}), NOW).replace(/&#39;/g, "'");
+    expect(dedans).toContain("Dernier prélèvement le 20/10/2026. L'ARS n'a pas publié de conclusion pour ce prélèvement.");
+    expect(dedans).not.toContain("Hors des limites");
+  });
+
+  it("asks Hub'Eau for the ARS's conclusion with every result", async () => {
+    await qualiteEau(cache(), "Saint-Pierre", "robinet", NOW);
+    const results = asked.filter((u) => u.includes("/resultats_dis"));
+    expect(results).toHaveLength(3);
+    for (const u of results) expect(decodeURIComponent(u)).toContain("conclusion_conformite_prelevement");
   });
 
   it("keeps each network of a commune with its districts and its last sample, the ARS's conclusion quoted on its page", async () => {

@@ -3,6 +3,8 @@
  * time of the copy, who distributes its water, its drought level and its tap water. And the same in a few words for the
  * commune's own page. Cut from the copies of /coupures-eau, /secheresse and /eau: nothing more is fetched.
  */
+import type { Reseau } from "../eau/ile.js";
+import { SANS_CONCLUSION } from "../tools/eau.js";
 import type { Cached } from "../cache.js";
 import { CIREST, depuis, distributeur, GUIDES_AVIS, LIENS, MAIRIES_AUSSI, nomDit, MAIRIE_SAINT_LEU, MAIRIE_SAINTE_MARIE, phrasePartage, selon, SITES_DISTRIBUTEURS, SOURCE as DISTRIBUTEURS } from "../eau/distributeurs.js";
 import { ACCUEILS } from "../providers/agenda.js";
@@ -73,6 +75,10 @@ export function derniersAvis(commune: string, w: WaterCopies, shown: { titre: st
   ${scope}`.texte;
 }
 
+/** A network's last sample without a conclusion of the ARS: what is off the limits first, then that none was published. */
+const sansConclusion = (r: Reseau) =>
+  `${r.hors_limites ? `Hors des limites de qualité${r.hors_limites.length ? ` : ${r.hors_limites.join(", ")}` : ""}. ` : ""}L${SANS_CONCLUSION.slice(1)}.`;
+
 /**
  * The networks of the commune's tap water, the districts the ARS gives for each, and its last sample: its day and the
  * ARS's conclusion, quoted, never « potable » nor « conforme » said by us; a day long past said as it is.
@@ -86,7 +92,7 @@ export function reseauxCommune(commune: string, c: EauAnswer["communes"][number]
   // « Au Tampon », « Aux Avirons », « À Saint-Paul »: no verb to agree with the commune's name.
   const at = a(commune);
   return html`<p>${at.charAt(0).toUpperCase() + at.slice(1)}, l'eau du robinet passe par ${rows.length} réseau${rows.length > 1 ? "x" : ""} de distribution${by}, d'après l'ARS :</p>
-  <ul class="rows eau">${rows.map((r) => html`<li><span>Réseau ${r.reseau}${r.quartiers.length ? html` <small>${r.quartiers.join(" ; ")}</small>` : ""}</span>${html` <span class="note">${r.derniere_analyse ? html`Dernier prélèvement le ${r.derniere_analyse.split("-").reverse().join("/")}${r.conclusion ? html`. Conclusion de l'ARS : « ${r.conclusion.trim()} »` : ""}` : html`Pas d'analyse publiée depuis 6 mois`}</span></li>`}`)}</ul>`.texte;
+  <ul class="rows eau">${rows.map((r) => html`<li><span>Réseau ${r.reseau}${r.quartiers.length ? html` <small>${r.quartiers.join("\u00a0; ")}</small>` : ""}</span>${html` <span class="note">${r.derniere_analyse ? html`Dernier prélèvement le ${r.derniere_analyse.split("-").reverse().join("/")}${r.conclusion ? html`. Conclusion de l'ARS\u00a0: «\u00a0${r.conclusion.trim()}\u00a0»` : html`. ${sansConclusion(r)}`}` : html`Pas d'analyse publiée depuis 6 mois`}</span></li>`}`)}</ul>`.texte;
 }
 
 /**
@@ -113,7 +119,7 @@ export function eauFaq(commune: string, c: EauAnswer["communes"][number] | undef
     const conclusion = last.conclusion?.trim();
     faq.push({
       q: `Quand l'eau ${de(commune)} a-t-elle été analysée pour la dernière fois\u00a0?`,
-      a: html`Le ${last.derniere_analyse!.split("-").reverse().join("/")}, sur le réseau ${last.reseau}.${conclusion ? html` Conclusion de l'ARS\u00a0: «\u00a0${conclusion}\u00a0».` : ""} Les résultats complets sont sur le site du ministère de la Santé.`.texte,
+      a: html`Le ${last.derniere_analyse!.split("-").reverse().join("/")}, sur le réseau ${last.reseau}.${conclusion ? html` Conclusion de l'ARS\u00a0: «\u00a0${conclusion}\u00a0».` : html` ${sansConclusion(last)}`} Les résultats complets sont sur le site du ministère de la Santé.`.texte,
     });
   }
   return faq;

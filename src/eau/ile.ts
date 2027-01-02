@@ -11,7 +11,7 @@ import { localTime } from "../geo.js";
 import { INSEE } from "../places/insee.js";
 import * as baignades from "../providers/baignades.js";
 import * as potable from "../providers/eaupotable.js";
-import { networkRow, siteRow } from "../tools/eau.js";
+import { depasse, networkRow, siteRow } from "../tools/eau.js";
 import { UpstreamError, why } from "../types.js";
 
 export interface Ile {
@@ -56,6 +56,8 @@ export interface Reseau {
   derniere_analyse?: string;
   /** The ARS's conclusion on that sample, as written (« Eau d'alimentation conforme aux exigences de qualité… »). */
   conclusion?: string;
+  /** That sample off the quality limits: what is above its limit, in words (none named: empty). Absent within the limits. */
+  hors_limites?: string[];
 }
 
 const FRESH_SECONDS = 3600;
@@ -150,7 +152,7 @@ export async function gather(cache: Cache, now = new Date(), failed?: (e: Echec)
           reseaux_detail: value.reseaux.map((r): Reseau => {
             // The samples are the latest first (potable.commune).
             const s = value.prelevements.find((x) => x.reseaux.includes(r.code));
-            return { reseau: r.nom, quartiers: r.quartiers, ...(s ? { derniere_analyse: s.date.slice(0, 10), ...(s.conclusion ? { conclusion: s.conclusion } : {}) } : {}) };
+            return { reseau: r.nom, quartiers: r.quartiers, ...(s ? { derniere_analyse: s.date.slice(0, 10), ...(s.conclusion ? { conclusion: s.conclusion } : {}), ...(s.conforme ? {} : { hors_limites: s.depassements.map(depasse) }) } : {}) };
           }),
         };
       } catch (err) {

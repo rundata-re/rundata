@@ -50,6 +50,12 @@ export function networkFor(reseaux: potable.Reseau[], place: string, commune: st
   return top && !tie ? best : null;
 }
 
+/** Said instead of the ARS's conclusion on a sample it published none for, here and on the pages: never one of ours. */
+export const SANS_CONCLUSION = "l'ARS n'a pas publié de conclusion pour ce prélèvement";
+
+/** « Entérocoques : 7 pour 100 mL (limite ≤ 0 pour 100 mL) ». */
+export const depasse = (x: potable.Depassement) => `${x.parametre} : ${x.resultat} (limite ${x.limite})`;
+
 /** The samples off the limits, one line per day: the ARS often samples several taps of a network the same day. */
 function byDay(bad: potable.Prelevement[]) {
   const days = new Map<string, { date: string; prelevements: number; depassements: string[] }>();
@@ -57,7 +63,7 @@ function byDay(bad: potable.Prelevement[]) {
     const d = days.get(day(s.date)) ?? { date: day(s.date), prelevements: 0, depassements: [] };
     d.prelevements++;
     for (const x of s.depassements) {
-      const line = `${x.parametre} : ${x.resultat} (limite ${x.limite})`;
+      const line = depasse(x);
       if (!d.depassements.includes(line)) d.depassements.push(line);
     }
     days.set(d.date, d);
@@ -87,7 +93,9 @@ export function tapSentence(row: ReturnType<typeof networkRow>, where: string): 
   if (!row.analyses_6_mois) return `Pas d'analyse publiée depuis 6 mois pour le réseau ${row.reseau} ${where}.`;
   // The ARS's conclusion quoted, as on the page: never « conforme » alone where the references of quality are not met.
   const said = row.conclusion_ars ? `, conclusion de l'ARS : « ${row.conclusion_ars.replace(/\.$/, "")} »` : "";
-  const last = `dernière analyse le ${row.derniere_analyse}${row.derniere_analyse_dans_les_limites ? said || "\u00a0: valeurs dans les limites de qualité\u00a0; l'ARS n'a pas publié de conclusion pour ce prélèvement" : ` : HORS DES LIMITES DE QUALITÉ${said}`}`;
+  // Without a conclusion, what is above its limit, of the same day (byDay: the newest first).
+  const over = (row.non_conformites?.[0]?.depassements ?? []).map((x) => `, ${x}`).join("");
+  const last = `dernière analyse le ${row.derniere_analyse}${row.derniere_analyse_dans_les_limites ? said || `\u00a0: valeurs dans les limites de qualité\u00a0; ${SANS_CONCLUSION}` : ` : HORS DES LIMITES DE QUALITÉ${said || `${over}\u00a0; ${SANS_CONCLUSION}`}`}`;
   const bad = row.non_conformes_6_mois
     ? `${row.non_conformes_6_mois} analyse${row.non_conformes_6_mois > 1 ? "s" : ""} sur ${row.analyses_6_mois} hors des limites de qualité en 6 mois`
     : `toutes dans les limites de qualité en 6 mois (${row.analyses_6_mois})`;
@@ -135,7 +143,7 @@ function keptRows(c: Ile["communes"][number], res: Resolution) {
     const watched = c.a_surveiller.find((r) => r.reseau === asked.nom);
     if (watched) return { resume: tapSentence(watched, a(res.lieu.nom)), reseau: watched };
     const r = c.reseaux_detail!.find((x) => x.reseau === asked.nom)!;
-    const said = r.conclusion ? `, conclusion de l'ARS : « ${r.conclusion.trim().replace(/\.$/, "")} »` : "";
+    const said = r.conclusion ? `, conclusion de l'ARS : « ${r.conclusion.trim().replace(/\.$/, "")} »` : `\u00a0; ${SANS_CONCLUSION}`;
     return {
       resume: r.derniere_analyse
         ? `Eau du robinet, réseau ${r.reseau} ${a(res.lieu.nom)} : dernière analyse le ${day(r.derniere_analyse)}${said}\u00a0; toutes dans les limites de qualité en 6 mois.`

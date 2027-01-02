@@ -210,7 +210,9 @@ export const RENDU_REVISION: Readonly<Record<string, number>> = {
   // The water notices' cut days read again (CISE Réunion, the day of the start sentence, 22/12/2026).
   // A notice relayed by a commune said « X, sur le site de la ville de Y », « par » once after « publié le … par » (26/12/2026).
   // The water notices' cut days without a year read again (28/12/2026).
-  eau: 11,
+  // A network's last sample off the limits with what is above them (`hors_limites`), and the ARS's conclusion only as
+  // published (02/01/2027). No floor: an older copy without it says the missing conclusion alone.
+  eau: 12,
   // EDF's line older than an hour said first (perimee, avertissement), its day when not today's, never « en ce moment ».
   // Saint-André's notices read again, with its written agreement of 16/11/2026 (`coupures_annoncees`, from web:courant).
   // A past notice in `coupures_annoncees`: its sentence, its commune and its link only (19/11/2026).
@@ -551,7 +553,8 @@ export const SOURCE_REVISION: Readonly<Record<string, number>> = {
   baignade: 1,
   // The tap water's analyses of a commune (Hub'Eau) and the island's water restrictions (VigiEau): declared so that a
   // change of how they are read reads them again at the deploy (test/eau-revisions.test.ts).
-  eau: 1,
+  // The ARS's conclusion asked with the results off the limits, none written in its place (02/01/2027).
+  eau: 2,
   vigieau: 1,
   // The annuaire's offices (annuaire:<insee>:<search>, annuaire:justice) at the point of OpenStreetMap or the Base adresse
   // nationale when the annuaire's is far from the address, with `position_annuaire` (24/11/2026).

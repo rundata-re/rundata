@@ -152,6 +152,16 @@ describe("« Ma position sur la carte »", () => {
     }
   });
 
+  // The copy kept before a release is served once after it, without the part closed.
+  it("is not on a copy that says closed without its part closed", () => {
+    const d = { nom: "X", slug: "x", km: 1, etat: "", boucle: false, troncons: [], profil: [], randonnees: [], fermes: [], inconnus: [], sources: [], lignes: [{ etat: "", points: [[55.5, -21.1], [55.51, -21.11]] }] };
+    for (const genre of ["sentier", "randonnee"] as const) {
+      const page = (ferme: boolean) => tracePage("https://rundata.re", genre, "x", "X", { value: { ...d, genre, ferme } as unknown as TraceAnswer, fetchedAt: new Date(), stale: false });
+      expect(page(true), genre).not.toContain('id="pos-bloc"');
+      expect(page(false), genre).toContain('id="pos-bloc"');
+    }
+  });
+
   // A hike's whole trace is one line without a state, its closed stretches drawn over it (data.ts buildRoute).
   it("is not on a hike closed on its whole length, and stays on one closed on a part, the closure said under the button", async () => {
     const now = new Date("2026-10-30T04:00:00Z");

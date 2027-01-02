@@ -159,7 +159,9 @@ interface Ligne {
 function lignesDe(c: Compte, par: Par, seuil: boolean, today: string): Ligne[] {
   const unites = [...c.unites].sort(([a], [b]) => a - b).map(([u, e]) => {
     const b = bornes(par, u);
-    const note = b[1] >= today ? "en cours" : e.n < COMPLET * joursDe(b) ? "incomplète" : undefined;
+    // The series stops before the unit does (the archive some days late, a buoy removed): marked, were it nearly whole.
+    const arret = b[1] > jourIso(c.dernier) ? `incomplète, mesurée jusqu'au ${dateDite(jourIso(c.dernier))}` : undefined;
+    const note = b[1] >= today ? "en cours" : arret ?? (e.n < COMPLET * joursDe(b) ? "incomplète" : undefined);
     return { u, e, note };
   });
   const valeur = (k: number, n: number, somme: number) => (seuil ? k : r2(somme / n));
@@ -243,7 +245,7 @@ function ecartees(ls: Ligne[], par: Par, seuil: boolean, def: Def): string[] {
   for (const l of ls.filter((x) => x.note === "en cours")) out.push(`${NOM_PAR[par][0] === "année" ? "Année" : "Saison"} en cours, hors comparaison : ${l.nom}, ${seuil ? `${nombre(l.v)} jour${s(l.v)}` : def.dit(l.v)} sur ${nombre(l.n)} jour${s(l.n)} mesuré${s(l.n)}.`);
   const inc = ls.filter((l) => l.note && l.note !== "en cours");
   if (inc.length) {
-    const noms = inc.slice(0, NOMMEES).map((l) => `${l.nom} (${nombre(l.n)} jour${s(l.n)} mesuré${s(l.n)})`);
+    const noms = inc.slice(0, NOMMEES).map((l) => `${l.nom} (${nombre(l.n)} jour${s(l.n)} mesuré${s(l.n)}${/, mesurée( jusqu'au .*)/.exec(l.note!)?.[1].replace(/^/, ",") ?? ""})`);
     const titre = par === "mois" ? "Mois trop peu mesurés" : `${par === "annee" ? "Années" : "Saisons"} incomplètes`;
     out.push(`${titre}, hors comparaison : ${noms.join(", ")}${inc.length > NOMMEES ? ` et ${inc.length - NOMMEES} autre${s(inc.length - NOMMEES)}` : ""}.`);
   }
@@ -311,7 +313,7 @@ function limitesDe(x: Contexte): string[] {
   const def = DEFS[x.q.mesure];
   const complet = x.par === "mois"
     ? `Un mois compte dans la comparaison avec au moins ${MOIS_JOURS} jours mesurés, sur au moins ${MOIS_ANNEES} années.`
-    : `Une année ou une saison en cours, ou mesurée à moins de ${COMPLET * 100} % de ses jours, n'est pas comparée aux autres.`;
+    : `Une année ou une saison en cours, que la série n'a pas finie, ou mesurée à moins de ${COMPLET * 100} % de ses jours, n'est pas comparée aux autres.`;
   return def.source === "crw"
     ? [MAILLE, mh.CRW_POURQUOI, ...(x.par === "mois" ? [] : [RACCORD]), complet]
     : [

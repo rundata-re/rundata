@@ -76,6 +76,25 @@ describe("temperature_mer over the whole archive of the sea", () => {
     expect(lignes((await dire("Saint-Gilles", { mesure: "eau", par: "decennie" })).par_decennie).at(-1)).toMatchObject({ decennie: "2020-2029", annees_completes: 6, note: "en cours" });
   });
 
+  it("marks 2026 as long as the series has not finished it, though nine days in ten are measured", async () => {
+    // 358 days, up to 24/12: the live archive of 02/01/2027.
+    donner([["crw", "saint-gilles", 2026, { sst: Array.from({ length: 358 }, () => 27) }]]);
+    const r = await dire("Saint-Gilles", { mesure: "eau", au_moins: 29 });
+    expect(r.periode.au).toBe("24/12/2026");
+    expect(plain(r.resume)).toContain("du 01/01/2003 au 24/12/2026");
+    expect(lignes(r.par_annee).find((l) => l.annee === "2026")).toMatchObject({ jours_mesures: 358, note: "incomplète, mesurée jusqu'au 24/12/2026" });
+    expect(plain(r.resume)).toContain("Années incomplètes, hors comparaison : 2026 (358 jours mesurés, jusqu'au 24/12/2026).");
+    expect(r.extremes.compares).toBe(23);
+    const ile = await dire(undefined, { mesure: "eau", au_moins: 29 });
+    expect(plain(ile.resume)).toContain("du 01/01/2003 au 24/12/2026");
+    expect(plain(ile.resume)).toContain("Hors comparaison : 2026 (incomplète, mesurée jusqu'au 24/12/2026, 358 jours mesurés).");
+    // Its last day read: whole, compared with the others.
+    donner([["crw", "saint-gilles", 2026, { sst: Array.from({ length: 365 }, () => 27) }]]);
+    const f = await dire("Saint-Gilles", { mesure: "eau", au_moins: 29 });
+    expect(lignes(f.par_annee).find((l) => l.annee === "2026")!.note ?? null).toBeNull();
+    expect(f.extremes.compares).toBe(24);
+  });
+
   it("gives the months of high waves at Saint-Pierre as a share of the days measured, the day's highest and its mean apart", async () => {
     donner();
     const r = await dire("Saint-Pierre", { mesure: "houle_max", au_moins: 2.5, par: "mois" });

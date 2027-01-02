@@ -219,8 +219,19 @@ export const TCO_CONTACT = "https://www.tco.re/contact";
 /** A year whose calendars are not out: nothing of the year before is applied to it. */
 /** « pour Bras-Panon et La\u00a0Plaine-des-Palmistes »: each commune's name kept on one line (« La » alone at a line's end on a phone). */
 const pourList = (pour?: string[]) => (pour?.length ? ` pour ${list(pour.map((c) => c.replace(/ /g, "\u00a0")))}` : "");
+/**
+ * The intercommunalities seen to have published a year whose calendars are still being read, one page a minute (the
+ * CINOR's and the CIVIS's 2027, seen on their sites on 02/01/2027): « pas encore trouvés » would be false. It holds only
+ * while nothing of that year is held (enLecture): the sentence goes by itself once the calendars are in JEUX.
+ */
+const PARUS: Partial<Record<EpciId, number>> = { cinor: 2027, civis: 2027 };
+/** Whether `e` published `year` and rundata.re is still reading it. */
+export const enLecture = (e: Pick<Epci, "du"> & Partial<Epci>, year: number): boolean => !!e.id && PARUS[e.id] === year && !someIn({ id: e.id }, year);
+/** The last words of enLectureDit(), a link to the intercommunality's page on rundata.re's pages: it is named, « son site » could be read as rundata.re's. */
+export const siteDe = (e: Pick<Epci, "du">) => `le site ${e.du}`;
+const enLectureDit = (nom: string, du: string, year: number) => `${nom[0].toUpperCase()}${nom.slice(1)} a publié ses calendriers ${year}. rundata.re les lit en ce moment\u00a0; en attendant, ils sont sur ${siteDe({ du })}.`;
 // « n'a pas encore trouvé », never « pas encore publiés »: rundata.re says what it holds, not what the intercommunality did.
-export const notYet = (e: Pick<Epci, "du">, today: number, pour?: string[]) => `rundata.re n'a pas encore trouvé les calendriers ${yearOf(today)} ${e.du}${pourList(pour)} : il ne peut pas encore donner les jours de collecte.`;
+export const notYet = (e: Pick<Epci, "du"> & Partial<Epci>, today: number, pour?: string[]) => (e.nom && enLecture(e, yearOf(today))) ? enLectureDit(e.nom, e.du, yearOf(today)) : `rundata.re n'a pas encore trouvé les calendriers ${yearOf(today)} ${e.du}${pourList(pour)} : il ne peut pas encore donner les jours de collecte.`;
 /**
  * Near the year's end, above the days still given: they hold until the 31st of December. notYet() there read as if no
  * day were given, above the days (24/11/2026). The validated words, whole in the tool's answer too.
@@ -230,11 +241,13 @@ export const untilYearEnd = (e: Pick<Epci, "du">, today: number, pour?: string[]
 export const nextNotYet = (e: Pick<Epci, "du">, year: number, pour?: string[]) => `rundata.re n'a pas encore trouvé les calendriers ${year} ${e.du}${pourList(pour)}.`;
 /**
  * notYet() or untilYearEnd() of several: those that published nothing of `year` in one sentence, each one that published
- * some of its communes in its own, naming those still waiting (`commune` alone on its page).
+ * some of its communes in its own, naming those still waiting (`commune` alone on its page). With notYet(), each one
+ * being read says so first, in its own sentence.
  */
 export function waiting(es: Epci[], today: number, year: number, say: typeof notYet, commune?: string): string[] {
-  const whole = es.filter((e) => !pourDe(e, year, commune));
-  return [...(whole.length ? [say(duOf(whole), today)] : []), ...es.filter((e) => pourDe(e, year, commune)).map((e) => say(e, today, pourDe(e, year, commune)))];
+  const lus = say === notYet ? es.filter((e) => enLecture(e, year)) : [];
+  const whole = es.filter((e) => !lus.includes(e) && !pourDe(e, year, commune));
+  return [...lus.map((e) => say(e, today)), ...(whole.length ? [say(duOf(whole), today)] : []), ...es.filter((e) => pourDe(e, year, commune)).map((e) => say(e, today, pourDe(e, year, commune)))];
 }
 /** Whether the coming eight weeks, read for the rhythm, reach past the day's year. */
 export const nearYearEnd = (today: number) => today + 56 > before(yearOf(today) + 1);

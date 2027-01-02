@@ -713,7 +713,9 @@ export function collecteDit(commune: string, now: Date): string {
   const y = collecte.yearOf(today);
   return collecte.someIn(e, y, commune)
     ? `ordures ménagères, tri et déchets verts, d'après le calendrier ${y} ${e.du}`
-    : `ordures ménagères, tri et déchets verts : rundata.re n'a pas encore trouvé le calendrier ${y} ${e.du}`;
+    : collecte.enLecture(e, y)
+      ? `ordures ménagères, tri et déchets verts : ${e.nom} a publié son calendrier ${y}, rundata.re le lit en ce moment`
+      : `ordures ménagères, tri et déchets verts : rundata.re n'a pas encore trouvé le calendrier ${y} ${e.du}`;
 }
 
 /**

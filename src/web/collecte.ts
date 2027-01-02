@@ -21,6 +21,14 @@ import { cityLd, folded, layout } from "./pages.js";
 import { PAGES } from "./places.js";
 import { script } from "./scripts-declares.js";
 
+/** A sentence of col.waiting(): « le site de la CINOR » of an intercommunality being read is the link to its page. */
+const attente = (s: string, es: col.Epci[], today: number) => {
+  const e = es.find((x) => col.enLecture(x, col.yearOf(today)) && col.notYet(x, today) === s);
+  if (!e) return glued(s);
+  const [avant, apres] = s.split(col.siteDe(e));
+  return html`${avant}<a href="${lienSur(e.source.url)}" rel="noopener">${col.siteDe(e)}</a>${apres}`;
+};
+
 // The texts of the pages, worded for the site.
 // The titles and a commune's description say the year of the calendars read, never a year whose days are not given: people
 // search « collecte des déchets saint-paul 2026 » and « calendrier tco » (wording validated on 24/11/2026). From the 1st
@@ -245,7 +253,7 @@ export function collectePage(origin: string, now: Date, commune?: string, alerte
 <section aria-labelledby="h-voies">
   <div class="sec-h"><h2 id="h-voies">${commune ? html`Les rues ${de(commune)}` : html`Toutes les rues de l'île, sauf Sainte-Rose`}</h2>
   <p class="note">${honesty(today)}</p></div>
-  ${col.waiting(missing, today, y, col.notYet, commune).map((s) => html`<p class="card">${glued(s)}</p>`)}${col.waiting(ending, today, y + 1, col.untilYearEnd, commune).map((s) => html`<p class="card">${glued(s)}</p>`)}${out.length ? groups(today, commune) : ""}
+  ${col.waiting(missing, today, y, col.notYet, commune).map((s) => html`<p class="card">${attente(s, missing, today)}</p>`)}${col.waiting(ending, today, y + 1, col.untilYearEnd, commune).map((s) => html`<p class="card">${glued(s)}</p>`)}${out.length ? groups(today, commune) : ""}
 </section>
 <section><p>${commune ? html`Les autres communes : ${others}` : html`Par commune : ${others}`}</p>
 <p><a href="/decheteries">Les déchèteries de l'Ouest et leurs bennes en direct →</a></p></section>

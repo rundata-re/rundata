@@ -25,6 +25,8 @@ const NE_DIT_PAS = "rundata.re ne dit pas quel est le bureau d'une adresse ni d'
 
 /** A question about how many vote, from one election to the next: « participation », « abstention aux municipales ». */
 const PARTICIPATION = /\bparticipation|\babstention/;
+/** A scrutin the file has no participation of: never answered with the others' series. */
+const SANS_SERIE = /referend|senatorial/;
 /** The type inside a sentence, as the file's notes name it. */
 const DES: Record<elections.Type, string> = {
   muni: "des municipales", legi: "des législatives", euro: "des européennes", pres: "de la présidentielle",
@@ -42,10 +44,12 @@ function enMots(points: { annee: number; votes: elections.Votes }[]): string {
 
 /**
  * The participation in the 1st round of every election of one type, the commune's beside the island's, or the island's
- * alone: the whole series, never only its ends nor a trend. Without a type (or for the cantonales), the types to choose
- * from and no figure: two types are never put side by side.
+ * alone: the whole series, never only its ends nor a trend. Without a type, each type's series in its own block, never two
+ * types in one, and in the summary the présidentielle's and the municipales' only, a sentence each. For a scrutin without
+ * a series (the cantonales, a referendum), the types to choose from and no figure.
  */
-function participationAnswer(type: elections.Type | undefined, asked?: string) {
+function participationAnswer(mots: string, asked?: string) {
+  const type = typeAsked(mots);
   const res = asked && !wholeIsland(asked) ? resolvePlace(asked) : undefined;
   if (res === null) return notFound(asked!);
   const commune = res?.lieu.commune;
@@ -55,29 +59,44 @@ function participationAnswer(type: elections.Type | undefined, asked?: string) {
     sources: credits([elections.SOURCE]),
   };
   const lieu = res ? { lieu: placeBlock(asked!, res) } : {};
-  const serie = type ? elections.serie(type, commune) : [];
-  if (!type || !serie.length) {
+  if (type ? !elections.TYPES_SUIVIS.includes(type) : SANS_SERIE.test(mots)) {
     return text({
       ...lieu,
-      resume: `${type ? "Pas de série de participation pour les cantonales. " : ""}La participation se suit d'une élection à l'autre pour un même type de scrutin : en donner un (types_disponibles).`,
+      resume: `Pas de série de participation pour ${type ? "les cantonales" : "ce scrutin"}. La participation se suit d'une élection à l'autre pour un même type de scrutin : en donner un (types_disponibles).`,
       types_disponibles: elections.TYPES_SUIVIS.map((t) => `${elections.TYPES[t].nom} : ${elections.serie(t).map((x) => x.annee).join(", ")}`),
       a_savoir: [...(type ? [elections.CANTONALES] : []), "Pour la série : scrutin « participation » avec le type, comme « participation municipales ». Deux types de scrutin ne se comparent pas."],
       ...base,
     });
   }
   const chiffres = (v: elections.Votes) => ({ participation_pourcent_des_inscrits: elections.pourcent(v.votants, v.inscrits), votants: v.votants, inscrits: v.inscrits });
-  const ile = enMots(serie.map((x) => ({ annee: x.annee, votes: x.ile })));
-  const tour = `Participation au 1er tour ${DES[type]}`;
+  const bloc = (t: elections.Type) => ({
+    scrutin: elections.TYPES[t].nom,
+    tour: "1er tour",
+    serie: elections.serie(t, commune).map((x) => ({ annee: x.annee, ...(x.commune ? { commune: chiffres(x.commune) } : {}), ile: chiffres(x.ile) })),
+  });
+  const phrase = (t: elections.Type) => {
+    const serie = elections.serie(t, commune);
+    const ile = enMots(serie.map((x) => ({ annee: x.annee, votes: x.ile })));
+    const tour = `Participation au 1er tour ${DES[t]}`;
+    return commune
+      ? `${tour} ${a(commune)} : ${enMots(serie.map((x) => ({ annee: x.annee, votes: x.commune! })))}. Dans toute l'île : ${ile}.`
+      : `${tour} dans toute l'île : ${ile}.`;
+  };
+  if (!type) {
+    const dits: elections.Type[] = ["pres", "muni"];
+    const autres = elections.TYPES_SUIVIS.filter((t) => !dits.includes(t)).map((t) => elections.TYPES[t].nom.toLowerCase());
+    return text({
+      ...lieu,
+      resume: `${dits.map(phrase).join(" ")} Les autres types de scrutin sont dans series : ${autres.slice(0, -1).join(", ")} et ${autres.at(-1)}.`,
+      series: elections.TYPES_SUIVIS.map(bloc),
+      a_savoir: ["Une série par type de scrutin : deux types ne se comparent pas.", PERIMETRE, SANS_CAUSE],
+      ...base,
+    });
+  }
   return text({
     ...lieu,
-    resume: commune
-      ? `${tour} ${a(commune)} : ${enMots(serie.map((x) => ({ annee: x.annee, votes: x.commune! })))}. Dans toute l'île : ${ile}.`
-      : `${tour} dans toute l'île : ${ile}.`,
-    participation: {
-      scrutin: elections.TYPES[type].nom,
-      tour: "1er tour",
-      serie: serie.map((x) => ({ annee: x.annee, ...(x.commune ? { commune: chiffres(x.commune) } : {}), ile: chiffres(x.ile) })),
-    },
+    resume: phrase(type),
+    participation: bloc(type),
     a_savoir: [PERIMETRE, SANS_CAUSE],
     ...base,
   });
@@ -128,7 +147,7 @@ export function electionsAnswer(lieu?: string, scrutin?: string, annee?: number)
   const mots = sansAccent(scrutin ?? "");
   // A year asked in a commune (« participation à la présidentielle de 2022 à Cilaos »): that scrutin's own answer, below.
   const uneAnnee = annee ?? /\b(19|20)\d\d\b/.test(mots);
-  if (PARTICIPATION.test(mots) && !(asked && !wholeIsland(asked) && uneAnnee)) return participationAnswer(typeAsked(mots), asked);
+  if (PARTICIPATION.test(mots) && !(asked && !wholeIsland(asked) && uneAnnee)) return participationAnswer(mots, asked);
   if (!asked) {
     return text({
       resume: `Résultats des élections commune par commune depuis ${elections.DEBUT}, tels que le ministère de l'Intérieur les publie : inscrits, votants, blancs, nuls, exprimés, puis les voix de chaque candidat ou liste. Donner une commune.`,

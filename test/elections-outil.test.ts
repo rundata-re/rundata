@@ -181,8 +181,22 @@ describe("the tool elections, the commune's page said to an assistant", () => {
     }
   });
 
-  it("asks for a type rather than putting two side by side, and has no series for the cantonales", () => {
-    for (const quoi of ["participation", "participation cantonales"]) for (const lieu of [undefined, "Cilaos"]) {
+  it("answers without a type in one call: a series a type, each in its block, the présidentielle and the municipales said", () => {
+    for (const lieu of ["Saint-Pierre", undefined]) {
+      const r = ask(lieu, "participation");
+      expect(r.participation).toBeUndefined();
+      // The same blocks as asked one by one.
+      expect(r.series).toEqual(elections.TYPES_SUIVIS.map((t) => ask(lieu, `participation ${elections.TYPES[t].nom}`).participation));
+      expect(r.series).toHaveLength(6);
+      expect(r.resume.startsWith(`${ask(lieu, "participation présidentielle").resume.split(" Source :")[0]} ${ask(lieu, "participation municipales").resume.split(" Source :")[0]} Les autres types de scrutin sont dans series : législatives, européennes, régionales et départementales.`), r.resume).toBe(true);
+      expect(r.a_savoir[0]).toBe("Une série par type de scrutin : deux types ne se comparent pas.");
+      expect(r.resume).not.toMatch(/moins|qu'avant|baiss|hausse|recul|progress|parce que|à cause/i);
+    }
+    for (const commune of Object.keys(INSEE)) expect(new TextEncoder().encode(electionsAnswer(commune, "participation").content[0].text).length, commune).toBeLessThanOrEqual(12_000);
+  });
+
+  it("has no series for the cantonales nor a referendum: the types to choose from, no figure", () => {
+    for (const quoi of ["participation au référendum", "participation cantonales"]) for (const lieu of [undefined, "Cilaos"]) {
       const r = ask(lieu, quoi);
       expect(r.participation, quoi).toBeUndefined();
       expect(r.types_disponibles, quoi).toHaveLength(6);

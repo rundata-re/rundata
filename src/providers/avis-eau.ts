@@ -164,6 +164,25 @@ const KEPT = /(?:restrictions? d.usage|consignes?|dispositions?|recommandations?
 /** Whether a notice lifts the advice not to drink: it says the water is back, and keeps the advice nowhere. */
 export const lifts = (texte: string) => BACK.test(texte) && !KEPT.test(texte);
 
+/**
+ * The advice CISE Réunion adds to a notice of a cut, for the hours after the water comes back: « Les abonnés constatant la
+ * reprise de la distribution doivent prendre la précaution de ne pas boire l’eau du réseau. … Pour la consommation …, il
+ * est conseillé d’utiliser de l’eau embouteillée. A défaut, faire bouillir l’eau du robinet … ». Saint-André, 02/01/2027: a
+ * cut of the coming night was said as water not to drink at once. Only these sentences, in their own words: any other one
+ * that says not to drink still counts (« La dégradation de la qualité de l’eau sur ce secteur perdure, il est recommandé
+ * … d’utiliser de l’eau embouteillée », Saint-Benoît, 09/12/2026).
+ */
+const PRECAUTION = /Les abonnés constatant la reprise de la distribution doivent [^.]*\./i;
+const PRECAUTION_SUITE = /^\s*(?:(?:Cette eau|L.eau) peut toutefois être utilisée [^.]*\([^)]*\)\.|Pour la consommation \([^)]*\), il est conseillé d.utiliser de l.eau embouteillée\.|[AÀ] défaut, faire bouillir l.eau du robinet [^.]*\.)/i;
+/** A notice's text on one line, without that advice; and its first sentence, as written. */
+export function sansPrecaution(texte: string): { texte: string; precaution?: string } {
+  const m = PRECAUTION.exec(texte);
+  if (!m) return { texte };
+  let rest = texte.slice(m.index + m[0].length);
+  for (let s = PRECAUTION_SUITE.exec(rest); s; s = PRECAUTION_SUITE.exec(rest)) rest = rest.slice(s[0].length);
+  return { texte: `${texte.slice(0, m.index)}${rest}`, precaution: m[0] };
+}
+
 /** One notice of the shared platform's feed, in its usual words. */
 export function parseNotice(text: string): Pick<Avis, "debut" | "fin"> {
   // The start is said before the return of the water: « perturbée le 28/10/2026 à partir de 08:00 … La remise en eau est prévue à partir de 20:00 le 28/10/2026 ».
@@ -174,7 +193,10 @@ export function parseNotice(text: string): Pick<Avis, "debut" | "fin"> {
   return { debut: when(start), fin: when(end) };
 }
 
-const LIST_START = /secteurs? suivants?\s*:[ \t]*\n/i;
+// « de la manière suivante : » (CISE Réunion, Saint-André, 02/01/2027) opens the list only when the same sentence cuts the
+// water; a list of hours or days under it is no list of places (`PLACES_ONLY`).
+const LIST_START = /(?:secteurs? suivants?|(?:fermer la distribution|interruption|coupure)[^.\n]{0,200}de la (manière) suivante)\s*:[ \t]*\n/i;
+const PLACES_ONLY = /\d\s?h(?:\d\d)?\b|\d:\d\d|^(?:du|le|les|de) .*\d|:$/i;
 // The lines that close a list of streets: none of them is a street. « Les abonnés doivent prendre la précaution de ne pas
 // consommer l'eau du robinet… » follows the list of a notice on the quality of the water (Dionéo and runéo, 03 and 04/11/2026).
 // « La régie La Créole remercie ses usagers… » follows La Créole's (04/11/2026). The CIREST's notices on the quality of the
@@ -217,7 +239,7 @@ export function sectorList(text: string, blankEnds: boolean, max = STREET_MAX): 
       if (near && out.length) out.push(near.charAt(0).toLowerCase() + near.slice(1));
       return out.length && !LIST_START.test(rest.slice(i).join("\n")) ? { secteurs: out, secteurs_complets: true } : none;
     }
-    if (l.length > max) return none;
+    if (l.length > max || (m[1] && PLACES_ONLY.test(l))) return none;
     // A comma after a street, as in a sentence (« Rue Balafon, », La Créole, 04/11/2026), is not the street's.
     if (l) out.push(l.replace(/\s*[,;]$/, ""));
   }
@@ -324,6 +346,24 @@ function times(text: string, publie?: string): Pick<Avis, "debut" | "fin"> {
   return { debut: p.debut ?? c.debut, fin: p.fin ?? c.fin };
 }
 
+/** The day after a day « 2027-01-02 ». */
+const dayAfter = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+/** A span of hours begun on a day: an end at or before the start is the next day's (« de 21h à 6h »). */
+const spanOf = (day: string, from: string, to: string): Pick<Avis, "debut" | "fin"> => ({ debut: `${day}T${from}`, fin: `${to > from ? day : dayAfter(day)}T${to}` });
+// « ce samedi 02 janvier 2027 de 21h à 6h » (CISE Réunion, Saint-André, 02/01/2027): the hours right after their day. Not
+// several days (« du 2 au 4 janvier de 21h à 6h », « les 2 et 3 janvier »): no single start nor end would be true.
+const DAY_SPAN = new RegExp(`(?<!\\b(?:au|et|ou)(?: \\p{L}+)? )(?<!\\d)(?:${DAY.source}),? (?:de|entre) ([01]?\\d|2[0-3])\\s?h(\\d\\d)? (?:à|et) ([01]?\\d|2[0-3])\\s?h(\\d\\d)?\\b`, "giu");
+/** The CIREST's notices: the distributors' usual words (`times`), else the one day written with its two hours. */
+function cirestTimes(text: string, publie: string): Pick<Avis, "debut" | "fin"> {
+  const t = times(text, publie);
+  if (t.debut || t.fin) return t;
+  const spans = [...text.replace(/\s+/g, " ").matchAll(DAY_SPAN)];
+  const day = spans.length === 1 ? isoDay(spans[0], publie) : undefined;
+  if (!day) return t;
+  const [h1, m1, h2, m2] = spans[0].slice(9, 13);
+  return spanOf(day, `${pad(h1)}:${m1 ?? "00"}`, `${pad(h2)}:${m2 ?? "00"}`);
+}
+
 export function parseRss(xml: string, feed: (typeof FEEDS)[number]): Avis[] {
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => {
     const tag = (t: string) => decode(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`).exec(item)?.[1] ?? "").trim();
@@ -370,16 +410,20 @@ export function parseCirest(posts: Post[]): Avis[] {
     const titre = strip(p.title.rendered).trim();
     const communes = p.categories.map((c) => CIREST_COMMUNES[c]).filter(Boolean);
     const operator = operatorOf(texte, titre);
+    const { texte: hors, precaution } = sansPrecaution(texte);
+    // The precaution for the return of the water is never lost: cut out of the excerpt, it follows it, word for word.
+    const said = cut(body);
+    const excerpt = precaution && !said.texte.includes(precaution) ? { texte: `${said.texte} ${precaution}`, extrait_coupe: true as const } : said;
     return {
       distributeur: operator ? `CIREST / ${operator}` : "CIREST",
       titre,
       communes: communes.length ? communes : communesIn(titre),
       // WordPress gives the local time without its offset.
       publie: new Date(`${p.date}+04:00`).toISOString(),
-      ...times(body, `${p.date}+04:00`),
+      ...cirestTimes(body, `${p.date}+04:00`),
       ...sectorList(body, false),
-      ne_pas_boire: DRINK.test(texte) && !lifts(texte),
-      ...cut(body),
+      ne_pas_boire: DRINK.test(hors) && !lifts(hors),
+      ...excerpt,
       lien: httpUrl(p.link),
     };
   });
@@ -445,15 +489,15 @@ export function parseCreole(html: string): Avis[] {
     const next = new Date(Date.parse(`${ddmmyyyy(start?.[1] ?? date)}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
     const spans = [...texte.matchAll(SPAN)];
     const span = !start && !tomorrow && spans.length === 1 ? spans[0] : undefined;
-    const day = span && `${span[3]}-${pad(MONTHS.indexOf(span[2].toLowerCase()) + 1)}-${pad(span[1])}`;
+    const hours = span && spanOf(`${span[3]}-${pad(MONTHS.indexOf(span[2].toLowerCase()) + 1)}-${pad(span[1])}`, `${pad(span[4])}:${span[5] ?? "00"}`, `${pad(span[6])}:${span[7] ?? "00"}`);
     return [{
       distributeur: "La Créole",
       titre,
       ...creoleCommunes(titre, texte),
       publie: new Date(`${ddmmyyyy(date)}T00:00:00+04:00`).toISOString(),
       jour: true,
-      debut: start ? `${ddmmyyyy(start[1])}T${start[2].padStart(2, "0")}:${start[3] ?? "00"}` : span ? `${day}T${pad(span[4])}:${span[5] ?? "00"}` : undefined,
-      fin: tomorrow ? `${next}T${tomorrow[1].padStart(2, "0")}:${tomorrow[2] ?? "00"}` : span ? `${day}T${pad(span[6])}:${span[7] ?? "00"}` : undefined,
+      debut: start ? `${ddmmyyyy(start[1])}T${start[2].padStart(2, "0")}:${start[3] ?? "00"}` : hours?.debut,
+      fin: tomorrow ? `${next}T${tomorrow[1].padStart(2, "0")}:${tomorrow[2] ?? "00"}` : hours?.fin,
       // Its places are most often zones with their limits (« sa limite haute : le chemin de La Giroday … »): a list only
       // after « secteur suivant : », ended by its closing line.
       ...(() => {
@@ -599,7 +643,7 @@ export function surLEau(titre: string, texte: string): boolean {
 
 /**
  * The hours of a commune's notice: the distributors' usual words (`times`), else a day and a span « le jeudi 5 novembre
- * 2026 de 9h à 17h » (La Créole at Les Trois-Bassins, 02/11/2026), both on that day.
+ * 2026 de 9h à 17h » (La Créole at Les Trois-Bassins, 02/11/2026), both on that day, or over a night (`spanOf`).
  */
 export function communeTimes(texte: string, publie?: string): Pick<Avis, "debut" | "fin"> {
   const t = times(texte, publie);
@@ -608,7 +652,7 @@ export function communeTimes(texte: string, publie?: string): Pick<Avis, "debut"
   const span = /\bde ([01]?\d|2[0-3])\s?h(\d\d)? à ([01]?\d|2[0-3])\s?h(\d\d)?\b/i.exec(flat);
   // The day written just before the span, not the notice's own date above it (« Communiqué du 30/12/2026 »).
   const day = span && lastDayOf(flat.slice(0, span.index), publie);
-  return day && span ? { debut: `${day}T${pad(span[1])}:${span[2] ?? "00"}`, fin: `${day}T${pad(span[3])}:${span[4] ?? "00"}` } : t;
+  return day && span ? spanOf(day, `${pad(span[1])}:${span[2] ?? "00"}`, `${pad(span[3])}:${span[4] ?? "00"}`) : t;
 }
 
 /** A commune's WordPress posts about its tap water, each a notice with its facts, under who publishes it. */

@@ -3,7 +3,7 @@ import { UA_RUNDATA } from "../src/http.js";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cache, MemoryStore } from "../src/cache.js";
-import { communesIn, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
+import { communesIn, communeTimes, cut, extract, lecture, lifts, operatorOf, parseCilaos, parseCirest, parseCreole, parseNotice, parsePetiteIlePage, parseRss, parseSaintLeu, parseSaintPhilippe, parseLeTampon, parseSaintJoseph, parseAvironsSitemap, parseAvironsPage, parseSainteMarie, parseTroisBassins, sansBlocs, sectorList, sectorsSaid, textOf } from "../src/providers/avis-eau.js";
 import { annonceCoupure, compteAvis, coupuresEau, current, cutSaid, doNotDrink, muetPour, noticeRow, AVIS_AVEC_TEXTE, pourAssistant, resumeAvis, TEXTE_ET_SECTEURS_PAR_LE_LIEN, TEXTE_PAR_LE_LIEN } from "../src/tools/coupures.js";
 import type { Avis } from "../src/providers/avis-eau.js";
 import { cite, COUPURES_ILE } from "../src/tools/citer.js";
@@ -195,6 +195,93 @@ describe("coupures d'eau", () => {
     const at = new Date("2026-12-22T10:50:00Z");
     expect(current([notice], at)).toEqual([notice]);
     expect(noticeRow(notice, at).coupure).toMatchObject({ etat: "à venir" });
+  });
+
+  describe("a cut of the coming night is not water not to drink (CISE Réunion, Saint-André, 02/01/2027)", () => {
+    // The twenty notices of the CIREST's feed on 02/01/2027 at 14:36, as its API gave them.
+    const twenty = parseCirest(JSON.parse(fixture("cirest-0201.json")));
+    const night = twenty[0];
+    const AT = new Date("2027-01-02T10:45:00Z");
+
+    it("reads its hours over the night and its fourteen districts, closed by the streets around", () => {
+      expect(night).toMatchObject({ communes: ["Saint-André"], ne_pas_boire: false, debut: "2027-01-02T21:00", fin: "2027-01-03T06:00", secteurs_complets: true });
+      expect(night.secteurs).toEqual(["Milles Roches", "Butor", "La Cressonnière", "Rivière du Mât", "Patelin", "Ravine Creuse", "Centre-Ville", "Chemin Lefaguyès", "Chemin du Centre", "Zac Fayard", "Cambuston", "Bois Rouge", "Chemin Lagourgue", "Avenue des Mascareignes", "et toutes les voies adjacentes"]);
+      expect(sectorsSaid(night.secteurs)).toMatch(/^Milles Roches, .*Avenue des Mascareignes et toutes les voies adjacentes$/);
+      expect(noticeRow(night, AT).coupure).toEqual({ de: "samedi 02/01 à 21:00", a: "dimanche 03/01 à 06:00", etat: "à venir" });
+      expect(annonceCoupure(night)).toBe(true);
+      expect(compteAvis([night])).toEqual({ coupures: 1, autres: 0, ne_pas_boire: 0 });
+    });
+
+    it("keeps its advice for the return of the water, word for word", () => {
+      expect(night.texte).toMatch(/de la manière suivante : \[…\] Les abonnés constatant la reprise de la distribution doivent prendre la précaution de ne pas boire l’eau du réseau\.$/);
+      expect(night.extrait_coupe).toBe(true);
+    });
+
+    it("still says not to drink where a notice on the quality of the water says so, in the same feed", () => {
+      expect(twenty.filter((n) => n.ne_pas_boire).map((n) => n.titre)).toEqual([
+        "Sainte-Rose, Qualité de l’eau (23/12/2026)",
+        "Saint-Benoît, dégradation de la qualité de l’eau (23/12/2026)",
+        "Saint-Benoit : qualité de l’eau (16/12/2026)",
+        "Bras-Panon : incident sur le réseau, mercredi 16 décembre 2026",
+        // « La dégradation de la qualité de l’eau sur ce secteur perdure », after works: a word of a cut does not clear it.
+        "Saint-Benoit, Chemin Pêche : fin des opérations de nettoyage, mercredi 09 décembre 2026",
+        "Salazie : qualité de l’eau (08/12/2026)",
+      ]);
+      expect(["Saint-André", "Saint-Benoît", "Sainte-Rose", "Salazie"].map((c) => doNotDrink(twenty, c)?.titre)).toEqual([
+        undefined, "Saint-Benoît, dégradation de la qualité de l’eau (23/12/2026)", "Sainte-Rose, Qualité de l’eau (23/12/2026)", "Salazie : qualité de l’eau (08/12/2026)",
+      ]);
+    });
+
+    const posts = JSON.parse(fixture("cirest-0201.json"));
+    const withText = (from: string, to: string) => {
+      expect(posts[0].content.rendered).toContain(from);
+      return parseCirest([{ ...posts[0], content: { rendered: posts[0].content.rendered.replace(from, to) } }])[0];
+    };
+    it("counts any other sentence that says not to drink, beside that advice", () => {
+      expect(withText("CISE Réunion remercie ses abonnés", "L’eau est trouble, ne pas boire l’eau du robinet dès maintenant. CISE Réunion remercie ses abonnés").ne_pas_boire).toBe(true);
+      expect(withText("Pour la consommation (boisson, préparation des repas), il est conseillé", "Dès maintenant, il est conseillé").ne_pas_boire).toBe(true);
+    });
+
+    it("says the cut, its districts and that advice on the commune's page and in the tool, never water not to drink now", async () => {
+      const spy = globalThis.fetch;
+      vi.stubGlobal("fetch", async (url: string) => (url.includes("cirest") ? new Response(fixture("cirest-0201.json")) : spy(url)));
+      const at = cache(AT);
+      const coupures = { value: await buildCoupures(at, AT), fetchedAt: AT };
+      const p = pageOf("saint-andre")!;
+      const page = unescape(coupuresCommunePage("https://rundata.re", p, { coupures }, AT)).replace(/[\u00a0\u202f]/g, " ").replace(/⁠/g, "");
+      const tool = body(await coupuresEau(at, "Saint-André", AT));
+      const advice = "doivent prendre la précaution de ne pas boire l’eau du réseau.";
+      for (const said of [page, JSON.stringify(tool)]) {
+        expect(said).toContain("Milles Roches, Butor");
+        expect(said).toContain("Avenue des Mascareignes et toutes les voies adjacentes");
+        expect(said).toContain("samedi 02/01");
+        expect(said).toContain(advice);
+        expect(said).not.toMatch(/Ne pas boire l'eau|Eau à ne pas boire/);
+      }
+      expect(tool.ne_pas_boire).toBeUndefined();
+      expect(tool.resume).toContain("Ville de Saint-André, coupure d’eau nocturne 21h-6h, dans la nuit du samedi 02 au dimanche 03/01, de 21:00 à 06:00");
+      expect(body(await coupuresEau(at, undefined, AT)).ne_pas_boire).toEqual(expect.not.arrayContaining(["Saint-André"]));
+      expect(body(await coupuresEau(at, undefined, AT)).ne_pas_boire).toEqual(expect.arrayContaining(["Saint-Benoît", "Sainte-Rose", "Salazie"]));
+      const day = resume(pageOf("saint-andre")!, { coupures } as never, AT).resume;
+      expect(day).toContain("1 avis de coupure d'eau");
+      expect(day).not.toContain("à ne pas boire");
+    });
+
+    it("ends a night's span the next day for La Créole's and a commune's notices too", () => {
+      const said = "La Régie La Créole informe ses usagers de la Commune de Saint-Paul que la distribution de l’eau potable sera interrompue le jeudi 31 décembre 2026, de 22h à 4h30, sur la rue des Salins.";
+      const [creole] = parseCreole(`<div id="infos-flash"><ul><li>30/12/2026 - <i class="text-uppercase">Travaux</i> <br><span class="text-uppercase">INTERRUPTION DE LA DISTRIBUTION</span> <br><span>${said}</span></li></ul>`);
+      expect(creole).toMatchObject({ debut: "2026-12-31T22:00", fin: "2027-01-01T04:30" });
+      expect(communeTimes("Coupure d’eau le jeudi 31 décembre 2026 de 22h à 4h30.")).toEqual({ debut: "2026-12-31T22:00", fin: "2027-01-01T04:30" });
+      expect(communeTimes("Coupure d’eau le jeudi 5 novembre 2026 de 9h à 17h.")).toEqual({ debut: "2026-11-05T09:00", fin: "2026-11-05T17:00" });
+    });
+
+    it("guesses no hours from several nights, and takes no list of hours for places", () => {
+      for (const days of ["du 02 au 04 janvier 2027 de 21h à 6h", "les 2 et 3 janvier 2027 de 21h à 6h", "du samedi 02 au lundi 04 janvier 2027 de 21h à 6h"])
+        expect(withText("ce samedi 02 janvier 2027 de 21h à 6h", days), days).toMatchObject({ debut: undefined, fin: undefined });
+      expect(withText("ce samedi 02 janvier 2027 de 21h à 6h", "ce samedi 02 janvier 2027 de 9h à 16h30")).toMatchObject({ debut: "2027-01-02T09:00", fin: "2027-01-02T16:30" });
+      expect(withText("ce samedi 02 janvier 2027 de 21h à 6h", "jeudi 31 décembre 2026 de 21h à 6h")).toMatchObject({ debut: "2026-12-31T21:00", fin: "2027-01-01T06:00" });
+      expect(withText("Milles Roches", "Milles Roches de 21h à 23h")).toMatchObject({ secteurs: [], secteurs_complets: false });
+    });
   });
 
   it("never says « publié le » for a notice dated after now: the date it bears (La Créole, by the day of the cut)", () => {

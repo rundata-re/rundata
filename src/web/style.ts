@@ -701,7 +701,7 @@ ${["sortie", "routes", "sentiers", "volcan", "mer", "velos", "meteo", "air"].map
 .map .trk{fill:none;stroke:#ff922b;stroke-width:4px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .map .trk.ouvert{stroke:#ffd43b}.map .trk.ferme{stroke:#ff6b6b;stroke-dasharray:6 5}.map .trk.inconnu{stroke:#ced4da}
 .map .trk-halo{fill:none;stroke:rgb(10 30 40/.7);stroke-width:8px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.map .trk-start{fill:none;stroke:#0b1f36;stroke-width:12px;stroke-linecap:round;vector-effect:non-scaling-stroke}.map .trk-start.in{stroke:#fff;stroke-width:8px}
+.map .trk-start{fill:none;stroke:#0b1f36;stroke-width:12px;stroke-linecap:round;vector-effect:non-scaling-stroke}.map .trk-start.in{stroke:#fff;stroke-width:8px}.map .pos{pointer-events:none}.map .pos-c{fill:rgb(51 154 240/.22);stroke:#339af0;stroke-width:1.5px;vector-effect:non-scaling-stroke}.map .pos-p{fill:none;stroke:#fff;stroke-width:20px;stroke-linecap:round;vector-effect:non-scaling-stroke}.map .pos-p.in{stroke:#1c7ed6;stroke-width:14px}.map .pos.vieux .pos-p.in{stroke:#868e96}.pos-bloc .btn{cursor:pointer}.pos-bloc .note{margin:.5rem 0 0}
 .f-jeux{--c:#f76707}.f-nature{--c:#37b24d}.f-eau{--c:#1c7ed6}.f-culture{--c:#9775fa}.f-sport{--c:#fab005}
 .map[data-zoom]{touch-action:pan-y;user-select:none;-webkit-user-select:none}.map[data-zoom].zoomed{touch-action:none;cursor:grab}
 .map.commune .dim{fill:rgb(10 30 40/.5);stroke:none}.map.commune .hl{fill:none;stroke:#ffd43b;stroke-width:2.5px;vector-effect:non-scaling-stroke}

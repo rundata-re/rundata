@@ -1084,6 +1084,21 @@ export function profileOf(pieces: traces.Point[][]): { km: number; ele: number }
 const ETAT_CLASS: Record<string, string> = { ouvert: "ouvert", fermé: "ferme" };
 const lineOf = (points: traces.Point[], etat: string) => ({ etat: ETAT_CLASS[etat] ?? "inconnu", points: points.map((x) => [x.lon, x.lat] as [number, number]) });
 
+/**
+ * How much of a trace's length is closed, from 0 to 1: `ferme` tells each of its segments. `m`: the metres closed besides,
+ * under another trail's name. Missing when nothing is.
+ */
+function partFermee(pieces: traces.Point[][], ferme: (piece: number, a: traces.Point, b: traces.Point) => boolean, m = 0): { part_fermee?: number } {
+  let total = 0, shut = m / 1000;
+  pieces.forEach((p, k) => p.forEach((b, i) => {
+    if (!i) return;
+    const km = distanceKm(p[i - 1].lon, p[i - 1].lat, b.lon, b.lat);
+    total += km;
+    if (ferme(k, p[i - 1], b)) shut += km;
+  }));
+  return shut && total ? { part_fermee: Math.min(1, Math.round((shut / total) * 1000) / 1000) } : {};
+}
+
 export interface TraceAnswer {
   nom: string;
   slug: string;
@@ -1098,6 +1113,8 @@ export interface TraceAnswer {
   /** The state, in a sentence. */
   etat: string;
   ferme: boolean;
+  /** The part of its length closed, from 0 to 1 (partFermee); missing when nothing is. */
+  part_fermee?: number;
   /** `par`: another trail's closed section drawn on this one (onf.avecRecouvrements), over `m` metres. */
   troncons: { sentier?: string; etat: string; cause?: string; precision?: string; page?: string; par?: { nom: string; m: number }; a_savoir?: string }[];
   /** What the map gives no state for, of a trail it says open elsewhere. */
@@ -1251,6 +1268,7 @@ export async function buildTrail(cache: Cache, t: { nom: string } & traces.Senti
       : open ? (reste || (!carte && douteux(t.nom, tr.troncons)) ? OUVERT_PARTIE_ONF : OUVERT_ONF) : noticeOf(tr.troncons) ?? (tr.troncons.some((x) => x.statut === "hors gestion ONF") ? "Hors gestion ONF : état non connu" : "État non connu"),
     ...(reste && { reste }),
     ferme: shut.length > 0,
+    ...partFermee(pieces, (k) => ordre.troncons[k].statut === "fermé", recouverts.reduce((s, x) => s + (x.par.m ?? 0), 0)),
     troncons: [...states, ...recouverts.map((x) => {
       const slug = traces.SENTIERS[x.par.nom]?.slug;
       return { sentier: x.par.nom, etat: "fermé", cause: x.cause, precision: x.info, ...(slug && { page: `/sentiers/${slug}` }), par: x.par };
@@ -1288,6 +1306,9 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
   // closed forest road.
   const start = principal[0]?.[0];
   const roads = start && carte ? carte.routes.filter((x) => /interdit/i.test(x.circulation) && toLineM(start.lon, start.lat, x.points) <= ROAD_NEAR_M) : [];
+  // The closed stretches are cut from the hike's own pieces (traces.portionsOf): the same points.
+  const portions = fermes.flatMap((f) => traces.portionsOf(r, f.sentier, pieces));
+  const closed = new Set(portions.flatMap((p) => p.slice(1).map((b, i) => `${p[i].lon},${p[i].lat},${b.lon},${b.lat}`)));
   return {
     nom: r.nom,
     slug: r.slug,
@@ -1297,11 +1318,12 @@ export async function buildRoute(cache: Cache, r: traces.Randonnee, now = new Da
     boucle: r.boucle,
     etat: row ? row.etat.charAt(0).toUpperCase() + row.etat.slice(1) : "État des sentiers de l'ONF indisponible pour le moment",
     ferme: !!row?.troncons_onf?.some((x) => x.etat === "fermé"),
+    ...partFermee(pieces, (_, a, b) => closed.has(`${a.lon},${a.lat},${b.lon},${b.lat}`)),
     troncons,
     // The hike in one colour, its stretches on a closed trail over it in red.
     lignes: [
       ...pieces.map((p) => ({ etat: "", points: p.map((x) => [x.lon, x.lat] as [number, number]) })),
-      ...fermes.flatMap((f) => traces.portionsOf(r, f.sentier, pieces).map((p) => lineOf(p, "fermé"))),
+      ...portions.map((p) => lineOf(p, "fermé")),
     ],
     profil: c.profil_casse ? [] : profileOf(principal),
     randonnees: [],
